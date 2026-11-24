@@ -1,0 +1,1455 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>megatron-lm ultra-prod</title><style>
+:root { --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --head:#f6f8fa; --good:#1a7f37; --bad:#cf222e; --accent:#0969da; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#9198a1; --border:#3d444d; --head:#151b23; --good:#3fb950; --bad:#f85149; --accent:#4493f8; }
+  body { background:#0d1117; }
+}
+body { color:var(--fg); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; margin:0; }
+main { max-width:1200px; margin:0 auto; padding:24px 32px 64px; }
+nav { position:sticky; top:0; background:inherit; border-bottom:1px solid var(--border); padding:8px 32px; font-size:13px;
+      backdrop-filter:blur(6px); z-index:1; }
+nav a { color:var(--accent); text-decoration:none; margin-right:14px; white-space:nowrap; }
+h1 { font-size:26px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+h2 { font-size:20px; margin-top:36px; border-bottom:1px solid var(--border); padding-bottom:4px; }
+code { background:var(--head); padding:1px 5px; border-radius:4px; font-size:12.5px; }
+table { border-collapse:collapse; margin:12px 0; display:block; overflow-x:auto; max-width:100%; }
+th, td { border:1px solid var(--border); padding:5px 10px; white-space:nowrap; }
+th { background:var(--head); font-weight:600; }
+tr:nth-child(even) td { background:color-mix(in srgb, var(--head) 50%, transparent); }
+td { font-variant-numeric:tabular-nums; }
+.neg { color:var(--good); }
+.pos { color:var(--bad); }
+hr { border:0; border-top:1px solid var(--border); margin:28px 0; }
+em { color:var(--muted); }
+
+main { max-width:1080px; }
+nav { background:color-mix(in srgb, Canvas 92%, transparent); }
+p, li { line-height:1.65; }
+h3 { font-size:16px; margin-top:26px; }
+table { display:table; width:100%; }
+th, td { white-space:normal; vertical-align:top; text-align:left; overflow-wrap:anywhere; }
+th { white-space:nowrap; }
+td:first-child { min-width:8em; }
+td code, li code, p code { overflow-wrap:anywhere; }
+pre { background:var(--head); border:1px solid var(--border); border-radius:6px; padding:10px 14px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; font-size:12.5px; white-space:pre; }
+blockquote { margin:14px 0; padding:8px 16px; border-left:4px solid var(--accent); background:var(--head); border-radius:0 6px 6px 0; }
+blockquote p { margin:4px 0; }
+.box ul { margin:6px 0; padding-left:22px; }
+.box.ex { font-size:13px; }
+main > table{display:table;width:100%}
+.math{margin:14px 0 14px 18px;font-size:1.15em;overflow:visible;padding:4px 0}.math math{display:block;text-align:left;margin:12px 0;overflow:visible}
+.cols.boxed .col{border:1px solid var(--border);border-radius:8px;padding:4px 18px;background:color-mix(in srgb, var(--head) 45%, transparent)}
+.cols{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start}.cols .col{flex:1 1 380px;min-width:0}
+.tabbar{display:flex;gap:4px;border-bottom:2px solid var(--border);margin:8px 0 18px;position:sticky;top:0;background:#fff;z-index:5;padding-top:6px}@media (prefers-color-scheme: dark){.tabbar{background:#0d1117}}.tab{border:1px solid var(--border);border-bottom:none;background:transparent;color:inherit;font:inherit;padding:6px 16px;border-radius:6px 6px 0 0;cursor:pointer;opacity:.7}.tab.on{background:color-mix(in srgb, var(--head) 70%, transparent);opacity:1;font-weight:600}
+</style></head>
+<body><main>
+<h1>megatron-lm ultra-prod</h1>
+<style>
+:root{--hl:#9a6700}
+@media (prefers-color-scheme: dark){:root{--hl:#e3b341}}
+.hl,.hl code,.hl strong{color:var(--hl)}
+main{max-width:1700px}
+figure svg{max-width:min(100%,960px) !important}
+</style>
+
+<div class="tabbar"><button class="tab on" data-t="t0">461B-A26B Prod Config</button><button class="tab" data-t="t1">启动检查</button><button class="tab" data-t="t2">MR 变更</button></div><section class="tabpanel" id="t0">
+
+<p>取自 ultra-prod <code>b3e5b5602</code> 的 <code>production/ultra_461b_phase1.sh</code>。phase 2 的脚本只在数据和退出步数上不同，见第 7 节。</p>
+<h2 id="s1">1. 规模和训练计划</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">模型</td>
+<td>461B-A26B：总参数 461B，每个 token 用到约 26B</td>
+</tr>
+<tr>
+<td class="n">序列长度</td>
+<td>32,768 token</td>
+</tr>
+<tr>
+<td class="n">GBS</td>
+<td>1,024 条序列 × 32,768 = 33,554,432 个 token（2 的 25 次方）</td>
+</tr>
+<tr>
+<td class="n">总步数</td>
+<td>745,058 步，共 25T token</td>
+</tr>
+<tr>
+<td class="n">TPP</td>
+<td>约 1,024：25.00T token ÷ 24.4B 个每个 token 用到的参数（不算 embedding 和输出层）</td>
+</tr>
+<tr>
+<td class="n">phase 1</td>
+<td>到 step 448,000，15.03T token</td>
+</tr>
+<tr>
+<td class="n">phase 2</td>
+<td>step 448,000 到 745,058，共 297,058 步，9.97T token</td>
+</tr>
+<tr>
+<td class="n">seed</td>
+<td>1234</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s2">2. 模型结构</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">层数</td>
+<td>94</td>
+</tr>
+<tr>
+<td class="n">hidden</td>
+<td>4,096</td>
+</tr>
+<tr>
+<td class="n">哪些层是 MoE</td>
+<td>第 1 层是普通 MLP（中间维度 13,824），其余 93 层是 MoE</td>
+</tr>
+<tr>
+<td class="n">attention head</td>
+<td>64 个，每个 128 维</td>
+</tr>
+<tr>
+<td class="n">K/V 分组</td>
+<td>4 组（grouped-query attention）</td>
+</tr>
+<tr>
+<td class="n">位置编码</td>
+<td>RoPE，base 10000</td>
+</tr>
+<tr>
+<td class="n">窗口注意力</td>
+<td>窗口 512 个 token</td>
+</tr>
+<tr>
+<td class="n">全注意力层</td>
+<td>第 6、12、…、90 层和第 94 层，共 16 层；这些层不加 RoPE</td>
+</tr>
+<tr>
+<td class="n">attention 的其他设置</td>
+<td>Q 和 K 上有 layernorm；softmax 类型是 learnable</td>
+</tr>
+<tr>
+<td class="n">归一化</td>
+<td>RMSNorm，epsilon 1e-6</td>
+</tr>
+<tr>
+<td class="n">激活函数</td>
+<td>SwiGLU</td>
+</tr>
+<tr>
+<td class="n">其他</td>
+<td>线性层没有 bias；dropout 是 0；embedding 和输出层不共享权重</td>
+</tr>
+<tr>
+<td class="n">词表</td>
+<td>151,936，Qwen3-32B 的 tokenizer</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s3">3. MoE</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">expert 数</td>
+<td>512</td>
+</tr>
+<tr>
+<td class="n">每个 token 选几个</td>
+<td>16</td>
+</tr>
+<tr>
+<td class="n">expert MLP 的中间维度</td>
+<td>1,536</td>
+</tr>
+<tr>
+<td class="n">latent 维度</td>
+<td>2,048（进 expert 之前从 4,096 降下来，出来之后升回去；升回去之前有一个 norm）</td>
+</tr>
+<tr>
+<td class="n">shared expert 的中间维度</td>
+<td>1,536</td>
+</tr>
+<tr>
+<td class="n">router 打分</td>
+<td>sigmoid，fp32</td>
+</tr>
+<tr>
+<td class="n">负载均衡</td>
+<td>expert bias 加 QBK3（1,000 个 bin，EMA 关），没有 aux loss</td>
+</tr>
+<tr>
+<td class="n">top-k 缩放系数</td>
+<td>2.5</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s4">4. 并行布局</h2>
+<p>1,024 个节点，每个节点 4 个 GPU，共 4,096 个 rank。</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">TP</td>
+<td>1</td>
+</tr>
+<tr>
+<td class="n">CP</td>
+<td>4，通信方式 a2a</td>
+</tr>
+<tr>
+<td class="n">PP</td>
+<td>4，共 28 个 pipeline stage（每个 PP rank 7 个）</td>
+</tr>
+<tr>
+<td class="n">EP</td>
+<td>16</td>
+</tr>
+<tr>
+<td class="n">DP</td>
+<td>256</td>
+</tr>
+<tr>
+<td class="n">micro batch</td>
+<td>1 条序列；每个 rank 每步 4 个 micro-batch</td>
+</tr>
+<tr>
+<td>每个 rank 每个 micro-batch 的 token 数</td>
+<td>8,192，上限 8,448</td>
+</tr>
+</tbody>
+</table>
+<p>pipeline 布局（<code>E</code> 是 embedding，<code>t</code> 是一层，<code>L</code> 是 loss，竖线分开各个 stage）：</p>
+<pre><code>Ett|tt|ttt|(ttt|)*8,(tttt|)*15,ttt|L
+</code></pre>
+<h2 id="s5">5. 优化器和学习率</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">权重矩阵</td>
+<td>MuonH：momentum 0.95，Nesterov，5 步 Newton-Schulz（quintic 系数）</td>
+</tr>
+<tr>
+<td class="n">router</td>
+<td>AdamH</td>
+</tr>
+<tr>
+<td class="n">其余参数（embedding、各种 gain）</td>
+<td>Adam：beta 0.9 和 0.95，epsilon 1e-8，weight decay 0</td>
+</tr>
+<tr>
+<td class="n">peak LR</td>
+<td>2.8e-3</td>
+</tr>
+<tr>
+<td class="n">LR 计划</td>
+<td>没有 warmup，线性衰减到 2.8e-5，衰减跨越全部 745,058 步</td>
+</tr>
+<tr>
+<td class="n">梯度裁剪</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td class="n">初始化</td>
+<td>kaiming uniform；embedding 的 std 是 1e-4；输出层的 std 是 0.02</td>
+</tr>
+<tr>
+<td class="n">optimizer 的实现</td>
+<td>LayerWise；批量更新，范数逐矩阵算；Newton-Schulz 用单一内存布局</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s6">6. KD</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">teacher cache</td>
+<td><code>tc_full/mimo-v2.5-pro-base</code></td>
+</tr>
+<tr>
+<td class="n">alpha</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td class="n">top-k</td>
+<td>64</td>
+</tr>
+<tr>
+<td class="n">temperature</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td class="n">tail</td>
+<td>sampled，4 个采样</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s7">7. 数据</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>phase 1</th>
+<th>phase 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">训练数据</td>
+<td>pack plan <code>prepack_tcfull_snap1120_1421_rtf500_461b_p1_dedup_15p033T_W32768_first_fit_B8W_s1</code></td>
+<td>pack plan 还没有建，脚本会在这里停下</td>
+</tr>
+<tr>
+<td class="n">blend</td>
+<td><code>blend_phase1_ultra_v3_dedup_valv2.json</code></td>
+<td><code>blend_461b_phase2_lightning_papers_valv2.json</code></td>
+</tr>
+<tr>
+<td class="n">退出步数</td>
+<td>448,000</td>
+<td>745,058</td>
+</tr>
+</tbody>
+</table>
+<p>两个 phase 相同的设置：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">EOD 位置不算 loss</td>
+<td>开</td>
+</tr>
+<tr>
+<td class="n">label 是 EOD 的位置算 loss</td>
+<td>开</td>
+</tr>
+<tr>
+<td class="n">token 不一致的上限</td>
+<td>0</td>
+</tr>
+<tr>
+<td class="n">文档之间互不可见</td>
+<td>开</td>
+</tr>
+<tr>
+<td class="n">DataLoader worker</td>
+<td>4 个</td>
+</tr>
+<tr>
+<td class="n">一次读超过多久打日志 / 结束 job</td>
+<td>10 秒 / 3,000 秒</td>
+</tr>
+<tr>
+<td class="n">validation</td>
+<td>每 1,000 步一次，每次 8 个 iteration</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s8">8. 精度和显存</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">精度</td>
+<td>BF16</td>
+</tr>
+<tr>
+<td class="n">MXFP8</td>
+<td>不开</td>
+</tr>
+<tr>
+<td class="n">梯度汇总</td>
+<td>BF16，NCCL 固定用树形顺序</td>
+</tr>
+<tr>
+<td class="n">选择性重算</td>
+<td><code>moe_act</code>、<code>layernorm</code>、<code>mlp</code></td>
+</tr>
+<tr>
+<td class="n">expert 的 fc1</td>
+<td>不保留输出，反向时重算</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s9">9. throughput stack</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">token 分发</td>
+<td>HybridEP：dispatch 和 combine 用 48 个 SM，准备元数据用 32 个 SM，combine 每块 128 个 token</td>
+</tr>
+<tr>
+<td class="n">NVLink 域</td>
+<td>16 个 rank，即同一个机架里连续的 4 个节点</td>
+</tr>
+<tr>
+<td class="n">接收预算</td>
+<td>3.0，超出时整步重放</td>
+</tr>
+<tr>
+<td class="n">MoE 的流程</td>
+<td>捕获成 CUDA graph：1 个 chunk，预热 1 步，shared expert 也在里面</td>
+</tr>
+<tr>
+<td class="n">paged stash</td>
+<td>开，策略 <code>intermediates</code></td>
+</tr>
+<tr>
+<td class="n">attention</td>
+<td>捕获成 CUDA graph，最多 192 条打包的序列</td>
+</tr>
+<tr>
+<td class="n">CP 的 a2a</td>
+<td>快速打包、快速解包、K/V 合并</td>
+</tr>
+<tr>
+<td class="n">其他</td>
+<td>query 的快速拷贝；梯度汇总和反向重叠，6 个 bucket</td>
+</tr>
+<tr>
+<td class="n">overlay 里的库</td>
+<td>cuDNN 9.26.1.1、cuBLAS 13.6.3.23、打过补丁的 Transformer Engine、打过补丁的 DeepEP</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s10">10. checkpoint、日志和防护</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">保存</td>
+<td>每 250 步一次；每 2,000 步的那一个长期保留；格式 <code>torch_dist</code></td>
+</tr>
+<tr>
+<td class="n">日志</td>
+<td>每 10 步一行</td>
+</tr>
+<tr>
+<td class="n">TensorBoard 和 W&amp;B</td>
+<td>每 10 步写一次，loss 每一步都有点</td>
+</tr>
+<tr>
+<td class="n">W&amp;B</td>
+<td>project <code>cosmos3_transformer</code>，entity <code>cosmos-lab</code></td>
+</tr>
+<tr>
+<td class="n">step watchdog</td>
+<td>一步 45 分钟没有进展就结束；启动阶段给 180 分钟</td>
+</tr>
+<tr>
+<td class="n">进程组超时</td>
+<td>60 分钟</td>
+</tr>
+<tr>
+<td class="n">job 自己保存并退出</td>
+<td>运行 2,850 分钟（47.5 小时）时</td>
+</tr>
+<tr>
+<td class="n">副本权重的 hash 检查</td>
+<td>每 20,000 步；LayerWise 的 hash 每 1,000 步</td>
+</tr>
+<tr>
+<td class="n">run 目录的 MDT</td>
+<td>固定在父目录所在的那个 MDT 上；run 目录或 <code>checkpoints/</code> 落在 MDT 9 上就拒绝启动</td>
+</tr>
+<tr>
+<td class="n">启动前读库</td>
+<td>每个 rank 先在自己的节点上读 overlay 的 5 个库文件，读不了就不启动</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s11">11. 集群</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">节点</td>
+<td>1,024 个，每个节点 4 个 task、4 个 GPU</td>
+</tr>
+<tr>
+<td class="n">时限</td>
+<td>48 小时</td>
+</tr>
+<tr>
+<td class="n">partition</td>
+<td><code>batch_long</code></td>
+</tr>
+<tr>
+<td>account / reservation / QOS / wckey</td>
+<td><code>cosmos_base_training</code> / <code>sla_res_quota</code> / <code>normal</code> / <code>p0</code></td>
+</tr>
+<tr>
+<td class="n">segment</td>
+<td>4</td>
+</tr>
+<tr>
+<td class="n">排除的节点</td>
+<td><code>nvl72d189-t11</code>、<code>nvl72d298-t08</code>、<code>nvl72d116-t02</code>、<code>nvl72d208-t16</code>、<code>nvl72d034-t14</code></td>
+</tr>
+<tr>
+<td class="n">同名 job</td>
+<td>一次只跑一个（<code>--dependency=singleton</code>）</td>
+</tr>
+<tr>
+<td class="n">job 名</td>
+<td><code>ultra461b_muonh_kd_phase1</code></td>
+</tr>
+<tr>
+<td class="n">run 目录</td>
+<td><code>cosmos_base_training/users/boxiangw/runs/ultra461b_muonh_kd_qbk3</code></td>
+</tr>
+</tbody>
+</table>
+</section><section class="tabpanel" id="t1">
+
+<p>461B phase 1 一次正常启动里的检查，按先后顺序。取自 ultra-prod <code>b3e5b5602</code> 的 <code>production/ultra_461b_phase1.sh</code> 和入口 <code>examples/hyperp_layerwise/pretrain_hyperp_layerwise.py</code>。</p>
+<h2 id="s1">1. 启动脚本：分到节点之后、<code>srun</code> 之前</h2>
+<p>只在 job 的第一个节点上跑，这时一个 rank 都还没起。任何一项不过，脚本就 <code>exit 1</code>。前 4 项在提交之前也能查：<code>DRY_RUN=1 bash production/ultra_461b_phase1.sh</code>。</p>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>检查</th>
+<th>防什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">1</td>
+<td>所有输入都存在：入口、<code>env.sh</code>、ladder 的 <code>hyperp</code> 和 <code>kd</code> 两个包、<code>tokenizer.json</code>、blend、pack plan 的 <code>manifest.json</code>、teacher cache 目录、W&amp;B key 文件</td>
+<td>缺入口说明不是从 checkout 的根目录提交的</td>
+</tr>
+<tr>
+<td class="n"><span style="color:var(--muted)">2</span></td>
+<td><span style="color:var(--muted)">W&amp;B key 文件的第一行有 key</span></td>
+<td><span style="color:var(--muted)">W&amp;B 连不上</span></td>
+</tr>
+<tr>
+<td class="n">3</td>
+<td><span class="hl">overlay 里的库逐个文件核对 sha256（<code>production/overlays/verify_overlays.sh</code>）：cuDNN 9.26.1.1、cuBLAS 13.6.3.23、Transformer Engine、DeepEP / HybridEP</span></td>
+<td>库不是验证过的那一份 build</td>
+</tr>
+<tr>
+<td class="n">4</td>
+<td>checkout 的代码认识 <code>--moe-router-qbk3</code></td>
+<td>代码比脚本旧时，4,096 个 rank 会在分到节点之后一起死在参数解析上</td>
+</tr>
+<tr>
+<td class="n">5</td>
+<td>tracker（<code>latest_checkpointed_iteration.txt</code>）里是纯数字</td>
+<td>Megatron 只写纯数字，别的内容一律拒绝</td>
+</tr>
+<tr>
+<td class="n">6</td>
+<td><code>latest_train_state.pt</code> 和 tracker 指向的那个 <code>iter_&lt;步数&gt;/train_state.pt</code> 逐字节相同</td>
+<td>Megatron 优先读前者；两者不一致时会从另一步继续</td>
+</tr>
+<tr>
+<td class="n">7</td>
+<td>tracker 已经到 448,000 时：打印 phase 1 已完成，<code>exit 0</code>，不训练</td>
+<td>过了边界 Megatron 会开一个新 phase，从第一条 sample 重读 phase 1 的数据</td>
+</tr>
+<tr>
+<td class="n"><span style="color:var(--muted)">8</span></td>
+<td><span style="color:var(--muted)">必须用 <code>sbatch</code> 提交（<code>SLURM_JOB_ID</code> 有值）</span></td>
+<td><span style="color:var(--muted)">直接用 bash 跑</span></td>
+</tr>
+<tr>
+<td class="n">9</td>
+<td>run 目录和 <code>checkpoints/</code> 不在 MDT 9 上；<code>lfs getdirstripe</code> 读不出父目录的 MDT 也停</td>
+<td>MDT 9 在 11-13 变成只读并停止响应过，落在它上面的保存会让 job 结束</td>
+</tr>
+<tr>
+<td class="n"><span style="color:var(--muted)">10</span></td>
+<td><span style="color:var(--muted)">node 0 报出 rendezvous 的主机名和一个空闲端口</span></td>
+<td><span style="color:var(--muted)">这个集群上 rank 0 所在的 node 0 不是节点列表排序后的第一个</span></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>第 9 项同时做一件事：run 目录建在父目录所在的 MDT 上，并设默认布局，让之后在它下面建的东西都留在这个 MDT。不这样做的话，Lustre 会把新的子目录轮流分给 16 个 MDT，每 16 个 <code>iter_*</code> 就有一个落在 MDT 9。</li>
+<li>第 9 项之后，脚本把 checkout 的 HEAD、<code>git status</code>、<code>git diff</code>、所有路径、overlay 的核对结果、环境变量、参数和命令写进 <code>logs/phase1/*.env.log</code>，然后才 <code>srun</code>。</li>
+<li>脚本开头是 <code>set -euo pipefail</code>：任何一条命令失败，脚本都会停下。</li>
+</ul>
+<h2 id="s2">2. 每个 rank：Python 启动之前</h2>
+<ul>
+<li><span class="hl">每个 rank 先在自己的节点上读 5 个文件的前 64 KiB，读不了就 <code>exit 1</code></span>：<code>libcublas.so.13</code>、<code>libcublasLt.so.13</code>、<code>libcudnn.so.9</code>、Transformer Engine 的 <code>grouped_linear.py</code>、HybridEP 的扩展模块。</li>
+<li><strong>防什么。</strong> 第 1 节的 sha256 只在第一个节点上核对。某个节点读不到 overlay 时（11-15 的 Lustre client 故障），进程会从搜索路径的后面加载环境自带的 cuBLAS 13.1.1.3（BF16 有 bug 的那一版）和原版 Transformer Engine，然后不出一声地训练下去。</li>
+<li><strong>一个 rank 停，整个 job 停。</strong> rank 是用 <code>srun --kill-on-bad-exit=1</code> 起的：任何一个 rank 以非 0 退出，job 立刻结束。后面每一项"停"都靠它从一个 rank 变成整个 job。</li>
+</ul>
+<h2 id="s3">3. 入口：建任何东西之前</h2>
+<p>每个 rank 都跑，这时进程组、模型、数据都还没建。</p>
+<table>
+<thead>
+<tr>
+<th>日志里的标记</th>
+<th>查什么</th>
+<th>不过的时候</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[pretrain_hyperp_layerwise] cannot run with these arguments</code></td>
+<td>参数之间是否自洽</td>
+<td>所有问题列在一个块里，退出</td>
+</tr>
+<tr>
+<td class="n"><span class="hl"><code>[checkpoint-dir]</code></span></td>
+<td><span class="hl">这次启动的起始步数，和 checkpoint 目录里实际有的东西对不对得上</span></td>
+<td>rank 0 打印原因和处理办法，所有 rank 退出；磁盘上什么都不动</td>
+</tr>
+<tr>
+<td class="n"><code>[kd-recipe]</code></td>
+<td>KD 设置就是定下来的 recipe</td>
+<td>问题列在 <code>[kd-packplan]</code> 的块里，退出</td>
+</tr>
+<tr>
+<td class="n"><code>[kd-packplan]</code></td>
+<td>走 pack plan 的 KD 参数自洽：alpha 在 0 到 1 之间，带了 <code>--dataloader-inter-document-masking</code></td>
+<td>所有问题列在一个块里，退出</td>
+</tr>
+</tbody>
+</table>
+<p>通过时，<code>[checkpoint-dir]</code> 那一行写出从哪一步起跑、目录里完整的和没存完的 checkpoint 各有几个；<code>[kd-recipe]</code> 那一行写 on the recipe of record。</p>
+<p><strong>参数检查里和 461B 有关的几条。</strong></p>
+<ul>
+<li>CP 用 a2a 时，query head 和 K/V head 的个数都要能被 CP 整除。不在这里查的话，TE 要到第一次注意力调用才 assert。</li>
+<li>PP 大于 1 时，embedding 和输出层不能共享权重。</li>
+<li>三个 MuonH 拆分开关（<code>--hyperp-split-qkv</code>、<code>--hyperp-split-gate-up-spheres</code>、<code>--hyperp-dense-blocks</code>）要求 Megatron 自己的 optimizer 类和 TP 1。</li>
+<li>batched MuonH 更新必须写明 norm 模式（<code>--hyperp-muonh-norms</code>），没有默认值。</li>
+<li>旧的环境变量（<code>HYPERP_MUONH_FOREACH</code>、<code>HYPERP_MUONH_NORMS</code>、<code>HYPERP_NS_LAYOUT</code>）还设着，而参数没带对应的开关：拒绝。</li>
+<li>开了 expert bias、更新率是 0、又没带 <code>--moe-router-qbk3</code>：拒绝，因为没有任何东西会更新这个 bias。</li>
+<li>watchdog 的两个分钟数合法，启动阶段的不小于训练阶段的。</li>
+</ul>
+<p><strong><code>[checkpoint-dir]</code> 拒绝的六种情况。</strong></p>
+<ol>
+<li>这次启动什么都不加载，而 <code>--save</code> 或 <code>--load</code> 目录里有能加载的 checkpoint。两个 tracker 文件丢了、<code>iter_*</code> 还在，就是这一种。</li>
+<li>会把 <code>--save</code> 里的 checkpoint 甩在后面或者覆盖掉：目录里有比要加载的那一步更新的完整 checkpoint。</li>
+<li>要加载的那一步没有 <code>iter_</code> 目录，或者目录里没有 Megatron 能加载的文件，或者不完整（没有 <code>train_state.pt</code>）。</li>
+<li><code>--save</code> 里有 checkpoint，而 <code>--load</code> 是另一个目录。</li>
+<li>目录或文件在，但列不出、读不了、打不开。Megatron 会把它当成不存在。</li>
+<li>Megatron 要从中读步数的文件在，但里面不是步数。</li>
+</ol>
+<p><strong><code>[kd-recipe]</code> 查的内容。</strong></p>
+<ul>
+<li>recipe 是 alpha 0.8、top-64、temperature 1.0、tail 用存好的 4 个采样。这几个 flag 必须写在命令行上，不能靠默认值。</li>
+<li>pack plan 上必须是 <code>--pack-plan-max-token-mismatch 0</code>，并带 <code>--pack-plan-eod-mask-loss</code>。</li>
+<li>没有设会改变 teacher 贡献的环境变量：<code>LADDER_KD_ALLOW_MISSING_PREFIX</code>、<code>LADDER_KD_MAX_SEGMENTS</code>、小于 1 的 <code>PACK_PLAN_MIN_KD_COVERAGE</code>、<code>HYPERP_KD_SLICE_NEGCTL</code>。</li>
+<li>teacher cache 的第一个 unit 里有采样文件；cache 的 meta 读不了就停。</li>
+<li>teacher 是按固定的 32K 块打分的，块前面没有上下文，所以不带 pack plan 的 on-the-fly KD 算偏离 recipe。</li>
+<li>任何一项偏离 recipe，只有带 <code>--kd-off-recipe 原因</code> 才能跑。production 脚本不带。</li>
+</ul>
+<h2 id="s4">4. 建模型、建 optimizer、加载 checkpoint、建数据</h2>
+<p>按 Megatron 启动的先后顺序。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>日志里的标记</th>
+<th>查什么</th>
+<th>不过的时候</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">模型包好之后</td>
+<td><span class="hl"><code>[grad-reduce-check]</code></span></td>
+<td><span class="hl">BF16 梯度汇总的自测</span>：在模型自己的汇总组上（dense 是 1,024 个 rank 的 dp_cp 组，expert 是 64 个 rank 的 expert-DP 组），按真实的 bucket 大小，把同号的 BF16 值做一次 BF16 all-reduce，和 fp32 all-reduce 比</td>
+<td>平均误差或 rms 超过 3% 就拒绝；组里多于 128 个 rank 时，rms 超过 ring 顺序的 0.75 倍也拒绝</td>
+</tr>
+<tr>
+<td class="n">建 optimizer</td>
+<td><code>[hyperball] SPLIT GATE UP</code>、<code>[hyperball] DENSE BLOCKS</code></td>
+<td>三个拆分开关真的作用到了每个该拆的权重：<code>linear_qkv</code>、fused SwiGLU 的 fc1、dense 的 fc1 和 fc2 都带着拆分用的标记</td>
+<td>有不带标记的就停；否则它会被当成一个矩阵更新，不报错</td>
+</tr>
+<tr>
+<td class="n">加载 checkpoint</td>
+<td>Megatron 自己的 assert</td>
+<td>层数、hidden size、head 数、<code>--moe-router-qbk3</code> 和它的 bins / EMA、global batch size，和 checkpoint 里存的参数相同</td>
+<td>停</td>
+</tr>
+<tr>
+<td class="n">加载 checkpoint</td>
+<td><code>[hyperp]</code></td>
+<td><code>--hyperp-init-routed-fc2-depth-scale 0</code> 和 checkpoint 里权重当初的抽法一致</td>
+<td>不一致就拒绝</td>
+</tr>
+<tr>
+<td class="n">加载 checkpoint</td>
+<td><code>[kd-recipe]</code></td>
+<td>KD 的设置（开关、alpha、top-k、temperature、tail、采样数）和存这个 checkpoint 的那次相同</td>
+<td>停，除非带 <code>--kd-change-at-resume 原因</code></td>
+</tr>
+<tr>
+<td class="n">加载 checkpoint</td>
+<td><code>[finite-guard]</code></td>
+<td>加载进来的 model 和 optimizer state 全部是有限值，绝对值不超过 1e9</td>
+<td>拒绝，什么都不训练、不写</td>
+</tr>
+<tr>
+<td class="n">建数据</td>
+<td><code>[pack-plan] train =</code></td>
+<td>plan 能不能喂这个 run</td>
+<td>所有问题列在一个块里，停</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>SPLIT GATE UP</code> 还要人看一眼：各 rank 这一行里的数加起来应该是 47,710（93 × 512 + 93 + 1），<code>DENSE BLOCKS</code> 应该恰好有一个 rank 报 dense fc1、一个 rank 报 dense fc2。这个总数代码不查。</li>
+<li>续跑时三个拆分开关和 checkpoint 里存的不一样：只打印一行 <code>[hyperball] WARNING</code>，不停。</li>
+</ul>
+<p><strong><code>[pack-plan]</code> 查的内容。</strong></p>
+<ul>
+<li>每个 rank：plan 的格式是 <code>dpl.pack_plan_32k/1</code>；一行的长度等于 <code>--seq-length</code>；行数不少于这个 phase 要读的 sample 数（plan 有 458,784,768 行，phase 1 读 458,752,000 条）；manifest 里各 shard 的起始行号对得上；run 的 train list 和打包这个 plan 用的 blend 相同；前 64 行里的文档都以同一个 EOD id 结尾。</li>
+<li>只有 rank 0：每个 shard 的 <code>blocks.npy</code> 和 <code>nblocks.npy</code> 都在，大小和 manifest 记录的一致；每个 prefix 的 <code>.idx</code> 文件头是 int32 token 的索引。</li>
+<li>读 teacher 的 rank 和 rank 0：<code>--kd-cache-dir</code> 是 plan 记录的 teacher root；第一个 teacher unit 的 <code>meta.json</code> 是 <code>dpl.teacher_cache/2.2</code>，k 64、m 4，temperature 相同，window 是 32,769 且块前没有上下文，EOD id 和语料的相同，vocab_limit 不超过 padded vocab。</li>
+</ul>
+<h2 id="s5">5. 第一步</h2>
+<table>
+<thead>
+<tr>
+<th>日志里的标记</th>
+<th>什么时候</th>
+<th>查什么</th>
+<th>不过的时候</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n"><code>[row-guard]</code></td>
+<td>第一个训练步和第一个 evaluation batch，每次启动各一次</td>
+<td>数据并行的 256 个副本拿到的行互不相同：至少 90%，即 231 个；语料里本来就重复的行允许</td>
+<td>前向之前停</td>
+</tr>
+<tr>
+<td class="n"><code>[row-guard]</code></td>
+<td>每一步的前向之前</td>
+<td>同一条 sample 的各个 pipeline stage、各个 CP rank 读的是同一行（比 token 和文档边界的摘要）</td>
+<td>前向之前停</td>
+</tr>
+<tr>
+<td class="n"><code>[row-guard]</code></td>
+<td>每一步的前向过程中</td>
+<td>一个 rank 的各个 model chunk 读的是这一步的那一行</td>
+<td>这个 chunk 开始算之前停</td>
+</tr>
+<tr>
+<td class="n"><code>[layerwise hash]</code></td>
+<td>第一次更新之前和之后</td>
+<td>每个参数和 persistent buffer 的指纹在组内相同：dense 在 dp_cp 组里比，expert 在 expert-DP 组里比</td>
+<td>所有 rank 停，这个状态不存</td>
+</tr>
+<tr>
+<td class="n"><span class="hl"><code>[kd-packplan]</code></span></td>
+<td>每个训练 micro-batch，算 loss 之前</td>
+<td><span class="hl">带着 teacher 行；按 CP 切完之后，每个 teacher 行记录的下一个 token 就是它那个位置的 label；有 loss 的位置 teacher 覆盖率是 1</span></td>
+<td>停，不会退化成只训 CE</td>
+</tr>
+<tr>
+<td class="n"><code>[pack-plan]</code></td>
+<td>每读一行</td>
+<td>teacher 行和 token 对不上的个数是 0；teacher 行内容的七条规则；每个 unit 第一次读到时查它的 <code>meta.json</code></td>
+<td>停，写出是 plan 的哪一行、哪个 rank</td>
+</tr>
+</tbody>
+</table>
+<p>第一次 <code>[layerwise hash]</code> 只说明加载给了每个 rank 相同的值。</p>
+<h2 id="s6">6. 启动时装上、训练中一直在查的</h2>
+<table>
+<thead>
+<tr>
+<th>日志里的标记</th>
+<th>什么时候</th>
+<th>查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n"><code>[step-watchdog]</code></td>
+<td>从入口的第一行起</td>
+<td>一个 rank 45 分钟没有完成一个训练步、一个 evaluation 步或日志里一个带时间的里程碑，就把所有线程的调用栈写出来并退出；这个 job 的第一个训练步返回之前是 180 分钟</td>
+</tr>
+<tr>
+<td class="n">NaN / Inf 检查</td>
+<td>每一步记在 GPU 上，每 10 步读一次</td>
+<td>loss 和各 rank 自己的梯度；仍然会让 run 停，最多晚 10 步</td>
+</tr>
+<tr>
+<td class="n"><code>[finite-guard]</code></td>
+<td>每一步更新之前；每次保存之前</td>
+<td>汇总后的梯度范数不是有限值或超过 1e12：不更新、不保存。state 里有非有限值或超过 1e9：这个 checkpoint 不写，什么都不删</td>
+</tr>
+<tr>
+<td class="n"><code>[layerwise hash]</code></td>
+<td>每 1,000 步的更新之前；每次保存之前</td>
+<td>和第 5 节相同</td>
+</tr>
+<tr>
+<td class="n">Megatron 自带的副本权重 hash</td>
+<td>每 20,000 步</td>
+<td>数据并行副本的权重一致</td>
+</tr>
+<tr>
+<td class="n"><code>[pack-plan]</code></td>
+<td>每次读文件</td>
+<td>一次读 10 秒没返回就记下是哪个文件；3,000 秒没返回，这个进程自己结束</td>
+</tr>
+<tr>
+<td class="n">进程组超时</td>
+<td>每个 collective</td>
+<td>60 分钟</td>
+</tr>
+</tbody>
+</table>
+<p><span style="color:var(--muted)">启动时还有两行不是检查：<code>[per-step-loss]</code>（每一步的 loss 都写进 TensorBoard / W&amp;B）和 <code>[mem world-max]</code>（每 10 步报一次全集群的显存峰值和 EP 路由的不均衡）。</span></p>
+<h2 id="s7">7. 其他三个脚本的差别</h2>
+<table>
+<thead>
+<tr>
+<th>脚本</th>
+<th>和上面不同的地方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n"><code>ultra_461b_phase2.sh</code></td>
+<td>多两项：<code>PACK_PLAN</code> 是空的就拒绝；tracker 还没到 448,000 就拒绝，要先跑 phase 1。其余相同</td>
+</tr>
+<tr>
+<td><code>ultra_59b_phase1.sh</code>、<code>ultra_59b_phase2.sh</code></td>
+<td>没有 overlay 的 sha256 核对，没有每个 rank 读库的那一步，没有 MDT 那一项；梯度用 fp32 汇总，所以 <code>[grad-reduce-check]</code> 没有可测的组；watchdog 是 30 和 120 分钟；没有 <code>[per-step-loss]</code>。phase 2 同样要求 tracker 先到自己的边界</td>
+</tr>
+</tbody>
+</table>
+</section><section class="tabpanel" id="t2">
+
+<p>2026-11-22 01:25 更新。仓库 <code>boxiangw/megatron-lm</code>。范围：从 11-20 0 点的 ultra-prod（<code>30e01c389</code>）到现在的 ultra-prod（<code>b3e5b5602</code>，11-22 00:28），共 57 个 commit，从新到旧逐个 MR 说明，最新的在最上面。<span class="hl">黄色的条目是重要改动。</span><span style="color:var(--muted)">灰色的条目是次要改动：加一个参数、排除节点、改注释这一类。</span></p>
+<h2 id="s1">1. 现在的状态（11-22 01:20）</h2>
+<ul>
+<li><span class="hl"><strong>ultra-prod 现在是 <code>b3e5b5602</code></strong>（11-22 00:28）。</span>11-21 晚上到 11-22 凌晨合进去三个 MR：23:07 的 !70（连同 !66 的 cuBLAS 和 !72 的 run 目录修补），23:47 的 !71（六个防护），00:28 的 !73（每一步的 loss 都写进 TensorBoard 和 W&amp;B）。</li>
+</ul>
+<h2 id="s2">2. 这条线长什么样</h2>
+<p>一条直线，没有分叉，最新的在最上面。现在全部都在 ultra-prod 里。</p>
+<pre><code> ┌─ !73   11-22 00:28  已合并   每一步的 loss 都写进 TensorBoard / W&amp;B      ← ultra-prod 现在在这里（b3e5b5602）
+ ├─ !71   11-21 23:47  已合并   六个防护：出问题就停，不再悄悄训练下去
+ ├─ !70   11-21 23:07  已合并   461B 启动前的修复（带着 !72 和 !66 一起合进来）
+ ├─ !72   11-21 22:24  随 !70 合并   run 目录固定在一个 MDT 上的那段：补两个漏洞
+ ├─ !66   11-21 13:19  随 !70 合并   cuBLAS 13.6.3.23
+ ├─ !65   11-21 03:21  已合并   461B 每个 phase 一个脚本
+ ├─ !63   11-21 02:47  已合并   pack plan 在 PP &gt; 1 的补充检查
+ ├─ !64   11-20 23:10  已合并   !47 的 review 遗留项
+ ├─ !47   11-20 21:44  已合并   E2X throughput stack 第 2、3 层
+ ├─ !61   11-20 16:36  已合并   461B 读 pack plan，pack plan KD 支持 PP &gt; 1
+ ├─ !60   11-20 14:01  已合并   461B 最后一层全注意力 + fp32 梯度汇总
+ ├─ !48   11-20 13:58  已合并   59B 长上下文
+ ├─ !55   11-20 12:48  已合并   DocumentRange 取单个文档号
+30e01c389  11-19 23:35  起点（ultra-prod）
+</code></pre>
+<h2 id="s3">3. 总表</h2>
+<table>
+<thead>
+<tr>
+<th>时间</th>
+<th>MR</th>
+<th>作者</th>
+<th>状态</th>
+<th>一句话</th>
+<th>规模</th>
+<th>动了 <code>megatron/</code> 吗</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">11-22 00:28</td>
+<td>!73</td>
+<td>Boxiang</td>
+<td>已合并</td>
+<td>461B 每一步的 loss 都写进 TensorBoard / W&amp;B，记录间隔仍然是 10 步</td>
+<td>7 个文件，+274 −3</td>
+<td>否</td>
+</tr>
+<tr>
+<td class="n">11-21 23:47</td>
+<td>!71</td>
+<td>Runlong 的分支</td>
+<td>已合并</td>
+<td>六个防护：重启检查、step watchdog、finite guard、replica 检查、teacher 行内容检查、row guard</td>
+<td>43 个文件，+7,607 −387</td>
+<td>是：7 个文件，包括 <code>pack_plan_dataset.py</code></td>
+</tr>
+<tr>
+<td class="n">11-21 23:07</td>
+<td>!70</td>
+<td>Boxiang</td>
+<td>已合并</td>
+<td>461B 启动前的修复，peak LR 2.8e-3</td>
+<td>11 个文件，+422 −89（含 !66、!72）</td>
+<td>否</td>
+</tr>
+<tr>
+<td class="n">11-21 22:24</td>
+<td>!72</td>
+<td>Runlong 的分支</td>
+<td>随 !70 合并</td>
+<td>run 目录固定 MDT 的那段补两个漏洞</td>
+<td>4 个文件，+139 −24</td>
+<td>否</td>
+</tr>
+<tr>
+<td class="n">11-21 13:19</td>
+<td>!66</td>
+<td>Boxiang</td>
+<td>随 !70 合并</td>
+<td>overlay 的 cuBLAS 换成 13.6.3.23</td>
+<td>2 个 commit</td>
+<td>否</td>
+</tr>
+<tr>
+<td class="n">11-21 03:21</td>
+<td>!65</td>
+<td>Boxiang</td>
+<td>已合并</td>
+<td>461B 每个 phase 只留一个脚本，stack 并进正式脚本</td>
+<td>12 个文件，+1,108 −958</td>
+<td>否</td>
+</tr>
+<tr>
+<td class="n">11-21 02:47</td>
+<td>!63</td>
+<td>Runlong 的分支</td>
+<td>已合并</td>
+<td>pack plan 在 PP &gt; 1 时 rank 0 检查 teacher root；GPU 检查记录</td>
+<td>10 个文件，+297 −54</td>
+<td>是：<code>pack_plan_dataset.py</code>、<code>arguments.py</code></td>
+</tr>
+<tr>
+<td class="n">11-20 23:10</td>
+<td>!64</td>
+<td>Boxiang</td>
+<td>已合并</td>
+<td>!47 review 留下的五项</td>
+<td>19 个文件，+1,635 −282</td>
+<td>只有 <code>hyperball.py</code></td>
+</tr>
+<tr>
+<td class="n">11-20 21:44</td>
+<td>!47</td>
+<td>Yufan Huang</td>
+<td>已合并</td>
+<td>E2X throughput stack 第 2、3 层（不含 MXFP8）</td>
+<td>65 个文件，+7,902 −291</td>
+<td>是：moe、distributed、optimizer 等很多</td>
+</tr>
+<tr>
+<td class="n">11-20 16:36</td>
+<td>!61</td>
+<td>Boxiang</td>
+<td>已合并</td>
+<td>461B 改读 pack plan；pack plan KD 支持 PP &gt; 1</td>
+<td>11 个文件，+593 −152</td>
+<td>是：<code>pack_plan_dataset.py</code>、<code>pretrain_gpt.py</code></td>
+</tr>
+<tr>
+<td class="n">11-20 14:01</td>
+<td>!60</td>
+<td>Boxiang</td>
+<td>已合并</td>
+<td>461B 最后一层改成全注意力层，梯度用 fp32 汇总</td>
+<td>5 个文件，+100 −24</td>
+<td>否</td>
+</tr>
+<tr>
+<td class="n">11-20 13:58</td>
+<td>!48</td>
+<td>Boxiang</td>
+<td>已合并</td>
+<td>59B 长上下文：262,144 和 1,048,576 token 两个阶段</td>
+<td>15 个文件，+6,637</td>
+<td>是：attention、<code>gpt_dataset.py</code>、arguments</td>
+</tr>
+<tr>
+<td class="n">11-20 12:48</td>
+<td>!55</td>
+<td>Boxiang</td>
+<td>已合并</td>
+<td><code>DocumentRange</code> 取单个文档号时不再建整个数组</td>
+<td>2 个文件，+43</td>
+<td>是：<code>megatron_dataset.py</code></td>
+</tr>
+</tbody>
+</table>
+<p>!66、!70、!72 只改了 <code>production/</code> 的脚本、overlay、README 和 <code>examples/hyperp_layerwise/</code> 的测试。11-21 03:21 之后动了 <code>megatron/</code> 的只有 !71：7 个文件，其中 dataloader 的 <code>pack_plan_dataset.py</code> 是 +141 −15。</p>
+<h2 id="s4">4. !73：每一步的 loss 都写进 TensorBoard / W&amp;B</h2>
+<p>Boxiang，合并时压成 1 个 commit（<code>848eadcbf</code>），7 个文件，+274 −3。没有动 <code>megatron/</code>。</p>
+<p><strong>要解决的问题。</strong> 461B 的脚本每 10 步往 TensorBoard 和 W&amp;B 写一次，所以 loss 曲线每 10 步才有一个点。想要每一步都有点，最直接的办法是把间隔改成 1，但这样会变慢：512 节点上实测每步 3.416 秒，间隔 10 时是 3.268 和 3.297 秒，慢 4.1%（job 95306）。原因是间隔为 1 时，负责写日志的 rank 每一步都要把 loss 从 GPU 读回来，参数范数也要每一步算一次。</p>
+<p><strong>做法</strong>（新文件 <code>examples/hyperp_layerwise/per_step_loss.py</code>，入口参数 <code>--hyperp-per-step-loss</code>）。</p>
+<ul>
+<li>间隔仍然是 10。中间的 9 步，负责写日志的 rank 只把这一步的 loss 留在 GPU 上，不读回来。</li>
+<li>到第 10 步，把留着的 9 步一次读回来，按步数顺序写进 TensorBoard 和 W&amp;B，用的是和原来一样的名字。第 10 步本身照原来的方式写。</li>
+<li>学习率、梯度范数、参数范数还是每 10 步写一次。</li>
+<li>461B 的两个脚本固定带这个参数。59B 和长上下文的脚本没有变。</li>
+</ul>
+<p><strong>实测</strong>（512 节点，global batch 512，每次 200 步，同一批节点上依次跑；job 95762、95921）。</p>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>带不带这个参数</th>
+<th>每步秒数</th>
+<th>第 200 步的 lm loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">之前</td>
+<td>不带</td>
+<td>3.306</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="n">之前</td>
+<td>不带</td>
+<td>3.326</td>
+<td>3.2036</td>
+</tr>
+<tr>
+<td class="n">这次</td>
+<td>带</td>
+<td>3.281</td>
+<td>3.1941</td>
+</tr>
+<tr>
+<td class="n">之后</td>
+<td>不带</td>
+<td>3.3</td>
+<td>3.1922</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>步时间没有可测量的差别。</li>
+<li>200 步里 TensorBoard 有 200 个 <code>lm loss</code> 点（不带这个参数是 20 个）；学习率和参数范数仍然是 20 个点。</li>
+<li>每 10 个逐步的点取平均，和日志里那一行的 10 步平均值相差不超过 7e-7。</li>
+</ul>
+<p><strong>限制。</strong></p>
+<ul>
+<li>一个点最多晚 9 步才出现在 TensorBoard 和 W&amp;B 里。</li>
+<li>进程如果死在两个第 10 步之间，最后那几步的点不会被写出去。</li>
+<li>GPU 上跑的是 <code>379f79c14</code>（!70 合并前的分支）加上这个改动，不是合并后的这个 commit。合并时，合并后的这个 commit 还没有在 GPU 上跑过。</li>
+</ul>
+<h2 id="s5">5. !71：六个防护（出问题就停，不再悄悄训练下去）</h2>
+<p>分支 <code>runlong/ultra-prod-guards</code>，合并时压成 1 个 commit（<code>39c97e4bc</code>），43 个文件，+7,607 −387。</p>
+<p><strong>为什么。</strong> 11-20 的 GPU 验证找到六种情况：production run 出了错，但日志里一行都不会多。每一种都在 GPU 上复现过，这个 MR 给每种加一个防护。</p>
+<ol>
+<li><strong>重启检查</strong>（<code>checkpoint_dir_guard.py</code>）。原来：run 目录里两个 tracker 文件都丢了、但 <code>iter_*</code> 还在时，启动会从随机权重、step 0 重新开始，并覆盖掉这个 run 的 checkpoint。现在：建任何东西之前，先把这次启动的起始步数和目录里实际有的东西对一下；会覆盖或者会从错误步数继续的启动被拒绝，磁盘上什么都不动。</li>
+<li><strong>step watchdog 扩展</strong>。原来只给训练步计时。现在每个 rank 从入口的第一行起就有一个计时器，覆盖启动、训练步、evaluation 和保存；超时没有进展时，每个在等的 rank 打印调用栈，job 自己结束。461B 的两个脚本从 !70 的 65 分钟改成 45 分钟，启动阶段另给 180 分钟；59B 和长上下文脚本是 30 和 120 分钟。</li>
+<li><span class="hl"><strong>finite guard</strong>（<code>megatron/core/optimizer/finite_guard.py</code>）。</span>原来：逐 rank 检查之后出现的一个 NaN，一步之后会让所有参数变成 NaN，并被存成最新的 checkpoint。现在：汇总后的梯度范数不是有限值时，不更新也不保存；每次保存和加载都检查状态；router 的平衡 bias 在它自己的更新里检查。</li>
+<li><strong>replica 检查</strong>（<code>replica_check.py</code>）。原来：数据并行的副本之间不一致，只会打印一行。现在：每 1,000 步和每次保存前，比较每个参数和 buffer 的指纹，对不上就停，并写出是哪个 rank。每次检查 0.3 到 1.3 秒。</li>
+<li><span class="hl"><strong>teacher 行内容检查</strong>（<code>teacher_row_checks.py</code>、<code>pack_plan_dataset.py</code>）。</span>原来：cache 里一块损坏的 teacher 行会被当成 teacher 的输出来训练，任何 loss 曲线都看不出来。现在：每读一块就按七条规则检查（见下），第一块不通过的就让 run 停下，并写出是哪个 unit 的哪些行。</li>
+<li><strong>row guard</strong>（<code>row_guard.py</code>）。原来：没有任何东西比较同一步里各个 pipeline stage、CP rank、model chunk 拿到的数据。现在：前向之前，在每个组里比较每个 micro-batch 的摘要；数据并行的副本必须拿到不同的行。对不上就在更新之前停下。</li>
+</ol>
+<p><strong>teacher 行内容检查的七条规则</strong>（合并进来的代码是七条；MR 描述里写的"五条"是旧的说法）。每读一块 teacher 行，七个行文件都会读，不管 KD 用哪种 tail。</p>
+<pre><code>teacher 行内容检查
+├─ id 是否合理
+│   ├─ id_range    top-64 的 id、4 个采样的 id、记录的下一个 token，都要小于这个 unit 的 vocab_limit
+│   ├─ id_repeat   一行的 64 个 id 互不相同
+│   └─ rank        下一个 token 的记录是 id 和 rank：rank 在 0..63 时，top-64 的第 rank 个 id 必须就是它；
+│                  rank 是 255 时，它不能出现在这 64 个 id 里；其他 rank 值一律不通过
+├─ 概率是否合理
+│   ├─ logp_order  64 个 log-prob 都是有限值、不大于 0、从大到小排列
+│   ├─ mass        64 个概率之和加上 tail 的概率，和 1 相差不超过 0.01；tail 的 log-prob 不大于 0
+│   └─ next_logp   log p_y 是有限值；rank 小于 64 时必须和 top-64 第 rank 列的 log-prob 逐位相同，
+│                  否则不能大于第 63 列
+└─ tail 的 4 个采样是否合理
+    └─ draws       采样的 id 不在 top-64 里；它的 log-prob 是有限值，不大于第 63 列，也不大于 tail 的总质量；
+                   id 相同的采样 log-prob 相同；采到下一个 token 时，log-prob 必须等于 log p_y
+</code></pre>
+<ul>
+<li><strong>什么时候停。</strong> 一块里有不通过的行，而且这一行本来会被用来训练（loss 打开、token 检查没有丢掉它），run 就停下，并写出 unit、行号、哪条规则、plan 的哪一行、哪个 rank。没有任何参数能放行。</li>
+</ul>
+<p><strong>正常的 run 要付出什么。</strong></p>
+<ul>
+<li>日志：每个防护启动时一行，每次 replica 检查、每次保存和加载各一行，别的没有。</li>
+<li>数值：冻结权重（学习率 0）时，10 步的 lm loss、kd loss 等和原来的 ultra-prod 完全相同，59B 布局（8 节点）、461B 布局（16 节点）、461B 带 stack 三种都测了。</li>
+<li>速度：步时间的中位数在 run 之间的波动范围内（59B 1,129 对 1,126 ms；461B 3,640 对 3,699 ms；461B 带 stack 1,699 对 1,714 ms）。</li>
+</ul>
+<p><strong>验证。</strong></p>
+<ul>
+<li>CPU：<code>examples/hyperp_layerwise</code> 下 81 个测试全过；<code>test_pack_plan_dataset</code> 105 passed（原来 32）。</li>
+<li>GPU：四个 job，59B 布局 8 节点和 461B 布局 16 节点。每个防护各注入一种故障，都按预期停下：tracker 文件被挪走，在任何一步之前被拒绝；一个 rank 挂住，约 185 秒后 job 自己结束；梯度里一个 NaN，所有 rank 在更新前停下，什么都没存；一个 rank 上改一个权重位，所有 rank 在下一次更新前停下并写出是哪个 rank；一块损坏的 teacher 行，run 停在读到它的那一行；数据并行的副本拿到相同的行，在第一步之前停下。</li>
+</ul>
+<p><strong>顺带发现。</strong> 在原来的 ultra-prod 上，<code>scancel --signal=USR2</code> 会让正在跑的 job 结束：没设 <code>HYPERP_STACK_SIGNAL=1</code> 的脚本一定结束，设了的 14 次里有 11 次（rank 在打印所有线程的调用栈时死掉）。现在改成只打印收到信号的那个线程的调用栈，16 次都活下来了。</p>
+<p><strong>没覆盖的。</strong> rank 都退出之后 batch 节点或 <code>srun</code> 自己卡住；461B 的 job 卡住时，集群的空闲 GPU 服务（约 30 分钟）可能先于 45 分钟的 watchdog 把它取消，这样就看不到调用栈；461B 在 4,096 个 rank 上保存和冷启动要多久没有测过，第一次 production 的保存和 resume 要对照 45 和 180 分钟看一下。</p>
+<h2 id="s6">6. !70：461B 启动前的修复</h2>
+<p>Boxiang，3 个 commit，叠在 !66 的两个 commit 上；11-21 23:07 连同 !66 和 !72 一起合进 ultra-prod。只改 <code>ultra_461b_phase1.sh</code>、<code>ultra_461b_phase2.sh</code>、测试和 README。</p>
+<ul>
+<li><strong><code>b60fbc8dc</code>：run 目录和读超时。</strong><ul>
+<li><code>RUN_ROOT</code> 改到 <code>cosmos_base_training/users/boxiangw/runs</code>（Lustre 项目 10583，约 2.6P 可用）。原来的位置在项目 10582 上，只剩 17.3T，而一个完整的 461B checkpoint 估计 4.2 TiB，跑几千步就会写满。输入路径没有变。</li>
+<li><code>PACK_PLAN_SLOW_READ_S=10</code>、<code>PACK_PLAN_READ_ABORT_S=3000</code>。pack plan 的读取默认在一次读卡住 900 秒后结束 job，而这个文件系统出现过 20 到 30 分钟的元数据服务器卡顿，59B 的 run 因此丢过 job。这一项只设环境变量，没有改 dataloader 代码。</li>
+</ul>
+</li>
+<li><strong><code>98ca5a378</code>：五项修复。</strong><ol>
+<li><span style="color:var(--muted)">sbatch 头部的 <code>--exclude</code> 多排除三个有硬件问题的节点：<code>nvl72d116-t02</code>（不可纠正的主机内存错误）、<code>nvl72d208-t16</code>（GPU ECC）、<code>nvl72d034-t14</code>（怀疑 GPU 2 有静默数据损坏）。命令行上再写 <code>--exclude</code> 会整个替换头部的列表。</span></li>
+<li><span style="color:var(--muted)"><code>PEAK_LR</code> 写死在脚本里，不再读调用 shell 里的值。</span></li>
+<li><span style="color:var(--muted)">加 <code>--hyperp-step-watchdog-minutes 65</code>（!64 引入的开关）。65 分钟高于读超时的 3,000 秒和 60 分钟的进程组超时。没有在 GPU 上跑过。!71 后来把它改成 45 分钟，并给启动阶段另加 180 分钟。</span></li>
+<li>run 目录建在父目录所在的那个元数据服务器（MDT）上，并设置默认布局让下面所有子目录都留在同一个 MDT；run 目录落在 MDT 9 会被拒绝。项目默认的布局会把新目录轮流分到 16 个 MDT 上。</li>
+<li>每个 rank 在 Python 启动之前，先在自己的节点上读 5 个 overlay 文件的开头，读不到就结束 job。否则那个节点会悄悄用回环境自带的 cuBLAS 13.1.1.3。</li>
+</ol>
+</li>
+<li><span class="hl"><strong><code>379f79c14</code>：peak LR 从 2.71e-3 改成 2.8e-3。</strong> 两个 phase 的脚本一起改，最小 LR 是它的百分之一，变成 2.8e-05。只在 CPU 上验证过。</span></li>
+</ul>
+<p><strong>验证。</strong> <code>98ca5a378</code> 的 phase-1 脚本被用作 461B LR sweep 的载体：job 94960、94771、94691，各 256 节点，LR 分别是 3.22e-3、2.71e-3、3.83e-3，各 2,000 步。看到的：MDT 检查、overlay 校验（cuBLAS 13.6.3.23）、1,024 个 rank 上的 overlay 读取、step watchdog 启动、每步 10.4 到 11.2 秒且没有报错。这个载体和脚本本身有几处不同：没有捕获注意力的 CUDA graph，plan 用的是 <code>/1</code> 格式的那份，保存间隔是 500。这个分支上还没有 GPU run 用过 2.8e-3。</p>
+<h2 id="s7">7. !72：run 目录固定 MDT 的那段，补两个漏洞</h2>
+<p>分支 <code>runlong/ultra-prod-461b-rundir-fix</code>，1 个 commit（<code>99d70ee45</code>），4 个文件，+139 −24。11-21 23:06 先合进 !70 的分支，再随 !70 进 ultra-prod。是对 !70 做 review 时在 16 节点上实测出来的两个漏洞。</p>
+<ul>
+<li><strong><code>lfs getdirstripe</code> 失败时照样启动。</strong> 原来这段代码会打印一句"不在 Lustre 上"，然后用普通的 <code>mkdir</code> 继续，run 在没有布局的情况下启动：run 目录落在 MDT 9，它下面的 12 个目录分散在 9 个 MDT 上（job 95554）。现在这条命令失败就报错退出。</li>
+<li><strong>已经存在的 <code>checkpoints/</code> 不受新布局约束。</strong> 默认布局原来只设在 run 目录上。如果 <code>checkpoints/</code> 比这个布局更早建好（由 ultra-prod 的旧脚本或手工建的），它仍然按轮流的方式分配：脚本打印"新目录都留在 MDT 1"，但下一次保存的两个目录去了 MDT 10 和 11（job 95605）。现在 <code>checkpoints/</code> 在 MDT 9 上会被拒绝，并且 <code>checkpoints/</code>、<code>logs/</code>、<code>tensorboard/</code>、<code>data_cache/</code> 各自在它所在的 MDT 上设默认布局。已有的内容不搬动。</li>
+</ul>
+<p><strong>验证。</strong> GPU job 95670（16 节点）：<code>lfs</code> 失败时 10 秒内在 <code>srun</code> 之前退出，什么都没建；旧脚本建的 run 目录由新脚本 resume 后，新的 checkpoint 留在 <code>checkpoints/</code> 所在的 MDT 上；全新的 run 目录 10 个目录全在一个 MDT 上。没有跑的：1,024 节点；真正的 run 根目录。</p>
+<h2 id="s8">8. !66：cuBLAS 换成 13.6.3.23</h2>
+<p>Boxiang，2 个 commit。!66 自己关闭了没有单独合并；这两个 commit 是 !70 分支的底座，11-21 23:07 随 !70 进了 ultra-prod。</p>
+<ul>
+<li><span class="hl"><strong><code>1a07e8f51</code>：换 cuBLAS。</strong></span><ul>
+<li>NVBug 6580689：overlay 里的 cuBLAS 13.5.1.27 在半精度的 A × Bᵀ 上，对某些尺寸会漏掉最后几项，结果是 expert 的权重梯度丢掉最后几行。</li>
+<li>修复在 13.8.0 及以后，以及补丁版 13.6.3、13.4.3、13.1.2、12.9.3；13.5 没有修复版。13.6.3.23 是最接近的带修复的版本。</li>
+<li>461B 的两个脚本和 59B 的 fast 脚本的 <code>OVERLAY_DIR</code> 指向新 overlay（<code>overlays/mr47_faafe48_cublas1363</code>）；checksum 文件、<code>verify_overlays.sh</code>、两个启动测试和 README 同步。</li>
+</ul>
+</li>
+<li><strong><code>f5e5a4289</code>：单节点 GPU 验证（job 92857）。</strong> 在四种 expert 形状上测 bf16 的 Aᵀ·B，行数从 1 到 70,000：</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>cuBLAS 版本</th>
+<th>算错的行数个数（四种形状）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">环境自带的 13.1.1.3</td>
+<td>751 / 565 / 354 / 0</td>
+</tr>
+<tr>
+<td class="n">旧 overlay 的 13.5.1.27</td>
+<td>731 / 565 / 354 / 0</td>
+</tr>
+<tr>
+<td class="n">新 overlay 的 13.6.3.23</td>
+<td>没有</td>
+</tr>
+</tbody>
+</table>
+<p>当时还没有训练 run 加载过这个 cuBLAS。</p>
+<h2 id="s9">9. !65：461B 每个 phase 只留一个脚本</h2>
+<p>Boxiang，6 个 commit，12 个文件，+1,108 −958。没有动 <code>megatron/</code>。</p>
+<p><strong>决定（Boxiang，11-20）。</strong> 每个 phase 只留一个脚本。在这之前，!47 的 stack 由另一个脚本 <code>ultra_461b_phase1_fast.sh</code> 启动，和不带 stack 的 <code>ultra_461b_phase1.sh</code> 并存。</p>
+<p><strong>改动。</strong></p>
+<ul>
+<li><span class="hl"><strong><code>58df78ee9</code>：stack 并进正式脚本。</strong></span><ul>
+<li><code>ultra_461b_phase1.sh</code> 现在就是 fast 脚本的启动内容，用正式脚本自己的 job 名和 run 目录（<code>ultra461b_muonh_kd_phase1</code>、<code>runs/ultra461b_muonh_kd_qbk3</code>）。</li>
+<li><code>ultra_461b_phase2.sh</code> 做同样的改动，两个 phase 的参数只差 <code>--exit-interval</code>。phase 2 仍然停在空的 pack plan 那一行。</li>
+<li>461B 的 fast 脚本删掉。</li>
+<li><span class="hl">写进两个脚本的遗留问题：梯度汇总。带 stack 时用 BF16 加 NCCL 树形顺序；fp32 加 stack 在 128 节点上显存不足（job 88893，只跑了一次），这不能说明 1,024 节点的情况（那里每个 rank 持有的 optimizer 状态更少）。</span></li>
+</ul>
+</li>
+<li><strong><code>6e048c274</code>：测试和 README 跟上。</strong> <code>test_ultra_launch_cpu.py</code> 里 461B 的预期改成带 stack 的配置：HybridEP 用 48 个 SM，28 个 pipeline stage（PP 4 × VPP 7，原来是 VPP 12），选择性重算 <code>moe_act layernorm mlp</code>，梯度用 bf16 汇总；布局是 CP 4、EP 16、PP 4、VPP 7、DP 256，每个 rank 4 个 micro-batch。461B 现在有 138 项检查。</li>
+<li><span style="color:var(--muted)"><strong><code>e7752eb4f</code>、<code>0c76d2f60</code>：</strong> 更新过期的注释；README 记下 job 89089 在 step 1000 和 2000 保存了模型（只有模型，每个 860 GB）。</span></li>
+<li><span style="color:var(--muted)"><strong><code>0a69fea3a</code>：59B 的 fast 脚本保留。</strong> 59B 的 stack 配置还没有并进正式脚本，也没有验证过，所以 <code>ultra_59b_phase1_fast.sh</code> 和它的测试（23 项）恢复回来。</span></li>
+</ul>
+<p><strong>验证。</strong> GPU 上跑过的是这套启动参数在 GBS 128 下的结果：128 节点（job 88113、88216）和 256 节点（job 88463），用的是别的脚本文件。这两个脚本文件本身没有跑过；1,024 节点没有跑过；phase 2 从来没有跑过。</p>
+<h2 id="s10">10. !63：pack plan 在 PP &gt; 1 的补充检查</h2>
+<p>分支 <code>runlong/ultra-prod-461b-packplan-followup</code>，2 个 commit，10 个文件，+297 −54。是 !61 的后续。</p>
+<ul>
+<li><strong><code>8f174294a</code>：global rank 0 检查 teacher root。</strong><ul>
+<li>PP &gt; 1 时 global rank 0 在第一个 stage 上，它的 dataset 不读 teacher，所以 !61 之后它不再检查这次 run 的 teacher root，但它的启动日志里还写着这个 root。</li>
+<li>现在 rank 0 即使自己的 dataset 不读 teacher，也会跑两项启动检查：这个 root 是不是 plan 里列的；第一个 unit 的 <code>meta.json</code>。</li>
+<li><code>test_kd_packplan_cpu.py</code> 加了第 8 个用例：按 461B 的 PP 4 × VPP 12，走 <code>pretrain_gpt.py</code> 真实的 provider 和 <code>vpp_shared_data</code>。一条 pipeline 建 4 个 dataset，只有 PP rank 3（为 chunk 11 建的那个）带 teacher root；算 loss 的 chunk 在每个 loss 位置都有 teacher 行；48 个 chunk 拿到同一个 batch。</li>
+</ul>
+</li>
+<li><span style="color:var(--muted)"><strong><code>9427c40cc</code>：只改注释和文档。</strong></span><ul>
+<li><span style="color:var(--muted)">记录了 11-20 的 GPU 检查（Runlong）：59B 在 CP 4 × PP 4 × VPP 6 下对 PP 1，读相同的 plan 行，30、100、300 步的 loss 相同，还包括 validation、一次保存和 resume、一个负对照；461B 本身读自己的 phase-1 plan，在 16 节点和 64 节点上跑了 60、300、150 步。</span></li>
+<li><span style="color:var(--muted)">还没在 plan 上跑过的：461B 的完整规模、461B 自己的 resume、phase 边界、HybridEP。</span></li>
+<li><span style="color:var(--muted)">写明 phase-2 plan 需要什么：train list、行数、<code>continue_from</code>（带 phase-1 plan manifest 的 sha256）、teacher root、文档 index。</span></li>
+</ul>
+</li>
+</ul>
+<h2 id="s11">11. !64：!47 的 review 遗留项</h2>
+<p>Boxiang，6 个 commit，19 个文件，+1,635 −282。</p>
+<ul>
+<li><strong><code>b953db76d</code>：BF16 梯度汇总检查不再受环境影响。</strong><ul>
+<li>原来提交 job 的 shell 里有四个环境变量能影响这个检查：一个直接跳过，两个替换阈值，一个设置大 buffer 的尺寸。现在都不读了，阈值是模块里的常量。只留一个入口参数 <code>--hyperp-grad-reduce-check 0</code>（默认 1），它会出现在启动脚本、日志和 checkpoint 里。</li>
+<li>大 buffer 原来固定 256 MiB，而 NCCL 是按 buffer 大小选顺序的：256 个 rank 上，128 MiB 的 buffer 走树形并通过检查，256 MiB 的 buffer 和真实的 bucket 走环形（+10.9%，job 87941）。现在检查用的大小取自模型：每个组里最小和最大的 BF16 bucket。</li>
+<li>没有在 GPU 上跑过。</li>
+</ul>
+</li>
+<li><span style="color:var(--muted)"><strong><code>c7cbcc91d</code>：fast 脚本里的 overlay 目录写死。</strong> <code>OVERLAY_DIR</code> 原来从调用的 shell 里读，没有默认值；现在是脚本里固定的一行。启动测试另外固定了"只有 fast 脚本才有的那些行"的行数和 sha256，这样只在真实启动时才生效的行也不会被悄悄改掉。</span></li>
+<li><span style="color:var(--muted)"><strong><code>91bc0005a</code>：kernel determinism 检查恢复通过。</strong> !47 合并后这个检查是失败的：<code>capacity_need.py</code>（一个 Triton kernel）没有登记；<code>param_and_grad_buffer.py</code> 改了但没有对应的测试。两处都补上了。新的 kernel 测试需要 GPU，没有跑。</span></li>
+<li><strong><code>1139867e7</code>：<code>--hyperp-step-watchdog-minutes N</code>，默认 0（关闭）。</strong><ul>
+<li>问题：一个节点卡在一步里，可以让整个 job 占着节点直到时限。11-20 的实测（8 节点，用 SIGSTOP 停掉一个节点上的 4 个训练进程）里，进程组超时按时触发了，但之后没有进程退出。</li>
+<li>做法：N &gt; 0 时，每个 rank 在一步开始时启动一个计时器，这一步返回时取消。超过 N 分钟还在同一步里的 rank 会把每个线程的调用栈写到 stderr，然后以退出码 1 退出，<code>srun --kill-on-bad-exit=1</code> 随后结束整个 job。</li>
+<li>只覆盖 <code>train_step</code> 这一次调用。启动、打日志、evaluation、保存 checkpoint 都不计时。</li>
+<li>建议 N 不低于 20 分钟。没有在 GPU 上验证过。</li>
+</ul>
+</li>
+<li><span style="color:var(--muted)"><strong><code>f5692a117</code>：MuonH 开关。</strong> <code>--hyperp-muonh-norms</code> 不再有默认值，开批量更新时必须写明用哪种范数；<code>--hyperp-ns-layout 0|1</code> 代替环境变量 <code>HYPERP_NS_LAYOUT</code>。</span></li>
+<li><span style="color:var(--muted)"><strong><code>415949f2f</code>：</strong> fast 脚本改传 <code>--hyperp-ns-layout 1</code>。</span></li>
+</ul>
+<h2 id="s12">12. !47：E2X throughput stack 第 2、3 层</h2>
+<p>Yufan Huang（最后一个 commit 是 Boxiang），16 个 commit，65 个文件，+7,902 −291。MR 标题：路由不动，MFU 从 7.8% 到 22.6%。</p>
+<p><span class="hl"><strong>范围。</strong> 这是不含 MXFP8 的版本。11-19 在 59B 上发现 MXFP8 会让 MoE MLP 前面的 gain 漂移，所以 production 先不带它，MXFP8 的部分留在 !51。每一项都是不传对应选项就不生效。<code>router.py</code>、<code>moe_utils.py</code>、<code>finalize_model_grads.py</code> 没有动。</span></p>
+<p><strong>第 2 层（<code>e9e761904</code>）：MoE 的 EP 通信和计算重叠。</strong></p>
+<ul>
+<li>调度好的 MoE plan：一个或两个 token 块的 dispatch、experts、combine 和 shared expert 各自跑在自己的 stream 上，并被捕获成 CUDA graph。新文件 <code>moe_ep_overlap.py</code>（+1,008）和 <code>moe_ep_overlap_capture.py</code>（+484）。</li>
+<li>paged stash：expert 的中间结果按页暂存，池子可以增长（<code>paged_stash.py</code>，+727）。</li>
+<li>HybridEP 的接收预算固定；某一步超出预算时，这一步不丢 token 地重放一遍。</li>
+</ul>
+<p><strong>第 3 层（<code>41e509865</code>）。</strong></p>
+<ul>
+<li><code>HYPERP_NS_LAYOUT</code>：Newton-Schulz 在同一种内存布局上算。</li>
+<li><code>HYPERP_QKV_FASTSPLIT</code>：query 的拷贝按 8 字节的字来做。</li>
+<li>融合的 KD loss：后来在 <code>143e8f6e8</code> 里删掉了。它只支持 bucket tail，而现在的 KD 配方用的是 sampled tail（4 次采样），所以没有任何启动脚本会用到它。</li>
+</ul>
+<p><strong>入口和工具。</strong></p>
+<ul>
+<li><span style="color:var(--muted)"><code>HYPERP_STACK_SIGNAL=1</code>：给 rank 发 SIGUSR2，它会打印每个线程的 Python 调用栈，然后继续运行。</span></li>
+<li><span style="color:var(--muted)">设了接收预算时拒绝 <code>--overlap-param-gather</code>；拒绝两种 MuonH 开关组合。</span></li>
+<li><strong>overlay 工具（<code>production/overlays</code>）</strong>：启动时优先加载的库，包括 cuDNN 9.26.1.1、cuBLAS 13.5.1.27、打了 5 个补丁的 Transformer Engine、打了 1 个补丁的 DeepEP HybridEP。仓库里只有补丁、checksum 列表、构建和校验脚本，没有二进制文件。</li>
+<li><span class="hl">DeepEP 的 <code>02_wait_timeout</code> 补丁被去掉了：它在 300 秒超时后会拿没到达的数据继续算，这一步的结果是有限但错误的，而且没有任何东西会停下或重放这一步。</span></li>
+</ul>
+<p><strong>两个 fast 脚本（<code>5c6249363</code>）。</strong> <code>ultra_461b_phase1_fast.sh</code> 和 <code>ultra_59b_phase1_fast.sh</code>，内容是"正式脚本加上 stack 的开关"。461B 的接收预算是 3.0，不是 4.8：不带 MXFP8 时，461B 只有在预算 3.0 并且重算 fc1 的情况下才放得进显存（64 节点：每步 3.14 到 3.22 秒，MFU 15.9% 到 16.3%；带 MXFP8 时是 2.33 秒、21.9%）。</p>
+<p><strong>BF16 梯度汇总的启动检查（<code>21602fa07</code>）。</strong></p>
+<ul>
+<li>用 BF16 的梯度 buffer 时，梯度由一次 all-reduce 在整个数据并行组上求和（1,024 节点时是 1,024 个 rank）。按环形顺序加，累加到几百个之后，BF16 会丢掉同号的小加数。</li>
+<li>新增 <code>grad_reduce_check.py</code>：第一步之前，用模型自己的 BF16 bucket 分组做一次 BF16 的 all-reduce，和 fp32 的结果比。平均误差或 rms 超过 3% 就拒绝启动；超过 128 个 rank 的组另有一条更严的规则（rms 不能接近环形求和的水平）。</li>
+<li>256 个 rank 上的对比测试（59B，不带 MXFP8，150 次更新后和 fp32 比）：</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>汇总顺序</th>
+<th>embedding 范数</th>
+<th>Adam 训练的范数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>环形（NCCL 在 256 rank 上自己选的）</td>
+<td>−1.95%</td>
+<td>−1.45%</td>
+</tr>
+<tr>
+<td>树形（<code>NCCL_ALGO=allreduce:tree</code>）</td>
+<td>−0.32%</td>
+<td>−0.22%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><span class="hl">树形不增加步时间，所以 461B 的 fast 脚本固定了 <code>NCCL_ALGO=allreduce:tree</code>（<code>faafe486e</code>）。每种顺序只跑了一次；256 个 rank 以上没有测过。</span></li>
+</ul>
+<p><strong>最后一个 commit（<code>bfb8032cd</code>，Boxiang）。</strong> fast 脚本跟上当天正式脚本的两处变化：读 pack plan（!61），最后一层全注意力（!60）。有一处故意不跟：fast 脚本保留 <code>--grad-reduce-in-bf16</code> 加树形顺序。原因是带 stack 时 fp32 汇总放不进显存：128 节点上第 2 步有三个 rank 显存不足（job 88893），而带这个参数时同样的节点跑完了 2,000 步（job 88216）。</p>
+<p><strong>验证。</strong> GPU：这套参数在 128 节点上跑了 800 步和 2,000 步（job 88113、88216），在 256 节点上跑了 300 步（job 88463）。脚本文件本身、1,024 节点、checkpoint 保存和 resume 都没有跑过。</p>
+<h2 id="s13">13. !61：461B 改读 pack plan，pack plan KD 支持 PP &gt; 1</h2>
+<p>Boxiang，4 个 commit，11 个文件，+593 −152。</p>
+<p><strong>为什么。</strong> 461B 的两个脚本原来是现场打包 blend。从 11-18 起这种方式对 461B 被禁止了，因为 tc_full 的 teacher 是按固定的 32K 块、不带上下文打分的，现场打包对不上。所以脚本一启动就退出。</p>
+<p><strong>四个 commit。</strong></p>
+<ul>
+<li><span class="hl"><strong><code>293d6d245</code>：脚本改读 pack plan；PP &gt; 1 放开。</strong></span><ul>
+<li>脚本用 59B 的四个 plan 参数（<code>--pack-plan</code>、<code>--pack-plan-max-token-mismatch 0</code>、<code>--pack-plan-eod-mask-loss</code>、<code>--pack-plan-eod-label-loss</code>）代替 <code>--eod-label-loss</code>。</li>
+<li>461B 是 PP 4，而入口原来拒绝 PP &gt; 1 的 pack plan KD：每个 pipeline stage 都要建 plan dataset（都需要 <code>cu_seqlens</code>），于是每个 stage 都会去读 teacher，但只有最后一个 stage 的最后一个 chunk 算 loss。</li>
+<li>现在只有那一个 dataset 带 teacher（<code>pack_plan_dataset.reads_teacher</code>）。每个 dataset 用同一个 sampler、同样的已消耗样本数和 DP rank，所以同一个 micro-batch 在每个 stage 上都是相同的 plan 行。</li>
+</ul>
+</li>
+<li><span style="color:var(--muted)"><strong><code>c7e684ea1</code>：<code>PACK_PLAN_LOG_DRAWS=N</code>。</strong> 默认关闭。打开后，每个 rank 打印它前 N 个训练 batch 的 token 摘要和 <code>cu_seqlens</code> 摘要，以及有没有 teacher 行，用来核对各个 stage 读的是不是同一行。</span></li>
+<li><strong><code>70496480e</code>：GPU 检查。</strong><ul>
+<li>两个 8 节点的 job，59B 模型读 59B 的 phase-1 plan，带 KD，60 步，GBS 32，CP 4：PP 1（job 87454）对 PP 2 × VPP 3（job 87455）。</li>
+<li>PP 2 的 job 里，45,200 个 batch 全部是 sampler 指定的行，两个 stage、三个 chunk 都一样；teacher 行只出现在最后一个 stage 的最后一个 chunk；KD 覆盖率是 1，token 不一致数是 0。</li>
+<li>第 1 步的 lm loss 和 PP 1 的 job 前 7 位相同，第 31 到 60 步平均相差不超过 0.014。</li>
+</ul>
+</li>
+<li><span class="hl"><strong><code>08dbe28d9</code>：phase 1 改用 461B 自己的 plan。</strong></span><ul>
+<li>plan 是 11-20 建好的：458,784,768 行，每行 32,768 token，共 15.03T token。phase 1 读前 458,752,000 行（448,000 步 × 1,024），多出 32 步。</li>
+<li>基于 de-dup blend 的 train list（全部 1,975 个 prefix），覆盖 tc_full 的 147,131 个 unit。</li>
+<li>脚本里不再有任何会拦住启动的代码。phase 2 的 plan 那一行还是空的，脚本到那里会停。</li>
+<li>同时更正了一个说法：VPP 下入口是每个 rank 建一个 dataset（<code>vpp_shared_data</code>），不是每个 chunk 一个。所以放开 PP &gt; 1 之前，teacher 会被 4 个 PP rank 各读一遍，而不是被 48 个 dataset 读。</li>
+</ul>
+</li>
+</ul>
+<p><strong>验证。</strong> CPU：<code>check_plan</code> 在真实 plan 上 0 个问题；第 0 行和第 458,751,999 行带 teacher 读出来，每个 loss 位置都有 teacher 行，token 不一致数是 0。启动测试固定了 plan manifest 的 sha256。合并时还没有 GPU run 读过这个 plan，这一点由 !63 补上。</p>
+<h2 id="s14">14. !60：461B 最后一层全注意力，梯度用 fp32 汇总</h2>
+<p>Boxiang，1 个 commit（<code>6c12012ef</code>），5 个文件，+100 −24。只改脚本、测试和 README。</p>
+<p><strong>改动一：注意力布局。</strong></p>
+<ul>
+<li>461B 有 94 层，是 15 组 6 层再加 4 层。原来的 <code>--window-attn-skip-freq 6</code> 让第 91 到 94 层都是窗口层，也就是说整个模型的最上面几层只能看到 512 个 token。</li>
+<li>scaling ladder 上测过：顶部是窗口层的模型会丢掉长上下文的外推能力（18 层，R3 对 R3T，11-03）。</li>
+<li><span class="hl">现在全注意力层是第 6、12、…、90 层，再加第 94 层，一共 16 层（原来 15 层）。全注意力层也就是不加位置编码的层。第 1 到 90 层没有变。</span></li>
+<li>128 节点上各跑 800 步对比新旧布局：lm loss 1.4909 对 1.4912，validation 1.8204 对 1.8209，步时间 6.464 秒对 6.465 秒，内存都是 129.9 GiB。461B 上没有测长上下文。</li>
+</ul>
+<p><strong>改动二：梯度汇总精度。</strong></p>
+<ul>
+<li><span class="hl">去掉 <code>--grad-reduce-in-bf16</code>，梯度改成用 fp32 累加和汇总，和 59B 的脚本一样。</span></li>
+<li>原因：用 bf16 时，dense 梯度要在 1,024 个 rank 上求和，超出了已经测过的范围（README 的 Known issue 14）。</li>
+<li><span class="hl">这一项后来被 !65 改回去了：stack 并进正式脚本后，又回到 bf16 加 NCCL 树形顺序。所以现在 461B 的 production 脚本用的不是 fp32，而是 BF16 加树形顺序（<code>NCCL_ALGO=allreduce:tree</code>）；59B 的脚本是 fp32。原因是带 stack 时 fp32 汇总在 128 节点上显存不够（job 88893，只跑了一次），这一项在脚本里仍然标为未解决。</span></li>
+</ul>
+<p><strong>验证。</strong> 两项改动没有作为同一个配置在 GPU 上跑过：新布局是配 bf16 梯度跑的，fp32 是配 HybridEP 跑的。</p>
+<h2 id="s15">15. !48：59B 长上下文</h2>
+<p>Boxiang，1 个 commit（<code>6bb972852</code>，合并时压成了一个），15 个文件，+6,637 −3。</p>
+<p><strong>是什么。</strong> 第一个 59B run（<code>ultra59b_muonh_kd_qbk3</code>，32,768 token 的样本，到 step 97,330 结束）之后的长上下文扩展，分两个阶段：262,144 token 和 1,048,576 token。这两个阶段在 11-17、11-18 已经跑完，这个 MR 把当时用的代码改动和启动脚本补进仓库。</p>
+<p><strong>两处代码改动。</strong></p>
+<ul>
+<li><strong>注意力分段数上限</strong>：<code>--dataloader-max-documents-per-sample N</code> 和 <code>--dataloader-max-documents-per-train-sample N</code>。<ul>
+<li>开了 inter-document masking 后，一个样本里每篇文档都是融合注意力里的一条序列，而 cuDNN 9.26 一次调用最多接受 4,096 条。262,144 token 的样本如果全是短文档，会超过这个数（让两次试跑失败的那个样本有 4,324 篇）。</li>
+<li>超过上限时，相邻的短文档合用一个分段。默认不设上限，行为不变。</li>
+<li>和 <code>--pack-plan</code> 一起用时，这个上限只作用于 validation 和 test，启动时会打一条警告。</li>
+</ul>
+</li>
+<li><span class="hl"><strong>重复 K/V 的 head</strong>：<code>--attention-kv-head-repeat R</code>。</span><ul>
+<li><span class="hl">a2a 的 context parallel 在注意力这一步把数据从按 token 切换成按 head 切：每个 rank 拿整条序列的一部分 head。所以 K/V 的 head 数必须是 CP 的整数倍。Ultra 模型只有 4 组 K/V，CP 最多到 4。</span></li>
+<li><span class="hl">这个参数在进注意力之前，把每组 K、V 的激活复制 R 份（复制的是算出来的激活，不是权重）。函数不变，权重和 checkpoint 也不变。R = 4 时 59B 可以跑 CP 16，1,048,576 token 时每个 GPU 处理 65,536 token。默认是 1，行为不变。</span></li>
+</ul>
+</li>
+</ul>
+<p><strong>脚本和数据。</strong> <code>production/ultra_59b_lc256k.sh</code>（阶段 1）、<code>ultra_59b_lc1m.sh</code>（阶段 2）、<code>ultra_59b_lc.sh</code>（两个阶段放在一个 job 里）、两个 blend 文件、README 的 <em>Long context</em> 一节，以及 CPU 启动检查 <code>test_ultra_lc_launch_cpu.py</code>。</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>阶段 1</th>
+<th>阶段 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">样本长度</td>
+<td>262,144 token</td>
+<td>1,048,576 token</td>
+</tr>
+<tr>
+<td class="n">起点（只取权重）</td>
+<td><code>ultra59b_muonh_kd_qbk3</code> 的 step 97,330</td>
+<td>阶段 1 的 step 2,000</td>
+</tr>
+<tr>
+<td class="n">节点和布局</td>
+<td>128 节点；TP1 · CP4 · PP1 · EP16 · DP128</td>
+<td>128 节点；TP1 · CP16 · PP1 · EP16 · DP32，K/V 重复 4 次</td>
+</tr>
+<tr>
+<td class="n">batch</td>
+<td>GBS 128</td>
+<td>GBS 32</td>
+</tr>
+<tr>
+<td class="n">步数</td>
+<td>2,000 步，67.1B token</td>
+<td>1,000 步，33.6B token</td>
+</tr>
+<tr>
+<td class="n">loss 和 LR</td>
+<td>只有 cross-entropy；LR 恒定 7.9e-5，没有 warmup</td>
+<td>同左</td>
+</tr>
+<tr>
+<td class="n">训练数据</td>
+<td>一半是 phase 2 的 train list，一半是 Nemotron 长上下文数据；现场打包，不用 pack plan</td>
+<td>同左</td>
+</tr>
+<tr>
+<td class="n">分段上限</td>
+<td>训练样本 768，validation 样本 4,000</td>
+<td>同左</td>
+</tr>
+<tr>
+<td class="n">实际运行（job 79451）</td>
+<td>5 小时 42 分，约 9.5 秒一步</td>
+<td>5 小时 55 分，约 20 秒一步</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结果。</strong> RULER（8 个 needle 子任务的平均分）：扩展前在 262,144 token 上是 12.2；阶段 2 最后一个 checkpoint 在 262,144 / 524,288 / 1,048,576 token 上分别是 98.5 / 96.3 / 90.4。</p>
+<p><strong>验证。</strong></p>
+<ul>
+<li>CPU：两个新参数的单元测试（26 passed，2 个需要 CUDA 的跳过），<code>test_ultra_lc_launch_cpu.py</code> 58 项全过。</li>
+<li>GPU：都是在当时的代码快照上跑的，不是这个分支。分段上限的试跑（job 74418、74423）跑完 40 步；不设上限的两个 job 在第 27 步失败。K/V 重复在 CP 4、CP 4 + 重复 4、CP 16 + 重复 4 三种配置下，loss 和梯度范数相同。</li>
+<li>MR 自己写明：<strong>没有 GPU job 是从这个分支跑的。</strong></li>
+</ul>
+<h2 id="s16">16. !55：DocumentRange 取单个文档号</h2>
+<p>Boxiang，1 个 commit（<code>1a1fe5faa</code>），2 个文件，+43。</p>
+<p><strong>问题。</strong> <code>DocumentRange</code>（MR !8 引入）把一个 split 的文档号存成一个区间，用到时才建 int32 数组。但它的 <code>__getitem__</code> 对任何下标都会先建整个数组，取一个整数下标也一样。<code>GPTDataset</code> 只在建 cache 时读这些下标，影响不大；<code>SFTDataset</code> 和 <code>VarlenDataset</code> 每个样本都读一次 <code>self.indices[idx % len(self.indices)]</code>，于是每取一个样本就按 split 的文档数分配一次内存（每篇文档 4 字节）。</p>
+<p><strong>改动。</strong></p>
+<ul>
+<li>整数下标（Python 或 numpy，负数也可以）直接返回 <code>start + index</code>，类型是 <code>numpy.int32</code>；越界时抛 <code>IndexError</code>，和数组的行为一样。</li>
+<li>切片和下标数组还是走数组，没有变。</li>
+<li>文件：<code>megatron/core/datasets/megatron_dataset.py</code>（+12）。</li>
+</ul>
+<p><strong>验证。</strong> 新测试 <code>test_document_range_indexing</code>：值和类型对照 <code>numpy.arange</code>，单个下标不触发建数组，越界下标报错。这个测试在改动前会失败。只在一台没有 GPU 的 Mac 上跑了这一个测试，其余单元测试没有跑。</p></section><script>(function(){var b=document.querySelectorAll('.tab'),p=document.querySelectorAll('.tabpanel');
+function show(id){p.forEach(function(x){x.style.display=x.id===id?'':'none'});b.forEach(function(x){x.classList.toggle('on',x.dataset.t===id)});}
+b.forEach(function(x){x.addEventListener('click',function(){show(x.dataset.t);history.replaceState(null,'','#'+x.dataset.t);window.scrollTo(0,0);});});
+show(/^#t\d+$/.test(location.hash)&&document.getElementById(location.hash.slice(1))?location.hash.slice(1):'t0');})();</script>
+</main></body></html>

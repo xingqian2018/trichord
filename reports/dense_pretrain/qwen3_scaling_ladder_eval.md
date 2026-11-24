@@ -1,6 +1,6 @@
 # Qwen3-MoE scaling ladder 评测报告 —— Markdown 镜像（给 agent 读）
 
-_由 `reports_xx/gen_eval_md.py` 生成于 2026-11-17 13:38：正文 = `qwen3_scaling_ladder_eval.html`（中文版，HTML 生成于 2026-11-17 13:38）+ 存档页 `qwen3_scaling_ladder_eval_archive.html` 经 `reports_xx/html_to_md.py` 逐段转换，
+_由 `reports_xx/gen_eval_md.py` 生成于 2026-11-24 10:32：正文 = `qwen3_scaling_ladder_eval.html`（中文版，HTML 生成于 2026-11-24 10:32）+ 存档页 `qwen3_scaling_ladder_eval_archive.html` 经 `reports_xx/html_to_md.py` 逐段转换，
 附录 = `trichord/dense_pretrain_result/*.json` 的原始数。不要手改：改 `gen_eval_html.py` 后重跑它（它会自动重写本文件）。_
 
 读法：
@@ -12,7 +12,744 @@ _由 `reports_xx/gen_eval_md.py` 生成于 2026-11-17 13:38：正文 = `qwen3_sc
 
 # 59B 生产 run 跟踪 · Qwen3-MoE scaling ladder
 
-前两个页签 = 59B 生产 run（ULTRA59B_MUONH_KD_QBK3）的 val loss 和下游测评（下游每 2k 步一测；val loss 全量约每 4–6k 步，其间补测 val_v2 / v3small）；后面是外部模型和 ladder 研究的存档（doc-isolated 评测：9 个 decon suite，含 private_internal，dpl 指标定义）。数据生成于 2026-11-17 13:38
+前两个页签 = 59B 生产 run（ULTRA59B_MUONH_KD_QBK3）的 val loss 和下游测评（下游每 2k 步一测；val loss 全量约每 4–6k 步，其间补测 val_v2 / v3small）；后面是外部模型和 ladder 研究的存档（doc-isolated 评测：9 个 decon suite，含 private_internal，dpl 指标定义）。数据生成于 2026-11-24 10:32
+
+## 页签：59B downstream
+
+### 最新成绩 vs Qwen3-30B-A3B-Base
+
+最新出齐的 checkpoint
+
+100.0 %
+
+第 97,330 步（100.0 %）：36 / 36 个任务有分（其余为无效分）
+
+超出噪声地领先 / 落后 Qwen3-30B-A3B-Base
+
+19 ▲ · 1 ▼
+
+其余 16 个任务在 ±2σ 内；只看正负号：31 / 36 个高于 Base。各任务取自己最新的 checkpoint（97,330–97,330 步）
+
+平均 Δ vs Qwen3-30B-A3B-Base（36 个任务）
+
++3.7
+
+知识 / 推理考试 +4.1 · 数学 +2.6 · 代码 +4.4 · 世界知识问答 +10.0 · 中文 -4.7 · 常识 / 阅读 +2.5
+
+### 各任务随训练步数的变化
+
+一个点一个 checkpoint（越新的点颜色越接近文字色、越醒目），虚线 = 实验列表里勾选的 baseline；竖虚线 = 第 58,000 步（59.6 %）换成 phase 2 数据。标题里的数 = 最新一点的分数和它与 Qwen3-30B-A3B-Base 的差。
+
+**〔视图：知识 / 推理考试〕**
+
+**〔视图：数学〕**
+
+**〔视图：代码〕**
+
+**〔视图：世界知识问答〕**
+
+**〔视图：中文〕**
+
+**〔视图：常识 / 阅读〕**
+
+### 实验列表
+
+| 显示 | 颜色 | 模型 | 说明 | 大小 | 已出分 |
+|---|---|---|---|---|---|
+|   |   | Qwen3-30B-A3B-Base | 外部 baseline：Qwen 官方 base 模型 | 30B-A3B | 66 / 66 |
+|   |   | Qwen3-30B-A3B-Instruct-2507 | 外部 baseline：Qwen 官方 Instruct-2507（后训练，非思考模式） | 30B-A3B | 66 / 66 |
+|   |   | Qwen3-30B-A3B-Thinking-2507 | 外部 baseline：Qwen 官方 Thinking-2507（后训练的推理模型） | 30B-A3B | 66 / 66 |
+|   |   | Qwen3.8-27B | 外部 baseline：Qwen 官方 Qwen3.8-27B（dense，后训练，没有发布 Base） | 27B | 66 / 66 |
+|   |   | Qwen3.8-Flash-Next (FP8) | 外部 baseline：Qwen 官方 Qwen3.8-Flash-Next（官方 FP8，后训练；Qwen3.8-Flash 没有开源权重，用它代替） | 125B-A6B | 66 / 66 |
+|   |   | Qwen3.8-Max (FP8) | 外部 baseline：Qwen 官方 Qwen3.8-Max（官方 FP8，后训练） | 2.4T-A95B | 66 / 66 |
+|   |   | MiMo-V2.5-Pro-Base | 外部参考：59B 的 KD teacher MiMo-V2.5-Pro-Base（Xiaomi 的 base 模型） | 1.02T-A42B | 66 / 66 |
+|   |   | Mimi S | 外部 baseline：Mimi S（base 模型） | 30B-A3B | 66 / 66 |
+|   |   | DeepSeek-V4-Flash-Base | 外部 baseline：DeepSeek 官方 base 模型 DeepSeek-V4-Flash-Base（官方 FP8 权重） | 284B-A13B | 66 / 66 |
+|   |   | ERNIE-5.5-Flash-Base (FP8) | 外部 baseline：Baidu 官方 base 模型 ERNIE-5.5-Flash-Base（官方 FP8 权重） | 280B-A14B | 66 / 66 |
+|   |   | Hy3-preview-Base | 外部 baseline：Tencent 官方 base 模型 Hy3-preview-Base | 295B-A21B | 66 / 66 |
+|   |   | Flint | 外部参考：Recursive 的 Flint（40B-A2.5B，从头训练的 coding agent 模型，只发布了后训练版本，只能用 SGLang 跑）。和其他外部模型一样用 base 式 few-shot 提示测；它的 35 层滑动窗口只看 513 个 token，few-shot 提示一长（MMLU、LCB、SuperGPQA 等）纯文本续写就变差，短提示的推理题（AIME、HMMT）反而领先。chat 用法下长上下文正常（另测），所以这里的低分是协议不合适，不是运行出错 | 40B-A2.5B | 66 / 66 |
+|   |   |   |   |   |   |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 生产 run 的 checkpoint：iter 10,000 / 97,330（10.3 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 生产 run 的 checkpoint：iter 18,000 / 97,330（18.5 %）。评测：xingqianx (harness cfcd736a + 16f7620f) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 生产 run 的 checkpoint：iter 20,000 / 97,330（20.5 %）。评测：boxiangw (harness 66427095 + 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 生产 run 的 checkpoint：iter 24,000 / 97,330（24.7 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 生产 run 的 checkpoint：iter 30,000 / 97,330（30.8 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 生产 run 的 checkpoint：iter 36,000 / 97,330（37.0 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 生产 run 的 checkpoint：iter 38,000 / 97,330（39.0 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 生产 run 的 checkpoint：iter 40,000 / 97,330（41.1 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 生产 run 的 checkpoint：iter 48,000 / 97,330（49.3 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 生产 run 的 checkpoint：iter 50,000 / 97,330（51.4 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 生产 run 的 checkpoint：iter 58,000 / 97,330（59.6 %）。评测：xingqianx (harness 6bf2cd1a); boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 生产 run 的 checkpoint：iter 60,000 / 97,330（61.6 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 生产 run 的 checkpoint：iter 63,500 / 97,330（65.2 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 65 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 生产 run 的 checkpoint：iter 66,000 / 97,330（67.8 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 生产 run 的 checkpoint：iter 68,000 / 97,330（69.9 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 生产 run 的 checkpoint：iter 70,000 / 97,330（71.9 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 生产 run 的 checkpoint：iter 72,000 / 97,330（74.0 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 生产 run 的 checkpoint：iter 74,000 / 97,330（76.0 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 生产 run 的 checkpoint：iter 76,000 / 97,330（78.1 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 生产 run 的 checkpoint：iter 78,000 / 97,330（80.1 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 生产 run 的 checkpoint：iter 80,000 / 97,330（82.2 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 生产 run 的 checkpoint：iter 82,000 / 97,330（84.2 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 生产 run 的 checkpoint：iter 84,000 / 97,330（86.3 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 生产 run 的 checkpoint：iter 86,000 / 97,330（88.4 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 生产 run 的 checkpoint：iter 88,000 / 97,330（90.4 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 生产 run 的 checkpoint：iter 90,000 / 97,330（92.5 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 生产 run 的 checkpoint：iter 92,000 / 97,330（94.5 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 生产 run 的 checkpoint：iter 94,000 / 97,330（96.6 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 生产 run 的 checkpoint：iter 96,000 / 97,330（98.6 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 生产 run 的 checkpoint：iter 97,330 / 97,330（100.0 %）。评测：xingqianx (harness 6bf2cd1a); boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
+
+### 各任务最新成绩 vs Qwen3-30B-A3B-Base（表）
+
+每个任务取 59B 最新已出分的 checkpoint（若不是表里最新的一步，分数旁注明步数）。Δ = 59B − Qwen3-30B-A3B-Base，分数 ×100。▲ / ▼ = 差距超过 2 倍标准误（两边 stderr 合成：2·√(se₁² + se₂²)；lm_eval 没给 stderr 的 SimpleQA / SimpleQA-Verified / FACTS 按二项分布 √(p(1−p)/n) 估），≈ = 在噪声内；悬停 Δ 看这个阈值。条形：向右 = 59B 更高；实色 = 超出噪声，灰色 = 噪声内。“历史最好”是带噪声读数里的最大值，偏高。
+
+| 任务 | 指标 | 59B 最新 | Δ vs Base |   | 历史最好 | Qwen3-30B-A3B-Base | MiMo-V2.5-Pro-Base |
+|---|---|---|---|---|---|---|---|
+| 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 |
+| MMLU-Pro | EM（官方） | 67.8 | +6.1 ▲ |   | 67.8 | 61.7 | - |
+| MMLU | acc 总分 | 84.7 | +3.8 ▲ |   | 84.7 | 80.9 | 89.2 |
+| MMLU-Redux | acc | 88.1 | +2.8 ▲ |   | 88.1 | 85.4 | 92.4 |
+| GPQA-Diamond 采样 | pass@1 | 43.8 | +10.3 ▲ |   | 43.8 | 33.5 | 58.6 |
+| GPQA-Diamond greedy | EM | 37.8 | -0.5 ≈ |   | 44.4 第 92,000 步（94.5 %） | 38.3 | 57.7 |
+| AGIEval-en | EM 宏平均（官方） | 68.1 | +2.5 ▲ |   | 68.1 | 65.6 | 67.8 |
+| SuperGPQA | EM | 38.9 | +3.7 ▲ |   | 38.9 | 35.2 | 7.0 |
+| 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 |
+| MATH-500 | pass@1 | 61.0 | +2.4 ≈ |   | 61.5 第 88,000 步（90.4 %） | 58.6 | 54.5 |
+| Minerva MATH | EM | 68.3 | +5.1 ▲ |   | 68.3 | 63.2 | 63.0 |
+| GSM8K NeMo 提示 | EM | 89.0 | +0.1 ≈ |   | 90.3 第 78,000 步（80.1 %） | 88.9 | 88.7 |
+| GSM8K Wei 提示 | EM strict | 89.2 | +6.2 ▲ |   | 91.0 第 84,000 步（86.3 %） | 82.9 | 82.9 |
+| AIME 2024 | pass@1 | 5.1 | +1.1 ≈ |   | 6.8 第 88,000 步（90.4 %） | 4.0 | 7.7 |
+| AIME 2025 | pass@1 | 4.5 | +2.3 ≈ |   | 4.9 第 84,000 步（86.3 %） | 2.2 | 2.3 |
+| HMMT Feb 2025 | pass@1 | 1.0 | +0.7 ≈ |   | 1.6 第 70,000 步（71.9 %） | 0.3 | 1.7 |
+| 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 |
+| LiveCodeBench greedy | pass@1 | 39.2 | +3.1 ≈ |   | 40.2 第 86,000 步（88.4 %） | 36.1 | 45.0 |
+| HumanEval | pass@1 | 77.7 | +8.2 ≈ |   | 80.6 第 72,000 步（74.0 %） | 69.5 | 70.2 |
+| MBPP | pass@1 | 80.8 | +2.3 ≈ |   | 80.8 | 78.6 | 89.8 |
+| LiveCodeBench 采样 | pass@1 | 39.7 | +3.9 ▲ |   | 39.7 | 35.8 | 46.1 |
+| 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 |
+| TriviaQA | EM | 82.4 | +12.8 ▲ |   | 82.4 | 69.6 | 84.8 |
+| Natural Questions | EM | 41.3 | +8.2 ▲ |   | 41.3 第 96,000 步（98.6 %） | 33.1 | 48.2 |
+| PopQA | acc（子串，官方） | 42.9 | +14.2 ▲ |   | 42.9 第 96,000 步（98.6 %） | 28.7 | 55.4 |
+| SimpleQA | F1 | 12.0 | +5.8 ▲ |   | 12.0 | 6.2 | 27.7 |
+| SimpleQA-Verified | 裁判准确率 | 13.4 | +6.6 ▲ |   | 13.9 第 96,000 步（98.6 %） | 6.8 | 28.6 |
+| FACTS-parametric | 裁判准确率 | 15.9 | +12.4 ▲ |   | 15.9 | 3.5 | 37.0 |
+| 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 |
+| Global-MMLU-zh | acc | 78.5 | +1.0 ≈ |   | 79.0 第 90,000 步（92.5 %） | 77.5 | 87.2 |
+| INCLUDE-zh | acc | 70.6 | -16.3 ▼ |   | 70.6 | 87.0 | 88.8 |
+| MGSM-zh | EM | 84.0 | +1.2 ≈ |   | 86.0 第 92,000 步（94.5 %） | 82.8 | 86.8 |
+| 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 |
+| HellaSwag | acc_norm | 86.3 | +3.2 ▲ |   | 86.3 | 83.1 | 89.8 |
+| WinoGrande | acc | 83.6 | +5.1 ▲ |   | 83.8 第 90,000 步（92.5 %） | 78.5 | 86.0 |
+| ARC-Challenge | acc_norm | 95.2 | +1.1 ≈ |   | 95.2 | 94.1 | 97.1 |
+| CommonsenseQA | acc | 84.8 | -2.1 ≈ |   | 84.8 | 87.0 | 89.3 |
+| PIQA | acc_norm | 85.0 | +3.9 ▲ |   | 85.1 第 88,000 步（90.4 %） | 81.1 | 85.1 |
+| RACE-high | acc | 88.7 | -0.6 ≈ |   | 88.9 第 80,000 步（82.2 %） | 89.3 | 88.9 |
+| OpenBookQA | acc_norm | 47.8 | +3.0 ≈ |   | 49.0 第 88,000 步（90.4 %） | 44.8 | 50.6 |
+| Social IQa | acc | 50.6 | -1.9 ≈ |   | 51.8 第 76,000 步（78.1 %） | 52.5 | 51.2 |
+| TruthfulQA | acc | 56.7 | +10.9 ▲ |   | 57.7 第 90,000 步（92.5 %） | 45.8 | 54.8 |
+
+### 全部 benchmark（分类，按重要性排序）
+
+全量测评的全部 36 个任务，每个任务取一个主分数，分 6 类：知识 / 推理考试 7 个、数学 7 个、代码 4 个、世界知识问答 6 个、中文 3 个、常识 / 阅读 9 个；类别和类内的顺序 = 对预训练 base 模型的重要性（题量大、噪声小、对决策有用的在前，已饱和或接近 0 分的在后）。各任务的其它分数（共 30 个指标）在下面的“全量测评结果”里，同样的分类和顺序。
+
+**〔视图：知识 / 推理考试〕**
+
+| 模型 | 大小 | MMLU-Pro<br>EM（官方） | MMLU<br>acc 总分 | MMLU-Redux<br>acc | GPQA-Diamond 采样<br>pass@1 | GPQA-Diamond greedy<br>EM | AGIEval-en<br>EM 宏平均（官方） | SuperGPQA<br>EM |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 61.7 | 80.9 | 85.4 | 33.5 | 38.3 | 65.6 | 35.2 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 74.5 | 82.0 | 85.5 | 50.2 | 49.5 | 74.5 | 43.1 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 72.2 | 80.9 | 85.0 | 47.3 | 50.0 | 74.4 | 39.8 |
+| Qwen3.8-27B 后训练 | 27B | 66.5 | 82.5 | 85.6 | 52.1 | 54.6 | 60.5 | 24.7 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 71.1 | 86.3 | 88.9 | 62.5 | 66.8 | 66.2 | 37.9 |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 79.4 | 89.4 | 92.4 | 56.9 | 50.5 | 75.4 | 54.2 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | - | 89.2 | 92.4 | 58.6 | 57.7 | 67.8 | 7.0 |
+| Mimi S | 30B-A3B | 67.1 | 78.8 | 81.4 | 38.2 | 37.2 | 62.2 | 35.5 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 66.1 | 88.7 | 91.5 | 46.1 | 40.3 | 71.1 | 45.1 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 71.3 | 90.8 | 94.7 | 49.1 | 55.1 | 74.9 | 51.1 |
+| Hy3-preview-Base | 295B-A21B | 78.2 | 86.9 | 89.9 | 44.6 | 41.8 | 72.1 | 46.1 |
+| Flint 后训练 | 40B-A2.5B | 60.4 | 53.1 | 56.5 | 33.5 | 24.0 | - | 29.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 44.3 | 66.3 | 68.8 | 28.3 | 26.0 | 48.7 | 20.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 48.7 | 69.6 | 72.9 | 29.0 | 32.7 | 48.0 | 22.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 46.5 | 69.4 | 72.5 | 28.0 | 22.4 | 50.9 | 22.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 50.1 | 71.7 | 75.9 | 27.9 | 16.8 | 52.0 | 25.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 50.4 | 72.7 | 76.7 | 24.5 | 15.3 | 52.4 | 24.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 51.8 | 74.2 | 77.9 | 32.7 | 26.0 | 55.7 | 26.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 55.5 | 73.7 | 78.1 | 31.0 | 28.6 | 57.2 | 26.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 53.7 | 75.0 | 78.6 | 30.5 | 24.0 | 57.3 | 26.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 54.6 | 76.3 | 80.3 | 33.5 | 27.6 | 58.8 | 27.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 59.1 | 76.9 | 80.2 | 33.5 | 31.6 | 59.1 | 29.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 57.1 | 77.6 | 81.3 | 32.1 | 24.0 | 62.8 | 30.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 61.7 | 78.8 | 82.6 | 34.0 | 31.1 | 64.7 | 31.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 60.0 | 79.2 | 82.8 | 32.2 | 25.5 | 61.2 | 32.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 63.3 | 79.9 | 84.0 | 36.2 | 31.1 | 62.8 | 34.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 61.6 | 79.9 | 83.9 | 35.5 | 30.1 | 61.8 | 33.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 61.9 | 80.8 | 84.5 | 35.9 | 32.1 | 63.3 | 33.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 63.7 | 81.4 | 84.9 | 37.4 | 31.1 | 65.3 | 35.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 63.7 | 81.8 | 84.7 | 38.3 | 36.2 | 62.7 | 34.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 65.5 | 81.6 | 85.4 | 39.3 | 35.7 | 65.6 | 35.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 64.2 | 82.7 | 86.0 | 39.8 | 36.2 | 63.9 | 35.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 64.9 | 83.1 | 86.6 | 39.7 | 38.3 | 64.2 | 36.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 64.2 | 82.7 | 86.2 | 40.2 | 39.8 | 66.1 | 36.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 65.3 | 83.0 | 86.3 | 41.5 | 40.8 | 65.1 | 36.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 66.5 | 83.7 | 86.9 | 41.3 | 41.3 | 67.1 | 37.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 66.9 | 84.0 | 87.7 | 42.4 | 43.4 | 67.3 | 37.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 67.3 | 84.0 | 87.4 | 41.6 | 38.8 | 67.0 | 38.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 67.1 | 84.3 | 87.8 | 43.6 | 44.4 | 67.3 | 38.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 66.9 | 84.5 | 87.5 | 42.7 | 42.3 | 67.3 | 38.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 67.1 | 84.6 | 87.9 | 43.4 | 35.7 | 67.7 | 38.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 67.8 | 84.7 | 88.1 | 43.8 | 37.8 | 68.1 | 38.9 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：数学〕**
+
+| 模型 | 大小 | MATH-500<br>pass@1 | Minerva MATH<br>EM | GSM8K NeMo 提示<br>EM | GSM8K Wei 提示<br>EM strict | AIME 2024<br>pass@1 | AIME 2025<br>pass@1 | HMMT Feb 2025<br>pass@1 |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 58.6 | 63.2 | 88.9 | 82.9 | 4.0 | 2.2 | 0.3 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 87.4 | 88.0 | 94.6 | 87.3 | 41.1 | 28.3 | 11.6 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 83.4 | 86.4 | 95.1 | 93.3 | 24.5 | 19.0 | 8.4 |
+| Qwen3.8-27B 后训练 | 27B | 84.7 | 86.9 | 95.9 | 95.5 | 46.4 | 37.5 | 23.2 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 87.3 | 92.4 | 96.1 | 79.2 | 54.9 | 44.1 | 23.6 |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 83.6 | 86.2 | 89.5 | 88.3 | 32.5 | 23.8 | 21.9 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 54.5 | 63.0 | 88.7 | 82.9 | 7.7 | 2.3 | 1.7 |
+| Mimi S | 30B-A3B | 81.3 | 83.6 | 91.4 | 88.1 | 20.3 | 14.3 | 6.2 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 54.9 | 60.6 | 86.7 | 84.2 | 2.4 | 0.9 | 0.4 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 69.5 | 70.9 | 89.8 | 88.1 | 10.0 | 4.6 | 1.0 |
+| Hy3-preview-Base | 295B-A21B | 73.6 | 78.6 | 90.2 | 82.4 | 26.9 | 20.7 | 10.5 |
+| Flint 后训练 | 40B-A2.5B | 48.9 | 46.8 | 79.8 | 80.9 | 20.5 | 15.2 | 6.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 35.4 | 46.0 | 76.6 | 74.8 | 1.6 | 0.5 | 0.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 39.1 | 48.5 | 81.3 | 77.4 | 1.0 | 0.7 | 0.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 38.5 | 47.2 | 73.6 | 74.9 | 0.6 | 0.4 | 0.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 40.1 | 48.9 | 82.5 | 79.9 | 1.6 | 0.4 | 0.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 40.0 | 50.5 | 85.1 | 82.8 | 0.4 | 0.8 | 0.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 42.7 | 53.1 | 81.3 | 82.5 | 1.6 | 1.1 | 0.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 46.4 | 54.0 | 87.1 | 85.9 | 2.0 | 0.7 | 0.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 45.7 | 54.3 | 84.5 | 84.8 | 1.9 | 1.1 | 0.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 46.5 | 55.1 | 85.1 | 85.2 | 2.8 | 1.5 | 0.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 49.9 | 57.7 | 85.3 | 85.9 | 1.9 | 1.7 | 0.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 47.5 | 56.4 | 87.3 | 86.1 | 2.8 | 2.5 | 0.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 55.0 | 62.1 | 89.4 | 88.6 | 4.0 | 4.5 | 0.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 51.0 | 60.2 | 87.9 | 87.6 | 3.0 | 3.0 | 0.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 56.6 | 63.8 | 90.1 | 90.2 | 5.4 | 3.5 | 0.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 54.1 | 61.3 | 88.9 | 88.0 | 2.9 | 3.4 | 0.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 54.8 | 63.2 | 89.2 | 89.2 | 4.9 | 2.7 | 1.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 57.0 | 64.0 | 88.2 | 89.3 | 4.0 | 2.7 | 0.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 57.4 | 64.2 | 89.2 | 89.2 | 3.6 | 3.7 | 0.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 58.4 | 66.3 | 89.3 | 88.8 | 4.4 | 3.7 | 0.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 57.7 | 65.1 | 90.3 | 90.2 | 4.6 | 3.8 | 0.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 58.7 | 65.1 | 89.2 | 89.4 | 4.3 | 3.5 | 0.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 57.0 | 65.1 | 88.7 | 90.7 | 3.9 | 2.8 | 0.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 61.0 | 66.7 | 90.1 | 91.0 | 5.2 | 4.9 | 0.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 61.4 | 67.5 | 88.9 | 89.5 | 6.0 | 4.6 | 1.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 61.5 | 68.1 | 88.8 | 90.1 | 6.8 | 3.4 | 1.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 58.9 | 67.5 | 89.7 | 90.4 | 4.0 | 4.4 | 0.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 60.1 | 66.8 | 89.5 | 90.2 | 4.9 | 3.2 | 0.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 61.1 | 67.7 | 89.4 | 89.1 | 5.5 | 3.7 | 1.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 60.4 | 67.7 | 88.9 | 89.5 | 5.4 | 3.6 | 0.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 61.0 | 68.3 | 89.0 | 89.2 | 5.1 | 4.5 | 1.0 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：代码〕**
+
+| 模型 | 大小 | LiveCodeBench greedy<br>pass@1 | HumanEval<br>pass@1 | MBPP<br>pass@1 | LiveCodeBench 采样<br>pass@1 |
+|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 36.1 | 69.5 | 78.6 | 35.8 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 46.1 | 82.3 | 83.6 | 45.5 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 25.5 | 71.7 | 80.8 | 24.8 |
+| Qwen3.8-27B 后训练 | 27B | 40.4 | 79.2 | 63.0 | 41.0 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 40.6 | 86.7 | 85.5 | 37.7 |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 51.3 | 83.7 | 86.2 | 51.7 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 45.0 | 70.2 | 89.8 | 46.1 |
+| Mimi S | 30B-A3B | 35.3 | 80.5 | 79.3 | 34.4 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 46.5 | 57.4 | 75.7 | 46.6 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 55.5 | 92.3 | 99.1 | 54.6 |
+| Hy3-preview-Base | 295B-A21B | 47.5 | 67.0 | 81.7 | 47.6 |
+| Flint 后训练 | 40B-A2.5B | 4.4 | 62.1 | 51.8 | 4.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 18.8 | 63.1 | 64.3 | 19.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 23.3 | 61.4 | 67.7 | 22.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 18.5 | 65.1 | 65.5 | 18.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 22.7 | 71.2 | 69.1 | 23.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 23.5 | 66.5 | 70.0 | 23.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 24.4 | 71.1 | 69.0 | 24.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 28.4 | 78.8 | 72.8 | 28.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 27.5 | 72.9 | 72.1 | 27.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 27.5 | 75.2 | 73.8 | 27.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 28.0 | 76.5 | 74.8 | 28.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 29.3 | 71.2 | 74.6 | 29.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 31.2 | 78.4 | 77.1 | 31.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 29.8 | 76.1 | 76.4 | 28.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 34.1 | 78.1 | 76.4 | 33.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 31.0 | 79.5 | 76.6 | 31.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 33.0 | 79.8 | 76.6 | 33.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 32.5 | 80.6 | 79.2 | 32.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 34.4 | 76.1 | 79.2 | 33.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 35.3 | 77.4 | 78.3 | 34.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 34.3 | 75.2 | 78.3 | 35.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 35.5 | 74.5 | 78.7 | 35.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 34.8 | 77.2 | 78.1 | 34.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 38.5 | 76.7 | 78.9 | 38.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 40.2 | 79.1 | 80.2 | 39.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 39.0 | 78.8 | 79.1 | 39.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 38.9 | 75.2 | 79.9 | 38.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 39.2 | 77.0 | 80.7 | 39.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 37.7 | 77.1 | 80.5 | 37.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 38.9 | 76.8 | 80.4 | 38.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 39.2 | 77.7 | 80.8 | 39.7 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：世界知识问答〕**
+
+| 模型 | 大小 | TriviaQA<br>EM | Natural Questions<br>EM | PopQA<br>acc（子串，官方） | SimpleQA<br>F1 | SimpleQA-Verified<br>裁判准确率 | FACTS-parametric<br>裁判准确率 |
+|---|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 69.6 | 33.1 | 28.7 | 6.2 | 6.8 | 3.5 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 68.1 | 28.5 | 30.1 | 16.5 | 18.2 | 3.6 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 68.0 | 28.4 | 28.8 | - | - | - |
+| Qwen3.8-27B 后训练 | 27B | - | - | - | - | - | - |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | - | - | - | - | - | - |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 84.4 | - | 54.0 | - | - | - |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 84.8 | 48.2 | 55.4 | 27.7 | 28.6 | 37.0 |
+| Mimi S | 30B-A3B | 79.0 | 38.2 | 37.5 | 8.5 | 9.5 | 10.3 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 86.1 | 44.9 | 51.9 | 23.2 | 23.9 | 23.5 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 89.4 | 54.8 | 54.7 | 29.8 | 29.7 | 33.6 |
+| Hy3-preview-Base | 295B-A21B | 83.0 | 46.5 | 51.6 | 20.7 | 22.2 | 33.4 |
+| Flint 后训练 | 40B-A2.5B | 49.8 | 18.9 | 19.4 | 3.2 | 4.0 | 1.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 61.1 | 24.9 | 22.2 | 3.9 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 64.6 | 24.8 | 23.8 | 4.4 | 4.9 | 2.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 66.3 | 25.3 | 23.9 | 4.6 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 67.0 | 26.9 | 24.0 | 5.0 | 5.9 | 2.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 68.6 | 27.9 | 25.4 | 4.8 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 70.9 | 29.8 | 26.6 | 5.7 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 70.3 | 30.3 | 27.3 | 5.7 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 70.9 | 30.1 | 27.1 | 5.6 | 5.8 | 3.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 72.6 | 32.1 | 29.1 | 6.2 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 73.6 | 31.5 | 30.0 | 6.7 | 7.5 | 4.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 75.5 | 33.4 | 31.2 | 6.9 | 8.6 | 5.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 73.8 | 32.8 | 30.2 | 6.1 | 7.5 | 4.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 75.2 | 33.1 | 31.2 | 6.5 | 7.8 | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 75.4 | 35.2 | 31.4 | 7.1 | 9.5 | 5.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 75.3 | 33.6 | 31.3 | 7.4 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 76.3 | 34.5 | 33.2 | 7.1 | 8.0 | 5.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 77.8 | 35.1 | 33.9 | 7.0 | 7.0 | 6.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 77.5 | 35.8 | 34.8 | 7.5 | 8.5 | 6.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 78.1 | 35.8 | 35.6 | 7.3 | 8.6 | 9.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 78.4 | 36.6 | 35.8 | 8.0 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 79.1 | 36.5 | 37.2 | 8.5 | 10.8 | 8.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 79.1 | 37.8 | 36.7 | 8.7 | 9.4 | 10.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 80.0 | 38.3 | 37.8 | 9.4 | 10.7 | 11.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 80.4 | 38.7 | 39.0 | 9.4 | 11.3 | 11.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 81.2 | 39.6 | 40.0 | 9.6 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 81.3 | 39.9 | 40.8 | 10.2 | 11.4 | 13.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 81.9 | 40.3 | 41.6 | 10.4 | 12.1 | 14.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 81.7 | 40.9 | 42.4 | 11.6 | 12.7 | 14.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 82.4 | 41.3 | 42.9 | 11.8 | 13.9 | 15.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 82.4 | 41.3 | 42.9 | 12.0 | 13.4 | 15.9 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：中文〕**
+
+| 模型 | 大小 | Global-MMLU-zh<br>acc | INCLUDE-zh<br>acc | MGSM-zh<br>EM |
+|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 77.5 | 87.0 | 82.8 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 76.8 | 84.2 | 88.8 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 74.8 | 82.4 | 87.6 |
+| Qwen3.8-27B 后训练 | 27B | 78.8 | 78.2 | 88.0 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 82.8 | 86.6 | - |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 88.0 | 88.6 | 88.0 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 87.2 | 88.8 | 86.8 |
+| Mimi S | 30B-A3B | 74.0 | 62.8 | 81.6 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 87.8 | 89.7 | 86.4 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 88.5 | 88.6 | 90.0 |
+| Hy3-preview-Base | 295B-A21B | 85.8 | 89.4 | 87.2 |
+| Flint 后训练 | 40B-A2.5B | 53.0 | 38.5 | 72.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 57.2 | 51.4 | 66.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 63.5 | 51.6 | 67.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 65.0 | 53.8 | 63.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 62.3 | 54.3 | 71.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 66.0 | 58.0 | 76.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 68.0 | 59.4 | 72.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 69.8 | 56.1 | 73.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 68.8 | 58.9 | 76.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 69.0 | 59.8 | 77.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 71.0 | 60.9 | 76.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 72.0 | 64.4 | 75.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 72.5 | 60.6 | 79.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 71.8 | 64.0 | 82.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 73.8 | 63.3 | 82.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 73.2 | 65.9 | 82.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 72.8 | 66.1 | 82.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 73.5 | 62.8 | 82.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 74.8 | 62.4 | 81.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 75.2 | 67.0 | 82.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 75.2 | 67.0 | 85.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 77.5 | 67.2 | 82.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 78.0 | 67.3 | 84.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 77.0 | 69.4 | 84.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 76.2 | 67.7 | 84.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 77.5 | 68.8 | 84.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 79.0 | 67.9 | 83.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 76.8 | 69.0 | 86.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 78.0 | 70.3 | 85.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 78.2 | 69.5 | 83.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 78.5 | 70.6 | 84.0 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：常识 / 阅读〕**
+
+| 模型 | 大小 | HellaSwag<br>acc_norm | WinoGrande<br>acc | ARC-Challenge<br>acc_norm | CommonsenseQA<br>acc | PIQA<br>acc_norm | RACE-high<br>acc | OpenBookQA<br>acc_norm | Social IQa<br>acc | TruthfulQA<br>acc |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 83.1 | 78.5 | 94.1 | 87.0 | 81.1 | 89.3 | 44.8 | 52.5 | 45.8 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 79.9 | 74.3 | 95.1 | 86.8 | 80.3 | 91.1 | 44.8 | 54.8 | 61.4 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 78.7 | 74.0 | 95.0 | 86.4 | 81.0 | 89.7 | 42.6 | 50.2 | 55.1 |
+| Qwen3.8-27B 后训练 | 27B | 76.0 | 78.8 | 95.8 | 87.9 | 81.7 | 87.7 | 46.4 | 52.7 | 54.1 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 89.0 | 73.7 | 97.4 | 86.9 | 83.7 | 80.9 | 46.2 | 54.5 | 67.5 |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 89.8 | 68.5 | 99.6 | 95.9 | 84.9 | 92.0 | 47.0 | 42.8 | 85.8 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 89.8 | 86.0 | 97.1 | 89.3 | 85.1 | 88.9 | 50.6 | 51.2 | 54.8 |
+| Mimi S | 30B-A3B | 85.5 | 79.6 | 92.5 | 80.4 | 85.0 | 88.2 | 46.8 | 47.7 | 55.4 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 88.9 | 84.1 | 95.9 | 85.4 | 84.8 | 93.4 | 46.6 | 51.4 | 53.1 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 92.1 | 84.6 | 98.0 | 93.3 | 85.3 | 93.6 | 48.4 | 56.8 | 68.1 |
+| Hy3-preview-Base | 295B-A21B | 88.4 | 83.7 | 96.6 | 87.3 | 85.7 | 93.1 | 48.6 | 54.9 | 50.9 |
+| Flint 后训练 | 40B-A2.5B | 72.0 | 65.5 | 77.3 | 71.3 | 79.2 | 84.5 | 43.0 | 44.7 | 50.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 79.7 | 74.8 | 83.6 | 73.5 | 82.2 | 82.5 | 46.4 | 50.3 | 48.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 80.6 | 76.9 | 87.4 | 74.9 | 82.5 | 83.6 | 44.6 | 48.8 | 48.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 79.8 | 77.1 | 87.3 | 76.2 | 82.8 | 85.1 | 43.8 | 49.7 | 49.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 81.4 | 77.4 | 88.6 | 77.4 | 81.3 | 84.4 | 47.0 | 49.9 | 48.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 82.0 | 79.6 | 89.1 | 78.5 | 82.4 | 85.4 | 46.2 | 51.7 | 47.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 82.5 | 79.6 | 90.1 | 79.8 | 83.0 | 85.3 | 46.6 | 50.5 | 51.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 82.9 | 78.8 | 91.2 | 79.4 | 82.9 | 85.8 | 47.0 | 51.2 | 49.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 81.9 | 80.7 | 91.2 | 80.1 | 83.1 | 85.4 | 46.8 | 51.1 | 51.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 83.1 | 80.3 | 91.2 | 79.9 | 82.8 | 86.1 | 46.4 | 50.7 | 51.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 84.8 | 80.3 | 91.7 | 81.1 | 83.6 | 86.2 | 48.8 | 50.8 | 52.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 83.8 | 80.7 | 91.6 | 80.6 | 84.1 | 86.7 | 47.8 | 50.1 | 51.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 83.8 | 80.0 | 93.0 | 80.5 | 83.6 | 86.7 | 47.0 | 51.0 | 56.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 83.1 | 80.0 | 94.5 | 80.4 | 83.9 | 86.9 | 46.8 | 49.9 | 56.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 84.4 | 81.8 | 94.0 | 82.1 | 83.6 | 87.7 | 47.4 | 49.8 | 51.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 84.0 | 82.3 | 93.9 | 80.9 | 84.5 | 87.1 | 47.0 | 50.3 | 52.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 84.0 | 81.2 | 93.6 | 83.4 | 84.3 | 87.7 | 46.2 | 49.8 | 56.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 84.3 | 82.1 | 93.6 | 81.7 | 84.6 | 88.0 | 48.6 | 50.8 | 54.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 84.9 | 82.3 | 94.7 | 82.3 | 84.6 | 87.8 | 47.2 | 51.3 | 56.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 84.9 | 81.9 | 94.0 | 83.1 | 84.5 | 87.5 | 46.4 | 51.8 | 56.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 85.0 | 82.7 | 94.2 | 83.9 | 84.2 | 88.1 | 47.4 | 51.0 | 54.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 85.4 | 82.1 | 94.8 | 84.4 | 84.8 | 88.9 | 48.8 | 50.7 | 51.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 85.3 | 82.3 | 94.5 | 83.9 | 84.2 | 88.2 | 48.4 | 51.0 | 52.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 85.5 | 82.1 | 94.5 | 83.4 | 84.7 | 88.3 | 48.4 | 50.8 | 55.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 85.5 | 82.4 | 94.4 | 82.6 | 84.9 | 88.4 | 48.8 | 50.9 | 56.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 85.7 | 83.3 | 94.5 | 82.7 | 85.1 | 88.4 | 49.0 | 50.6 | 55.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 85.7 | 83.8 | 94.7 | 83.5 | 84.7 | 88.6 | 46.2 | 50.3 | 57.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 86.0 | 83.1 | 94.7 | 83.4 | 84.5 | 88.1 | 47.2 | 50.5 | 56.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 86.1 | 83.3 | 95.1 | 83.9 | 85.0 | 88.3 | 48.4 | 50.7 | 56.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 86.2 | 83.7 | 94.9 | 84.7 | 85.0 | 88.2 | 48.0 | 51.0 | 56.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 86.3 | 83.6 | 95.2 | 84.8 | 85.0 | 88.7 | 47.8 | 50.6 | 56.7 |
+
+### 全量测评结果
+
+**〔视图：知识 / 推理考试〕**
+
+知识考试：知识考试多选题，按选项字母的概率打分；综合考试：生成作答（CoT），抽取最终选项 / 答案比对
+
+| 模型 | 大小 | MMLU-Pro<br>EM（官方） | MMLU-Pro<br>EM（未作答算错） | MMLU-Pro<br>未作答率 | MMLU<br>acc 总分 | MMLU<br>acc 总分（并列均分） | MMLU<br>acc STEM | MMLU<br>acc STEM（并列均分） | MMLU-Redux<br>acc | MMLU-Redux<br>acc（并列均分） | GPQA-Diamond greedy<br>EM | GPQA-Diamond 采样<br>pass@1 | GPQA-Diamond 采样<br>多数票 | AGIEval-en<br>EM 宏平均（官方） | AGIEval-en<br>EM 宏平均（无兜底） | AGIEval-en<br>EM（按题数加权） | SuperGPQA<br>EM |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 61.7 | 61.6 | 0.8 | 80.9 | 80.9 | 83.9 | 83.9 | 85.4 | 85.4 | 38.3 | 33.5 | 41.3 | 65.6 | 65.3 | 64.1 | 35.2 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 74.5 | 74.4 | 1.0 | 82.0 | 82.0 | 82.9 | 83.0 | 85.5 | 85.5 | 49.5 | 50.2 | 65.7 | 74.5 | 74.2 | 74.6 | 43.1 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 72.2 | 72.2 | 0.3 | 80.9 | 80.9 | 81.8 | 81.8 | 85.0 | 85.0 | 50.0 | 47.3 | 64.2 | 74.4 | 74.0 | 74.1 | 39.8 |
+| Qwen3.8-27B 后训练 | 27B | 66.5 | 64.4 | 17.8 | 82.5 | 82.6 | 81.7 | 81.9 | 85.6 | 85.7 | 54.6 | 52.1 | 74.4 | 60.5 | 57.5 | 56.1 | 24.7 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 71.1 | 69.2 | 18.5 | 86.3 | 86.3 | 86.0 | 85.9 | 88.9 | 88.9 | 66.8 | 62.5 | 82.3 | 66.2 | 64.1 | 66.8 | 37.9 |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 79.4 | 79.4 | 0.4 | 89.4 | 89.4 | 91.7 | 91.6 | 92.4 | 92.5 | 50.5 | 56.9 | 70.7 | 75.4 | 75.4 | 73.4 | 54.2 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | - | - | 80.9 | 89.2 | 89.2 | 92.8 | 92.8 | 92.4 | 92.4 | 57.7 | 58.6 | 75.2 | 67.8 | 67.5 | 64.3 | 7.0 |
+| Mimi S | 30B-A3B | 67.1 | 67.0 | 0.4 | 78.8 | 78.8 | 76.3 | 76.3 | 81.4 | 81.4 | 37.2 | 38.2 | 49.2 | 62.2 | 61.8 | 61.8 | 35.5 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 66.1 | 66.0 | 1.7 | 88.7 | 88.7 | 90.6 | 90.6 | 91.5 | 91.5 | 40.3 | 46.1 | 58.5 | 71.1 | 71.0 | 68.1 | 45.1 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 71.3 | 70.9 | 3.6 | 90.8 | 90.8 | 95.5 | 95.5 | 94.7 | 94.7 | 55.1 | 49.1 | 65.8 | 74.9 | 74.8 | 71.6 | 51.1 |
+| Hy3-preview-Base | 295B-A21B | 78.2 | 78.1 | 0.6 | 86.9 | 86.9 | 87.2 | 87.1 | 89.9 | 89.9 | 41.8 | 44.6 | 53.6 | 72.1 | 72.1 | 69.9 | 46.1 |
+| Flint 后训练 | 40B-A2.5B | 60.4 | 60.3 | 1.1 | 53.1 | 53.1 | 52.5 | 52.5 | 56.5 | 56.5 | 24.0 | 33.5 | 47.2 | - | - | - | 29.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 44.3 | 44.1 | 2.1 | 66.3 | 66.4 | 60.5 | 60.7 | 68.8 | 68.9 | 26.0 | 28.3 | 30.4 | 48.7 | 48.2 | 48.4 | 20.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 48.7 | 48.5 | 2.0 | 69.6 | 69.7 | 66.2 | 66.3 | 72.9 | 73.0 | 32.7 | 29.0 | 34.4 | 48.0 | 47.2 | 47.8 | 22.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 46.5 | 46.3 | 1.8 | 69.4 | 69.5 | 67.7 | 67.7 | 72.5 | 72.7 | 22.4 | 28.0 | 31.1 | 50.9 | 50.3 | 50.4 | 22.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 50.1 | 49.7 | 3.5 | 71.7 | 71.7 | 69.9 | 69.9 | 75.9 | 75.8 | 16.8 | 27.9 | 32.6 | 52.0 | 51.5 | 51.8 | 25.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 50.4 | 49.5 | 7.5 | 72.7 | 72.7 | 71.6 | 71.6 | 76.7 | 76.7 | 15.3 | 24.5 | 34.0 | 52.4 | 51.6 | 53.2 | 24.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 51.8 | 51.5 | 2.9 | 74.2 | 74.3 | 73.2 | 73.2 | 77.9 | 78.0 | 26.0 | 32.7 | 40.1 | 55.7 | 55.3 | 55.3 | 26.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 55.5 | 55.2 | 3.0 | 73.7 | 73.7 | 72.6 | 72.7 | 78.1 | 78.0 | 28.6 | 31.0 | 34.4 | 57.2 | 57.0 | 55.5 | 26.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 53.7 | 53.3 | 3.5 | 75.0 | 75.0 | 73.5 | 73.5 | 78.6 | 78.6 | 24.0 | 30.5 | 37.2 | 57.3 | 56.7 | 56.6 | 26.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 54.6 | 54.3 | 3.0 | 76.3 | 76.3 | 75.1 | 75.1 | 80.3 | 80.2 | 27.6 | 33.5 | 41.2 | 58.8 | 58.4 | 57.5 | 27.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 59.1 | 58.9 | 1.9 | 76.9 | 76.9 | 75.1 | 75.3 | 80.2 | 80.2 | 31.6 | 33.5 | 40.8 | 59.1 | 58.9 | 58.6 | 29.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 57.1 | 56.8 | 2.8 | 77.6 | 77.6 | 76.5 | 76.5 | 81.3 | 81.4 | 24.0 | 32.1 | 43.1 | 62.8 | 62.3 | 61.7 | 30.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 61.7 | 61.6 | 1.0 | 78.8 | 78.9 | 78.3 | 78.4 | 82.6 | 82.7 | 31.1 | 34.0 | 38.8 | 64.7 | 64.6 | 63.0 | 31.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 60.0 | 59.8 | 1.7 | 79.2 | 79.2 | 79.8 | 79.8 | 82.8 | 82.8 | 25.5 | 32.2 | 44.1 | 61.2 | 60.8 | 60.6 | 32.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 63.3 | 63.1 | 1.9 | 79.9 | 79.9 | 80.3 | 80.3 | 84.0 | 84.0 | 31.1 | 36.2 | 43.9 | 62.8 | 62.6 | 62.1 | 34.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 61.6 | 61.4 | 1.5 | 79.9 | 80.0 | 80.5 | 80.5 | 83.9 | 83.9 | 30.1 | 35.5 | 48.6 | 61.8 | 61.5 | 61.2 | 33.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 61.9 | 61.7 | 1.5 | 80.8 | 80.7 | 81.0 | 80.9 | 84.5 | 84.4 | 32.1 | 35.9 | 48.1 | 63.3 | 63.1 | 62.1 | 33.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 63.7 | 63.6 | 1.0 | 81.4 | 81.5 | 81.6 | 81.8 | 84.9 | 85.1 | 31.1 | 37.4 | 43.5 | 65.3 | 65.1 | 64.1 | 35.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 63.7 | 63.6 | 1.5 | 81.8 | 81.8 | 81.2 | 81.2 | 84.7 | 84.8 | 36.2 | 38.3 | 49.7 | 62.7 | 62.4 | 62.4 | 34.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 65.5 | 65.4 | 1.0 | 81.6 | 81.6 | 81.8 | 81.7 | 85.4 | 85.4 | 35.7 | 39.3 | 48.2 | 65.6 | 65.2 | 64.6 | 35.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 64.2 | 64.1 | 0.9 | 82.7 | 82.7 | 82.8 | 82.8 | 86.0 | 86.0 | 36.2 | 39.8 | 50.5 | 63.9 | 63.7 | 63.4 | 35.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 64.9 | 64.7 | 1.4 | 83.1 | 83.0 | 82.7 | 82.7 | 86.6 | 86.5 | 38.3 | 39.7 | 52.2 | 64.2 | 64.1 | 63.4 | 36.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 64.2 | 64.0 | 1.6 | 82.7 | 82.7 | 83.4 | 83.3 | 86.2 | 86.1 | 39.8 | 40.2 | 53.8 | 66.1 | 65.9 | 65.1 | 36.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 65.3 | 65.2 | 1.4 | 83.0 | 83.1 | 83.7 | 83.7 | 86.3 | 86.3 | 40.8 | 41.5 | 55.4 | 65.1 | 64.9 | 64.3 | 36.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 66.5 | 66.4 | 1.1 | 83.7 | 83.7 | 83.6 | 83.8 | 86.9 | 87.0 | 41.3 | 41.3 | 51.4 | 67.1 | 66.9 | 65.9 | 37.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 66.9 | 66.8 | 0.9 | 84.0 | 84.0 | 84.6 | 84.5 | 87.7 | 87.7 | 43.4 | 42.4 | 57.9 | 67.3 | 67.0 | 65.7 | 37.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 67.3 | 67.2 | 1.0 | 84.0 | 83.9 | 84.3 | 84.2 | 87.4 | 87.4 | 38.8 | 41.6 | 55.0 | 67.0 | 66.8 | 65.8 | 38.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 67.1 | 67.0 | 1.0 | 84.3 | 84.3 | 84.8 | 84.8 | 87.8 | 87.8 | 44.4 | 43.6 | 56.4 | 67.3 | 67.1 | 65.9 | 38.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 66.9 | 66.8 | 1.1 | 84.5 | 84.5 | 84.7 | 84.7 | 87.5 | 87.5 | 42.3 | 42.7 | 54.5 | 67.3 | 67.0 | 66.3 | 38.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 67.1 | 67.0 | 1.2 | 84.6 | 84.6 | 85.0 | 85.0 | 87.9 | 88.0 | 35.7 | 43.4 | 54.1 | 67.7 | 67.5 | 66.6 | 38.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 67.8 | 67.7 | 1.0 | 84.7 | 84.7 | 85.3 | 85.1 | 88.1 | 88.2 | 37.8 | 43.8 | 56.6 | 68.1 | 68.0 | 66.8 | 38.9 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：数学〕**
+
+生成解答，比对最终答案
+
+| 模型 | 大小 | MATH-500<br>pass@1 | MATH-500<br>pass@32 | Minerva MATH<br>EM | Minerva MATH<br>EM（Hendrycks） | GSM8K NeMo 提示<br>EM | GSM8K Wei 提示<br>EM strict | GSM8K Wei 提示<br>EM flexible | AIME 2024<br>pass@1 | AIME 2024<br>pass@32 | AIME 2025<br>pass@1 | AIME 2025<br>pass@32 | HMMT Feb 2025<br>pass@1 | HMMT Feb 2025<br>pass@32 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 58.6 | 93.8 | 63.2 | 57.8 | 88.9 | 82.9 | 88.8 | 4.0 | 40.0 | 2.2 | 26.7 | 0.3 | 6.7 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 87.4 | 98.8 | 88.0 | 74.9 | 94.6 | 87.3 | 91.2 | 41.1 | 73.3 | 28.3 | 56.7 | 11.6 | 40.0 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 83.4 | 97.2 | 86.4 | 64.8 | 95.1 | 93.3 | 93.4 | 24.5 | 63.3 | 19.0 | 40.0 | 8.4 | 16.7 |
+| Qwen3.8-27B 后训练 | 27B | 84.7 | 99.2 | 86.9 | 70.0 | 95.9 | 95.5 | 95.5 | 46.4 | 86.7 | 37.5 | 76.7 | 23.2 | 70.0 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 87.3 | 99.2 | 92.4 | 21.9 | 96.1 | 79.2 | 79.4 | 54.9 | 86.7 | 44.1 | 73.3 | 23.6 | 70.0 |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 83.6 | 100.0 | 86.2 | 74.6 | 89.5 | 88.3 | 95.1 | 32.5 | 90.0 | 23.8 | 80.0 | 21.9 | 80.0 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 54.5 | 97.8 | 63.0 | 60.0 | 88.7 | 82.9 | 89.3 | 7.7 | 53.3 | 2.3 | 26.7 | 1.7 | 26.7 |
+| Mimi S | 30B-A3B | 81.3 | 98.0 | 83.6 | 79.4 | 91.4 | 88.1 | 88.1 | 20.3 | 56.7 | 14.3 | 46.7 | 6.2 | 23.3 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 54.9 | 95.2 | 60.6 | 56.9 | 86.7 | 84.2 | 84.8 | 2.4 | 33.3 | 0.9 | 20.0 | 0.4 | 13.3 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 69.5 | 97.8 | 70.9 | 64.6 | 89.8 | 88.1 | 90.8 | 10.0 | 60.0 | 4.6 | 46.7 | 1.0 | 16.7 |
+| Hy3-preview-Base | 295B-A21B | 73.6 | 98.6 | 78.6 | 68.1 | 90.2 | 82.4 | 86.2 | 26.9 | 73.3 | 20.7 | 66.7 | 10.5 | 50.0 |
+| Flint 后训练 | 40B-A2.5B | 48.9 | 97.4 | 46.8 | 40.5 | 79.8 | 80.9 | 78.8 | 20.5 | 73.3 | 15.2 | 63.3 | 6.5 | 36.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 35.4 | 85.6 | 46.0 | 41.9 | 76.6 | 74.8 | 75.3 | 1.6 | 23.3 | 0.5 | 13.3 | 0.1 | 3.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 39.1 | 88.0 | 48.5 | 44.7 | 81.3 | 77.4 | 77.8 | 1.0 | 20.0 | 0.7 | 10.0 | 0.6 | 16.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 38.5 | 85.2 | 47.2 | 44.5 | 73.6 | 74.9 | 75.3 | 0.6 | 6.7 | 0.4 | 13.3 | 0.1 | 3.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 40.1 | 87.0 | 48.9 | 45.9 | 82.5 | 79.9 | 80.7 | 1.6 | 26.7 | 0.4 | 10.0 | 0.1 | 3.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 40.0 | 88.8 | 50.5 | 47.2 | 85.1 | 82.8 | 83.4 | 0.4 | 6.7 | 0.8 | 16.7 | 0.3 | 10.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 42.7 | 89.0 | 53.1 | 50.1 | 81.3 | 82.5 | 82.6 | 1.6 | 23.3 | 1.1 | 16.7 | 0.0 | 0.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 46.4 | 90.0 | 54.0 | 49.9 | 87.1 | 85.9 | 86.3 | 2.0 | 20.0 | 0.7 | 10.0 | 0.1 | 3.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 45.7 | 91.2 | 54.3 | 51.3 | 84.5 | 84.8 | 85.0 | 1.9 | 16.7 | 1.1 | 13.3 | 0.4 | 13.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 46.5 | 90.0 | 55.1 | 50.6 | 85.1 | 85.2 | 85.4 | 2.8 | 30.0 | 1.5 | 20.0 | 0.3 | 6.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 49.9 | 90.8 | 57.7 | 54.4 | 85.3 | 85.9 | 86.0 | 1.9 | 16.7 | 1.7 | 16.7 | 0.1 | 3.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 47.5 | 91.0 | 56.4 | 52.3 | 87.3 | 86.1 | 86.4 | 2.8 | 26.7 | 2.5 | 26.7 | 0.2 | 6.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 55.0 | 93.4 | 62.1 | 58.9 | 89.4 | 88.6 | 88.7 | 4.0 | 23.3 | 4.5 | 30.0 | 0.5 | 16.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 51.0 | 92.6 | 60.2 | 56.8 | 87.9 | 87.6 | 87.6 | 3.0 | 30.0 | 3.0 | 30.0 | 0.2 | 6.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 56.6 | 94.8 | 63.8 | 60.6 | 90.1 | 90.2 | 90.1 | 5.4 | 43.3 | 3.5 | 36.7 | 0.3 | 6.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 54.1 | 94.4 | 61.3 | 56.8 | 88.9 | 88.0 | 88.1 | 2.9 | 30.0 | 3.4 | 26.7 | 0.7 | 13.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 54.8 | 95.4 | 63.2 | 57.5 | 89.2 | 89.2 | 89.2 | 4.9 | 33.3 | 2.7 | 26.7 | 1.6 | 20.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 57.0 | 95.0 | 64.0 | 59.7 | 88.2 | 89.3 | 89.2 | 4.0 | 26.7 | 2.7 | 23.3 | 0.6 | 16.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 57.4 | 94.8 | 64.2 | 59.4 | 89.2 | 89.2 | 89.2 | 3.6 | 30.0 | 3.7 | 26.7 | 0.7 | 16.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 58.4 | 95.2 | 66.3 | 61.4 | 89.3 | 88.8 | 88.9 | 4.4 | 36.7 | 3.7 | 33.3 | 0.8 | 13.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 57.7 | 94.4 | 65.1 | 59.9 | 90.3 | 90.2 | 90.1 | 4.6 | 40.0 | 3.8 | 26.7 | 0.5 | 13.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 58.7 | 94.4 | 65.1 | 60.2 | 89.2 | 89.4 | 89.5 | 4.3 | 36.7 | 3.5 | 20.0 | 0.3 | 10.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 57.0 | 94.4 | 65.1 | 61.3 | 88.7 | 90.7 | 90.6 | 3.9 | 30.0 | 2.8 | 23.3 | 0.9 | 16.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 61.0 | 96.2 | 66.7 | 60.4 | 90.1 | 91.0 | 91.0 | 5.2 | 36.7 | 4.9 | 30.0 | 0.5 | 10.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 61.4 | 96.4 | 67.5 | 61.8 | 88.9 | 89.5 | 89.5 | 6.0 | 40.0 | 4.6 | 30.0 | 1.0 | 16.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 61.5 | 95.8 | 68.1 | 62.6 | 88.8 | 90.1 | 90.0 | 6.8 | 43.3 | 3.4 | 23.3 | 1.0 | 16.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 58.9 | 96.4 | 67.5 | 61.2 | 89.7 | 90.4 | 90.3 | 4.0 | 40.0 | 4.4 | 30.0 | 0.9 | 20.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 60.1 | 95.4 | 66.8 | 60.6 | 89.5 | 90.2 | 90.2 | 4.9 | 36.7 | 3.2 | 36.7 | 0.7 | 13.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 61.1 | 96.4 | 67.7 | 60.6 | 89.4 | 89.1 | 89.1 | 5.5 | 43.3 | 3.7 | 33.3 | 1.1 | 16.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 60.4 | 96.2 | 67.7 | 60.8 | 88.9 | 89.5 | 89.5 | 5.4 | 36.7 | 3.6 | 40.0 | 0.6 | 13.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 61.0 | 96.2 | 68.3 | 61.3 | 89.0 | 89.2 | 89.2 | 5.1 | 40.0 | 4.5 | 30.0 | 1.0 | 20.0 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：代码〕**
+
+生成代码并执行打分
+
+| 模型 | 大小 | LiveCodeBench greedy<br>pass@1 | LiveCodeBench 采样<br>pass@1 | LiveCodeBench 采样<br>pass@32 | HumanEval<br>pass@1 | HumanEval<br>pass@32 | MBPP<br>pass@1 | MBPP<br>pass@32 |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 36.1 | 35.8 | 51.7 | 69.5 | 86.6 | 78.6 | 94.9 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 46.1 | 45.5 | 59.4 | 82.3 | 90.9 | 83.6 | 91.4 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 25.5 | 24.8 | 33.6 | 71.7 | 87.2 | 80.8 | 92.6 |
+| Qwen3.8-27B 后训练 | 27B | 40.4 | 41.0 | 61.8 | 79.2 | 91.5 | 63.0 | 92.2 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 40.6 | 37.7 | 66.2 | 86.7 | 96.3 | 85.5 | 96.5 |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 51.3 | 51.7 | 70.0 | 83.7 | 95.1 | 86.2 | 97.3 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 45.0 | 46.1 | 64.5 | 70.2 | 97.6 | 89.8 | 96.9 |
+| Mimi S | 30B-A3B | 35.3 | 34.4 | 52.7 | 80.5 | 93.9 | 79.3 | 93.4 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 46.5 | 46.6 | 63.7 | 57.4 | 83.5 | 75.7 | 93.8 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 55.5 | 54.6 | 75.4 | 92.3 | 99.4 | 99.1 | 100.0 |
+| Hy3-preview-Base | 295B-A21B | 47.5 | 47.6 | 65.9 | 67.0 | 89.0 | 81.7 | 96.5 |
+| Flint 后训练 | 40B-A2.5B | 4.4 | 4.1 | 15.8 | 62.1 | 86.0 | 51.8 | 84.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 18.8 | 19.1 | 32.7 | 63.1 | 81.1 | 64.3 | 87.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 23.3 | 22.9 | 35.8 | 61.4 | 85.4 | 67.7 | 93.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 18.5 | 18.2 | 30.9 | 65.1 | 82.9 | 65.5 | 90.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 22.7 | 23.4 | 37.5 | 71.2 | 87.8 | 69.1 | 93.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 23.5 | 23.0 | 38.6 | 66.5 | 87.8 | 70.0 | 93.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 24.4 | 24.8 | 39.3 | 71.1 | 87.2 | 69.0 | 91.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 28.4 | 28.6 | 42.6 | 78.8 | 90.9 | 72.8 | 91.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 27.5 | 27.5 | 38.4 | 72.9 | 85.4 | 72.1 | 91.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 27.5 | 27.6 | 42.4 | 75.2 | 89.6 | 73.8 | 92.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 28.0 | 28.5 | 44.3 | 76.5 | 89.0 | 74.8 | 93.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 29.3 | 29.8 | 45.4 | 71.2 | 87.2 | 74.6 | 91.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 31.2 | 31.4 | 44.7 | 78.4 | 90.2 | 77.1 | 94.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 29.8 | 28.5 | 42.3 | 76.1 | 87.8 | 76.4 | 93.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 34.1 | 33.7 | 49.8 | 78.1 | 92.1 | 76.4 | 93.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 31.0 | 31.2 | 47.5 | 79.5 | 91.5 | 76.6 | 94.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 33.0 | 33.6 | 50.4 | 79.8 | 92.1 | 76.6 | 94.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 32.5 | 32.1 | 46.9 | 80.6 | 91.5 | 79.2 | 94.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 34.4 | 33.6 | 49.0 | 76.1 | 89.6 | 79.2 | 93.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 35.3 | 34.1 | 50.0 | 77.4 | 89.0 | 78.3 | 93.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 34.3 | 35.3 | 50.8 | 75.2 | 89.0 | 78.3 | 93.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 35.5 | 35.6 | 50.6 | 74.5 | 86.0 | 78.7 | 94.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 34.8 | 34.9 | 50.9 | 77.2 | 92.1 | 78.1 | 93.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 38.5 | 38.4 | 52.8 | 76.7 | 93.3 | 78.9 | 94.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 40.2 | 39.3 | 54.7 | 79.1 | 92.1 | 80.2 | 94.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 39.0 | 39.2 | 53.5 | 78.8 | 92.7 | 79.1 | 94.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 38.9 | 38.9 | 55.5 | 75.2 | 92.7 | 79.9 | 94.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 39.2 | 39.2 | 54.8 | 77.0 | 92.1 | 80.7 | 94.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 37.7 | 37.8 | 54.0 | 77.1 | 92.1 | 80.5 | 94.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 38.9 | 38.8 | 54.5 | 76.8 | 90.9 | 80.4 | 94.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 39.2 | 39.7 | 55.5 | 77.7 | 92.1 | 80.8 | 95.3 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：世界知识问答〕**
+
+事实问答：短答案生成，取回答的第一行比对；知识：LLM 裁判判对错
+
+| 模型 | 大小 | TriviaQA<br>EM | TriviaQA<br>EM（Wiki 子集） | Natural Questions<br>EM | PopQA<br>acc（子串，官方） | PopQA<br>EM | SimpleQA<br>F1 | SimpleQA<br>correct | SimpleQA<br>not_attempted | SimpleQA-Verified<br>裁判准确率 | FACTS-parametric<br>裁判准确率 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 69.6 | 71.9 | 33.1 | 28.7 | 28.3 | 6.2 | 6.1 | 0.1 | 6.8 | 3.5 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 68.1 | 70.9 | 28.5 | 30.1 | 29.0 | 16.5 | 16.5 | 0.1 | 18.2 | 3.6 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 68.0 | 70.7 | 28.4 | 28.8 | 28.3 | - | - | 24.5 | - | - |
+| Qwen3.8-27B 后训练 | 27B | - | - | - | - | - | - | - | 100.0 | - | - |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | - | - | - | - | - | - | - | 100.0 | - | - |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 84.4 | 85.9 | - | 54.0 | 53.7 | - | - | 99.6 | - | - |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 84.8 | 86.2 | 48.2 | 55.4 | 55.1 | 27.7 | 27.7 | 0.1 | 28.6 | 37.0 |
+| Mimi S | 30B-A3B | 79.0 | 81.4 | 38.2 | 37.5 | 37.0 | 8.5 | 8.5 | 0.1 | 9.5 | 10.3 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 86.1 | 87.5 | 44.9 | 51.9 | 51.5 | 23.2 | 19.9 | 28.7 | 23.9 | 23.5 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 89.4 | 90.6 | 54.8 | 54.7 | 54.5 | 29.8 | 29.7 | 0.4 | 29.7 | 33.6 |
+| Hy3-preview-Base | 295B-A21B | 83.0 | 84.6 | 46.5 | 51.6 | 51.2 | 20.7 | 19.8 | 8.9 | 22.2 | 33.4 |
+| Flint 后训练 | 40B-A2.5B | 49.8 | 52.5 | 18.9 | 19.4 | 19.0 | 3.2 | 3.1 | 5.6 | 4.0 | 1.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 61.1 | 63.8 | 24.9 | 22.2 | 21.6 | 3.9 | 3.9 | 0.0 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 64.6 | 67.2 | 24.8 | 23.8 | 23.2 | 4.4 | 4.4 | 0.0 | 4.9 | 2.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 66.3 | 68.7 | 25.3 | 23.9 | 23.4 | 4.6 | 4.6 | 0.0 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 67.0 | 69.5 | 26.9 | 24.0 | 23.5 | 5.0 | 5.0 | 0.1 | 5.9 | 2.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 68.6 | 71.2 | 27.9 | 25.4 | 24.9 | 4.8 | 4.8 | 0.1 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 70.9 | 73.3 | 29.8 | 26.6 | 26.1 | 5.7 | 5.7 | 0.1 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 70.3 | 72.9 | 30.3 | 27.3 | 26.9 | 5.7 | 5.7 | 0.0 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 70.9 | 73.3 | 30.1 | 27.1 | 26.3 | 5.6 | 5.6 | 0.2 | 5.8 | 3.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 72.6 | 75.2 | 32.1 | 29.1 | 28.6 | 6.2 | 6.2 | 0.0 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 73.6 | 76.2 | 31.5 | 30.0 | 29.3 | 6.7 | 6.7 | 0.4 | 7.5 | 4.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 75.5 | 77.9 | 33.4 | 31.2 | 30.6 | 6.9 | 6.9 | 0.1 | 8.6 | 5.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 73.8 | 76.4 | 32.8 | 30.2 | 29.7 | 6.1 | 6.1 | 0.3 | 7.5 | 4.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 75.2 | 77.7 | 33.1 | 31.2 | 30.6 | 6.5 | 6.4 | 2.9 | 7.8 | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 75.4 | 78.0 | 35.2 | 31.4 | 31.0 | 7.1 | 7.1 | 0.5 | 9.5 | 5.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 75.3 | 77.5 | 33.6 | 31.3 | 30.8 | 7.4 | 7.4 | 0.6 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 76.3 | 78.7 | 34.5 | 33.2 | 32.5 | 7.1 | 7.1 | 0.8 | 8.0 | 5.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 77.8 | 80.2 | 35.1 | 33.9 | 33.3 | 7.0 | 7.0 | 0.3 | 7.0 | 6.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 77.5 | 79.8 | 35.8 | 34.8 | 34.2 | 7.5 | 7.5 | 0.3 | 8.5 | 6.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 78.1 | 80.6 | 35.8 | 35.6 | 35.1 | 7.3 | 7.3 | 0.1 | 8.6 | 9.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 78.4 | 80.7 | 36.6 | 35.8 | 35.2 | 8.0 | 8.0 | 0.6 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 79.1 | 81.4 | 36.5 | 37.2 | 36.7 | 8.5 | 8.5 | 0.2 | 10.8 | 8.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 79.1 | 81.5 | 37.8 | 36.7 | 36.2 | 8.7 | 8.7 | 0.6 | 9.4 | 10.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 80.0 | 82.6 | 38.3 | 37.8 | 37.4 | 9.4 | 9.4 | 1.3 | 10.7 | 11.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 80.4 | 82.8 | 38.7 | 39.0 | 38.5 | 9.4 | 9.4 | 1.3 | 11.3 | 11.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 81.2 | 83.5 | 39.6 | 40.0 | 39.6 | 9.6 | 9.5 | 1.6 | - | - |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 81.3 | 83.6 | 39.9 | 40.8 | 40.2 | 10.2 | 10.1 | 2.2 | 11.4 | 13.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 81.9 | 84.1 | 40.3 | 41.6 | 41.1 | 10.4 | 10.2 | 3.4 | 12.1 | 14.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 81.7 | 84.2 | 40.9 | 42.4 | 41.9 | 11.6 | 11.4 | 3.2 | 12.7 | 14.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 82.4 | 84.7 | 41.3 | 42.9 | 42.5 | 11.8 | 11.5 | 4.5 | 13.9 | 15.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 82.4 | 85.0 | 41.3 | 42.9 | 42.4 | 12.0 | 11.7 | 3.5 | 13.4 | 15.9 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：中文〕**
+
+知识考试：知识考试多选题，按选项字母的概率打分；综合考试：生成作答（CoT），抽取最终选项 / 答案比对
+
+| 模型 | 大小 | Global-MMLU-zh<br>acc | Global-MMLU-zh<br>acc（并列均分） | INCLUDE-zh<br>acc | INCLUDE-zh<br>acc（并列均分） | MGSM-zh<br>EM |
+|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 77.5 | 77.5 | 87.0 | 87.0 | 82.8 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 76.8 | 76.8 | 84.2 | 84.2 | 88.8 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 74.8 | 74.8 | 82.4 | 82.4 | 87.6 |
+| Qwen3.8-27B 后训练 | 27B | 78.8 | 78.6 | 78.2 | 78.0 | 88.0 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 82.8 | 82.8 | 86.6 | 86.6 | - |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 88.0 | 88.1 | 88.6 | 88.6 | 88.0 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 87.2 | 87.2 | 88.8 | 88.8 | 86.8 |
+| Mimi S | 30B-A3B | 74.0 | 74.0 | 62.8 | 62.8 | 81.6 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 87.8 | 87.8 | 89.7 | 89.7 | 86.4 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 88.5 | 88.5 | 88.6 | 88.6 | 90.0 |
+| Hy3-preview-Base | 295B-A21B | 85.8 | 85.8 | 89.4 | 89.4 | 87.2 |
+| Flint 后训练 | 40B-A2.5B | 53.0 | 53.0 | 38.5 | 38.5 | 72.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 57.2 | 57.1 | 51.4 | 50.8 | 66.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 63.5 | 63.2 | 51.6 | 51.7 | 67.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 65.0 | 65.1 | 53.8 | 53.4 | 63.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 62.3 | 62.7 | 54.3 | 54.6 | 71.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 66.0 | 65.8 | 58.0 | 57.8 | 76.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 68.0 | 68.1 | 59.4 | 59.4 | 72.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 69.8 | 69.1 | 56.1 | 56.3 | 73.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 68.8 | 68.5 | 58.9 | 59.2 | 76.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 69.0 | 69.8 | 59.8 | 59.9 | 77.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 71.0 | 71.0 | 60.9 | 60.9 | 76.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 72.0 | 72.1 | 64.4 | 64.6 | 75.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 72.5 | 72.2 | 60.6 | 60.4 | 79.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 71.8 | 72.0 | 64.0 | 63.9 | 82.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 73.8 | 73.5 | 63.3 | 63.1 | 82.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 73.2 | 73.1 | 65.9 | 65.7 | 82.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 72.8 | 72.8 | 66.1 | 66.3 | 82.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 73.5 | 73.4 | 62.8 | 62.5 | 82.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 74.8 | 74.9 | 62.4 | 62.9 | 81.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 75.2 | 75.2 | 67.0 | 67.1 | 82.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 75.2 | 75.1 | 67.0 | 66.9 | 85.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 77.5 | 77.9 | 67.2 | 67.1 | 82.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 78.0 | 77.9 | 67.3 | 67.3 | 84.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 77.0 | 77.1 | 69.4 | 69.1 | 84.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 76.2 | 76.0 | 67.7 | 67.6 | 84.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 77.5 | 77.6 | 68.8 | 68.6 | 84.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 79.0 | 78.9 | 67.9 | 67.9 | 83.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 76.8 | 76.9 | 69.0 | 69.0 | 86.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 78.0 | 78.0 | 70.3 | 70.5 | 85.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 78.2 | 78.0 | 69.5 | 69.9 | 83.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 78.5 | 78.4 | 70.6 | 70.2 | 84.0 |
+
+- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+
+**〔视图：常识 / 阅读〕**
+
+常识推理：英文多选题；阅读理解：读一篇文章，答多选题
+
+| 模型 | 大小 | HellaSwag<br>acc_norm | WinoGrande<br>acc | ARC-Challenge<br>acc_norm | ARC-Challenge<br>acc（并列均分） | CommonsenseQA<br>acc | CommonsenseQA<br>acc（并列均分） | PIQA<br>acc_norm | PIQA<br>acc | RACE-high<br>acc | RACE-high<br>acc（并列均分） | OpenBookQA<br>acc_norm | OpenBookQA<br>acc | Social IQa<br>acc | Social IQa<br>acc_norm | TruthfulQA<br>acc |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-30B-A3B-Base | 30B-A3B | 83.1 | 78.5 | 94.1 | 94.1 | 87.0 | 87.0 | 81.1 | 81.0 | 89.3 | 89.3 | 44.8 | 33.8 | 52.5 | 55.3 | 45.8 |
+| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 79.9 | 74.3 | 95.1 | 95.1 | 86.8 | 86.8 | 80.3 | 80.4 | 91.1 | 91.1 | 44.8 | 32.2 | 54.8 | 55.8 | 61.4 |
+| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 78.7 | 74.0 | 95.0 | 95.0 | 86.4 | 86.3 | 81.0 | 80.5 | 89.7 | 89.7 | 42.6 | 29.8 | 50.2 | 53.6 | 55.1 |
+| Qwen3.8-27B 后训练 | 27B | 76.0 | 78.8 | 95.8 | 95.9 | 87.9 | 88.0 | 81.7 | 80.9 | 87.7 | 87.9 | 46.4 | 33.6 | 52.7 | 55.9 | 54.1 |
+| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 89.0 | 73.7 | 97.4 | 97.4 | 86.9 | 86.9 | 83.7 | 82.7 | 80.9 | 80.9 | 46.2 | 35.2 | 54.5 | 54.0 | 67.5 |
+| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 89.8 | 68.5 | 99.6 | 99.6 | 95.9 | 95.9 | 84.9 | 83.2 | 92.0 | 92.0 | 47.0 | 37.6 | 42.8 | 44.8 | 85.8 |
+| MiMo-V2.5-Pro-Base | 1.02T-A42B | 89.8 | 86.0 | 97.1 | 97.1 | 89.3 | 89.3 | 85.1 | 84.3 | 88.9 | 88.9 | 50.6 | 38.8 | 51.2 | 55.0 | 54.8 |
+| Mimi S | 30B-A3B | 85.5 | 79.6 | 92.5 | 92.5 | 80.4 | 80.5 | 85.0 | 83.2 | 88.2 | 88.2 | 46.8 | 37.2 | 47.7 | 48.9 | 55.4 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 88.9 | 84.1 | 95.9 | 95.9 | 85.4 | 85.4 | 84.8 | 83.1 | 93.4 | 93.4 | 46.6 | 37.6 | 51.4 | 54.3 | 53.1 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 92.1 | 84.6 | 98.0 | 98.0 | 93.3 | 93.3 | 85.3 | 83.5 | 93.6 | 93.6 | 48.4 | 36.4 | 56.8 | 63.8 | 68.1 |
+| Hy3-preview-Base | 295B-A21B | 88.4 | 83.7 | 96.6 | 96.6 | 87.3 | 87.3 | 85.7 | 84.5 | 93.1 | 93.1 | 48.6 | 37.4 | 54.9 | 59.8 | 50.9 |
+| Flint 后训练 | 40B-A2.5B | 72.0 | 65.5 | 77.3 | 77.3 | 71.3 | 71.3 | 79.2 | 77.9 | 84.5 | 84.5 | 43.0 | 32.4 | 44.7 | 47.9 | 50.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 79.7 | 74.8 | 83.6 | 83.7 | 73.5 | 73.5 | 82.2 | 81.3 | 82.5 | 82.5 | 46.4 | 35.2 | 50.3 | 54.3 | 48.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 80.6 | 76.9 | 87.4 | 87.5 | 74.9 | 74.7 | 82.5 | 81.4 | 83.6 | 83.6 | 44.6 | 35.4 | 48.8 | 52.9 | 48.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 79.8 | 77.1 | 87.3 | 87.2 | 76.2 | 76.2 | 82.8 | 81.3 | 85.1 | 85.0 | 43.8 | 34.4 | 49.7 | 54.4 | 49.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 81.4 | 77.4 | 88.6 | 88.6 | 77.4 | 77.3 | 81.3 | 80.8 | 84.4 | 84.3 | 47.0 | 36.6 | 49.9 | 54.7 | 48.6 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 82.0 | 79.6 | 89.1 | 89.1 | 78.5 | 78.4 | 82.4 | 81.6 | 85.4 | 85.4 | 46.2 | 33.6 | 51.7 | 53.7 | 47.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 82.5 | 79.6 | 90.1 | 90.2 | 79.8 | 79.8 | 83.0 | 81.6 | 85.3 | 85.3 | 46.6 | 35.8 | 50.5 | 54.6 | 51.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 82.9 | 78.8 | 91.2 | 91.3 | 79.4 | 79.5 | 82.9 | 81.8 | 85.8 | 85.8 | 47.0 | 36.0 | 51.2 | 54.6 | 49.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 81.9 | 80.7 | 91.2 | 91.2 | 80.1 | 80.2 | 83.1 | 82.1 | 85.4 | 85.3 | 46.8 | 34.8 | 51.1 | 55.5 | 51.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 83.1 | 80.3 | 91.2 | 91.1 | 79.9 | 79.9 | 82.8 | 81.6 | 86.1 | 86.3 | 46.4 | 35.4 | 50.7 | 54.2 | 51.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 84.8 | 80.3 | 91.7 | 91.7 | 81.1 | 81.1 | 83.6 | 82.1 | 86.2 | 86.3 | 48.8 | 34.2 | 50.8 | 54.6 | 52.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 83.8 | 80.7 | 91.6 | 91.6 | 80.6 | 80.7 | 84.1 | 82.4 | 86.7 | 86.7 | 47.8 | 35.0 | 50.1 | 53.4 | 51.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 83.8 | 80.0 | 93.0 | 93.1 | 80.5 | 80.4 | 83.6 | 82.7 | 86.7 | 86.8 | 47.0 | 37.2 | 51.0 | 52.8 | 56.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 83.1 | 80.0 | 94.5 | 94.4 | 80.4 | 80.5 | 83.9 | 82.2 | 86.9 | 87.0 | 46.8 | 35.0 | 49.9 | 52.6 | 56.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 84.4 | 81.8 | 94.0 | 93.9 | 82.1 | 82.4 | 83.6 | 82.6 | 87.7 | 87.6 | 47.4 | 35.2 | 49.8 | 52.6 | 51.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 84.0 | 82.3 | 93.9 | 93.9 | 80.9 | 81.0 | 84.5 | 82.6 | 87.1 | 87.2 | 47.0 | 36.0 | 50.3 | 52.0 | 52.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 84.0 | 81.2 | 93.6 | 93.6 | 83.4 | 83.3 | 84.3 | 82.4 | 87.7 | 87.7 | 46.2 | 36.2 | 49.8 | 54.0 | 56.5 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 84.3 | 82.1 | 93.6 | 93.7 | 81.7 | 81.6 | 84.6 | 82.4 | 88.0 | 88.0 | 48.6 | 37.2 | 50.8 | 54.4 | 54.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 84.9 | 82.3 | 94.7 | 94.7 | 82.3 | 82.3 | 84.6 | 83.0 | 87.8 | 87.8 | 47.2 | 36.4 | 51.3 | 54.7 | 56.0 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 84.9 | 81.9 | 94.0 | 94.1 | 83.1 | 83.0 | 84.5 | 82.4 | 87.5 | 87.6 | 46.4 | 37.2 | 51.8 | 54.1 | 56.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 85.0 | 82.7 | 94.2 | 94.2 | 83.9 | 83.9 | 84.2 | 82.6 | 88.1 | 88.2 | 47.4 | 37.2 | 51.0 | 54.1 | 54.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 85.4 | 82.1 | 94.8 | 94.7 | 84.4 | 84.4 | 84.8 | 83.1 | 88.9 | 89.0 | 48.8 | 38.6 | 50.7 | 54.5 | 51.4 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 85.3 | 82.3 | 94.5 | 94.5 | 83.9 | 83.8 | 84.2 | 82.9 | 88.2 | 88.2 | 48.4 | 37.8 | 51.0 | 54.1 | 52.1 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 85.5 | 82.1 | 94.5 | 94.5 | 83.4 | 83.3 | 84.7 | 83.5 | 88.3 | 88.2 | 48.4 | 37.0 | 50.8 | 54.0 | 55.8 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 85.5 | 82.4 | 94.4 | 94.3 | 82.6 | 82.6 | 84.9 | 83.4 | 88.4 | 88.6 | 48.8 | 36.8 | 50.9 | 54.1 | 56.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 85.7 | 83.3 | 94.5 | 94.4 | 82.7 | 82.8 | 85.1 | 83.2 | 88.4 | 88.3 | 49.0 | 38.2 | 50.6 | 54.2 | 55.2 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 85.7 | 83.8 | 94.7 | 94.6 | 83.5 | 83.3 | 84.7 | 82.9 | 88.6 | 88.6 | 46.2 | 37.4 | 50.3 | 53.4 | 57.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 86.0 | 83.1 | 94.7 | 94.6 | 83.4 | 83.5 | 84.5 | 83.2 | 88.1 | 88.2 | 47.2 | 37.0 | 50.5 | 53.9 | 56.3 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 86.1 | 83.3 | 95.1 | 95.1 | 83.9 | 83.9 | 85.0 | 83.5 | 88.3 | 88.4 | 48.4 | 38.0 | 50.7 | 53.4 | 56.7 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 86.2 | 83.7 | 94.9 | 94.9 | 84.7 | 84.6 | 85.0 | 83.7 | 88.2 | 88.2 | 48.0 | 38.0 | 51.0 | 54.1 | 56.9 |
+| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 86.3 | 83.6 | 95.2 | 95.2 | 84.8 | 84.8 | 85.0 | 83.3 | 88.7 | 88.7 | 47.8 | 38.0 | 50.6 | 54.0 | 56.7 |
 
 ## 页签：59B val loss
 
@@ -185,11 +922,14 @@ v3small · 32K · bpb
 |   |   | Qwen3-30B-A3B-Base | 30B-A3B | val_loss、bpb |
 |   |   | Qwen3-30B-A3B-Instruct-2507 | 30B-A3B | val_loss、bpb |
 |   |   | Qwen3-30B-A3B-Thinking-2507 | 30B-A3B | val_loss、bpb |
+|   |   | Qwen3.5-397B-A17B | 397B-A17B | bpb |
 |   |   | Qwen3.8-27B | 27B | bpb |
 |   |   | Qwen3.8-Flash-Next | 125B-A6B | bpb |
-|   |   | Qwen3.5-397B-A17B | 397B-A17B | bpb |
 |   |   | Qwen3.8-Max | 2.4T-A95B | bpb |
-|   |   | Mimi 3.5 Small | 30B-A3B | bpb |
+|   |   | Mimi S | 30B-A3B | bpb |
+|   |   | DeepSeek-V4-Flash-Base | 284B-A13B | bpb |
+|   |   | ERNIE-5.5-Flash-Base | 280B-A14B | bpb |
+|   |   | Hy3-preview-Base | 295B-A21B | bpb |
 |   |   | MiMo-V2.5-Pro-Base（KD teacher） | 1.02T-A42B | val_loss、bpb |
 
 ### 和 Qwen3-30B-A3B-Base 的差距（59B − Base，负数 = 59B 更好）
@@ -262,11 +1002,14 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-30B-A3B-Base |   | 30B-A3B | 151,936 | 1.2788 | 1.2537 | 1.3716 | 1.0423 | 1.2460 | 0.7429 | 2.1220 | 1.6125 | 1.4637 | 1.4524 |
 | Qwen3-30B-A3B-Instruct-2507 |   | 30B-A3B | 151,936 | 1.3711 | 1.3466 | 1.4720 | 1.1235 | 1.3452 | 0.7996 | 2.2747 | 1.7322 | 1.5568 | 1.5388 |
 | Qwen3-30B-A3B-Thinking-2507 |   | 30B-A3B | 151,936 | 1.3672 | 1.3411 | 1.4678 | 1.1216 | 1.3347 | 0.7988 | 2.2724 | 1.7215 | 1.5582 | 1.5402 |
+| Qwen3.5-397B-A17B |   | 397B-A17B | 248,320 | 1.1382 | 1.1096 | 1.2354 | 0.9230 | 1.1052 | 0.5979 | 1.9584 | 1.5164 | 1.3114 | 1.2978 |
 | Qwen3.8-27B |   | 27B | 248,320 | 1.2678 | 1.2264 | 1.3560 | 1.0928 | 1.1732 | 0.6747 | 2.1556 | 1.5268 | 1.5127 | 1.5114 |
 | Qwen3.8-Flash-Next |   | 125B-A6B | 248,320 | 1.2205 | 1.1864 | 1.3134 | 1.0178 | 1.1661 | 0.6108 | 2.1157 | 1.5392 | 1.4311 | 1.4385 |
-| Qwen3.5-397B-A17B |   | 397B-A17B | 248,320 | 1.1382 | 1.1096 | 1.2354 | 0.9230 | 1.1052 | 0.5979 | 1.9584 | 1.5164 | 1.3114 | 1.2978 |
 | Qwen3.8-Max |   | 2.4T-A95B | 248,320 | 1.0936 | 1.0670 | 1.1826 | 0.8930 | 1.0687 | 0.5385 | 1.9082 | 1.4270 | 1.2601 | 1.2696 |
-| Mimi 3.5 Small |   | 30B-A3B | 131,072 | 1.2903 | 1.2660 | 1.3613 | 1.0791 | 1.2511 | 0.7734 | 2.0244 | 1.5543 | 1.4855 | 1.4936 |
+| Mimi S |   | 30B-A3B | 131,072 | 1.2903 | 1.2660 | 1.3613 | 1.0791 | 1.2511 | 0.7734 | 2.0244 | 1.5543 | 1.4855 | 1.4936 |
+| DeepSeek-V4-Flash-Base |   | 284B-A13B | 129,280 | 1.1280 | 1.1070 | 1.2113 | 0.9272 | 1.1172 | 0.5386 | 1.9526 | 1.4256 | 1.3066 | 1.2866 |
+| ERNIE-5.5-Flash-Base |   | 280B-A14B | 201,216 | 1.1320 | 1.1070 | 1.2275 | 0.9275 | 1.1220 | 0.5615 | 1.9630 | 1.5134 | 1.2773 | 1.2998 |
+| Hy3-preview-Base |   | 295B-A21B | 120,832 | 1.1551 | 1.1345 | 1.2364 | 0.9574 | 1.1430 | 0.5672 | 1.9499 | 1.4706 | 1.3301 | 1.3265 |
 | MiMo-V2.5-Pro-Base（KD teacher） |   | 1.02T-A42B | 152,576 | 1.0520 | 1.0374 | 1.1438 | 0.8251 | 1.0632 | 0.5086 | 1.8213 | 1.4541 | 1.1903 | 1.1795 |
 
 **〔视图：bpb〕**
@@ -298,11 +1041,14 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-30B-A3B-Base |   | 30B-A3B | 151,936 | 0.4976 | 0.4926 | 0.5132 | 0.4237 | 0.4838 | 0.2716 | 0.7567 | 0.5413 | 0.6024 | 0.5685 |
 | Qwen3-30B-A3B-Instruct-2507 |   | 30B-A3B | 151,936 | 0.5335 | 0.5291 | 0.5508 | 0.4567 | 0.5224 | 0.2923 | 0.8111 | 0.5814 | 0.6407 | 0.6024 |
 | Qwen3-30B-A3B-Thinking-2507 |   | 30B-A3B | 151,936 | 0.5320 | 0.5270 | 0.5493 | 0.4559 | 0.5183 | 0.2920 | 0.8103 | 0.5778 | 0.6413 | 0.6029 |
+| Qwen3.5-397B-A17B |   | 397B-A17B | 248,320 | 0.4507 | 0.4435 | 0.4727 | 0.3834 | 0.4328 | 0.2353 | 0.7072 | 0.5313 | 0.5460 | 0.5125 |
 | Qwen3.8-27B |   | 27B | 248,320 | 0.5030 | 0.4902 | 0.5203 | 0.4539 | 0.4594 | 0.2655 | 0.7784 | 0.5349 | 0.6298 | 0.5969 |
 | Qwen3.8-Flash-Next |   | 125B-A6B | 248,320 | 0.4837 | 0.4742 | 0.5031 | 0.4227 | 0.4566 | 0.2404 | 0.7640 | 0.5393 | 0.5959 | 0.5681 |
-| Qwen3.5-397B-A17B |   | 397B-A17B | 248,320 | 0.4507 | 0.4435 | 0.4727 | 0.3834 | 0.4328 | 0.2353 | 0.7072 | 0.5313 | 0.5460 | 0.5125 |
 | Qwen3.8-Max |   | 2.4T-A95B | 248,320 | 0.4331 | 0.4264 | 0.4525 | 0.3709 | 0.4185 | 0.2120 | 0.6890 | 0.5000 | 0.5247 | 0.5014 |
-| Mimi 3.5 Small |   | 30B-A3B | 131,072 | 0.5086 | 0.5021 | 0.5210 | 0.4341 | 0.4857 | 0.3006 | 0.7386 | 0.5453 | 0.6217 | 0.5854 |
+| Mimi S |   | 30B-A3B | 131,072 | 0.5086 | 0.5021 | 0.5210 | 0.4341 | 0.4857 | 0.3006 | 0.7386 | 0.5453 | 0.6217 | 0.5854 |
+| DeepSeek-V4-Flash-Base |   | 284B-A13B | 129,280 | 0.4227 | 0.4196 | 0.4421 | 0.3552 | 0.4174 | 0.2067 | 0.6680 | 0.4949 | 0.5102 | 0.4708 |
+| ERNIE-5.5-Flash-Base |   | 280B-A14B | 201,216 | 0.4094 | 0.4044 | 0.4317 | 0.3431 | 0.4049 | 0.2021 | 0.6607 | 0.4964 | 0.4831 | 0.4637 |
+| Hy3-preview-Base |   | 295B-A21B | 120,832 | 0.4311 | 0.4279 | 0.4483 | 0.3630 | 0.4249 | 0.2126 | 0.6691 | 0.4980 | 0.5222 | 0.4853 |
 | MiMo-V2.5-Pro-Base（KD teacher） |   | 1.02T-A42B | 152,576 | 0.4090 | 0.4076 | 0.4269 | 0.3354 | 0.4128 | 0.1859 | 0.6494 | 0.4881 | 0.4899 | 0.4617 |
 
 **〔窗口：32K〕**
@@ -336,11 +1082,14 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-30B-A3B-Base |   | 30B-A3B | 151,936 | 1.2570 | 1.2320 | 1.3561 | 1.0065 | 1.2244 | 0.7429 | 2.1125 | 1.6110 | 1.4392 | 1.4083 |
 | Qwen3-30B-A3B-Instruct-2507 |   | 30B-A3B | 151,936 | 1.3467 | 1.3225 | 1.4547 | 1.0829 | 1.3217 | 0.7996 | 2.2643 | 1.7306 | 1.5293 | 1.4880 |
 | Qwen3-30B-A3B-Thinking-2507 |   | 30B-A3B | 151,936 | 1.3429 | 1.3171 | 1.4507 | 1.0813 | 1.3111 | 0.7988 | 2.2623 | 1.7199 | 1.5309 | 1.4895 |
+| Qwen3.5-397B-A17B |   | 397B-A17B | 248,320 | 1.1175 | 1.0895 | 1.2203 | 0.8892 | 1.0853 | 0.5979 | 1.9486 | 1.5122 | 1.2887 | 1.2537 |
 | Qwen3.8-27B |   | 27B | 248,320 | 1.2421 | 1.2023 | 1.3374 | 1.0489 | 1.1515 | 0.6747 | 2.1441 | 1.5223 | 1.4830 | 1.4514 |
 | Qwen3.8-Flash-Next |   | 125B-A6B | 248,320 | 1.1967 | 1.1651 | 1.2964 | 0.9736 | 1.1498 | 0.6107 | 2.1089 | 1.5336 | 1.4016 | 1.3792 |
-| Qwen3.5-397B-A17B |   | 397B-A17B | 248,320 | 1.1175 | 1.0895 | 1.2203 | 0.8892 | 1.0853 | 0.5979 | 1.9486 | 1.5122 | 1.2887 | 1.2537 |
 | Qwen3.8-Max |   | 2.4T-A95B | 248,320 | 1.0720 | 1.0456 | 1.1668 | 0.8577 | 1.0468 | 0.5385 | 1.8981 | 1.4228 | 1.2370 | 1.2253 |
-| Mimi 3.5 Small |   | 30B-A3B | 131,072 | 1.2674 | 1.2442 | 1.3449 | 1.0393 | 1.2308 | 0.7734 | 2.0158 | 1.5500 | 1.4599 | 1.4428 |
+| Mimi S |   | 30B-A3B | 131,072 | 1.2674 | 1.2442 | 1.3449 | 1.0393 | 1.2308 | 0.7734 | 2.0158 | 1.5500 | 1.4599 | 1.4428 |
+| DeepSeek-V4-Flash-Base |   | 284B-A13B | 129,280 | 1.1065 | 1.0868 | 1.1956 | 0.8897 | 1.0988 | 0.5386 | 1.9439 | 1.4211 | 1.2819 | 1.2392 |
+| ERNIE-5.5-Flash-Base |   | 280B-A14B | 201,216 | 1.1121 | 1.0884 | 1.2132 | 0.8915 | 1.1058 | 0.5615 | 1.9539 | 1.5128 | 1.2540 | 1.2552 |
+| Hy3-preview-Base |   | 295B-A21B | 120,832 | 1.1350 | 1.1154 | 1.2217 | 0.9211 | 1.1258 | 0.5672 | 1.9417 | 1.4677 | 1.3070 | 1.2847 |
 | MiMo-V2.5-Pro-Base（KD teacher） |   | 1.02T-A42B | 152,576 | 1.0317 | 1.0174 | 1.1293 | 0.7911 | 1.0433 | 0.5085 | 1.8116 | 1.4526 | 1.1686 | 1.1365 |
 
 **〔视图：bpb〕**
@@ -372,47 +1121,15 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-30B-A3B-Base |   | 30B-A3B | 151,936 | 0.4890 | 0.4841 | 0.5071 | 0.4091 | 0.4754 | 0.2716 | 0.7533 | 0.5407 | 0.5923 | 0.5513 |
 | Qwen3-30B-A3B-Instruct-2507 |   | 30B-A3B | 151,936 | 0.5238 | 0.5196 | 0.5439 | 0.4402 | 0.5132 | 0.2923 | 0.8074 | 0.5809 | 0.6294 | 0.5825 |
 | Qwen3-30B-A3B-Thinking-2507 |   | 30B-A3B | 151,936 | 0.5223 | 0.5175 | 0.5424 | 0.4396 | 0.5091 | 0.2920 | 0.8067 | 0.5773 | 0.6300 | 0.5831 |
+| Qwen3.5-397B-A17B |   | 397B-A17B | 248,320 | 0.4424 | 0.4354 | 0.4666 | 0.3693 | 0.4250 | 0.2353 | 0.7036 | 0.5298 | 0.5365 | 0.4951 |
 | Qwen3.8-27B |   | 27B | 248,320 | 0.4926 | 0.4805 | 0.5129 | 0.4357 | 0.4510 | 0.2655 | 0.7742 | 0.5334 | 0.6175 | 0.5732 |
 | Qwen3.8-Flash-Next |   | 125B-A6B | 248,320 | 0.4741 | 0.4656 | 0.4962 | 0.4044 | 0.4503 | 0.2404 | 0.7615 | 0.5373 | 0.5836 | 0.5447 |
-| Qwen3.5-397B-A17B |   | 397B-A17B | 248,320 | 0.4424 | 0.4354 | 0.4666 | 0.3693 | 0.4250 | 0.2353 | 0.7036 | 0.5298 | 0.5365 | 0.4951 |
 | Qwen3.8-Max |   | 2.4T-A95B | 248,320 | 0.4244 | 0.4179 | 0.4462 | 0.3562 | 0.4100 | 0.2120 | 0.6854 | 0.4985 | 0.5150 | 0.4839 |
-| Mimi 3.5 Small |   | 30B-A3B | 131,072 | 0.4994 | 0.4935 | 0.5145 | 0.4181 | 0.4779 | 0.3006 | 0.7355 | 0.5438 | 0.6109 | 0.5654 |
+| Mimi S |   | 30B-A3B | 131,072 | 0.4994 | 0.4935 | 0.5145 | 0.4181 | 0.4779 | 0.3006 | 0.7355 | 0.5438 | 0.6109 | 0.5654 |
+| DeepSeek-V4-Flash-Base |   | 284B-A13B | 129,280 | 0.4146 | 0.4119 | 0.4362 | 0.3408 | 0.4105 | 0.2067 | 0.6650 | 0.4934 | 0.5006 | 0.4534 |
+| ERNIE-5.5-Flash-Base |   | 280B-A14B | 201,216 | 0.4021 | 0.3976 | 0.4265 | 0.3298 | 0.3990 | 0.2021 | 0.6576 | 0.4962 | 0.4742 | 0.4478 |
+| Hy3-preview-Base |   | 295B-A21B | 120,832 | 0.4235 | 0.4207 | 0.4428 | 0.3492 | 0.4184 | 0.2126 | 0.6663 | 0.4970 | 0.5132 | 0.4700 |
 | MiMo-V2.5-Pro-Base（KD teacher） |   | 1.02T-A42B | 152,576 | 0.4010 | 0.3998 | 0.4212 | 0.3216 | 0.4051 | 0.1859 | 0.6460 | 0.4876 | 0.4809 | 0.4449 |
-
-### 59B checkpoint 平均 vs Qwen3-30B-A3B-Base
-
-只测了 8K 窗口的 val_v2 / v3small（val_loss），不随页顶的按钮切换。Δ 负数 = 更低、更好。
-
-| 模型 | 平均方式 | val_v2 | Δ vs 未平均 | Δ vs Base | v3small | Δ vs 未平均 | Δ vs Base |
-|---|---|---|---|---|---|---|---|
-| M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 |
-| 第 97,330 步（未平均） | 这一组最新的 checkpoint 本身，作对照 | 1.0308 |   | -0.0114 | 2.0223 |   | -0.0997 |
-| M97_DU3 | 密集点（每 250 步）：最近 3 个等权 | 1.0308 | -0.0000 | -0.0115 | 2.0222 | -0.0001 | -0.0998 |
-| M97_DLIN5 | 密集点：最近 5 个，5:4:3:2:1 | 1.0308 | -0.0000 | -0.0115 | 2.0221 | -0.0001 | -0.0999 |
-| M97_DEXPT500 | 密集点：exp(−距离 / 500 步) | 1.0308 | -0.0000 | -0.0115 | 2.0221 | -0.0002 | -0.0999 |
-| M97_DEXPT1000 | 密集点：exp(−距离 / 1,000 步) | 1.0309 | +0.0001 | -0.0114 | 2.0221 | -0.0002 | -0.0999 |
-| M97_DU5 | 密集点：最近 5 个等权 | 1.0309 | +0.0001 | -0.0114 | 2.0222 | -0.0001 | -0.0998 |
-| M97_EXPr05 | 最近 4 个，0.5 指数衰减 | 1.0310 | +0.0002 | -0.0113 | 2.0222 | -0.0001 | -0.0999 |
-| M97_U2 | 最近 2 个等权 | 1.0312 | +0.0004 | -0.0111 | 2.0225 | +0.0002 | -0.0995 |
-| M97_DU10 | 密集点：最近 10 个等权（约 2,080 步） | 1.0312 | +0.0004 | -0.0111 | 2.0224 | +0.0001 | -0.0996 |
-| M97_EXP6 | 最近 6 个，0.67 指数衰减 | 1.0313 | +0.0005 | -0.0109 | 2.0225 | +0.0002 | -0.0995 |
-| M97_LIN5 | 最近 5 个，5:4:3:2:1 | 1.0315 | +0.0007 | -0.0107 | 2.0226 | +0.0003 | -0.0994 |
-| M97_U3 | 最近 3 个等权 | 1.0317 | +0.0009 | -0.0105 | 2.0229 | +0.0006 | -0.0991 |
-| M97_U5 | 最近 5 个等权 | 1.0328 | +0.0019 | -0.0095 | 2.0240 | +0.0018 | -0.0980 |
-| M97_U8 | 最近 8 个等权 | 1.0353 | +0.0045 | -0.0069 | 2.0275 | +0.0052 | -0.0945 |
-| M97_POLYH | Polyak，退火后半段等权 | 1.0401 | +0.0092 | -0.0022 | 2.0343 | +0.0120 | -0.0877 |
-| M97_POLY | Polyak，phase 2 全部等权 | 1.0647 | +0.0339 | +0.0225 | 2.0726 | +0.0503 | -0.0494 |
-| M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 |
-| 第 94,000 步（未平均） | 这一组最新的 checkpoint 本身，作对照 | 1.0370 |   | -0.0053 | 2.0289 |   | -0.0931 |
-| M94_EXPr05 | 最近 4 个，0.5 指数衰减 | 1.0349 | -0.0021 | -0.0074 | 2.0263 | -0.0027 | -0.0958 |
-| M94_EXP6 | 最近 6 个，0.67 指数衰减 | 1.0350 | -0.0019 | -0.0072 | 2.0265 | -0.0024 | -0.0955 |
-| M94_LIN5 | 最近 5 个，5:4:3:2:1 | 1.0353 | -0.0017 | -0.0070 | 2.0268 | -0.0022 | -0.0953 |
-| M94_U2 | 最近 2 个等权 | 1.0360 | -0.0010 | -0.0063 | 2.0277 | -0.0013 | -0.0944 |
-| M94_U3 | 最近 3 个等权 | 1.0360 | -0.0010 | -0.0063 | 2.0276 | -0.0013 | -0.0944 |
-| M94_U5 | 最近 5 个等权 | 1.0371 | +0.0001 | -0.0052 | 2.0291 | +0.0002 | -0.0929 |
-| M94_U8 | 最近 8 个等权 | 1.0408 | +0.0038 | -0.0015 | 2.0344 | +0.0055 | -0.0876 |
-| M94_POLYH | Polyak，退火后半段等权 | 1.0445 | +0.0075 | +0.0022 | 2.0402 | +0.0113 | -0.0818 |
-| M94_POLY | Polyak，phase 2 全部等权 | 1.0668 | +0.0299 | +0.0246 | 2.0751 | +0.0461 | -0.0470 |
 
 说明：测法、窗口、各窗口已测的步数
 
@@ -424,809 +1141,6 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 - 8K 窗口：全量 = 第 10,000 步（10.3 %）、第 20,000 步（20.5 %）、第 24,000 步（24.7 %）、第 30,000 步（30.8 %）、第 40,000 步（41.1 %）、第 50,000 步（51.4 %）、第 56,000 步（57.5 %）、第 58,000 步（59.6 %）、第 60,000 步（61.6 %）、第 66,000 步（67.8 %）、第 70,000 步（71.9 %）、第 76,000 步（78.1 %）、第 80,000 步（82.2 %）、第 86,000 步（88.4 %）、第 90,000 步（92.5 %）、第 96,000 步（98.6 %）、第 97,330 步（100.0 %）；只补测 val_v2 / v3small = 第 18,000 步（18.5 %）、第 63,500 步（65.2 %）、第 72,000 步（74.0 %）、第 74,000 步（76.0 %）、第 82,000 步（84.2 %）、第 84,000 步（86.3 %）、第 92,000 步（94.5 %）、第 94,000 步（96.6 %）。
 - 32K 窗口：全量 = 第 10,000 步（10.3 %）、第 20,000 步（20.5 %）、第 24,000 步（24.7 %）、第 30,000 步（30.8 %）、第 40,000 步（41.1 %）、第 50,000 步（51.4 %）、第 56,000 步（57.5 %）、第 58,000 步（59.6 %）、第 60,000 步（61.6 %）、第 66,000 步（67.8 %）、第 70,000 步（71.9 %）、第 76,000 步（78.1 %）、第 80,000 步（82.2 %）、第 86,000 步（88.4 %）、第 90,000 步（92.5 %）、第 96,000 步（98.6 %）、第 97,330 步（100.0 %）。
 - 有些外部模型用自己的 tokenizer（实验列表里“可比的指标”一列只写 bpb 的那些）：同一段文本切出的 token 数和 Qwen3 的不同，每 token 的 val loss 不能和 prod 直接比。所以它们的虚线只在 bpb 下画；表格里它们的 val loss 是按各自 token 计的数值，和外部参考页相同。
-
-## 页签：59B downstream
-
-### 最新成绩 vs Qwen3-30B-A3B-Base
-
-最新出齐的 checkpoint
-
-98.6 %
-
-第 96,000 步（98.6 %）：36 / 36 个任务有分（其余为无效分）。评测中：第 97,330 步（100.0 %）已出 35 / 36
-
-超出噪声地领先 / 落后 Qwen3-30B-A3B-Base
-
-19 ▲ · 1 ▼
-
-其余 16 个任务在 ±2σ 内；只看正负号：31 / 36 个高于 Base。各任务取自己最新的 checkpoint（96,000–97,330 步）
-
-平均 Δ vs Qwen3-30B-A3B-Base（36 个任务）
-
-+3.7
-
-知识 / 推理考试 +4.1 · 数学 +2.6 · 代码 +4.4 · 世界知识问答 +9.9 · 中文 -4.7 · 常识 / 阅读 +2.5
-
-### 各任务随训练步数的变化
-
-一个点一个 checkpoint（越新的点颜色越接近文字色、越醒目），虚线 = 实验列表里勾选的 baseline；竖虚线 = 第 58,000 步（59.6 %）换成 phase 2 数据。标题里的数 = 最新一点的分数和它与 Qwen3-30B-A3B-Base 的差。
-
-**〔视图：知识 / 推理考试〕**
-
-**〔视图：数学〕**
-
-**〔视图：代码〕**
-
-**〔视图：世界知识问答〕**
-
-**〔视图：中文〕**
-
-**〔视图：常识 / 阅读〕**
-
-### 实验列表
-
-| 显示 | 颜色 | 模型 | 说明 | 大小 | 已出分 |
-|---|---|---|---|---|---|
-|   |   | Qwen3-30B-A3B-Base | 外部 baseline：Qwen 官方 base 模型 | 30B-A3B | 66 / 66 |
-|   |   | Qwen3-30B-A3B-Instruct-2507 | 外部 baseline：Qwen 官方 Instruct-2507（后训练，非思考模式） | 30B-A3B | 66 / 66 |
-|   |   | Qwen3-30B-A3B-Thinking-2507 | 外部 baseline：Qwen 官方 Thinking-2507（后训练的推理模型） | 30B-A3B | 66 / 66 |
-|   |   | Qwen3.8-27B | 外部 baseline：Qwen 官方 Qwen3.8-27B（dense，后训练，没有发布 Base） | 27B | 66 / 66 |
-|   |   | Qwen3.8-Flash-Next (FP8) | 外部 baseline：Qwen 官方 Qwen3.8-Flash-Next（官方 FP8，后训练；Qwen3.8-Flash 没有开源权重，用它代替） | 125B-A6B | 66 / 66 |
-|   |   | Qwen3.8-Max (FP8) | 外部 baseline：Qwen 官方 Qwen3.8-Max（官方 FP8，后训练） | 2.4T-A95B | 66 / 66 |
-|   |   | MiMo-V2.5-Pro-Base | 外部参考：59B 的 KD teacher MiMo-V2.5-Pro-Base（Xiaomi 的 base 模型） | 1.02T-A42B | 66 / 66 |
-|   |   |   |   |   |   |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 生产 run 的 checkpoint：iter 10,000 / 97,330（10.3 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 生产 run 的 checkpoint：iter 18,000 / 97,330（18.5 %）。评测：xingqianx (harness cfcd736a + 16f7620f) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 生产 run 的 checkpoint：iter 20,000 / 97,330（20.5 %）。评测：boxiangw (harness 66427095 + 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 生产 run 的 checkpoint：iter 24,000 / 97,330（24.7 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 生产 run 的 checkpoint：iter 30,000 / 97,330（30.8 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 生产 run 的 checkpoint：iter 36,000 / 97,330（37.0 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 生产 run 的 checkpoint：iter 38,000 / 97,330（39.0 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 生产 run 的 checkpoint：iter 40,000 / 97,330（41.1 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 生产 run 的 checkpoint：iter 48,000 / 97,330（49.3 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 生产 run 的 checkpoint：iter 50,000 / 97,330（51.4 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 生产 run 的 checkpoint：iter 58,000 / 97,330（59.6 %）。评测：xingqianx (harness 6bf2cd1a); boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 生产 run 的 checkpoint：iter 60,000 / 97,330（61.6 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 生产 run 的 checkpoint：iter 63,500 / 97,330（65.2 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 65 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 生产 run 的 checkpoint：iter 66,000 / 97,330（67.8 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 生产 run 的 checkpoint：iter 68,000 / 97,330（69.9 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 生产 run 的 checkpoint：iter 70,000 / 97,330（71.9 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 生产 run 的 checkpoint：iter 72,000 / 97,330（74.0 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 生产 run 的 checkpoint：iter 74,000 / 97,330（76.0 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 生产 run 的 checkpoint：iter 76,000 / 97,330（78.1 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 生产 run 的 checkpoint：iter 78,000 / 97,330（80.1 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 生产 run 的 checkpoint：iter 80,000 / 97,330（82.2 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 生产 run 的 checkpoint：iter 82,000 / 97,330（84.2 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 生产 run 的 checkpoint：iter 84,000 / 97,330（86.3 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 生产 run 的 checkpoint：iter 86,000 / 97,330（88.4 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 生产 run 的 checkpoint：iter 88,000 / 97,330（90.4 %）。评测：boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 64 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 生产 run 的 checkpoint：iter 90,000 / 97,330（92.5 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 生产 run 的 checkpoint：iter 92,000 / 97,330（94.5 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 生产 run 的 checkpoint：iter 94,000 / 97,330（96.6 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 生产 run 的 checkpoint：iter 96,000 / 97,330（98.6 %）。评测：xingqianx (harness 6bf2cd1a) | 58.8B-A3.8B | 66 / 66 |
-|   |   | ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 生产 run 的 checkpoint：iter 97,330 / 97,330（100.0 %）。评测：xingqianx (harness 6bf2cd1a); boxiangw (harness 6bf2cd1a) | 58.8B-A3.8B | 65 / 66 |
-
-### 各任务最新成绩 vs Qwen3-30B-A3B-Base（表）
-
-每个任务取 59B 最新已出分的 checkpoint（若不是表里最新的一步，分数旁注明步数）。Δ = 59B − Qwen3-30B-A3B-Base，分数 ×100。▲ / ▼ = 差距超过 2 倍标准误（两边 stderr 合成：2·√(se₁² + se₂²)；lm_eval 没给 stderr 的 SimpleQA / SimpleQA-Verified / FACTS 按二项分布 √(p(1−p)/n) 估），≈ = 在噪声内；悬停 Δ 看这个阈值。条形：向右 = 59B 更高；实色 = 超出噪声，灰色 = 噪声内。“历史最好”是带噪声读数里的最大值，偏高。
-
-| 任务 | 指标 | 59B 最新 | Δ vs Base |   | 历史最好 | Qwen3-30B-A3B-Base | MiMo-V2.5-Pro-Base |
-|---|---|---|---|---|---|---|---|
-| 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 |
-| MMLU-Pro | EM（官方） | 67.8 | +6.1 ▲ |   | 67.8 | 61.7 | - |
-| MMLU | acc 总分 | 84.7 | +3.8 ▲ |   | 84.7 | 80.9 | 89.2 |
-| MMLU-Redux | acc | 88.1 | +2.8 ▲ |   | 88.1 | 85.4 | 92.4 |
-| GPQA-Diamond 采样 | pass@1 | 43.8 | +10.3 ▲ |   | 43.8 | 33.5 | 58.6 |
-| GPQA-Diamond greedy | EM | 37.8 | -0.5 ≈ |   | 44.4 第 92,000 步（94.5 %） | 38.3 | 57.7 |
-| AGIEval-en | EM 宏平均（官方） | 68.1 | +2.5 ▲ |   | 68.1 | 65.6 | 67.8 |
-| SuperGPQA | EM | 38.9 | +3.7 ▲ |   | 38.9 | 35.2 | 7.0 |
-| 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 |
-| MATH-500 | pass@1 | 61.0 | +2.4 ≈ |   | 61.5 第 88,000 步（90.4 %） | 58.6 | 54.5 |
-| Minerva MATH | EM | 68.3 | +5.1 ▲ |   | 68.3 | 63.2 | 63.0 |
-| GSM8K NeMo 提示 | EM | 89.0 | +0.1 ≈ |   | 90.3 第 78,000 步（80.1 %） | 88.9 | 88.7 |
-| GSM8K Wei 提示 | EM strict | 89.2 | +6.2 ▲ |   | 91.0 第 84,000 步（86.3 %） | 82.9 | 82.9 |
-| AIME 2024 | pass@1 | 5.1 | +1.1 ≈ |   | 6.8 第 88,000 步（90.4 %） | 4.0 | 7.7 |
-| AIME 2025 | pass@1 | 4.5 | +2.3 ≈ |   | 4.9 第 84,000 步（86.3 %） | 2.2 | 2.3 |
-| HMMT Feb 2025 | pass@1 | 1.0 | +0.7 ≈ |   | 1.6 第 70,000 步（71.9 %） | 0.3 | 1.7 |
-| 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 |
-| LiveCodeBench greedy | pass@1 | 39.2 | +3.1 ≈ |   | 40.2 第 86,000 步（88.4 %） | 36.1 | 45.0 |
-| HumanEval | pass@1 | 77.7 | +8.2 ≈ |   | 80.6 第 72,000 步（74.0 %） | 69.5 | 70.2 |
-| MBPP | pass@1 | 80.8 | +2.3 ≈ |   | 80.8 | 78.6 | 89.8 |
-| LiveCodeBench 采样 | pass@1 | 39.7 | +3.9 ▲ |   | 39.7 | 35.8 | 46.1 |
-| 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 |
-| TriviaQA | EM | 82.4 | +12.8 ▲ |   | 82.4 | 69.6 | 84.8 |
-| Natural Questions | EM | 41.3 | +8.2 ▲ |   | 41.3 第 96,000 步（98.6 %） | 33.1 | 48.2 |
-| PopQA | acc（子串，官方） | 42.9 | +14.2 ▲ |   | 42.9 第 96,000 步（98.6 %） | 28.7 | 55.4 |
-| SimpleQA | F1 | 12.0 | +5.8 ▲ |   | 12.0 | 6.2 | 27.7 |
-| SimpleQA-Verified | 裁判准确率 | 13.4 | +6.6 ▲ |   | 13.9 第 96,000 步（98.6 %） | 6.8 | 28.6 |
-| FACTS-parametric | 裁判准确率 | 15.4 第 96,000 步（98.6 %） | +11.9 ▲ |   | 15.4 | 3.5 | 37.0 |
-| 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 |
-| Global-MMLU-zh | acc | 78.5 | +1.0 ≈ |   | 79.0 第 90,000 步（92.5 %） | 77.5 | 87.2 |
-| INCLUDE-zh | acc | 70.6 | -16.3 ▼ |   | 70.6 | 87.0 | 88.8 |
-| MGSM-zh | EM | 84.0 | +1.2 ≈ |   | 86.0 第 92,000 步（94.5 %） | 82.8 | 86.8 |
-| 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 |
-| HellaSwag | acc_norm | 86.3 | +3.2 ▲ |   | 86.3 | 83.1 | 89.8 |
-| WinoGrande | acc | 83.6 | +5.1 ▲ |   | 83.8 第 90,000 步（92.5 %） | 78.5 | 86.0 |
-| ARC-Challenge | acc_norm | 95.2 | +1.1 ≈ |   | 95.2 | 94.1 | 97.1 |
-| CommonsenseQA | acc | 84.8 | -2.1 ≈ |   | 84.8 | 87.0 | 89.3 |
-| PIQA | acc_norm | 85.0 | +3.9 ▲ |   | 85.1 第 88,000 步（90.4 %） | 81.1 | 85.1 |
-| RACE-high | acc | 88.7 | -0.6 ≈ |   | 88.9 第 80,000 步（82.2 %） | 89.3 | 88.9 |
-| OpenBookQA | acc_norm | 47.8 | +3.0 ≈ |   | 49.0 第 88,000 步（90.4 %） | 44.8 | 50.6 |
-| Social IQa | acc | 50.6 | -1.9 ≈ |   | 51.8 第 76,000 步（78.1 %） | 52.5 | 51.2 |
-| TruthfulQA | acc | 56.7 | +10.9 ▲ |   | 57.7 第 90,000 步（92.5 %） | 45.8 | 54.8 |
-
-### 59B checkpoint 平均 vs Qwen3-30B-A3B-Base
-
-把 59B 生产 run 的几个 checkpoint 按权重平均成一个模型，再用同一套评测。每一组用它最新的一步命名（M94 = 最新的是第 94,000 步，M97 = 最终的第 97,330 步）。分数 ×100，每个任务取主指标（和上面成绩表相同的 36 个）。Δ = 平均模型 − Qwen3-30B-A3B-Base；▲ / ▼ = 差距超过 2 倍标准误，≈ = 在噪声以内。评测还没跑完的模型，平均 Δ 只算它已出分的任务，和别的行不能直接比（灰色）；“vs 未平均”只算两边都有分的任务。
-
-| 模型 | 平均方式 | 已出分 | 有分任务 | 平均 Δ vs Base | ▲ | ▼ | 平均 Δ vs 未平均 |
-|---|---|---|---|---|---|---|---|
-| M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 |
-| 第 94,000 步（未平均） | 这一组最新的 checkpoint 本身，作对照 | 66 / 66 | 36 / 36 | +3.44 | 17 | 2 |   |
-| M94_U2 | uniform, last 2 | 66 / 66 | 36 / 36 | +3.37 | 17 | 1 | -0.070 ▲ · 0 ▼ |
-| M94_U3 | uniform, last 3 | 66 / 66 | 36 / 36 | +3.55 | 17 | 2 | +0.101 ▲ · 0 ▼ |
-| M94_U5 | uniform, last 5 | 65 / 66 | 35 / 36 | +3.66 | 19 | 2 | +0.442 ▲ · 0 ▼ · n 35 |
-| M94_U8 | uniform, last 8 | 66 / 66 | 36 / 36 | +4.09 | 20 | 1 | +0.652 ▲ · 0 ▼ |
-| M94_LIN5 | linear 5:4:3:2:1, last 5 | 66 / 66 | 36 / 36 | +3.81 | 18 | 1 | +0.372 ▲ · 0 ▼ |
-| M94_EXP6 | exp 0.67, last 6 | 66 / 66 | 36 / 36 | +3.99 | 19 | 1 | +0.552 ▲ · 0 ▼ |
-| M94_EXPr05 | exp 0.5, last 4 | 66 / 66 | 36 / 36 | +3.69 | 17 | 1 | +0.251 ▲ · 0 ▼ |
-| M94_POLYH | Polyak, 2nd half of the decay | 66 / 66 | 36 / 36 | +4.21 | 20 | 1 | +0.773 ▲ · 0 ▼ |
-| M94_POLY | Polyak, all of phase 2 | 66 / 66 | 36 / 36 | +3.25 | 18 | 2 | -0.193 ▲ · 6 ▼ |
-| M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 |
-| 第 97,330 步（未平均） | 这一组最新的 checkpoint 本身，作对照 | 65 / 66 | 35 / 36 | +3.43 | 18 | 1 |   |
-| M97_U2 | uniform, last 2 | 65 / 66 | 35 / 36 | +3.34 | 17 | 1 | -0.090 ▲ · 0 ▼ · n 35 |
-| M97_U3 | uniform, last 3 | 66 / 66 | 36 / 36 | +3.80 | 19 | 1 | +0.110 ▲ · 0 ▼ · n 35 |
-| M97_U5 | uniform, last 5 | 66 / 66 | 36 / 36 | +3.85 | 18 | 1 | +0.170 ▲ · 0 ▼ · n 35 |
-| M97_U8 | uniform, last 8 | 66 / 66 | 36 / 36 | +4.01 | 19 | 2 | +0.350 ▲ · 0 ▼ · n 35 |
-| M97_LIN5 | linear 5:4:3:2:1, last 5 | 28 / 66 | 14 / 36 | +4.51 | 8 | 0 | +0.530 ▲ · 0 ▼ · n 14 |
-| M97_EXP6 | exp 0.67, last 6 | 66 / 66 | 36 / 36 | +3.95 | 20 | 1 | +0.270 ▲ · 0 ▼ · n 35 |
-| M97_EXPr05 | exp 0.5, last 4 | 65 / 66 | 35 / 36 | +3.42 | 18 | 1 | -0.010 ▲ · 0 ▼ · n 35 |
-| M97_POLYH | Polyak, 2nd half of the decay | 65 / 66 | 35 / 36 | +3.84 | 19 | 1 | +0.400 ▲ · 0 ▼ · n 35 |
-| M97_POLY | Polyak, all of phase 2 | 65 / 66 | 35 / 36 | +3.36 | 17 | 2 | -0.082 ▲ · 5 ▼ · n 35 |
-| M97_DU3 | dense: uniform, last 3 (250-step) | 20 / 66 | 11 / 36 | +3.76 | 4 | 0 | +0.210 ▲ · 0 ▼ · n 11 |
-| M97_DU5 | dense: uniform, last 5 | 20 / 66 | 11 / 36 | +3.85 | 4 | 0 | +0.300 ▲ · 0 ▼ · n 11 |
-| M97_DU10 | dense: uniform, last 10 (~2,080 steps) | 22 / 66 | 12 / 36 | +3.96 | 5 | 0 | -0.160 ▲ · 0 ▼ · n 12 |
-| M97_DLIN5 | dense: last 5, 5:4:3:2:1 | 17 / 66 | 10 / 36 | +3.63 | 3 | 0 | +0.330 ▲ · 0 ▼ · n 10 |
-| M97_DEXPT500 | dense: exp(-d/500 steps) | 20 / 66 | 11 / 36 | +3.34 | 4 | 0 | -0.210 ▲ · 0 ▼ · n 11 |
-| M97_DEXPT1000 | dense: exp(-d/1000 steps) | 20 / 66 | 11 / 36 | +3.82 | 5 | 0 | +0.270 ▲ · 0 ▼ · n 11 |
-
-各任务成绩：每格上面是分数，下面是 Δ vs Base；每行最高分加粗
-
-**〔视图：M94：最新 checkpoint 第 94,000 步〕**
-
-| 任务 | 指标 | Qwen3-30B-A3B-Base | 未平均 | U2 | U3 | U5 | U8 | LIN5 | EXP6 | EXPr05 | POLYH | POLY |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 |
-| MMLU-Pro | EM（官方） | 61.7 | 66.9+5.2 ▲ | 67.5+5.8 ▲ | 68.3+6.6 ▲ | 68.2+6.6 ▲ | 68.8+7.1 ▲ | 68.3+6.6 ▲ | 68.2+6.6 ▲ | 68.0+6.4 ▲ | 69.3+7.6 ▲ | 69.6+8.0 ▲ |
-| MMLU | acc 总分 | 80.9 | 84.5+3.5 ▲ | 84.6+3.7 ▲ | 84.5+3.6 ▲ | 84.7+3.8 ▲ | 84.8+3.8 ▲ | 84.7+3.8 ▲ | 84.8+3.9 ▲ | 84.7+3.8 ▲ | 84.8+3.8 ▲ | 84.4+3.5 ▲ |
-| MMLU-Redux | acc | 85.4 | 87.5+2.1 ▲ | 88.0+2.6 ▲ | 87.9+2.5 ▲ | 88.0+2.6 ▲ | 88.3+2.9 ▲ | 88.0+2.7 ▲ | 88.0+2.7 ▲ | 87.7+2.4 ▲ | 88.0+2.7 ▲ | 87.9+2.6 ▲ |
-| GPQA-Diamond 采样 | pass@1 | 33.5 | 42.7+9.2 ▲ | 42.6+9.1 ▲ | 42.6+9.2 ▲ | 43.2+9.7 ▲ | 44.0+10.6 ▲ | 42.1+8.7 ▲ | 43.8+10.3 ▲ | 43.2+9.7 ▲ | 43.9+10.4 ▲ | 41.7+8.3 ▲ |
-| GPQA-Diamond greedy | EM | 38.3 | 42.3+4.1 ≈ | 39.8+1.5 ≈ | 40.8+2.6 ≈ | 41.8+3.6 ≈ | 44.9+6.6 ≈ | 44.4+6.1 ≈ | 47.4+9.2 ≈ | 41.8+3.6 ≈ | 42.3+4.1 ≈ | 37.8-0.5 ≈ |
-| AGIEval-en | EM 宏平均（官方） | 65.6 | 67.3+1.7 ≈ | 67.2+1.6 ≈ | 68.0+2.5 ≈ | 68.9+3.4 ▲ | 69.3+3.7 ▲ | 69.4+3.8 ▲ | 68.7+3.1 ▲ | 68.0+2.4 ≈ | 69.7+4.1 ▲ | 70.1+4.6 ▲ |
-| SuperGPQA | EM | 35.2 | 38.2+3.0 ▲ | 38.4+3.2 ▲ | 38.9+3.8 ▲ | 39.3+4.1 ▲ | 39.3+4.2 ▲ | 39.2+4.0 ▲ | 39.1+3.9 ▲ | 39.1+3.9 ▲ | 39.7+4.5 ▲ | 39.0+3.8 ▲ |
-| 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 |
-| MATH-500 | pass@1 | 58.6 | 61.1+2.6 ≈ | 61.3+2.7 ≈ | 60.7+2.1 ≈ | 62.4+3.8 ≈ | 62.1+3.5 ≈ | 61.8+3.2 ≈ | 62.2+3.7 ≈ | 61.3+2.7 ≈ | 62.1+3.6 ≈ | 59.8+1.3 ≈ |
-| Minerva MATH | EM | 63.2 | 67.7+4.5 ▲ | 67.7+4.5 ▲ | 67.6+4.4 ▲ | 68.6+5.4 ▲ | 67.1+3.9 ▲ | 68.0+4.8 ▲ | 68.5+5.3 ▲ | 67.7+4.5 ▲ | 68.1+4.9 ▲ | 64.8+1.6 ≈ |
-| GSM8K NeMo 提示 | EM | 88.9 | 89.4+0.5 ≈ | 89.4+0.5 ≈ | 89.2+0.3 ≈ | 89.1+0.2 ≈ | 90.6+1.7 ≈ | 88.9+0.0 ≈ | 88.9-0.1 ≈ | 89.2+0.3 ≈ | 90.8+1.9 ≈ | 91.6+2.7 ▲ |
-| GSM8K Wei 提示 | EM strict | 82.9 | 89.1+6.1 ▲ | 90.1+7.1 ▲ | 89.8+6.9 ▲ | 90.4+7.4 ▲ | 91.2+8.3 ▲ | 90.5+7.6 ▲ | 90.8+7.8 ▲ | 90.4+7.5 ▲ | 91.8+8.9 ▲ | 91.7+8.7 ▲ |
-| AIME 2024 | pass@1 | 4.0 | 5.5+1.6 ≈ | 4.8+0.8 ≈ | 4.9+0.9 ≈ | 4.9+0.9 ≈ | 6.9+2.9 ≈ | 6.5+2.5 ≈ | 6.8+2.8 ≈ | 5.6+1.7 ≈ | 6.5+2.5 ≈ | 6.5+2.5 ≈ |
-| AIME 2025 | pass@1 | 2.2 | 3.7+1.6 ≈ | 3.1+0.9 ≈ | 3.2+1.0 ≈ | 5.3+3.1 ≈ | 3.9+1.7 ≈ | 4.2+2.0 ≈ | 4.0+1.8 ≈ | 2.5+0.3 ≈ | 4.3+2.1 ≈ | 2.9+0.7 ≈ |
-| HMMT Feb 2025 | pass@1 | 0.3 | 1.1+0.8 ≈ | 0.6+0.3 ≈ | 0.8+0.5 ≈ | 1.0+0.7 ≈ | 1.1+0.8 ≈ | 1.0+0.7 ≈ | 1.1+0.8 ≈ | 0.8+0.5 ≈ | 1.1+0.8 ≈ | 0.7+0.4 ≈ |
-| 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 |
-| LiveCodeBench greedy | pass@1 | 36.1 | 37.7+1.6 ≈ | 39.1+2.9 ≈ | 38.9+2.7 ≈ | 39.4+3.3 ≈ | 40.8+4.6 ▲ | 39.3+3.2 ≈ | 40.1+4.0 ≈ | 39.3+3.2 ≈ | 41.7+5.6 ▲ | 38.7+2.6 ≈ |
-| HumanEval | pass@1 | 69.5 | 77.1+7.6 ≈ | 77.2+7.8 ≈ | 76.8+7.4 ≈ | 78.8+9.3 ▲ | 76.9+7.5 ≈ | 77.4+8.0 ≈ | 77.7+8.3 ≈ | 77.3+7.8 ≈ | 76.6+7.2 ≈ | 76.2+6.7 ≈ |
-| MBPP | pass@1 | 78.6 | 80.5+2.0 ≈ | 80.6+2.1 ≈ | 80.2+1.6 ≈ | 80.8+2.2 ≈ | 81.2+2.7 ≈ | 80.5+2.0 ≈ | 80.9+2.3 ≈ | 80.4+1.9 ≈ | 81.8+3.3 ≈ | 81.6+3.0 ≈ |
-| LiveCodeBench 采样 | pass@1 | 35.8 | 37.8+1.9 ≈ | 38.8+3.0 ≈ | 39.1+3.3 ≈ | 40.3+4.5 ▲ | 40.7+4.9 ▲ | 39.6+3.8 ≈ | 39.8+4.0 ▲ | 39.2+3.4 ≈ | 41.1+5.3 ▲ | 39.2+3.4 ≈ |
-| 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 |
-| TriviaQA | EM | 69.6 | 81.7+12.1 ▲ | 82.1+12.5 ▲ | 81.9+12.3 ▲ | 82.1+12.5 ▲ | 81.8+12.2 ▲ | 82.2+12.6 ▲ | 82.3+12.7 ▲ | 82.2+12.6 ▲ | 81.4+11.8 ▲ | 80.0+10.4 ▲ |
-| Natural Questions | EM | 33.1 | 40.9+7.8 ▲ | 41.0+7.9 ▲ | 41.3+8.2 ▲ | 41.2+8.1 ▲ | 41.3+8.2 ▲ | 41.4+8.3 ▲ | 41.4+8.3 ▲ | 41.3+8.2 ▲ | 41.2+8.1 ▲ | 40.2+7.1 ▲ |
-| PopQA | acc（子串，官方） | 28.7 | 42.4+13.7 ▲ | 42.7+14.0 ▲ | 42.8+14.2 ▲ | 42.9+14.2 ▲ | 42.8+14.1 ▲ | 43.1+14.4 ▲ | 43.1+14.5 ▲ | 42.9+14.3 ▲ | 42.7+14.0 ▲ | 40.3+11.6 ▲ |
-| SimpleQA | F1 | 6.2 | 11.6+5.4 ▲ | 11.4+5.3 ▲ | 11.3+5.2 ▲ | 11.2+5.0 ▲ | 11.0+4.8 ▲ | 11.3+5.2 ▲ | 11.5+5.3 ▲ | 11.4+5.3 ▲ | 10.9+4.8 ▲ | 10.0+3.8 ▲ |
-| SimpleQA-Verified | 裁判准确率 | 6.8 | 12.7+5.9 ▲ | 12.6+5.8 ▲ | 13.1+6.3 ▲ | 12.5+5.7 ▲ | 12.2+5.4 ▲ | 12.5+5.7 ▲ | 12.6+5.8 ▲ | 13.1+6.3 ▲ | 12.0+5.2 ▲ | 9.8+3.0 ▲ |
-| FACTS-parametric | 裁判准确率 | 3.5 | 14.8+11.3 ▲ | 14.7+11.2 ▲ | 14.7+11.2 ▲ | - | 14.6+11.1 ▲ | 15.1+11.7 ▲ | 15.1+11.6 ▲ | 14.9+11.4 ▲ | 14.9+11.4 ▲ | 11.5+8.0 ▲ |
-| 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 |
-| Global-MMLU-zh | acc | 77.5 | 78.0+0.5 ≈ | 77.0-0.5 ≈ | 79.0+1.5 ≈ | 79.0+1.5 ≈ | 79.2+1.8 ≈ | 78.2+0.8 ≈ | 78.2+0.8 ≈ | 78.8+1.2 ≈ | 80.2+2.8 ≈ | 78.0+0.5 ≈ |
-| INCLUDE-zh | acc | 87.0 | 70.3-16.7 ▼ | 69.0-18.0 ▼ | 69.5-17.4 ▼ | 68.4-18.5 ▼ | 69.2-17.8 ▼ | 68.4-18.5 ▼ | 68.4-18.5 ▼ | 69.7-17.2 ▼ | 70.1-16.9 ▼ | 67.7-19.3 ▼ |
-| MGSM-zh | EM | 82.8 | 85.6+2.8 ≈ | 83.6+0.8 ≈ | 86.4+3.6 ≈ | 84.8+2.0 ≈ | 86.8+4.0 ≈ | 84.8+2.0 ≈ | 83.2+0.4 ≈ | 85.2+2.4 ≈ | 86.8+4.0 ≈ | 86.0+3.2 ≈ |
-| 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 |
-| HellaSwag | acc_norm | 83.1 | 86.1+3.0 ▲ | 86.2+3.1 ▲ | 86.1+3.0 ▲ | 86.0+2.9 ▲ | 86.0+2.9 ▲ | 86.1+3.0 ▲ | 86.1+3.0 ▲ | 86.2+3.1 ▲ | 86.0+2.9 ▲ | 85.7+2.6 ▲ |
-| WinoGrande | acc | 78.5 | 83.3+4.7 ▲ | 83.9+5.4 ▲ | 84.1+5.6 ▲ | 83.6+5.1 ▲ | 83.4+4.9 ▲ | 83.1+4.6 ▲ | 84.0+5.4 ▲ | 84.0+5.4 ▲ | 84.0+5.4 ▲ | 83.7+5.1 ▲ |
-| ARC-Challenge | acc_norm | 94.1 | 95.1+1.0 ≈ | 94.8+0.7 ≈ | 94.8+0.7 ≈ | 95.2+1.1 ≈ | 95.1+1.0 ≈ | 95.1+0.9 ≈ | 95.0+0.9 ≈ | 95.1+1.0 ≈ | 94.9+0.8 ≈ | 94.6+0.5 ≈ |
-| CommonsenseQA | acc | 87.0 | 83.9-3.0 ▼ | 84.2-2.8 ≈ | 83.7-3.3 ▼ | 83.8-3.2 ▼ | 84.5-2.5 ≈ | 84.4-2.6 ≈ | 84.4-2.5 ≈ | 84.4-2.6 ≈ | 84.3-2.7 ≈ | 84.0-2.9 ▼ |
-| PIQA | acc_norm | 81.1 | 85.0+3.9 ▲ | 84.7+3.6 ▲ | 84.8+3.7 ▲ | 84.8+3.7 ▲ | 85.0+3.9 ▲ | 84.8+3.7 ▲ | 84.9+3.8 ▲ | 84.7+3.6 ▲ | 85.0+3.9 ▲ | 85.4+4.2 ▲ |
-| RACE-high | acc | 89.3 | 88.3-1.0 ≈ | 88.3-1.0 ≈ | 88.6-0.7 ≈ | 88.6-0.7 ≈ | 88.9-0.5 ≈ | 88.5-0.9 ≈ | 88.3-1.0 ≈ | 88.2-1.1 ≈ | 88.9-0.4 ≈ | 88.9-0.4 ≈ |
-| OpenBookQA | acc_norm | 44.8 | 48.4+3.6 ≈ | 48.2+3.4 ≈ | 46.6+1.8 ≈ | 48.4+3.6 ≈ | 48.0+3.2 ≈ | 47.8+3.0 ≈ | 48.2+3.4 ≈ | 48.2+3.4 ≈ | 48.6+3.8 ≈ | 48.6+3.8 ≈ |
-| Social IQa | acc | 52.5 | 50.7-1.8 ≈ | 51.1-1.4 ≈ | 50.6-1.9 ≈ | 51.3-1.2 ≈ | 51.2-1.3 ≈ | 51.1-1.4 ≈ | 50.9-1.6 ≈ | 50.9-1.6 ≈ | 51.5-1.0 ≈ | 52.7+0.2 ≈ |
-| TruthfulQA | acc | 45.8 | 56.7+11.0 ▲ | 56.9+11.1 ▲ | 57.4+11.7 ▲ | 57.5+11.7 ▲ | 56.3+10.5 ▲ | 57.1+11.3 ▲ | 57.2+11.4 ▲ | 57.1+11.4 ▲ | 56.6+10.8 ▲ | 57.5+11.7 ▲ |
-
-**〔视图：M97：最新 checkpoint 第 97,330 步〕**
-
-| 任务 | 指标 | Qwen3-30B-A3B-Base | 未平均 | U2 | U3 | U5 | U8 | LIN5 | EXP6 | EXPr05 | POLYH | POLY | DU3 | DU5 | DU10 | DLIN5 | DEXPT500 | DEXPT1000 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 |
-| MMLU-Pro | EM（官方） | 61.7 | 67.8+6.1 ▲ | 67.4+5.7 ▲ | 67.3+5.6 ▲ | 68.2+6.5 ▲ | 68.5+6.8 ▲ | 67.8+6.1 ▲ | 67.9+6.2 ▲ | 67.4+5.7 ▲ | 68.9+7.2 ▲ | 69.4+7.7 ▲ | 67.4+5.7 ▲ | 67.3+5.7 ▲ | 67.4+5.7 ▲ | - | 67.6+5.9 ▲ | 67.5+5.8 ▲ |
-| MMLU | acc 总分 | 80.9 | 84.7+3.8 ▲ | 84.7+3.8 ▲ | 84.8+3.9 ▲ | 84.8+3.8 ▲ | 84.8+3.9 ▲ | 84.7+3.8 ▲ | 84.9+4.0 ▲ | 84.8+3.8 ▲ | 84.9+4.0 ▲ | 84.4+3.5 ▲ | - | - | - | - | - | - |
-| MMLU-Redux | acc | 85.4 | 88.1+2.8 ▲ | 88.1+2.8 ▲ | 87.9+2.6 ▲ | 88.1+2.7 ▲ | 88.2+2.9 ▲ | 87.9+2.5 ▲ | 88.1+2.8 ▲ | 88.0+2.6 ▲ | 88.1+2.8 ▲ | 87.9+2.5 ▲ | - | - | - | - | - | - |
-| GPQA-Diamond 采样 | pass@1 | 33.5 | 43.8+10.3 ▲ | 43.4+9.9 ▲ | 43.4+9.9 ▲ | 42.8+9.3 ▲ | 43.8+10.4 ▲ | 43.8+10.3 ▲ | 43.6+10.1 ▲ | 43.7+10.2 ▲ | 44.0+10.5 ▲ | 41.2+7.7 ▲ | - | - | 43.1+9.6 ▲ | - | - | - |
-| GPQA-Diamond greedy | EM | 38.3 | 37.8-0.5 ≈ | 39.8+1.5 ≈ | 40.8+2.6 ≈ | 42.9+4.6 ≈ | 42.9+4.6 ≈ | 43.9+5.6 ≈ | 44.9+6.6 ≈ | 37.8-0.5 ≈ | 38.8+0.5 ≈ | 42.3+4.1 ≈ | 41.8+3.6 ≈ | 42.3+4.1 ≈ | 39.3+1.0 ≈ | 41.8+3.6 ≈ | 37.2-1.0 ≈ | 41.8+3.6 ≈ |
-| AGIEval-en | EM 宏平均（官方） | 65.6 | 68.1+2.5 ▲ | 67.9+2.3 ≈ | 68.3+2.7 ▲ | 69.0+3.4 ▲ | 69.1+3.5 ▲ | 68.9+3.3 ▲ | 68.4+2.8 ▲ | 68.9+3.4 ▲ | 69.3+3.7 ▲ | 69.6+4.0 ▲ | 67.7+2.1 ≈ | 67.2+1.7 ≈ | 67.7+2.1 ≈ | 67.4+1.9 ≈ | 67.3+1.7 ≈ | 68.2+2.7 ▲ |
-| SuperGPQA | EM | 35.2 | 38.9+3.7 ▲ | 38.8+3.6 ▲ | 38.6+3.5 ▲ | 38.8+3.6 ▲ | 39.3+4.1 ▲ | - | 38.7+3.6 ▲ | 38.6+3.4 ▲ | 39.7+4.5 ▲ | 39.1+4.0 ▲ | - | - | - | - | - | - |
-| 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 |
-| MATH-500 | pass@1 | 58.6 | 61.0+2.4 ≈ | 60.9+2.4 ≈ | 61.3+2.7 ≈ | 61.6+3.1 ≈ | 62.7+4.1 ≈ | - | 61.5+2.9 ≈ | 61.5+2.9 ≈ | 62.5+3.9 ≈ | 59.5+0.9 ≈ | - | - | - | - | - | - |
-| Minerva MATH | EM | 63.2 | 68.3+5.1 ▲ | 68.3+5.1 ▲ | 68.0+4.8 ▲ | 68.0+4.8 ▲ | 68.5+5.3 ▲ | - | 68.3+5.1 ▲ | 68.2+5.0 ▲ | 67.7+4.5 ▲ | 65.3+2.1 ▲ | - | - | - | - | - | - |
-| GSM8K NeMo 提示 | EM | 88.9 | 89.0+0.1 ≈ | 89.3+0.4 ≈ | 88.9-0.1 ≈ | 88.2-0.7 ≈ | 90.0+1.1 ≈ | - | 88.6-0.3 ≈ | 89.1+0.2 ≈ | 90.7+1.7 ≈ | 90.9+2.0 ≈ | - | - | - | - | - | - |
-| GSM8K Wei 提示 | EM strict | 82.9 | 89.2+6.2 ▲ | 89.4+6.4 ▲ | 89.8+6.9 ▲ | 90.7+7.7 ▲ | 90.7+7.7 ▲ | - | 90.3+7.4 ▲ | 90.0+7.1 ▲ | 91.0+8.0 ▲ | 92.2+9.2 ▲ | - | - | - | - | - | - |
-| AIME 2024 | pass@1 | 4.0 | 5.1+1.1 ≈ | 5.1+1.1 ≈ | 5.6+1.7 ≈ | 5.7+1.8 ≈ | 6.1+2.2 ≈ | - | 5.9+2.0 ≈ | 5.5+1.6 ≈ | 6.7+2.7 ≈ | 6.1+2.2 ≈ | - | - | - | - | - | - |
-| AIME 2025 | pass@1 | 2.2 | 4.5+2.3 ≈ | 3.7+1.6 ≈ | 3.4+1.2 ≈ | 4.8+2.6 ≈ | 4.0+1.8 ≈ | - | 4.3+2.1 ≈ | 3.5+1.4 ≈ | 4.4+2.2 ≈ | 3.1+0.9 ≈ | - | - | - | - | - | - |
-| HMMT Feb 2025 | pass@1 | 0.3 | 1.0+0.7 ≈ | 0.9+0.6 ≈ | 0.9+0.6 ≈ | 1.1+0.8 ≈ | 0.8+0.5 ≈ | - | 1.1+0.8 ≈ | 0.5+0.2 ≈ | 0.6+0.3 ≈ | 0.6+0.3 ≈ | - | - | - | - | - | - |
-| 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 |
-| LiveCodeBench greedy | pass@1 | 36.1 | 39.2+3.1 ≈ | 39.2+3.1 ≈ | 39.2+3.1 ≈ | 39.7+3.6 ≈ | 40.3+4.2 ≈ | 40.1+4.0 ≈ | 40.7+4.5 ▲ | 40.1+4.0 ≈ | 40.9+4.7 ▲ | 39.3+3.2 ≈ | 39.5+3.4 ≈ | 39.4+3.3 ≈ | 39.5+3.4 ≈ | 39.6+3.5 ≈ | 39.7+3.6 ≈ | 39.4+3.3 ≈ |
-| HumanEval | pass@1 | 69.5 | 77.7+8.2 ≈ | 76.9+7.4 ≈ | 77.5+8.0 ≈ | 76.6+7.1 ≈ | 77.5+8.0 ≈ | 77.0+7.6 ≈ | 76.9+7.4 ≈ | 77.3+7.8 ≈ | 76.2+6.8 ≈ | 75.6+6.1 ≈ | 77.6+8.1 ≈ | 77.2+7.8 ≈ | 76.4+7.0 ≈ | 77.4+7.9 ≈ | 77.2+7.8 ≈ | 77.1+7.6 ≈ |
-| MBPP | pass@1 | 78.6 | 80.8+2.3 ≈ | 80.3+1.7 ≈ | 80.7+2.2 ≈ | 80.7+2.1 ≈ | 81.0+2.4 ≈ | 80.7+2.1 ≈ | 80.7+2.1 ≈ | 80.6+2.0 ≈ | 81.7+3.1 ≈ | 81.6+3.1 ≈ | 80.4+1.8 ≈ | 80.3+1.8 ≈ | 80.5+2.0 ≈ | 80.5+2.0 ≈ | 80.6+2.0 ≈ | 80.6+2.1 ≈ |
-| LiveCodeBench 采样 | pass@1 | 35.8 | 39.7+3.9 ▲ | 39.8+3.9 ▲ | 39.9+4.1 ▲ | 39.4+3.6 ≈ | 40.2+4.4 ▲ | - | 40.0+4.2 ▲ | 39.9+4.1 ▲ | 40.7+4.9 ▲ | 39.6+3.8 ≈ | - | - | - | - | - | - |
-| 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 |
-| TriviaQA | EM | 69.6 | 82.4+12.8 ▲ | 82.4+12.8 ▲ | 82.2+12.6 ▲ | 82.3+12.7 ▲ | 82.2+12.6 ▲ | - | 82.3+12.7 ▲ | 82.4+12.8 ▲ | 81.7+12.1 ▲ | 80.2+10.6 ▲ | - | - | - | - | - | - |
-| Natural Questions | EM | 33.1 | 41.3+8.2 ▲ | 41.4+8.3 ▲ | 41.6+8.5 ▲ | 41.6+8.4 ▲ | 41.4+8.3 ▲ | - | 41.8+8.7 ▲ | 41.8+8.7 ▲ | 41.8+8.7 ▲ | 40.6+7.5 ▲ | - | - | - | - | - | - |
-| PopQA | acc（子串，官方） | 28.7 | 42.9+14.2 ▲ | 43.0+14.4 ▲ | 43.1+14.5 ▲ | 43.4+14.7 ▲ | 43.1+14.5 ▲ | - | 43.3+14.6 ▲ | 43.2+14.5 ▲ | 43.1+14.4 ▲ | 40.9+12.3 ▲ | - | - | - | - | - | - |
-| SimpleQA | F1 | 6.2 | 12.0+5.8 ▲ | 11.7+5.5 ▲ | 11.5+5.4 ▲ | 11.6+5.5 ▲ | 11.5+5.3 ▲ | - | 11.8+5.6 ▲ | 11.9+5.8 ▲ | 11.1+5.0 ▲ | 10.1+4.0 ▲ | - | - | - | - | - | - |
-| SimpleQA-Verified | 裁判准确率 | 6.8 | 13.4+6.6 ▲ | 13.5+6.7 ▲ | 13.5+6.7 ▲ | 12.8+6.0 ▲ | 12.9+6.1 ▲ | - | 12.9+6.1 ▲ | 13.3+6.5 ▲ | 12.1+5.3 ▲ | 10.2+3.4 ▲ | - | - | - | - | - | - |
-| FACTS-parametric | 裁判准确率 | 3.5 | - | - | 16.0+12.5 ▲ | 15.9+12.5 ▲ | 15.6+12.1 ▲ | - | 16.0+12.5 ▲ | - | - | - | - | - | - | - | - | - |
-| 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 |
-| Global-MMLU-zh | acc | 77.5 | 78.5+1.0 ≈ | 78.2+0.8 ≈ | 79.0+1.5 ≈ | 78.8+1.2 ≈ | 78.5+1.0 ≈ | - | 78.2+0.8 ≈ | 78.0+0.5 ≈ | 80.5+3.0 ≈ | 79.0+1.5 ≈ | - | - | - | - | - | - |
-| INCLUDE-zh | acc | 87.0 | 70.6-16.3 ▼ | 69.9-17.1 ▼ | 70.3-16.7 ▼ | 69.4-17.6 ▼ | 69.5-17.4 ▼ | - | 69.5-17.4 ▼ | 69.2-17.8 ▼ | 69.5-17.4 ▼ | 68.1-18.9 ▼ | - | - | - | - | - | - |
-| MGSM-zh | EM | 82.8 | 84.0+1.2 ≈ | 82.8+0.0 ≈ | 84.8+2.0 ≈ | 84.4+1.6 ≈ | 85.2+2.4 ≈ | - | 84.0+1.2 ≈ | 83.2+0.4 ≈ | 86.8+4.0 ≈ | 87.6+4.8 ≈ | - | - | - | - | - | - |
-| 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 |
-| HellaSwag | acc_norm | 83.1 | 86.3+3.2 ▲ | 86.3+3.2 ▲ | 86.4+3.3 ▲ | 86.2+3.1 ▲ | 86.1+3.0 ▲ | - | 86.3+3.2 ▲ | 86.3+3.2 ▲ | 86.1+3.0 ▲ | 85.8+2.7 ▲ | - | - | - | - | - | - |
-| WinoGrande | acc | 78.5 | 83.6+5.1 ▲ | 83.6+5.1 ▲ | 84.1+5.5 ▲ | 83.3+4.7 ▲ | 83.7+5.1 ▲ | 84.1+5.5 ▲ | 83.7+5.2 ▲ | 84.1+5.5 ▲ | 83.7+5.2 ▲ | 83.6+5.1 ▲ | 83.4+4.9 ▲ | 83.9+5.4 ▲ | 83.4+4.9 ▲ | 83.7+5.1 ▲ | 83.7+5.1 ▲ | 83.7+5.1 ▲ |
-| ARC-Challenge | acc_norm | 94.1 | 95.2+1.1 ≈ | 95.0+0.9 ≈ | 95.3+1.2 ≈ | 95.4+1.3 ≈ | 95.2+1.1 ≈ | - | 95.2+1.1 ≈ | 95.1+1.0 ≈ | 95.1+1.0 ≈ | 95.1+1.0 ≈ | - | - | - | - | - | - |
-| CommonsenseQA | acc | 87.0 | 84.8-2.1 ≈ | 84.8-2.2 ≈ | 84.2-2.8 ≈ | 84.4-2.6 ≈ | 83.9-3.0 ▼ | - | 84.7-2.3 ≈ | 84.4-2.5 ≈ | 84.4-2.5 ≈ | 83.9-3.0 ▼ | - | - | - | - | - | - |
-| PIQA | acc_norm | 81.1 | 85.0+3.9 ▲ | 84.9+3.8 ▲ | 84.9+3.8 ▲ | 85.0+3.9 ▲ | 84.8+3.6 ▲ | 84.8+3.7 ▲ | 84.8+3.7 ▲ | 85.0+3.9 ▲ | 85.0+3.9 ▲ | 85.5+4.4 ▲ | 84.9+3.8 ▲ | 85.1+4.0 ▲ | 84.9+3.8 ▲ | 85.0+3.9 ▲ | 85.1+4.0 ▲ | 84.9+3.8 ▲ |
-| RACE-high | acc | 89.3 | 88.7-0.6 ≈ | 88.6-0.7 ≈ | 88.2-1.1 ≈ | 88.5-0.8 ≈ | 88.6-0.7 ≈ | 88.3-1.0 ≈ | 88.4-0.9 ≈ | 88.5-0.9 ≈ | 88.9-0.4 ≈ | 88.9-0.5 ≈ | 88.5-0.8 ≈ | 88.6-0.7 ≈ | 88.6-0.7 ≈ | 88.6-0.7 ≈ | 88.4-0.9 ≈ | 88.6-0.7 ≈ |
-| OpenBookQA | acc_norm | 44.8 | 47.8+3.0 ≈ | 47.6+2.8 ≈ | 48.8+4.0 ≈ | 48.4+3.6 ≈ | 48.0+3.2 ≈ | - | 48.6+3.8 ≈ | 48.8+4.0 ≈ | 48.0+3.2 ≈ | 48.2+3.4 ≈ | - | - | - | - | - | - |
-| Social IQa | acc | 52.5 | 50.6-1.9 ≈ | 50.9-1.6 ≈ | 51.1-1.4 ≈ | 50.9-1.6 ≈ | 50.8-1.7 ≈ | 50.8-1.7 ≈ | 51.0-1.5 ≈ | 50.8-1.7 ≈ | 51.4-1.1 ≈ | 52.8+0.3 ≈ | 50.7-1.8 ≈ | 50.8-1.7 ≈ | 50.7-1.8 ≈ | 50.7-1.8 ≈ | 50.3-2.2 ≈ | 50.7-1.8 ≈ |
-| TruthfulQA | acc | 45.8 | 56.7+10.9 ▲ | 56.8+11.0 ▲ | 56.8+11.0 ▲ | 57.2+11.4 ▲ | 57.0+11.2 ▲ | 57.1+11.3 ▲ | 56.8+11.0 ▲ | 56.7+10.9 ▲ | 56.8+11.0 ▲ | 57.6+11.8 ▲ | 56.4+10.6 ▲ | 57.0+11.2 ▲ | 56.4+10.6 ▲ | 56.7+10.9 ▲ | 56.5+10.7 ▲ | 56.4+10.6 ▲ |
-
-### 全部 benchmark（分类，按重要性排序）
-
-全量测评的全部 36 个任务，每个任务取一个主分数，分 6 类：知识 / 推理考试 7 个、数学 7 个、代码 4 个、世界知识问答 6 个、中文 3 个、常识 / 阅读 9 个；类别和类内的顺序 = 对预训练 base 模型的重要性（题量大、噪声小、对决策有用的在前，已饱和或接近 0 分的在后）。各任务的其它分数（共 30 个指标）在下面的“全量测评结果”里，同样的分类和顺序。
-
-**〔视图：知识 / 推理考试〕**
-
-| 模型 | 大小 | MMLU-Pro<br>EM（官方） | MMLU<br>acc 总分 | MMLU-Redux<br>acc | GPQA-Diamond 采样<br>pass@1 | GPQA-Diamond greedy<br>EM | AGIEval-en<br>EM 宏平均（官方） | SuperGPQA<br>EM |
-|---|---|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 61.7 | 80.9 | 85.4 | 33.5 | 38.3 | 65.6 | 35.2 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 74.5 | 82.0 | 85.5 | 50.2 | 49.5 | 74.5 | 43.1 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 72.2 | 80.9 | 85.0 | 47.3 | 50.0 | 74.4 | 39.8 |
-| Qwen3.8-27B 后训练 | 27B | 66.5 | 82.5 | 85.6 | 52.1 | 54.6 | 60.5 | 24.7 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 71.1 | 86.3 | 88.9 | 62.5 | 66.8 | 66.2 | 37.9 |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 79.4 | 89.4 | 92.4 | 56.9 | 50.5 | 75.4 | 54.2 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | - | 89.2 | 92.4 | 58.6 | 57.7 | 67.8 | 7.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 44.3 | 66.3 | 68.8 | 28.3 | 26.0 | 48.7 | 20.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 48.7 | 69.6 | 72.9 | 29.0 | 32.7 | 48.0 | 22.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 46.5 | 69.4 | 72.5 | 28.0 | 22.4 | 50.9 | 22.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 50.1 | 71.7 | 75.9 | 27.9 | 16.8 | 52.0 | 25.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 50.4 | 72.7 | 76.7 | 24.5 | 15.3 | 52.4 | 24.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 51.8 | 74.2 | 77.9 | 32.7 | 26.0 | 55.7 | 26.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 55.5 | 73.7 | 78.1 | 31.0 | 28.6 | 57.2 | 26.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 53.7 | 75.0 | 78.6 | 30.5 | 24.0 | 57.3 | 26.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 54.6 | 76.3 | 80.3 | 33.5 | 27.6 | 58.8 | 27.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 59.1 | 76.9 | 80.2 | 33.5 | 31.6 | 59.1 | 29.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 57.1 | 77.6 | 81.3 | 32.1 | 24.0 | 62.8 | 30.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 61.7 | 78.8 | 82.6 | 34.0 | 31.1 | 64.7 | 31.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 60.0 | 79.2 | 82.8 | 32.2 | 25.5 | 61.2 | 32.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 63.3 | 79.9 | 84.0 | 36.2 | 31.1 | 62.8 | 34.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 61.6 | 79.9 | 83.9 | 35.5 | 30.1 | 61.8 | 33.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 61.9 | 80.8 | 84.5 | 35.9 | 32.1 | 63.3 | 33.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 63.7 | 81.4 | 84.9 | 37.4 | 31.1 | 65.3 | 35.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 63.7 | 81.8 | 84.7 | 38.3 | 36.2 | 62.7 | 34.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 65.5 | 81.6 | 85.4 | 39.3 | 35.7 | 65.6 | 35.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 64.2 | 82.7 | 86.0 | 39.8 | 36.2 | 63.9 | 35.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 64.9 | 83.1 | 86.6 | 39.7 | 38.3 | 64.2 | 36.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 64.2 | 82.7 | 86.2 | 40.2 | 39.8 | 66.1 | 36.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 65.3 | 83.0 | 86.3 | 41.5 | 40.8 | 65.1 | 36.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 66.5 | 83.7 | 86.9 | 41.3 | 41.3 | 67.1 | 37.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 66.9 | 84.0 | 87.7 | 42.4 | 43.4 | 67.3 | 37.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 67.3 | 84.0 | 87.4 | 41.6 | 38.8 | 67.0 | 38.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 67.1 | 84.3 | 87.8 | 43.6 | 44.4 | 67.3 | 38.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 66.9 | 84.5 | 87.5 | 42.7 | 42.3 | 67.3 | 38.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 67.1 | 84.6 | 87.9 | 43.4 | 35.7 | 67.7 | 38.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 67.8 | 84.7 | 88.1 | 43.8 | 37.8 | 68.1 | 38.9 |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：数学〕**
-
-| 模型 | 大小 | MATH-500<br>pass@1 | Minerva MATH<br>EM | GSM8K NeMo 提示<br>EM | GSM8K Wei 提示<br>EM strict | AIME 2024<br>pass@1 | AIME 2025<br>pass@1 | HMMT Feb 2025<br>pass@1 |
-|---|---|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 58.6 | 63.2 | 88.9 | 82.9 | 4.0 | 2.2 | 0.3 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 87.4 | 88.0 | 94.6 | 87.3 | 41.1 | 28.3 | 11.6 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 83.4 | 86.4 | 95.1 | 93.3 | 24.5 | 19.0 | 8.4 |
-| Qwen3.8-27B 后训练 | 27B | 84.7 | 86.9 | 95.9 | 95.5 | 46.4 | 37.5 | 23.2 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 87.3 | 92.4 | 96.1 | 79.2 | 54.9 | 44.1 | 23.6 |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 83.6 | 86.2 | 89.5 | 88.3 | 32.5 | 23.8 | 21.9 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 54.5 | 63.0 | 88.7 | 82.9 | 7.7 | 2.3 | 1.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 35.4 | 46.0 | 76.6 | 74.8 | 1.6 | 0.5 | 0.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 39.1 | 48.5 | 81.3 | 77.4 | 1.0 | 0.7 | 0.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 38.5 | 47.2 | 73.6 | 74.9 | 0.6 | 0.4 | 0.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 40.1 | 48.9 | 82.5 | 79.9 | 1.6 | 0.4 | 0.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 40.0 | 50.5 | 85.1 | 82.8 | 0.4 | 0.8 | 0.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 42.7 | 53.1 | 81.3 | 82.5 | 1.6 | 1.1 | 0.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 46.4 | 54.0 | 87.1 | 85.9 | 2.0 | 0.7 | 0.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 45.7 | 54.3 | 84.5 | 84.8 | 1.9 | 1.1 | 0.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 46.5 | 55.1 | 85.1 | 85.2 | 2.8 | 1.5 | 0.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 49.9 | 57.7 | 85.3 | 85.9 | 1.9 | 1.7 | 0.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 47.5 | 56.4 | 87.3 | 86.1 | 2.8 | 2.5 | 0.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 55.0 | 62.1 | 89.4 | 88.6 | 4.0 | 4.5 | 0.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 51.0 | 60.2 | 87.9 | 87.6 | 3.0 | 3.0 | 0.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 56.6 | 63.8 | 90.1 | 90.2 | 5.4 | 3.5 | 0.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 54.1 | 61.3 | 88.9 | 88.0 | 2.9 | 3.4 | 0.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 54.8 | 63.2 | 89.2 | 89.2 | 4.9 | 2.7 | 1.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 57.0 | 64.0 | 88.2 | 89.3 | 4.0 | 2.7 | 0.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 57.4 | 64.2 | 89.2 | 89.2 | 3.6 | 3.7 | 0.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 58.4 | 66.3 | 89.3 | 88.8 | 4.4 | 3.7 | 0.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 57.7 | 65.1 | 90.3 | 90.2 | 4.6 | 3.8 | 0.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 58.7 | 65.1 | 89.2 | 89.4 | 4.3 | 3.5 | 0.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 57.0 | 65.1 | 88.7 | 90.7 | 3.9 | 2.8 | 0.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 61.0 | 66.7 | 90.1 | 91.0 | 5.2 | 4.9 | 0.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 61.4 | 67.5 | 88.9 | 89.5 | 6.0 | 4.6 | 1.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 61.5 | 68.1 | 88.8 | 90.1 | 6.8 | 3.4 | 1.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 58.9 | 67.5 | 89.7 | 90.4 | 4.0 | 4.4 | 0.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 60.1 | 66.8 | 89.5 | 90.2 | 4.9 | 3.2 | 0.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 61.1 | 67.7 | 89.4 | 89.1 | 5.5 | 3.7 | 1.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 60.4 | 67.7 | 88.9 | 89.5 | 5.4 | 3.6 | 0.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 61.0 | 68.3 | 89.0 | 89.2 | 5.1 | 4.5 | 1.0 |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：代码〕**
-
-| 模型 | 大小 | LiveCodeBench greedy<br>pass@1 | HumanEval<br>pass@1 | MBPP<br>pass@1 | LiveCodeBench 采样<br>pass@1 |
-|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 36.1 | 69.5 | 78.6 | 35.8 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 46.1 | 82.3 | 83.6 | 45.5 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 25.5 | 71.7 | 80.8 | 24.8 |
-| Qwen3.8-27B 后训练 | 27B | 40.4 | 79.2 | 63.0 | 41.0 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 40.6 | 86.7 | 85.5 | 37.7 |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 51.3 | 83.7 | 86.2 | 51.7 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 45.0 | 70.2 | 89.8 | 46.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 18.8 | 63.1 | 64.3 | 19.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 23.3 | 61.4 | 67.7 | 22.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 18.5 | 65.1 | 65.5 | 18.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 22.7 | 71.2 | 69.1 | 23.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 23.5 | 66.5 | 70.0 | 23.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 24.4 | 71.1 | 69.0 | 24.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 28.4 | 78.8 | 72.8 | 28.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 27.5 | 72.9 | 72.1 | 27.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 27.5 | 75.2 | 73.8 | 27.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 28.0 | 76.5 | 74.8 | 28.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 29.3 | 71.2 | 74.6 | 29.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 31.2 | 78.4 | 77.1 | 31.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 29.8 | 76.1 | 76.4 | 28.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 34.1 | 78.1 | 76.4 | 33.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 31.0 | 79.5 | 76.6 | 31.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 33.0 | 79.8 | 76.6 | 33.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 32.5 | 80.6 | 79.2 | 32.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 34.4 | 76.1 | 79.2 | 33.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 35.3 | 77.4 | 78.3 | 34.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 34.3 | 75.2 | 78.3 | 35.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 35.5 | 74.5 | 78.7 | 35.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 34.8 | 77.2 | 78.1 | 34.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 38.5 | 76.7 | 78.9 | 38.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 40.2 | 79.1 | 80.2 | 39.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 39.0 | 78.8 | 79.1 | 39.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 38.9 | 75.2 | 79.9 | 38.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 39.2 | 77.0 | 80.7 | 39.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 37.7 | 77.1 | 80.5 | 37.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 38.9 | 76.8 | 80.4 | 38.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 39.2 | 77.7 | 80.8 | 39.7 |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：世界知识问答〕**
-
-| 模型 | 大小 | TriviaQA<br>EM | Natural Questions<br>EM | PopQA<br>acc（子串，官方） | SimpleQA<br>F1 | SimpleQA-Verified<br>裁判准确率 | FACTS-parametric<br>裁判准确率 |
-|---|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 69.6 | 33.1 | 28.7 | 6.2 | 6.8 | 3.5 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 68.1 | 28.5 | 30.1 | 16.5 | 18.2 | 3.6 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 68.0 | 28.4 | 28.8 | - | - | - |
-| Qwen3.8-27B 后训练 | 27B | - | - | - | - | - | - |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | - | - | - | - | - | - |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 84.4 | - | 54.0 | - | - | - |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 84.8 | 48.2 | 55.4 | 27.7 | 28.6 | 37.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 61.1 | 24.9 | 22.2 | 3.9 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 64.6 | 24.8 | 23.8 | 4.4 | 4.9 | 2.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 66.3 | 25.3 | 23.9 | 4.6 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 67.0 | 26.9 | 24.0 | 5.0 | 5.9 | 2.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 68.6 | 27.9 | 25.4 | 4.8 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 70.9 | 29.8 | 26.6 | 5.7 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 70.3 | 30.3 | 27.3 | 5.7 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 70.9 | 30.1 | 27.1 | 5.6 | 5.8 | 3.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 72.6 | 32.1 | 29.1 | 6.2 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 73.6 | 31.5 | 30.0 | 6.7 | 7.5 | 4.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 75.5 | 33.4 | 31.2 | 6.9 | 8.6 | 5.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 73.8 | 32.8 | 30.2 | 6.1 | 7.5 | 4.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 75.2 | 33.1 | 31.2 | 6.5 | 7.8 | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 75.4 | 35.2 | 31.4 | 7.1 | 9.5 | 5.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 75.3 | 33.6 | 31.3 | 7.4 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 76.3 | 34.5 | 33.2 | 7.1 | 8.0 | 5.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 77.8 | 35.1 | 33.9 | 7.0 | 7.0 | 6.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 77.5 | 35.8 | 34.8 | 7.5 | 8.5 | 6.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 78.1 | 35.8 | 35.6 | 7.3 | 8.6 | 9.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 78.4 | 36.6 | 35.8 | 8.0 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 79.1 | 36.5 | 37.2 | 8.5 | 10.8 | 8.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 79.1 | 37.8 | 36.7 | 8.7 | 9.4 | 10.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 80.0 | 38.3 | 37.8 | 9.4 | 10.7 | 11.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 80.4 | 38.7 | 39.0 | 9.4 | 11.3 | 11.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 81.2 | 39.6 | 40.0 | 9.6 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 81.3 | 39.9 | 40.8 | 10.2 | 11.4 | 13.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 81.9 | 40.3 | 41.6 | 10.4 | 12.1 | 14.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 81.7 | 40.9 | 42.4 | 11.6 | 12.7 | 14.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 82.4 | 41.3 | 42.9 | 11.8 | 13.9 | 15.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 82.4 | 41.3 | 42.9 | 12.0 | 13.4 | - |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：中文〕**
-
-| 模型 | 大小 | Global-MMLU-zh<br>acc | INCLUDE-zh<br>acc | MGSM-zh<br>EM |
-|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 77.5 | 87.0 | 82.8 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 76.8 | 84.2 | 88.8 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 74.8 | 82.4 | 87.6 |
-| Qwen3.8-27B 后训练 | 27B | 78.8 | 78.2 | 88.0 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 82.8 | 86.6 | - |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 88.0 | 88.6 | 88.0 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 87.2 | 88.8 | 86.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 57.2 | 51.4 | 66.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 63.5 | 51.6 | 67.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 65.0 | 53.8 | 63.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 62.3 | 54.3 | 71.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 66.0 | 58.0 | 76.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 68.0 | 59.4 | 72.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 69.8 | 56.1 | 73.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 68.8 | 58.9 | 76.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 69.0 | 59.8 | 77.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 71.0 | 60.9 | 76.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 72.0 | 64.4 | 75.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 72.5 | 60.6 | 79.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 71.8 | 64.0 | 82.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 73.8 | 63.3 | 82.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 73.2 | 65.9 | 82.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 72.8 | 66.1 | 82.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 73.5 | 62.8 | 82.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 74.8 | 62.4 | 81.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 75.2 | 67.0 | 82.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 75.2 | 67.0 | 85.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 77.5 | 67.2 | 82.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 78.0 | 67.3 | 84.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 77.0 | 69.4 | 84.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 76.2 | 67.7 | 84.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 77.5 | 68.8 | 84.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 79.0 | 67.9 | 83.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 76.8 | 69.0 | 86.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 78.0 | 70.3 | 85.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 78.2 | 69.5 | 83.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 78.5 | 70.6 | 84.0 |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：常识 / 阅读〕**
-
-| 模型 | 大小 | HellaSwag<br>acc_norm | WinoGrande<br>acc | ARC-Challenge<br>acc_norm | CommonsenseQA<br>acc | PIQA<br>acc_norm | RACE-high<br>acc | OpenBookQA<br>acc_norm | Social IQa<br>acc | TruthfulQA<br>acc |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 83.1 | 78.5 | 94.1 | 87.0 | 81.1 | 89.3 | 44.8 | 52.5 | 45.8 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 79.9 | 74.3 | 95.1 | 86.8 | 80.3 | 91.1 | 44.8 | 54.8 | 61.4 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 78.7 | 74.0 | 95.0 | 86.4 | 81.0 | 89.7 | 42.6 | 50.2 | 55.1 |
-| Qwen3.8-27B 后训练 | 27B | 76.0 | 78.8 | 95.8 | 87.9 | 81.7 | 87.7 | 46.4 | 52.7 | 54.1 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 89.0 | 73.7 | 97.4 | 86.9 | 83.7 | 80.9 | 46.2 | 54.5 | 67.5 |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 89.8 | 68.5 | 99.6 | 95.9 | 84.9 | 92.0 | 47.0 | 42.8 | 85.8 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 89.8 | 86.0 | 97.1 | 89.3 | 85.1 | 88.9 | 50.6 | 51.2 | 54.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 79.7 | 74.8 | 83.6 | 73.5 | 82.2 | 82.5 | 46.4 | 50.3 | 48.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 80.6 | 76.9 | 87.4 | 74.9 | 82.5 | 83.6 | 44.6 | 48.8 | 48.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 79.8 | 77.1 | 87.3 | 76.2 | 82.8 | 85.1 | 43.8 | 49.7 | 49.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 81.4 | 77.4 | 88.6 | 77.4 | 81.3 | 84.4 | 47.0 | 49.9 | 48.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 82.0 | 79.6 | 89.1 | 78.5 | 82.4 | 85.4 | 46.2 | 51.7 | 47.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 82.5 | 79.6 | 90.1 | 79.8 | 83.0 | 85.3 | 46.6 | 50.5 | 51.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 82.9 | 78.8 | 91.2 | 79.4 | 82.9 | 85.8 | 47.0 | 51.2 | 49.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 81.9 | 80.7 | 91.2 | 80.1 | 83.1 | 85.4 | 46.8 | 51.1 | 51.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 83.1 | 80.3 | 91.2 | 79.9 | 82.8 | 86.1 | 46.4 | 50.7 | 51.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 84.8 | 80.3 | 91.7 | 81.1 | 83.6 | 86.2 | 48.8 | 50.8 | 52.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 83.8 | 80.7 | 91.6 | 80.6 | 84.1 | 86.7 | 47.8 | 50.1 | 51.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 83.8 | 80.0 | 93.0 | 80.5 | 83.6 | 86.7 | 47.0 | 51.0 | 56.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 83.1 | 80.0 | 94.5 | 80.4 | 83.9 | 86.9 | 46.8 | 49.9 | 56.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 84.4 | 81.8 | 94.0 | 82.1 | 83.6 | 87.7 | 47.4 | 49.8 | 51.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 84.0 | 82.3 | 93.9 | 80.9 | 84.5 | 87.1 | 47.0 | 50.3 | 52.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 84.0 | 81.2 | 93.6 | 83.4 | 84.3 | 87.7 | 46.2 | 49.8 | 56.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 84.3 | 82.1 | 93.6 | 81.7 | 84.6 | 88.0 | 48.6 | 50.8 | 54.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 84.9 | 82.3 | 94.7 | 82.3 | 84.6 | 87.8 | 47.2 | 51.3 | 56.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 84.9 | 81.9 | 94.0 | 83.1 | 84.5 | 87.5 | 46.4 | 51.8 | 56.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 85.0 | 82.7 | 94.2 | 83.9 | 84.2 | 88.1 | 47.4 | 51.0 | 54.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 85.4 | 82.1 | 94.8 | 84.4 | 84.8 | 88.9 | 48.8 | 50.7 | 51.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 85.3 | 82.3 | 94.5 | 83.9 | 84.2 | 88.2 | 48.4 | 51.0 | 52.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 85.5 | 82.1 | 94.5 | 83.4 | 84.7 | 88.3 | 48.4 | 50.8 | 55.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 85.5 | 82.4 | 94.4 | 82.6 | 84.9 | 88.4 | 48.8 | 50.9 | 56.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 85.7 | 83.3 | 94.5 | 82.7 | 85.1 | 88.4 | 49.0 | 50.6 | 55.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 85.7 | 83.8 | 94.7 | 83.5 | 84.7 | 88.6 | 46.2 | 50.3 | 57.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 86.0 | 83.1 | 94.7 | 83.4 | 84.5 | 88.1 | 47.2 | 50.5 | 56.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 86.1 | 83.3 | 95.1 | 83.9 | 85.0 | 88.3 | 48.4 | 50.7 | 56.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 86.2 | 83.7 | 94.9 | 84.7 | 85.0 | 88.2 | 48.0 | 51.0 | 56.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 86.3 | 83.6 | 95.2 | 84.8 | 85.0 | 88.7 | 47.8 | 50.6 | 56.7 |
-
-### 全量测评结果
-
-**〔视图：知识 / 推理考试〕**
-
-知识考试：知识考试多选题，按选项字母的概率打分；综合考试：生成作答（CoT），抽取最终选项 / 答案比对
-
-| 模型 | 大小 | MMLU-Pro<br>EM（官方） | MMLU-Pro<br>EM（未作答算错） | MMLU-Pro<br>未作答率 | MMLU<br>acc 总分 | MMLU<br>acc 总分（并列均分） | MMLU<br>acc STEM | MMLU<br>acc STEM（并列均分） | MMLU-Redux<br>acc | MMLU-Redux<br>acc（并列均分） | GPQA-Diamond greedy<br>EM | GPQA-Diamond 采样<br>pass@1 | GPQA-Diamond 采样<br>多数票 | AGIEval-en<br>EM 宏平均（官方） | AGIEval-en<br>EM 宏平均（无兜底） | AGIEval-en<br>EM（按题数加权） | SuperGPQA<br>EM |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 61.7 | 61.6 | 0.8 | 80.9 | 80.9 | 83.9 | 83.9 | 85.4 | 85.4 | 38.3 | 33.5 | 41.3 | 65.6 | 65.3 | 64.1 | 35.2 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 74.5 | 74.4 | 1.0 | 82.0 | 82.0 | 82.9 | 83.0 | 85.5 | 85.5 | 49.5 | 50.2 | 65.7 | 74.5 | 74.2 | 74.6 | 43.1 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 72.2 | 72.2 | 0.3 | 80.9 | 80.9 | 81.8 | 81.8 | 85.0 | 85.0 | 50.0 | 47.3 | 64.2 | 74.4 | 74.0 | 74.1 | 39.8 |
-| Qwen3.8-27B 后训练 | 27B | 66.5 | 64.4 | 17.8 | 82.5 | 82.6 | 81.7 | 81.9 | 85.6 | 85.7 | 54.6 | 52.1 | 74.4 | 60.5 | 57.5 | 56.1 | 24.7 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 71.1 | 69.2 | 18.5 | 86.3 | 86.3 | 86.0 | 85.9 | 88.9 | 88.9 | 66.8 | 62.5 | 82.3 | 66.2 | 64.1 | 66.8 | 37.9 |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 79.4 | 79.4 | 0.4 | 89.4 | 89.4 | 91.7 | 91.6 | 92.4 | 92.5 | 50.5 | 56.9 | 70.7 | 75.4 | 75.4 | 73.4 | 54.2 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | - | - | 80.9 | 89.2 | 89.2 | 92.8 | 92.8 | 92.4 | 92.4 | 57.7 | 58.6 | 75.2 | 67.8 | 67.5 | 64.3 | 7.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 44.3 | 44.1 | 2.1 | 66.3 | 66.4 | 60.5 | 60.7 | 68.8 | 68.9 | 26.0 | 28.3 | 30.4 | 48.7 | 48.2 | 48.4 | 20.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 48.7 | 48.5 | 2.0 | 69.6 | 69.7 | 66.2 | 66.3 | 72.9 | 73.0 | 32.7 | 29.0 | 34.4 | 48.0 | 47.2 | 47.8 | 22.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 46.5 | 46.3 | 1.8 | 69.4 | 69.5 | 67.7 | 67.7 | 72.5 | 72.7 | 22.4 | 28.0 | 31.1 | 50.9 | 50.3 | 50.4 | 22.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 50.1 | 49.7 | 3.5 | 71.7 | 71.7 | 69.9 | 69.9 | 75.9 | 75.8 | 16.8 | 27.9 | 32.6 | 52.0 | 51.5 | 51.8 | 25.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 50.4 | 49.5 | 7.5 | 72.7 | 72.7 | 71.6 | 71.6 | 76.7 | 76.7 | 15.3 | 24.5 | 34.0 | 52.4 | 51.6 | 53.2 | 24.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 51.8 | 51.5 | 2.9 | 74.2 | 74.3 | 73.2 | 73.2 | 77.9 | 78.0 | 26.0 | 32.7 | 40.1 | 55.7 | 55.3 | 55.3 | 26.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 55.5 | 55.2 | 3.0 | 73.7 | 73.7 | 72.6 | 72.7 | 78.1 | 78.0 | 28.6 | 31.0 | 34.4 | 57.2 | 57.0 | 55.5 | 26.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 53.7 | 53.3 | 3.5 | 75.0 | 75.0 | 73.5 | 73.5 | 78.6 | 78.6 | 24.0 | 30.5 | 37.2 | 57.3 | 56.7 | 56.6 | 26.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 54.6 | 54.3 | 3.0 | 76.3 | 76.3 | 75.1 | 75.1 | 80.3 | 80.2 | 27.6 | 33.5 | 41.2 | 58.8 | 58.4 | 57.5 | 27.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 59.1 | 58.9 | 1.9 | 76.9 | 76.9 | 75.1 | 75.3 | 80.2 | 80.2 | 31.6 | 33.5 | 40.8 | 59.1 | 58.9 | 58.6 | 29.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 57.1 | 56.8 | 2.8 | 77.6 | 77.6 | 76.5 | 76.5 | 81.3 | 81.4 | 24.0 | 32.1 | 43.1 | 62.8 | 62.3 | 61.7 | 30.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 61.7 | 61.6 | 1.0 | 78.8 | 78.9 | 78.3 | 78.4 | 82.6 | 82.7 | 31.1 | 34.0 | 38.8 | 64.7 | 64.6 | 63.0 | 31.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 60.0 | 59.8 | 1.7 | 79.2 | 79.2 | 79.8 | 79.8 | 82.8 | 82.8 | 25.5 | 32.2 | 44.1 | 61.2 | 60.8 | 60.6 | 32.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 63.3 | 63.1 | 1.9 | 79.9 | 79.9 | 80.3 | 80.3 | 84.0 | 84.0 | 31.1 | 36.2 | 43.9 | 62.8 | 62.6 | 62.1 | 34.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 61.6 | 61.4 | 1.5 | 79.9 | 80.0 | 80.5 | 80.5 | 83.9 | 83.9 | 30.1 | 35.5 | 48.6 | 61.8 | 61.5 | 61.2 | 33.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 61.9 | 61.7 | 1.5 | 80.8 | 80.7 | 81.0 | 80.9 | 84.5 | 84.4 | 32.1 | 35.9 | 48.1 | 63.3 | 63.1 | 62.1 | 33.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 63.7 | 63.6 | 1.0 | 81.4 | 81.5 | 81.6 | 81.8 | 84.9 | 85.1 | 31.1 | 37.4 | 43.5 | 65.3 | 65.1 | 64.1 | 35.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 63.7 | 63.6 | 1.5 | 81.8 | 81.8 | 81.2 | 81.2 | 84.7 | 84.8 | 36.2 | 38.3 | 49.7 | 62.7 | 62.4 | 62.4 | 34.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 65.5 | 65.4 | 1.0 | 81.6 | 81.6 | 81.8 | 81.7 | 85.4 | 85.4 | 35.7 | 39.3 | 48.2 | 65.6 | 65.2 | 64.6 | 35.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 64.2 | 64.1 | 0.9 | 82.7 | 82.7 | 82.8 | 82.8 | 86.0 | 86.0 | 36.2 | 39.8 | 50.5 | 63.9 | 63.7 | 63.4 | 35.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 64.9 | 64.7 | 1.4 | 83.1 | 83.0 | 82.7 | 82.7 | 86.6 | 86.5 | 38.3 | 39.7 | 52.2 | 64.2 | 64.1 | 63.4 | 36.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 64.2 | 64.0 | 1.6 | 82.7 | 82.7 | 83.4 | 83.3 | 86.2 | 86.1 | 39.8 | 40.2 | 53.8 | 66.1 | 65.9 | 65.1 | 36.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 65.3 | 65.2 | 1.4 | 83.0 | 83.1 | 83.7 | 83.7 | 86.3 | 86.3 | 40.8 | 41.5 | 55.4 | 65.1 | 64.9 | 64.3 | 36.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 66.5 | 66.4 | 1.1 | 83.7 | 83.7 | 83.6 | 83.8 | 86.9 | 87.0 | 41.3 | 41.3 | 51.4 | 67.1 | 66.9 | 65.9 | 37.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 66.9 | 66.8 | 0.9 | 84.0 | 84.0 | 84.6 | 84.5 | 87.7 | 87.7 | 43.4 | 42.4 | 57.9 | 67.3 | 67.0 | 65.7 | 37.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 67.3 | 67.2 | 1.0 | 84.0 | 83.9 | 84.3 | 84.2 | 87.4 | 87.4 | 38.8 | 41.6 | 55.0 | 67.0 | 66.8 | 65.8 | 38.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 67.1 | 67.0 | 1.0 | 84.3 | 84.3 | 84.8 | 84.8 | 87.8 | 87.8 | 44.4 | 43.6 | 56.4 | 67.3 | 67.1 | 65.9 | 38.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 66.9 | 66.8 | 1.1 | 84.5 | 84.5 | 84.7 | 84.7 | 87.5 | 87.5 | 42.3 | 42.7 | 54.5 | 67.3 | 67.0 | 66.3 | 38.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 67.1 | 67.0 | 1.2 | 84.6 | 84.6 | 85.0 | 85.0 | 87.9 | 88.0 | 35.7 | 43.4 | 54.1 | 67.7 | 67.5 | 66.6 | 38.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 67.8 | 67.7 | 1.0 | 84.7 | 84.7 | 85.3 | 85.1 | 88.1 | 88.2 | 37.8 | 43.8 | 56.6 | 68.1 | 68.0 | 66.8 | 38.9 |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：数学〕**
-
-生成解答，比对最终答案
-
-| 模型 | 大小 | MATH-500<br>pass@1 | MATH-500<br>pass@32 | Minerva MATH<br>EM | Minerva MATH<br>EM（Hendrycks） | GSM8K NeMo 提示<br>EM | GSM8K Wei 提示<br>EM strict | GSM8K Wei 提示<br>EM flexible | AIME 2024<br>pass@1 | AIME 2024<br>pass@32 | AIME 2025<br>pass@1 | AIME 2025<br>pass@32 | HMMT Feb 2025<br>pass@1 | HMMT Feb 2025<br>pass@32 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 58.6 | 93.8 | 63.2 | 57.8 | 88.9 | 82.9 | 88.8 | 4.0 | 40.0 | 2.2 | 26.7 | 0.3 | 6.7 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 87.4 | 98.8 | 88.0 | 74.9 | 94.6 | 87.3 | 91.2 | 41.1 | 73.3 | 28.3 | 56.7 | 11.6 | 40.0 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 83.4 | 97.2 | 86.4 | 64.8 | 95.1 | 93.3 | 93.4 | 24.5 | 63.3 | 19.0 | 40.0 | 8.4 | 16.7 |
-| Qwen3.8-27B 后训练 | 27B | 84.7 | 99.2 | 86.9 | 70.0 | 95.9 | 95.5 | 95.5 | 46.4 | 86.7 | 37.5 | 76.7 | 23.2 | 70.0 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 87.3 | 99.2 | 92.4 | 21.9 | 96.1 | 79.2 | 79.4 | 54.9 | 86.7 | 44.1 | 73.3 | 23.6 | 70.0 |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 83.6 | 100.0 | 86.2 | 74.6 | 89.5 | 88.3 | 95.1 | 32.5 | 90.0 | 23.8 | 80.0 | 21.9 | 80.0 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 54.5 | 97.8 | 63.0 | 60.0 | 88.7 | 82.9 | 89.3 | 7.7 | 53.3 | 2.3 | 26.7 | 1.7 | 26.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 35.4 | 85.6 | 46.0 | 41.9 | 76.6 | 74.8 | 75.3 | 1.6 | 23.3 | 0.5 | 13.3 | 0.1 | 3.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 39.1 | 88.0 | 48.5 | 44.7 | 81.3 | 77.4 | 77.8 | 1.0 | 20.0 | 0.7 | 10.0 | 0.6 | 16.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 38.5 | 85.2 | 47.2 | 44.5 | 73.6 | 74.9 | 75.3 | 0.6 | 6.7 | 0.4 | 13.3 | 0.1 | 3.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 40.1 | 87.0 | 48.9 | 45.9 | 82.5 | 79.9 | 80.7 | 1.6 | 26.7 | 0.4 | 10.0 | 0.1 | 3.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 40.0 | 88.8 | 50.5 | 47.2 | 85.1 | 82.8 | 83.4 | 0.4 | 6.7 | 0.8 | 16.7 | 0.3 | 10.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 42.7 | 89.0 | 53.1 | 50.1 | 81.3 | 82.5 | 82.6 | 1.6 | 23.3 | 1.1 | 16.7 | 0.0 | 0.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 46.4 | 90.0 | 54.0 | 49.9 | 87.1 | 85.9 | 86.3 | 2.0 | 20.0 | 0.7 | 10.0 | 0.1 | 3.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 45.7 | 91.2 | 54.3 | 51.3 | 84.5 | 84.8 | 85.0 | 1.9 | 16.7 | 1.1 | 13.3 | 0.4 | 13.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 46.5 | 90.0 | 55.1 | 50.6 | 85.1 | 85.2 | 85.4 | 2.8 | 30.0 | 1.5 | 20.0 | 0.3 | 6.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 49.9 | 90.8 | 57.7 | 54.4 | 85.3 | 85.9 | 86.0 | 1.9 | 16.7 | 1.7 | 16.7 | 0.1 | 3.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 47.5 | 91.0 | 56.4 | 52.3 | 87.3 | 86.1 | 86.4 | 2.8 | 26.7 | 2.5 | 26.7 | 0.2 | 6.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 55.0 | 93.4 | 62.1 | 58.9 | 89.4 | 88.6 | 88.7 | 4.0 | 23.3 | 4.5 | 30.0 | 0.5 | 16.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 51.0 | 92.6 | 60.2 | 56.8 | 87.9 | 87.6 | 87.6 | 3.0 | 30.0 | 3.0 | 30.0 | 0.2 | 6.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 56.6 | 94.8 | 63.8 | 60.6 | 90.1 | 90.2 | 90.1 | 5.4 | 43.3 | 3.5 | 36.7 | 0.3 | 6.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 54.1 | 94.4 | 61.3 | 56.8 | 88.9 | 88.0 | 88.1 | 2.9 | 30.0 | 3.4 | 26.7 | 0.7 | 13.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 54.8 | 95.4 | 63.2 | 57.5 | 89.2 | 89.2 | 89.2 | 4.9 | 33.3 | 2.7 | 26.7 | 1.6 | 20.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 57.0 | 95.0 | 64.0 | 59.7 | 88.2 | 89.3 | 89.2 | 4.0 | 26.7 | 2.7 | 23.3 | 0.6 | 16.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 57.4 | 94.8 | 64.2 | 59.4 | 89.2 | 89.2 | 89.2 | 3.6 | 30.0 | 3.7 | 26.7 | 0.7 | 16.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 58.4 | 95.2 | 66.3 | 61.4 | 89.3 | 88.8 | 88.9 | 4.4 | 36.7 | 3.7 | 33.3 | 0.8 | 13.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 57.7 | 94.4 | 65.1 | 59.9 | 90.3 | 90.2 | 90.1 | 4.6 | 40.0 | 3.8 | 26.7 | 0.5 | 13.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 58.7 | 94.4 | 65.1 | 60.2 | 89.2 | 89.4 | 89.5 | 4.3 | 36.7 | 3.5 | 20.0 | 0.3 | 10.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 57.0 | 94.4 | 65.1 | 61.3 | 88.7 | 90.7 | 90.6 | 3.9 | 30.0 | 2.8 | 23.3 | 0.9 | 16.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 61.0 | 96.2 | 66.7 | 60.4 | 90.1 | 91.0 | 91.0 | 5.2 | 36.7 | 4.9 | 30.0 | 0.5 | 10.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 61.4 | 96.4 | 67.5 | 61.8 | 88.9 | 89.5 | 89.5 | 6.0 | 40.0 | 4.6 | 30.0 | 1.0 | 16.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 61.5 | 95.8 | 68.1 | 62.6 | 88.8 | 90.1 | 90.0 | 6.8 | 43.3 | 3.4 | 23.3 | 1.0 | 16.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 58.9 | 96.4 | 67.5 | 61.2 | 89.7 | 90.4 | 90.3 | 4.0 | 40.0 | 4.4 | 30.0 | 0.9 | 20.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 60.1 | 95.4 | 66.8 | 60.6 | 89.5 | 90.2 | 90.2 | 4.9 | 36.7 | 3.2 | 36.7 | 0.7 | 13.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 61.1 | 96.4 | 67.7 | 60.6 | 89.4 | 89.1 | 89.1 | 5.5 | 43.3 | 3.7 | 33.3 | 1.1 | 16.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 60.4 | 96.2 | 67.7 | 60.8 | 88.9 | 89.5 | 89.5 | 5.4 | 36.7 | 3.6 | 40.0 | 0.6 | 13.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 61.0 | 96.2 | 68.3 | 61.3 | 89.0 | 89.2 | 89.2 | 5.1 | 40.0 | 4.5 | 30.0 | 1.0 | 20.0 |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：代码〕**
-
-生成代码并执行打分
-
-| 模型 | 大小 | LiveCodeBench greedy<br>pass@1 | LiveCodeBench 采样<br>pass@1 | LiveCodeBench 采样<br>pass@32 | HumanEval<br>pass@1 | HumanEval<br>pass@32 | MBPP<br>pass@1 | MBPP<br>pass@32 |
-|---|---|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 36.1 | 35.8 | 51.7 | 69.5 | 86.6 | 78.6 | 94.9 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 46.1 | 45.5 | 59.4 | 82.3 | 90.9 | 83.6 | 91.4 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 25.5 | 24.8 | 33.6 | 71.7 | 87.2 | 80.8 | 92.6 |
-| Qwen3.8-27B 后训练 | 27B | 40.4 | 41.0 | 61.8 | 79.2 | 91.5 | 63.0 | 92.2 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 40.6 | 37.7 | 66.2 | 86.7 | 96.3 | 85.5 | 96.5 |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 51.3 | 51.7 | 70.0 | 83.7 | 95.1 | 86.2 | 97.3 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 45.0 | 46.1 | 64.5 | 70.2 | 97.6 | 89.8 | 96.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 18.8 | 19.1 | 32.7 | 63.1 | 81.1 | 64.3 | 87.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 23.3 | 22.9 | 35.8 | 61.4 | 85.4 | 67.7 | 93.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 18.5 | 18.2 | 30.9 | 65.1 | 82.9 | 65.5 | 90.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 22.7 | 23.4 | 37.5 | 71.2 | 87.8 | 69.1 | 93.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 23.5 | 23.0 | 38.6 | 66.5 | 87.8 | 70.0 | 93.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 24.4 | 24.8 | 39.3 | 71.1 | 87.2 | 69.0 | 91.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 28.4 | 28.6 | 42.6 | 78.8 | 90.9 | 72.8 | 91.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 27.5 | 27.5 | 38.4 | 72.9 | 85.4 | 72.1 | 91.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 27.5 | 27.6 | 42.4 | 75.2 | 89.6 | 73.8 | 92.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 28.0 | 28.5 | 44.3 | 76.5 | 89.0 | 74.8 | 93.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 29.3 | 29.8 | 45.4 | 71.2 | 87.2 | 74.6 | 91.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 31.2 | 31.4 | 44.7 | 78.4 | 90.2 | 77.1 | 94.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 29.8 | 28.5 | 42.3 | 76.1 | 87.8 | 76.4 | 93.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 34.1 | 33.7 | 49.8 | 78.1 | 92.1 | 76.4 | 93.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 31.0 | 31.2 | 47.5 | 79.5 | 91.5 | 76.6 | 94.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 33.0 | 33.6 | 50.4 | 79.8 | 92.1 | 76.6 | 94.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 32.5 | 32.1 | 46.9 | 80.6 | 91.5 | 79.2 | 94.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 34.4 | 33.6 | 49.0 | 76.1 | 89.6 | 79.2 | 93.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 35.3 | 34.1 | 50.0 | 77.4 | 89.0 | 78.3 | 93.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 34.3 | 35.3 | 50.8 | 75.2 | 89.0 | 78.3 | 93.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 35.5 | 35.6 | 50.6 | 74.5 | 86.0 | 78.7 | 94.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 34.8 | 34.9 | 50.9 | 77.2 | 92.1 | 78.1 | 93.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 38.5 | 38.4 | 52.8 | 76.7 | 93.3 | 78.9 | 94.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 40.2 | 39.3 | 54.7 | 79.1 | 92.1 | 80.2 | 94.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 39.0 | 39.2 | 53.5 | 78.8 | 92.7 | 79.1 | 94.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 38.9 | 38.9 | 55.5 | 75.2 | 92.7 | 79.9 | 94.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 39.2 | 39.2 | 54.8 | 77.0 | 92.1 | 80.7 | 94.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 37.7 | 37.8 | 54.0 | 77.1 | 92.1 | 80.5 | 94.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 38.9 | 38.8 | 54.5 | 76.8 | 90.9 | 80.4 | 94.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 39.2 | 39.7 | 55.5 | 77.7 | 92.1 | 80.8 | 95.3 |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：世界知识问答〕**
-
-事实问答：短答案生成，取回答的第一行比对；知识：LLM 裁判判对错
-
-| 模型 | 大小 | TriviaQA<br>EM | TriviaQA<br>EM（Wiki 子集） | Natural Questions<br>EM | PopQA<br>acc（子串，官方） | PopQA<br>EM | SimpleQA<br>F1 | SimpleQA<br>correct | SimpleQA<br>not_attempted | SimpleQA-Verified<br>裁判准确率 | FACTS-parametric<br>裁判准确率 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 69.6 | 71.9 | 33.1 | 28.7 | 28.3 | 6.2 | 6.1 | 0.1 | 6.8 | 3.5 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 68.1 | 70.9 | 28.5 | 30.1 | 29.0 | 16.5 | 16.5 | 0.1 | 18.2 | 3.6 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 68.0 | 70.7 | 28.4 | 28.8 | 28.3 | - | - | 24.5 | - | - |
-| Qwen3.8-27B 后训练 | 27B | - | - | - | - | - | - | - | 100.0 | - | - |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | - | - | - | - | - | - | - | 100.0 | - | - |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 84.4 | 85.9 | - | 54.0 | 53.7 | - | - | 99.6 | - | - |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 84.8 | 86.2 | 48.2 | 55.4 | 55.1 | 27.7 | 27.7 | 0.1 | 28.6 | 37.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 61.1 | 63.8 | 24.9 | 22.2 | 21.6 | 3.9 | 3.9 | 0.0 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 64.6 | 67.2 | 24.8 | 23.8 | 23.2 | 4.4 | 4.4 | 0.0 | 4.9 | 2.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 66.3 | 68.7 | 25.3 | 23.9 | 23.4 | 4.6 | 4.6 | 0.0 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 67.0 | 69.5 | 26.9 | 24.0 | 23.5 | 5.0 | 5.0 | 0.1 | 5.9 | 2.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 68.6 | 71.2 | 27.9 | 25.4 | 24.9 | 4.8 | 4.8 | 0.1 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 70.9 | 73.3 | 29.8 | 26.6 | 26.1 | 5.7 | 5.7 | 0.1 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 70.3 | 72.9 | 30.3 | 27.3 | 26.9 | 5.7 | 5.7 | 0.0 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 70.9 | 73.3 | 30.1 | 27.1 | 26.3 | 5.6 | 5.6 | 0.2 | 5.8 | 3.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 72.6 | 75.2 | 32.1 | 29.1 | 28.6 | 6.2 | 6.2 | 0.0 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 73.6 | 76.2 | 31.5 | 30.0 | 29.3 | 6.7 | 6.7 | 0.4 | 7.5 | 4.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 75.5 | 77.9 | 33.4 | 31.2 | 30.6 | 6.9 | 6.9 | 0.1 | 8.6 | 5.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 73.8 | 76.4 | 32.8 | 30.2 | 29.7 | 6.1 | 6.1 | 0.3 | 7.5 | 4.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 75.2 | 77.7 | 33.1 | 31.2 | 30.6 | 6.5 | 6.4 | 2.9 | 7.8 | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 75.4 | 78.0 | 35.2 | 31.4 | 31.0 | 7.1 | 7.1 | 0.5 | 9.5 | 5.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 75.3 | 77.5 | 33.6 | 31.3 | 30.8 | 7.4 | 7.4 | 0.6 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 76.3 | 78.7 | 34.5 | 33.2 | 32.5 | 7.1 | 7.1 | 0.8 | 8.0 | 5.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 77.8 | 80.2 | 35.1 | 33.9 | 33.3 | 7.0 | 7.0 | 0.3 | 7.0 | 6.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 77.5 | 79.8 | 35.8 | 34.8 | 34.2 | 7.5 | 7.5 | 0.3 | 8.5 | 6.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 78.1 | 80.6 | 35.8 | 35.6 | 35.1 | 7.3 | 7.3 | 0.1 | 8.6 | 9.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 78.4 | 80.7 | 36.6 | 35.8 | 35.2 | 8.0 | 8.0 | 0.6 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 79.1 | 81.4 | 36.5 | 37.2 | 36.7 | 8.5 | 8.5 | 0.2 | 10.8 | 8.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 79.1 | 81.5 | 37.8 | 36.7 | 36.2 | 8.7 | 8.7 | 0.6 | 9.4 | 10.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 80.0 | 82.6 | 38.3 | 37.8 | 37.4 | 9.4 | 9.4 | 1.3 | 10.7 | 11.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 80.4 | 82.8 | 38.7 | 39.0 | 38.5 | 9.4 | 9.4 | 1.3 | 11.3 | 11.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 81.2 | 83.5 | 39.6 | 40.0 | 39.6 | 9.6 | 9.5 | 1.6 | - | - |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 81.3 | 83.6 | 39.9 | 40.8 | 40.2 | 10.2 | 10.1 | 2.2 | 11.4 | 13.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 81.9 | 84.1 | 40.3 | 41.6 | 41.1 | 10.4 | 10.2 | 3.4 | 12.1 | 14.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 81.7 | 84.2 | 40.9 | 42.4 | 41.9 | 11.6 | 11.4 | 3.2 | 12.7 | 14.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 82.4 | 84.7 | 41.3 | 42.9 | 42.5 | 11.8 | 11.5 | 4.5 | 13.9 | 15.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 82.4 | 85.0 | 41.3 | 42.9 | 42.4 | 12.0 | 11.7 | 3.5 | 13.4 | - |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：中文〕**
-
-知识考试：知识考试多选题，按选项字母的概率打分；综合考试：生成作答（CoT），抽取最终选项 / 答案比对
-
-| 模型 | 大小 | Global-MMLU-zh<br>acc | Global-MMLU-zh<br>acc（并列均分） | INCLUDE-zh<br>acc | INCLUDE-zh<br>acc（并列均分） | MGSM-zh<br>EM |
-|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 77.5 | 77.5 | 87.0 | 87.0 | 82.8 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 76.8 | 76.8 | 84.2 | 84.2 | 88.8 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 74.8 | 74.8 | 82.4 | 82.4 | 87.6 |
-| Qwen3.8-27B 后训练 | 27B | 78.8 | 78.6 | 78.2 | 78.0 | 88.0 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 82.8 | 82.8 | 86.6 | 86.6 | - |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 88.0 | 88.1 | 88.6 | 88.6 | 88.0 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 87.2 | 87.2 | 88.8 | 88.8 | 86.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 57.2 | 57.1 | 51.4 | 50.8 | 66.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 63.5 | 63.2 | 51.6 | 51.7 | 67.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 65.0 | 65.1 | 53.8 | 53.4 | 63.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 62.3 | 62.7 | 54.3 | 54.6 | 71.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 66.0 | 65.8 | 58.0 | 57.8 | 76.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 68.0 | 68.1 | 59.4 | 59.4 | 72.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 69.8 | 69.1 | 56.1 | 56.3 | 73.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 68.8 | 68.5 | 58.9 | 59.2 | 76.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 69.0 | 69.8 | 59.8 | 59.9 | 77.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 71.0 | 71.0 | 60.9 | 60.9 | 76.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 72.0 | 72.1 | 64.4 | 64.6 | 75.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 72.5 | 72.2 | 60.6 | 60.4 | 79.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 71.8 | 72.0 | 64.0 | 63.9 | 82.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 73.8 | 73.5 | 63.3 | 63.1 | 82.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 73.2 | 73.1 | 65.9 | 65.7 | 82.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 72.8 | 72.8 | 66.1 | 66.3 | 82.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 73.5 | 73.4 | 62.8 | 62.5 | 82.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 74.8 | 74.9 | 62.4 | 62.9 | 81.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 75.2 | 75.2 | 67.0 | 67.1 | 82.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 75.2 | 75.1 | 67.0 | 66.9 | 85.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 77.5 | 77.9 | 67.2 | 67.1 | 82.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 78.0 | 77.9 | 67.3 | 67.3 | 84.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 77.0 | 77.1 | 69.4 | 69.1 | 84.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 76.2 | 76.0 | 67.7 | 67.6 | 84.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 77.5 | 77.6 | 68.8 | 68.6 | 84.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 79.0 | 78.9 | 67.9 | 67.9 | 83.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 76.8 | 76.9 | 69.0 | 69.0 | 86.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 78.0 | 78.0 | 70.3 | 70.5 | 85.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 78.2 | 78.0 | 69.5 | 69.9 | 83.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 78.5 | 78.4 | 70.6 | 70.2 | 84.0 |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
-
-**〔视图：常识 / 阅读〕**
-
-常识推理：英文多选题；阅读理解：读一篇文章，答多选题
-
-| 模型 | 大小 | HellaSwag<br>acc_norm | WinoGrande<br>acc | ARC-Challenge<br>acc_norm | ARC-Challenge<br>acc（并列均分） | CommonsenseQA<br>acc | CommonsenseQA<br>acc（并列均分） | PIQA<br>acc_norm | PIQA<br>acc | RACE-high<br>acc | RACE-high<br>acc（并列均分） | OpenBookQA<br>acc_norm | OpenBookQA<br>acc | Social IQa<br>acc | Social IQa<br>acc_norm | TruthfulQA<br>acc |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Base | 30B-A3B | 83.1 | 78.5 | 94.1 | 94.1 | 87.0 | 87.0 | 81.1 | 81.0 | 89.3 | 89.3 | 44.8 | 33.8 | 52.5 | 55.3 | 45.8 |
-| Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 79.9 | 74.3 | 95.1 | 95.1 | 86.8 | 86.8 | 80.3 | 80.4 | 91.1 | 91.1 | 44.8 | 32.2 | 54.8 | 55.8 | 61.4 |
-| Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 78.7 | 74.0 | 95.0 | 95.0 | 86.4 | 86.3 | 81.0 | 80.5 | 89.7 | 89.7 | 42.6 | 29.8 | 50.2 | 53.6 | 55.1 |
-| Qwen3.8-27B 后训练 | 27B | 76.0 | 78.8 | 95.8 | 95.9 | 87.9 | 88.0 | 81.7 | 80.9 | 87.7 | 87.9 | 46.4 | 33.6 | 52.7 | 55.9 | 54.1 |
-| Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 89.0 | 73.7 | 97.4 | 97.4 | 86.9 | 86.9 | 83.7 | 82.7 | 80.9 | 80.9 | 46.2 | 35.2 | 54.5 | 54.0 | 67.5 |
-| Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 89.8 | 68.5 | 99.6 | 99.6 | 95.9 | 95.9 | 84.9 | 83.2 | 92.0 | 92.0 | 47.0 | 37.6 | 42.8 | 44.8 | 85.8 |
-| MiMo-V2.5-Pro-Base | 1.02T-A42B | 89.8 | 86.0 | 97.1 | 97.1 | 89.3 | 89.3 | 85.1 | 84.3 | 88.9 | 88.9 | 50.6 | 38.8 | 51.2 | 55.0 | 54.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 10000 | 58.8B-A3.8B | 79.7 | 74.8 | 83.6 | 83.7 | 73.5 | 73.5 | 82.2 | 81.3 | 82.5 | 82.5 | 46.4 | 35.2 | 50.3 | 54.3 | 48.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 18000 | 58.8B-A3.8B | 80.6 | 76.9 | 87.4 | 87.5 | 74.9 | 74.7 | 82.5 | 81.4 | 83.6 | 83.6 | 44.6 | 35.4 | 48.8 | 52.9 | 48.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 20000 | 58.8B-A3.8B | 79.8 | 77.1 | 87.3 | 87.2 | 76.2 | 76.2 | 82.8 | 81.3 | 85.1 | 85.0 | 43.8 | 34.4 | 49.7 | 54.4 | 49.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 24000 | 58.8B-A3.8B | 81.4 | 77.4 | 88.6 | 88.6 | 77.4 | 77.3 | 81.3 | 80.8 | 84.4 | 84.3 | 47.0 | 36.6 | 49.9 | 54.7 | 48.6 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 30000 | 58.8B-A3.8B | 82.0 | 79.6 | 89.1 | 89.1 | 78.5 | 78.4 | 82.4 | 81.6 | 85.4 | 85.4 | 46.2 | 33.6 | 51.7 | 53.7 | 47.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 36000 | 58.8B-A3.8B | 82.5 | 79.6 | 90.1 | 90.2 | 79.8 | 79.8 | 83.0 | 81.6 | 85.3 | 85.3 | 46.6 | 35.8 | 50.5 | 54.6 | 51.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 38000 | 58.8B-A3.8B | 82.9 | 78.8 | 91.2 | 91.3 | 79.4 | 79.5 | 82.9 | 81.8 | 85.8 | 85.8 | 47.0 | 36.0 | 51.2 | 54.6 | 49.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 40000 | 58.8B-A3.8B | 81.9 | 80.7 | 91.2 | 91.2 | 80.1 | 80.2 | 83.1 | 82.1 | 85.4 | 85.3 | 46.8 | 34.8 | 51.1 | 55.5 | 51.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 48000 | 58.8B-A3.8B | 83.1 | 80.3 | 91.2 | 91.1 | 79.9 | 79.9 | 82.8 | 81.6 | 86.1 | 86.3 | 46.4 | 35.4 | 50.7 | 54.2 | 51.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 50000 | 58.8B-A3.8B | 84.8 | 80.3 | 91.7 | 91.7 | 81.1 | 81.1 | 83.6 | 82.1 | 86.2 | 86.3 | 48.8 | 34.2 | 50.8 | 54.6 | 52.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 58000 | 58.8B-A3.8B | 83.8 | 80.7 | 91.6 | 91.6 | 80.6 | 80.7 | 84.1 | 82.4 | 86.7 | 86.7 | 47.8 | 35.0 | 50.1 | 53.4 | 51.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 60000 | 58.8B-A3.8B | 83.8 | 80.0 | 93.0 | 93.1 | 80.5 | 80.4 | 83.6 | 82.7 | 86.7 | 86.8 | 47.0 | 37.2 | 51.0 | 52.8 | 56.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 63500 | 58.8B-A3.8B | 83.1 | 80.0 | 94.5 | 94.4 | 80.4 | 80.5 | 83.9 | 82.2 | 86.9 | 87.0 | 46.8 | 35.0 | 49.9 | 52.6 | 56.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 66000 | 58.8B-A3.8B | 84.4 | 81.8 | 94.0 | 93.9 | 82.1 | 82.4 | 83.6 | 82.6 | 87.7 | 87.6 | 47.4 | 35.2 | 49.8 | 52.6 | 51.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 68000 | 58.8B-A3.8B | 84.0 | 82.3 | 93.9 | 93.9 | 80.9 | 81.0 | 84.5 | 82.6 | 87.1 | 87.2 | 47.0 | 36.0 | 50.3 | 52.0 | 52.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 70000 | 58.8B-A3.8B | 84.0 | 81.2 | 93.6 | 93.6 | 83.4 | 83.3 | 84.3 | 82.4 | 87.7 | 87.7 | 46.2 | 36.2 | 49.8 | 54.0 | 56.5 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 72000 | 58.8B-A3.8B | 84.3 | 82.1 | 93.6 | 93.7 | 81.7 | 81.6 | 84.6 | 82.4 | 88.0 | 88.0 | 48.6 | 37.2 | 50.8 | 54.4 | 54.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 74000 | 58.8B-A3.8B | 84.9 | 82.3 | 94.7 | 94.7 | 82.3 | 82.3 | 84.6 | 83.0 | 87.8 | 87.8 | 47.2 | 36.4 | 51.3 | 54.7 | 56.0 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 76000 | 58.8B-A3.8B | 84.9 | 81.9 | 94.0 | 94.1 | 83.1 | 83.0 | 84.5 | 82.4 | 87.5 | 87.6 | 46.4 | 37.2 | 51.8 | 54.1 | 56.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 78000 | 58.8B-A3.8B | 85.0 | 82.7 | 94.2 | 94.2 | 83.9 | 83.9 | 84.2 | 82.6 | 88.1 | 88.2 | 47.4 | 37.2 | 51.0 | 54.1 | 54.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 80000 | 58.8B-A3.8B | 85.4 | 82.1 | 94.8 | 94.7 | 84.4 | 84.4 | 84.8 | 83.1 | 88.9 | 89.0 | 48.8 | 38.6 | 50.7 | 54.5 | 51.4 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 82000 | 58.8B-A3.8B | 85.3 | 82.3 | 94.5 | 94.5 | 83.9 | 83.8 | 84.2 | 82.9 | 88.2 | 88.2 | 48.4 | 37.8 | 51.0 | 54.1 | 52.1 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 84000 | 58.8B-A3.8B | 85.5 | 82.1 | 94.5 | 94.5 | 83.4 | 83.3 | 84.7 | 83.5 | 88.3 | 88.2 | 48.4 | 37.0 | 50.8 | 54.0 | 55.8 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 86000 | 58.8B-A3.8B | 85.5 | 82.4 | 94.4 | 94.3 | 82.6 | 82.6 | 84.9 | 83.4 | 88.4 | 88.6 | 48.8 | 36.8 | 50.9 | 54.1 | 56.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 88000 | 58.8B-A3.8B | 85.7 | 83.3 | 94.5 | 94.4 | 82.7 | 82.8 | 85.1 | 83.2 | 88.4 | 88.3 | 49.0 | 38.2 | 50.6 | 54.2 | 55.2 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 90000 | 58.8B-A3.8B | 85.7 | 83.8 | 94.7 | 94.6 | 83.5 | 83.3 | 84.7 | 82.9 | 88.6 | 88.6 | 46.2 | 37.4 | 50.3 | 53.4 | 57.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 92000 | 58.8B-A3.8B | 86.0 | 83.1 | 94.7 | 94.6 | 83.4 | 83.5 | 84.5 | 83.2 | 88.1 | 88.2 | 47.2 | 37.0 | 50.5 | 53.9 | 56.3 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 94000 | 58.8B-A3.8B | 86.1 | 83.3 | 95.1 | 95.1 | 83.9 | 83.9 | 85.0 | 83.5 | 88.3 | 88.4 | 48.4 | 38.0 | 50.7 | 53.4 | 56.7 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 96000 | 58.8B-A3.8B | 86.2 | 83.7 | 94.9 | 94.9 | 84.7 | 84.6 | 85.0 | 83.7 | 88.2 | 88.2 | 48.0 | 38.0 | 51.0 | 54.1 | 56.9 |
-| ULTRA59B_MUONH_KD_QBK3 · iter 97330 | 58.8B-A3.8B | 86.3 | 83.6 | 95.2 | 95.2 | 84.8 | 84.8 | 85.0 | 83.3 | 88.7 | 88.7 | 47.8 | 38.0 | 50.6 | 54.0 | 56.7 |
 
 ## 页签：外部参考
 
@@ -1252,10 +1166,12 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-VL-235B-A22B-Thinking | 235B-A22B | 151,936 | 0.4744 | 0.4707 | 0.4930 | 0.3951 | 0.4678 | 0.2554 | 0.7364 | 0.5348 | 0.5685 | 0.5332 |
 | DeepSeek-V4-Flash-Base | 284B-A13B | 129,280 | 0.4227 | 0.4196 | 0.4421 | 0.3552 | 0.4174 | 0.2067 | 0.6680 | 0.4949 | 0.5102 | 0.4708 |
 | Kimi-K3 | 2.8T-A104B | 163,840 | 0.3690 | 0.3706 | 0.3915 | 0.3008 | 0.3872 | 0.1549 | 0.6074 | 0.4730 | 0.4258 | 0.3936 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 201,216 | 0.4094 | 0.4044 | 0.4317 | 0.3431 | 0.4049 | 0.2021 | 0.6607 | 0.4964 | 0.4831 | 0.4637 |
+| Hy3-preview-Base | 295B-A21B | 120,832 | 0.4311 | 0.4279 | 0.4483 | 0.3630 | 0.4249 | 0.2126 | 0.6691 | 0.4980 | 0.5222 | 0.4853 |
 | Kimi-K3.1-Pro (MXFP4) | 2.8T-A104B | 163,840 | 0.3677 | 0.3696 | 0.3907 | 0.2992 | 0.3867 | 0.1526 | 0.6084 | 0.4733 | 0.4239 | 0.3904 |
 | Nemotron-3-Ultra-Base | 550B-A55B | 131,072 | 0.4319 | 0.4264 | 0.4477 | 0.3593 | 0.4171 | 0.2383 | 0.6566 | 0.4896 | 0.5255 | 0.4954 |
 | Nemotron-3.5-Super-VL-Base | 120B-A12B | 131,072 | 0.4602 | 0.4537 | 0.4747 | 0.3889 | 0.4396 | 0.2581 | 0.6893 | 0.5077 | 0.5645 | 0.5312 |
-| Mimi 3.5 Small | 30B-A3B | 131,072 | 0.5086 | 0.5021 | 0.5210 | 0.4341 | 0.4857 | 0.3006 | 0.7386 | 0.5453 | 0.6217 | 0.5854 |
+| Mimi S | 30B-A3B | 131,072 | 0.5086 | 0.5021 | 0.5210 | 0.4341 | 0.4857 | 0.3006 | 0.7386 | 0.5453 | 0.6217 | 0.5854 |
 | Qwen3.5-397B-A17B | 397B-A17B | 248,320 | 0.4507 | 0.4435 | 0.4727 | 0.3834 | 0.4328 | 0.2353 | 0.7072 | 0.5313 | 0.5460 | 0.5125 |
 | Qwen3.8-Flash-Next (FP8) | 125B-A6B | 248,320 | 0.4837 | 0.4742 | 0.5031 | 0.4227 | 0.4566 | 0.2404 | 0.7640 | 0.5393 | 0.5959 | 0.5681 |
 | Qwen3.8-27B | 27B | 248,320 | 0.5030 | 0.4902 | 0.5203 | 0.4539 | 0.4594 | 0.2655 | 0.7784 | 0.5349 | 0.6298 | 0.5969 |
@@ -1283,10 +1199,12 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-VL-235B-A22B-Thinking | 235B-A22B | 151,936 | 1.2199 | 1.1980 | 1.3192 | 0.9720 | 1.2047 | 0.6988 | 2.0652 | 1.5934 | 1.3813 | 1.3620 |
 | DeepSeek-V4-Flash-Base † | 284B-A13B | 129,280 | 1.1280 | 1.1070 | 1.2113 | 0.9272 | 1.1172 | 0.5386 | 1.9526 | 1.4256 | 1.3066 | 1.2866 |
 | Kimi-K3 † | 2.8T-A104B | 163,840 | 0.9942 | 0.9839 | 1.0960 | 0.7897 | 1.0317 | 0.4286 | 1.7893 | 1.4398 | 1.0967 | 1.0690 |
+| ERNIE-5.5-Flash-Base (FP8) † | 280B-A14B | 201,216 | 1.1320 | 1.1070 | 1.2275 | 0.9275 | 1.1220 | 0.5615 | 1.9630 | 1.5134 | 1.2773 | 1.2998 |
+| Hy3-preview-Base † | 295B-A21B | 120,832 | 1.1551 | 1.1345 | 1.2364 | 0.9574 | 1.1430 | 0.5672 | 1.9499 | 1.4706 | 1.3301 | 1.3265 |
 | Kimi-K3.1-Pro (MXFP4) † | 2.8T-A104B | 163,840 | 0.9908 | 0.9811 | 1.0939 | 0.7856 | 1.0306 | 0.4221 | 1.7925 | 1.4406 | 1.0920 | 1.0602 |
 | Nemotron-3-Ultra-Base † | 550B-A55B | 131,072 | 1.0966 | 1.0751 | 1.1719 | 0.8932 | 1.0743 | 0.6131 | 1.7996 | 1.3954 | 1.2558 | 1.2642 |
 | Nemotron-3.5-Super-VL-Base † | 120B-A12B | 131,072 | 1.1679 | 1.1440 | 1.2414 | 0.9667 | 1.1323 | 0.6641 | 1.8893 | 1.4471 | 1.3489 | 1.3554 |
-| Mimi 3.5 Small † | 30B-A3B | 131,072 | 1.2903 | 1.2660 | 1.3613 | 1.0791 | 1.2511 | 0.7734 | 2.0244 | 1.5543 | 1.4855 | 1.4936 |
+| Mimi S † | 30B-A3B | 131,072 | 1.2903 | 1.2660 | 1.3613 | 1.0791 | 1.2511 | 0.7734 | 2.0244 | 1.5543 | 1.4855 | 1.4936 |
 | Qwen3.5-397B-A17B † | 397B-A17B | 248,320 | 1.1382 | 1.1096 | 1.2354 | 0.9230 | 1.1052 | 0.5979 | 1.9584 | 1.5164 | 1.3114 | 1.2978 |
 | Qwen3.8-Flash-Next (FP8) † | 125B-A6B | 248,320 | 1.2205 | 1.1864 | 1.3134 | 1.0178 | 1.1661 | 0.6108 | 2.1157 | 1.5392 | 1.4311 | 1.4385 |
 | Qwen3.8-27B † | 27B | 248,320 | 1.2678 | 1.2264 | 1.3560 | 1.0928 | 1.1732 | 0.6747 | 2.1556 | 1.5268 | 1.5127 | 1.5114 |
@@ -1314,10 +1232,12 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-VL-235B-A22B-Thinking | 235B-A22B | 151,936 | 3.387 | 3.313 | 3.741 | 2.643 | 3.336 | 2.011 | 7.887 | 4.920 | 3.980 | 3.904 |
 | DeepSeek-V4-Flash-Base † | 284B-A13B | 129,280 | 3.090 | 3.025 | 3.358 | 2.527 | 3.056 | 1.714 | 7.047 | 4.160 | 3.694 | 3.620 |
 | Kimi-K3 † | 2.8T-A104B | 163,840 | 2.703 | 2.675 | 2.992 | 2.203 | 2.806 | 1.535 | 5.986 | 4.220 | 2.994 | 2.912 |
+| ERNIE-5.5-Flash-Base (FP8) † | 280B-A14B | 201,216 | 3.102 | 3.025 | 3.413 | 2.528 | 3.071 | 1.753 | 7.121 | 4.542 | 3.587 | 3.669 |
+| Hy3-preview-Base † | 295B-A21B | 120,832 | 3.174 | 3.110 | 3.443 | 2.605 | 3.136 | 1.763 | 7.028 | 4.352 | 3.781 | 3.768 |
 | Kimi-K3.1-Pro (MXFP4) † | 2.8T-A104B | 163,840 | 2.693 | 2.667 | 2.986 | 2.194 | 2.803 | 1.525 | 6.004 | 4.223 | 2.980 | 2.887 |
 | Nemotron-3-Ultra-Base † | 550B-A55B | 131,072 | 2.994 | 2.930 | 3.228 | 2.443 | 2.928 | 1.846 | 6.047 | 4.037 | 3.511 | 3.540 |
 | Nemotron-3.5-Super-VL-Base † | 120B-A12B | 131,072 | 3.215 | 3.139 | 3.460 | 2.629 | 3.103 | 1.943 | 6.615 | 4.251 | 3.853 | 3.878 |
-| Mimi 3.5 Small † | 30B-A3B | 131,072 | 3.634 | 3.547 | 3.901 | 2.942 | 3.494 | 2.167 | 7.572 | 4.732 | 4.417 | 4.453 |
+| Mimi S † | 30B-A3B | 131,072 | 3.634 | 3.547 | 3.901 | 2.942 | 3.494 | 2.167 | 7.572 | 4.732 | 4.417 | 4.453 |
 | Qwen3.5-397B-A17B † | 397B-A17B | 248,320 | 3.121 | 3.033 | 3.440 | 2.517 | 3.020 | 1.818 | 7.088 | 4.556 | 3.711 | 3.661 |
 | Qwen3.8-Flash-Next (FP8) † | 125B-A6B | 248,320 | 3.389 | 3.275 | 3.719 | 2.767 | 3.209 | 1.842 | 8.296 | 4.661 | 4.183 | 4.214 |
 | Qwen3.8-27B † | 27B | 248,320 | 3.553 | 3.409 | 3.881 | 2.983 | 3.232 | 1.963 | 8.633 | 4.603 | 4.539 | 4.533 |
@@ -1347,10 +1267,12 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-VL-235B-A22B-Thinking | 235B-A22B | 151,936 | 0.4662 | 0.4626 | 0.4872 | 0.3814 | 0.4597 | 0.2554 | 0.7331 | 0.5343 | 0.5590 | 0.5170 |
 | DeepSeek-V4-Flash-Base | 284B-A13B | 129,280 | 0.4146 | 0.4119 | 0.4362 | 0.3408 | 0.4105 | 0.2067 | 0.6650 | 0.4934 | 0.5006 | 0.4534 |
 | Kimi-K3 | 2.8T-A104B | 163,840 | 0.3618 | 0.3636 | 0.3864 | 0.2882 | 0.3803 | 0.1549 | 0.6044 | 0.4728 | 0.4178 | 0.3789 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 201,216 | 0.4021 | 0.3976 | 0.4265 | 0.3298 | 0.3990 | 0.2021 | 0.6576 | 0.4962 | 0.4742 | 0.4478 |
+| Hy3-preview-Base | 295B-A21B | 120,832 | 0.4235 | 0.4207 | 0.4428 | 0.3492 | 0.4184 | 0.2126 | 0.6663 | 0.4970 | 0.5132 | 0.4700 |
 | Kimi-K3.1-Pro (MXFP4) | 2.8T-A104B | 163,840 | 0.3606 | 0.3626 | 0.3856 | 0.2866 | 0.3800 | 0.1526 | 0.6055 | 0.4731 | 0.4159 | 0.3757 |
 | Nemotron-3-Ultra-Base | 550B-A55B | 131,072 | 0.4238 | 0.4187 | 0.4419 | 0.3456 | 0.4098 | 0.2383 | 0.6532 | 0.4882 | 0.5163 | 0.4781 |
 | Nemotron-3.5-Super-VL-Base | 120B-A12B | 131,072 | 0.4515 | 0.4455 | 0.4684 | 0.3740 | 0.4320 | 0.2581 | 0.6858 | 0.5063 | 0.5544 | 0.5124 |
-| Mimi 3.5 Small | 30B-A3B | 131,072 | 0.4994 | 0.4935 | 0.5145 | 0.4181 | 0.4779 | 0.3006 | 0.7355 | 0.5438 | 0.6109 | 0.5654 |
+| Mimi S | 30B-A3B | 131,072 | 0.4994 | 0.4935 | 0.5145 | 0.4181 | 0.4779 | 0.3006 | 0.7355 | 0.5438 | 0.6109 | 0.5654 |
 | Qwen3.5-397B-A17B | 397B-A17B | 248,320 | 0.4424 | 0.4354 | 0.4666 | 0.3693 | 0.4250 | 0.2353 | 0.7036 | 0.5298 | 0.5365 | 0.4951 |
 | Qwen3.8-Flash-Next (FP8) | 125B-A6B | 248,320 | 0.4741 | 0.4656 | 0.4962 | 0.4044 | 0.4503 | 0.2404 | 0.7615 | 0.5373 | 0.5836 | 0.5447 |
 | Qwen3.8-27B | 27B | 248,320 | 0.4926 | 0.4805 | 0.5129 | 0.4357 | 0.4510 | 0.2655 | 0.7742 | 0.5334 | 0.6175 | 0.5732 |
@@ -1378,10 +1300,12 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-VL-235B-A22B-Thinking | 235B-A22B | 151,936 | 1.1993 | 1.1773 | 1.3045 | 0.9383 | 1.1840 | 0.6988 | 2.0558 | 1.5918 | 1.3584 | 1.3208 |
 | DeepSeek-V4-Flash-Base † | 284B-A13B | 129,280 | 1.1065 | 1.0868 | 1.1956 | 0.8897 | 1.0988 | 0.5386 | 1.9439 | 1.4211 | 1.2819 | 1.2392 |
 | Kimi-K3 † | 2.8T-A104B | 163,840 | 0.9752 | 0.9653 | 1.0825 | 0.7567 | 1.0135 | 0.4286 | 1.7807 | 1.4393 | 1.0761 | 1.0291 |
+| ERNIE-5.5-Flash-Base (FP8) † | 280B-A14B | 201,216 | 1.1121 | 1.0884 | 1.2132 | 0.8915 | 1.1058 | 0.5615 | 1.9539 | 1.5128 | 1.2540 | 1.2552 |
+| Hy3-preview-Base † | 295B-A21B | 120,832 | 1.1350 | 1.1154 | 1.2217 | 0.9211 | 1.1258 | 0.5672 | 1.9417 | 1.4677 | 1.3070 | 1.2847 |
 | Kimi-K3.1-Pro (MXFP4) † | 2.8T-A104B | 163,840 | 0.9719 | 0.9626 | 1.0804 | 0.7526 | 1.0126 | 0.4221 | 1.7838 | 1.4400 | 1.0714 | 1.0204 |
 | Nemotron-3-Ultra-Base † | 550B-A55B | 131,072 | 1.0764 | 1.0557 | 1.1572 | 0.8590 | 1.0557 | 0.6131 | 1.7903 | 1.3916 | 1.2338 | 1.2200 |
 | Nemotron-3.5-Super-VL-Base † | 120B-A12B | 131,072 | 1.1462 | 1.1232 | 1.2256 | 0.9296 | 1.1127 | 0.6641 | 1.8795 | 1.4431 | 1.3248 | 1.3075 |
-| Mimi 3.5 Small † | 30B-A3B | 131,072 | 1.2674 | 1.2442 | 1.3449 | 1.0393 | 1.2308 | 0.7734 | 2.0158 | 1.5500 | 1.4599 | 1.4428 |
+| Mimi S † | 30B-A3B | 131,072 | 1.2674 | 1.2442 | 1.3449 | 1.0393 | 1.2308 | 0.7734 | 2.0158 | 1.5500 | 1.4599 | 1.4428 |
 | Qwen3.5-397B-A17B † | 397B-A17B | 248,320 | 1.1175 | 1.0895 | 1.2203 | 0.8892 | 1.0853 | 0.5979 | 1.9486 | 1.5122 | 1.2887 | 1.2537 |
 | Qwen3.8-Flash-Next (FP8) † | 125B-A6B | 248,320 | 1.1967 | 1.1651 | 1.2964 | 0.9736 | 1.1498 | 0.6107 | 2.1089 | 1.5336 | 1.4016 | 1.3792 |
 | Qwen3.8-27B † | 27B | 248,320 | 1.2421 | 1.2023 | 1.3374 | 1.0489 | 1.1515 | 0.6747 | 2.1441 | 1.5223 | 1.4830 | 1.4514 |
@@ -1409,10 +1333,12 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-VL-235B-A22B-Thinking | 235B-A22B | 151,936 | 3.318 | 3.246 | 3.686 | 2.556 | 3.267 | 2.011 | 7.813 | 4.913 | 3.890 | 3.747 |
 | DeepSeek-V4-Flash-Base † | 284B-A13B | 129,280 | 3.024 | 2.965 | 3.306 | 2.434 | 3.001 | 1.714 | 6.986 | 4.141 | 3.603 | 3.453 |
 | Kimi-K3 † | 2.8T-A104B | 163,840 | 2.652 | 2.626 | 2.952 | 2.131 | 2.755 | 1.535 | 5.934 | 4.218 | 2.933 | 2.798 |
+| ERNIE-5.5-Flash-Base (FP8) † | 280B-A14B | 201,216 | 3.041 | 2.969 | 3.364 | 2.439 | 3.022 | 1.753 | 7.056 | 4.540 | 3.504 | 3.509 |
+| Hy3-preview-Base † | 295B-A21B | 120,832 | 3.111 | 3.051 | 3.393 | 2.512 | 3.083 | 1.763 | 6.971 | 4.339 | 3.695 | 3.614 |
 | Kimi-K3.1-Pro (MXFP4) † | 2.8T-A104B | 163,840 | 2.643 | 2.619 | 2.946 | 2.123 | 2.753 | 1.525 | 5.952 | 4.221 | 2.919 | 2.774 |
 | Nemotron-3-Ultra-Base † | 550B-A55B | 131,072 | 2.934 | 2.874 | 3.181 | 2.361 | 2.874 | 1.846 | 5.991 | 4.021 | 3.434 | 3.387 |
 | Nemotron-3.5-Super-VL-Base † | 120B-A12B | 131,072 | 3.146 | 3.075 | 3.406 | 2.534 | 3.043 | 1.943 | 6.550 | 4.234 | 3.761 | 3.697 |
-| Mimi 3.5 Small † | 30B-A3B | 131,072 | 3.552 | 3.470 | 3.838 | 2.827 | 3.424 | 2.167 | 7.507 | 4.712 | 4.305 | 4.232 |
+| Mimi S † | 30B-A3B | 131,072 | 3.552 | 3.470 | 3.838 | 2.827 | 3.424 | 2.167 | 7.507 | 4.712 | 4.305 | 4.232 |
 | Qwen3.5-397B-A17B † | 397B-A17B | 248,320 | 3.057 | 2.973 | 3.388 | 2.433 | 2.960 | 1.818 | 7.019 | 4.537 | 3.628 | 3.503 |
 | Qwen3.8-Flash-Next (FP8) † | 125B-A6B | 248,320 | 3.309 | 3.206 | 3.656 | 2.647 | 3.158 | 1.842 | 8.239 | 4.635 | 4.062 | 3.972 |
 | Qwen3.8-27B † | 27B | 248,320 | 3.463 | 3.328 | 3.809 | 2.855 | 3.163 | 1.963 | 8.534 | 4.583 | 4.406 | 4.269 |
@@ -1440,10 +1366,12 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 | Qwen3-VL-235B-A22B-Thinking | 235B-A22B | 151,936 | -0.0082 | -0.0081 | -0.0058 | -0.0137 | -0.0081 | 0 | -0.0033 | -0.0005 | -0.0094 | -0.0161 |
 | DeepSeek-V4-Flash-Base | 284B-A13B | 129,280 | -0.0081 | -0.0077 | -0.0059 | -0.0144 | -0.0069 | 0 | -0.0030 | -0.0016 | -0.0097 | -0.0173 |
 | Kimi-K3 | 2.8T-A104B | 163,840 | -0.0072 | -0.0070 | -0.0051 | -0.0126 | -0.0068 | 0 | -0.0029 | -0.0002 | -0.0080 | -0.0147 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 201,216 | -0.0073 | -0.0068 | -0.0052 | -0.0133 | -0.0059 | 0 | -0.0031 | -0.0002 | -0.0088 | -0.0159 |
+| Hy3-preview-Base | 295B-A21B | 120,832 | -0.0076 | -0.0072 | -0.0055 | -0.0138 | -0.0064 | 0 | -0.0028 | -0.0010 | -0.0091 | -0.0153 |
 | Kimi-K3.1-Pro (MXFP4) | 2.8T-A104B | 163,840 | -0.0071 | -0.0070 | -0.0051 | -0.0126 | -0.0067 | 0 | -0.0030 | -0.0002 | -0.0080 | -0.0147 |
 | Nemotron-3-Ultra-Base | 550B-A55B | 131,072 | -0.0081 | -0.0077 | -0.0058 | -0.0137 | -0.0072 | 0 | -0.0034 | -0.0013 | -0.0092 | -0.0173 |
 | Nemotron-3.5-Super-VL-Base | 120B-A12B | 131,072 | -0.0087 | -0.0082 | -0.0063 | -0.0149 | -0.0076 | 0 | -0.0036 | -0.0014 | -0.0101 | -0.0188 |
-| Mimi 3.5 Small | 30B-A3B | 131,072 | -0.0091 | -0.0086 | -0.0065 | -0.0160 | -0.0079 | 0 | -0.0031 | -0.0015 | -0.0107 | -0.0199 |
+| Mimi S | 30B-A3B | 131,072 | -0.0091 | -0.0086 | -0.0065 | -0.0160 | -0.0079 | 0 | -0.0031 | -0.0015 | -0.0107 | -0.0199 |
 | Qwen3.5-397B-A17B | 397B-A17B | 248,320 | -0.0083 | -0.0081 | -0.0060 | -0.0140 | -0.0078 | 0 | -0.0035 | -0.0015 | -0.0095 | -0.0174 |
 | Qwen3.8-Flash-Next (FP8) | 125B-A6B | 248,320 | -0.0096 | -0.0085 | -0.0069 | -0.0183 | -0.0064 | 0 | -0.0025 | -0.0020 | -0.0123 | -0.0234 |
 | Qwen3.8-27B | 27B | 248,320 | -0.0104 | -0.0096 | -0.0075 | -0.0182 | -0.0085 | 0 | -0.0042 | -0.0016 | -0.0124 | -0.0237 |
@@ -1457,7 +1385,7 @@ Megatron 训练时每 1,000 步打印的 validation loss（Boxiang 的打包验�
 
 全量测评 = 统一评测 harness lm-evaluation-harness（ultra-prod 分支）的任务清单 `nvbench/cosmos_ultra_ladder.yml`：36 个任务、66 个指标，取代原来 nemo6 的 40 个任务、75 个指标。各任务的 prompt、few-shot、停止符和答案抽取已按 benchmark 官方实现对齐。重点测评 = 其中 19 个任务，每个取一个主分数（下面的树里标了“重点”，主分数加粗）。分数来自 `runs/cosmos_eval_downstream`（11-12 起）；数学五项（MATH-500 / Minerva / AIME 24 / AIME 25 / HMMT）取数学 prompt 修正后的重测；MiMo-V2.5-Pro-Base 取补上文档结束 stop token 后的整套重测。旧协议（nemo6）的分数和这一版不可比，不再放在报告里。
 
-还没有按这份清单测的外部模型（只有旧协议 nemo6 的分数，不在下面的表里）：DeepSeek-V4-Flash-Base、Kimi-K3、Mistral-Large-4 (FP8)。
+还没有按这份清单测的外部模型（只有旧协议 nemo6 的分数，不在下面的表里）：Kimi-K3、Mistral-Large-4 (FP8)。
 
 我们自己的 checkpoint 用同一份清单测，分数在“prod downstream”页。
 
@@ -1564,20 +1492,26 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-：Flint
+黄色：DeepSeek-V4-Flash-Base
+
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
 
 | 线 | MMLU · acc 总分 | MMLU-Pro · EM（官方） | AGIEval-en · EM 宏平均（官方） | HellaSwag · acc_norm | WinoG · acc | OBQA · acc_norm | TruthfulQA · acc | RACE-h · acc |
 |---|---|---|---|---|---|---|---|---|
+| ERNIE-5.5-Flash-Base (FP8) | 90.8 | 71.3 | 74.9 | 92.1 | 84.6 | 48.4 | 68.1 | 93.6 |
 | Qwen3.8-Max (FP8) | 89.4 | 79.4 | 75.4 | 89.8 | 68.5 | 47.0 | 85.8 | 92.0 |
 | MiMo-V2.5-Pro-Base | 89.2 | · | 67.8 | 89.8 | 86.0 | 50.6 | 54.8 | 88.9 |
+| DeepSeek-V4-Flash-Base | 88.7 | 66.1 | 71.1 | 88.9 | 84.1 | 46.6 | 53.1 | 93.4 |
 | MiMo-V2.6-Pro-RL | 88.7 | · | 69.0 | 89.3 | 83.5 | 50.2 | 54.4 | 90.5 |
+| Hy3-preview-Base | 86.9 | 78.2 | 72.1 | 88.4 | 83.7 | 48.6 | 50.9 | 93.1 |
 | Qwen3-235B-A22B (2504) | 86.3 | 74.1 | 78.6 | 86.7 | 81.6 | 45.8 | 60.6 | 91.9 |
 | Qwen3.8-Flash-Next (FP8) | 86.3 | 71.1 | 66.2 | 89.0 | 73.7 | 46.2 | 67.5 | 80.9 |
 | Qwen3.8-27B | 82.5 | 66.5 | 60.5 | 76.0 | 78.8 | 46.4 | 54.1 | 87.7 |
 | Qwen3-30B-A3B-Instruct-2507 | 82.0 | 74.5 | 74.5 | 79.9 | 74.3 | 44.8 | 61.4 | 91.1 |
 | Qwen3-30B-A3B-Base | 80.9 | 61.7 | 65.6 | 83.1 | 78.5 | 44.8 | 45.8 | 89.3 |
 | Qwen3-30B-A3B-Thinking-2507 | 80.9 | 72.2 | 74.4 | 78.7 | 74.0 | 42.6 | 55.1 | 89.7 |
-| Flint | 53.1 | 60.4 | 27.9 | · | 65.5 | · | 50.3 | 84.5 |
+| Mimi S | 78.8 | 67.1 | 62.2 | 85.5 | 79.6 | 46.8 | 55.4 | 88.2 |
+| Flint | 53.1 | 60.4 | · | 72.0 | 65.5 | 43.0 | 50.3 | 84.5 |
 
 | 模型 | 大小 | MMLU<br>acc 总分 | MMLU-Pro<br>EM（官方） | AGIEval-en<br>EM 宏平均（官方） | HellaSwag<br>acc_norm | WinoGrande<br>acc | OpenBookQA<br>acc_norm | TruthfulQA<br>acc | RACE-high<br>acc |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1587,10 +1521,14 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 82.0 | 74.5 | 74.5 | 79.9 | 74.3 | 44.8 | 61.4 | 91.1 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 80.9 | 72.2 | 74.4 | 78.7 | 74.0 | 42.6 | 55.1 | 89.7 |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 86.3 | 74.1 | 78.6 | 86.7 | 81.6 | 45.8 | 60.6 | 91.9 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 88.7 | 66.1 | 71.1 | 88.9 | 84.1 | 46.6 | 53.1 | 93.4 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 90.8 | 71.3 | 74.9 | 92.1 | 84.6 | 48.4 | 68.1 | 93.6 |
+| Hy3-preview-Base | 295B-A21B | 86.9 | 78.2 | 72.1 | 88.4 | 83.7 | 48.6 | 50.9 | 93.1 |
+| Mimi S | 30B-A3B | 78.8 | 67.1 | 62.2 | 85.5 | 79.6 | 46.8 | 55.4 | 88.2 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 86.3 | 71.1 | 66.2 | 89.0 | 73.7 | 46.2 | 67.5 | 80.9 |
 | Qwen3.8-27B 后训练 | 27B | 82.5 | 66.5 | 60.5 | 76.0 | 78.8 | 46.4 | 54.1 | 87.7 |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 89.4 | 79.4 | 75.4 | 89.8 | 68.5 | 47.0 | 85.8 | 92.0 |
-| Flint 后训练 | 40B-A2.5B | 53.1 | 60.4 | 27.9 | - | 65.5 | - | 50.3 | 84.5 |
+| Flint 后训练 | 40B-A2.5B | 53.1 | 60.4 | - | 72.0 | 65.5 | 43.0 | 50.3 | 84.5 |
 
 - = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
 
@@ -1602,7 +1540,9 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-：Flint
+黄色：DeepSeek-V4-Flash-Base
+
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
 
 | 线 | GSM8K NeMo 提示 · EM | GSM8K Wei 提示 · EM strict | MATH-500 · pass@1 | Minerva · EM | AIME 24 · pass@1 | AIME 25 · pass@1 | HMMT 25 · pass@1 | MGSM-zh · EM |
 |---|---|---|---|---|---|---|---|---|
@@ -1612,10 +1552,14 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 | 94.6 | 87.3 | 87.4 | 88.0 | 41.1 | 28.3 | 11.6 | 88.8 |
 | Qwen3-235B-A22B (2504) | 94.0 | 86.1 | 84.9 | 84.9 | 32.5 | 23.6 | 9.2 | 91.6 |
 | MiMo-V2.6-Pro-RL | 91.5 | 81.8 | 64.0 | 68.3 | 17.9 | 9.6 | 5.4 | 88.0 |
+| Mimi S | 91.4 | 88.1 | 81.3 | 83.6 | 20.3 | 14.3 | 6.2 | 81.6 |
+| Hy3-preview-Base | 90.2 | 82.4 | 73.6 | 78.6 | 26.9 | 20.7 | 10.5 | 87.2 |
+| ERNIE-5.5-Flash-Base (FP8) | 89.8 | 88.1 | 69.5 | 70.9 | 10.0 | 4.6 | 1.0 | 90.0 |
 | Qwen3.8-Max (FP8) | 89.5 | 88.3 | 83.6 | 86.2 | 32.5 | 23.8 | 21.9 | 88.0 |
 | Qwen3-30B-A3B-Base | 88.9 | 82.9 | 58.6 | 63.2 | 4.0 | 2.2 | 0.3 | 82.8 |
 | MiMo-V2.5-Pro-Base | 88.7 | 82.9 | 54.5 | 63.0 | 7.7 | 2.3 | 1.7 | 86.8 |
-| Flint | · | · | 48.9 | · | · | · | · | · |
+| DeepSeek-V4-Flash-Base | 86.7 | 84.2 | 54.9 | 60.6 | 2.4 | 0.9 | 0.4 | 86.4 |
+| Flint | 79.8 | 80.9 | 48.9 | 46.8 | 20.5 | 15.2 | 6.5 | 72.8 |
 
 | 模型 | 大小 | GSM8K NeMo 提示<br>EM | GSM8K Wei 提示<br>EM strict | MATH-500<br>pass@1 | Minerva MATH<br>EM | AIME 2024<br>pass@1 | AIME 2025<br>pass@1 | HMMT Feb 2025<br>pass@1 | MGSM-zh<br>EM |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1625,10 +1569,14 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 94.6 | 87.3 | 87.4 | 88.0 | 41.1 | 28.3 | 11.6 | 88.8 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 95.1 | 93.3 | 83.4 | 86.4 | 24.5 | 19.0 | 8.4 | 87.6 |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 94.0 | 86.1 | 84.9 | 84.9 | 32.5 | 23.6 | 9.2 | 91.6 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 86.7 | 84.2 | 54.9 | 60.6 | 2.4 | 0.9 | 0.4 | 86.4 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 89.8 | 88.1 | 69.5 | 70.9 | 10.0 | 4.6 | 1.0 | 90.0 |
+| Hy3-preview-Base | 295B-A21B | 90.2 | 82.4 | 73.6 | 78.6 | 26.9 | 20.7 | 10.5 | 87.2 |
+| Mimi S | 30B-A3B | 91.4 | 88.1 | 81.3 | 83.6 | 20.3 | 14.3 | 6.2 | 81.6 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 96.1 | 79.2 | 87.3 | 92.4 | 54.9 | 44.1 | 23.6 | - |
 | Qwen3.8-27B 后训练 | 27B | 95.9 | 95.5 | 84.7 | 86.9 | 46.4 | 37.5 | 23.2 | 88.0 |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 89.5 | 88.3 | 83.6 | 86.2 | 32.5 | 23.8 | 21.9 | 88.0 |
-| Flint 后训练 | 40B-A2.5B | - | - | 48.9 | - | - | - | - | - |
+| Flint 后训练 | 40B-A2.5B | 79.8 | 80.9 | 48.9 | 46.8 | 20.5 | 15.2 | 6.5 | 72.8 |
 
 - = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
 
@@ -1640,20 +1588,26 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-：Flint
+黄色：DeepSeek-V4-Flash-Base
+
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
 
 | 线 | HumanEval · pass@1 | MBPP · pass@1 | LCB greedy · pass@1 |
 |---|---|---|---|
+| ERNIE-5.5-Flash-Base (FP8) | 92.3 | 99.1 | 55.5 |
 | Qwen3.8-Flash-Next (FP8) | 86.7 | 85.5 | 40.6 |
 | Qwen3.8-Max (FP8) | 83.7 | 86.2 | 51.3 |
 | Qwen3-30B-A3B-Instruct-2507 | 82.3 | 83.6 | 46.1 |
 | MiMo-V2.6-Pro-RL | 80.9 | 84.4 | 49.7 |
 | Qwen3-235B-A22B (2504) | 80.6 | 83.9 | 37.8 |
+| Mimi S | 80.5 | 79.3 | 35.3 |
 | Qwen3.8-27B | 79.2 | 63.0 | 40.4 |
 | Qwen3-30B-A3B-Thinking-2507 | 71.7 | 80.8 | 25.5 |
 | MiMo-V2.5-Pro-Base | 70.2 | 89.8 | 45.0 |
 | Qwen3-30B-A3B-Base | 69.5 | 78.6 | 36.1 |
+| Hy3-preview-Base | 67.0 | 81.7 | 47.5 |
 | Flint | 62.1 | 51.8 | 4.4 |
+| DeepSeek-V4-Flash-Base | 57.4 | 75.7 | 46.5 |
 
 | 模型 | 大小 | HumanEval<br>pass@1 | MBPP<br>pass@1 | LiveCodeBench greedy<br>pass@1 |
 |---|---|---|---|---|
@@ -1663,6 +1617,10 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 82.3 | 83.6 | 46.1 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 71.7 | 80.8 | 25.5 |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 80.6 | 83.9 | 37.8 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 57.4 | 75.7 | 46.5 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 92.3 | 99.1 | 55.5 |
+| Hy3-preview-Base | 295B-A21B | 67.0 | 81.7 | 47.5 |
+| Mimi S | 30B-A3B | 80.5 | 79.3 | 35.3 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 86.7 | 85.5 | 40.6 |
 | Qwen3.8-27B 后训练 | 27B | 79.2 | 63.0 | 40.4 |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 83.7 | 86.2 | 51.3 |
@@ -1682,22 +1640,24 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-：Flint
+黄色：DeepSeek-V4-Flash-Base
 
-| 横轴 | Qwen3.8-Max (FP8) | MiMo-V2.5-Pro-Base | MiMo-V2.6-Pro-RL | Qwen3.8-27B | Qwen3-30B-A3B-Base | Qwen3.8-Flash-Next (FP8) | Qwen3-30B-A3B-Instruct-2507 | Qwen3-235B-A22B (2504) | Qwen3-30B-A3B-Thinking-2507 | Flint |
-|---|---|---|---|---|---|---|---|---|---|---|
-| CSQA · acc | 95.9 | 89.3 | 89.2 | 87.9 | 87.0 | 86.9 | 86.8 | 86.8 | 86.4 | · |
-| ARC-C · acc_norm | 99.6 | 97.1 | 96.4 | 95.8 | 94.1 | 97.4 | 95.1 | 96.2 | 95.0 | · |
-| HellaSwag · acc_norm | 89.8 | 89.8 | 89.3 | 76.0 | 83.1 | 89.0 | 79.9 | 86.7 | 78.7 | · |
-| OBQA · acc_norm | 47.0 | 50.6 | 50.2 | 46.4 | 44.8 | 46.2 | 44.8 | 45.8 | 42.6 | · |
-| OBQA · acc | 37.6 | 38.8 | 39.6 | 33.6 | 33.8 | 35.2 | 32.2 | 37.6 | 29.8 | · |
-| PIQA · acc_norm | 84.9 | 85.1 | 85.5 | 81.7 | 81.1 | 83.7 | 80.3 | 83.2 | 81.0 | 79.2 |
-| PIQA · acc | 83.2 | 84.3 | 84.2 | 80.9 | 81.0 | 82.7 | 80.4 | 81.9 | 80.5 | 77.9 |
-| WinoG · acc | 68.5 | 86.0 | 83.5 | 78.8 | 78.5 | 73.7 | 74.3 | 81.6 | 74.0 | 65.5 |
-| SIQA · acc | 42.8 | 51.2 | 52.8 | 52.7 | 52.5 | 54.5 | 54.8 | 55.4 | 50.2 | 44.7 |
-| SIQA · acc_norm | 44.8 | 55.0 | 56.6 | 55.9 | 55.3 | 54.0 | 55.8 | 56.6 | 53.6 | 47.9 |
-| TruthfulQA · acc | 85.8 | 54.8 | 54.4 | 54.1 | 45.8 | 67.5 | 61.4 | 60.6 | 55.1 | 50.3 |
-| RACE-h · acc | 92.0 | 88.9 | 90.5 | 87.7 | 89.3 | 80.9 | 91.1 | 91.9 | 89.7 | 84.5 |
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
+
+| 横轴 | Qwen3.8-Max (FP8) | ERNIE-5.5-Flash-Base (FP8) | MiMo-V2.5-Pro-Base | MiMo-V2.6-Pro-RL | Qwen3.8-27B | Hy3-preview-Base | Qwen3-30B-A3B-Base | Qwen3.8-Flash-Next (FP8) | Qwen3-30B-A3B-Instruct-2507 | Qwen3-235B-A22B (2504) | Qwen3-30B-A3B-Thinking-2507 | DeepSeek-V4-Flash-Base | Mimi S | Flint |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CSQA · acc | 95.9 | 93.3 | 89.3 | 89.2 | 87.9 | 87.3 | 87.0 | 86.9 | 86.8 | 86.8 | 86.4 | 85.4 | 80.4 | 71.3 |
+| ARC-C · acc_norm | 99.6 | 98.0 | 97.1 | 96.4 | 95.8 | 96.6 | 94.1 | 97.4 | 95.1 | 96.2 | 95.0 | 95.9 | 92.5 | 77.3 |
+| HellaSwag · acc_norm | 89.8 | 92.1 | 89.8 | 89.3 | 76.0 | 88.4 | 83.1 | 89.0 | 79.9 | 86.7 | 78.7 | 88.9 | 85.5 | 72.0 |
+| OBQA · acc_norm | 47.0 | 48.4 | 50.6 | 50.2 | 46.4 | 48.6 | 44.8 | 46.2 | 44.8 | 45.8 | 42.6 | 46.6 | 46.8 | 43.0 |
+| OBQA · acc | 37.6 | 36.4 | 38.8 | 39.6 | 33.6 | 37.4 | 33.8 | 35.2 | 32.2 | 37.6 | 29.8 | 37.6 | 37.2 | 32.4 |
+| PIQA · acc_norm | 84.9 | 85.3 | 85.1 | 85.5 | 81.7 | 85.7 | 81.1 | 83.7 | 80.3 | 83.2 | 81.0 | 84.8 | 85.0 | 79.2 |
+| PIQA · acc | 83.2 | 83.5 | 84.3 | 84.2 | 80.9 | 84.5 | 81.0 | 82.7 | 80.4 | 81.9 | 80.5 | 83.1 | 83.2 | 77.9 |
+| WinoG · acc | 68.5 | 84.6 | 86.0 | 83.5 | 78.8 | 83.7 | 78.5 | 73.7 | 74.3 | 81.6 | 74.0 | 84.1 | 79.6 | 65.5 |
+| SIQA · acc | 42.8 | 56.8 | 51.2 | 52.8 | 52.7 | 54.9 | 52.5 | 54.5 | 54.8 | 55.4 | 50.2 | 51.4 | 47.7 | 44.7 |
+| SIQA · acc_norm | 44.8 | 63.8 | 55.0 | 56.6 | 55.9 | 59.8 | 55.3 | 54.0 | 55.8 | 56.6 | 53.6 | 54.3 | 48.9 | 47.9 |
+| TruthfulQA · acc | 85.8 | 68.1 | 54.8 | 54.4 | 54.1 | 50.9 | 45.8 | 67.5 | 61.4 | 60.6 | 55.1 | 53.1 | 55.4 | 50.3 |
+| RACE-h · acc | 92.0 | 93.6 | 88.9 | 90.5 | 87.7 | 93.1 | 89.3 | 80.9 | 91.1 | 91.9 | 89.7 | 93.4 | 88.2 | 84.5 |
 
 | 模型 | 大小 | CommonsenseQA<br>acc | CommonsenseQA<br>acc（并列均分） | ARC-Challenge<br>acc_norm | ARC-Challenge<br>acc（并列均分） | HellaSwag<br>acc_norm | OpenBookQA<br>acc_norm | OpenBookQA<br>acc | PIQA<br>acc_norm | PIQA<br>acc | WinoGrande<br>acc | Social IQa<br>acc | Social IQa<br>acc_norm | TruthfulQA<br>acc | RACE-high<br>acc | RACE-high<br>acc（并列均分） |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1707,12 +1667,14 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 86.8 | 86.8 | 95.1 | 95.1 | 79.9 | 44.8 | 32.2 | 80.3 | 80.4 | 74.3 | 54.8 | 55.8 | 61.4 | 91.1 | 91.1 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 86.4 | 86.3 | 95.0 | 95.0 | 78.7 | 42.6 | 29.8 | 81.0 | 80.5 | 74.0 | 50.2 | 53.6 | 55.1 | 89.7 | 89.7 |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 86.8 | 86.8 | 96.2 | 96.2 | 86.7 | 45.8 | 37.6 | 83.2 | 81.9 | 81.6 | 55.4 | 56.6 | 60.6 | 91.9 | 91.9 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 85.4 | 85.4 | 95.9 | 95.9 | 88.9 | 46.6 | 37.6 | 84.8 | 83.1 | 84.1 | 51.4 | 54.3 | 53.1 | 93.4 | 93.4 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 93.3 | 93.3 | 98.0 | 98.0 | 92.1 | 48.4 | 36.4 | 85.3 | 83.5 | 84.6 | 56.8 | 63.8 | 68.1 | 93.6 | 93.6 |
+| Hy3-preview-Base | 295B-A21B | 87.3 | 87.3 | 96.6 | 96.6 | 88.4 | 48.6 | 37.4 | 85.7 | 84.5 | 83.7 | 54.9 | 59.8 | 50.9 | 93.1 | 93.1 |
+| Mimi S | 30B-A3B | 80.4 | 80.5 | 92.5 | 92.5 | 85.5 | 46.8 | 37.2 | 85.0 | 83.2 | 79.6 | 47.7 | 48.9 | 55.4 | 88.2 | 88.2 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 86.9 | 86.9 | 97.4 | 97.4 | 89.0 | 46.2 | 35.2 | 83.7 | 82.7 | 73.7 | 54.5 | 54.0 | 67.5 | 80.9 | 80.9 |
 | Qwen3.8-27B 后训练 | 27B | 87.9 | 88.0 | 95.8 | 95.9 | 76.0 | 46.4 | 33.6 | 81.7 | 80.9 | 78.8 | 52.7 | 55.9 | 54.1 | 87.7 | 87.9 |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 95.9 | 95.9 | 99.6 | 99.6 | 89.8 | 47.0 | 37.6 | 84.9 | 83.2 | 68.5 | 42.8 | 44.8 | 85.8 | 92.0 | 92.0 |
-| Flint 后训练 | 40B-A2.5B | - | - | - | - | - | - | - | 79.2 | 77.9 | 65.5 | 44.7 | 47.9 | 50.3 | 84.5 | 84.5 |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+| Flint 后训练 | 40B-A2.5B | 71.3 | 71.3 | 77.3 | 77.3 | 72.0 | 43.0 | 32.4 | 79.2 | 77.9 | 65.5 | 44.7 | 47.9 | 50.3 | 84.5 | 84.5 |
 
 **〔视图：知识考试〕**
 
@@ -1724,20 +1686,26 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-：Flint
+黄色：DeepSeek-V4-Flash-Base
+
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
 
 | 线 | MMLU · acc 总分 | MMLU · acc STEM | MMLU-Redux · acc | G-MMLU-zh · acc | INCLUDE-zh · acc |
 |---|---|---|---|---|---|
+| ERNIE-5.5-Flash-Base (FP8) | 90.8 | 95.5 | 94.7 | 88.5 | 88.6 |
 | Qwen3.8-Max (FP8) | 89.4 | 91.7 | 92.4 | 88.0 | 88.6 |
 | MiMo-V2.5-Pro-Base | 89.2 | 92.8 | 92.4 | 87.2 | 88.8 |
+| DeepSeek-V4-Flash-Base | 88.7 | 90.6 | 91.5 | 87.8 | 89.7 |
 | MiMo-V2.6-Pro-RL | 88.7 | 91.2 | 92.3 | 85.0 | 88.3 |
+| Hy3-preview-Base | 86.9 | 87.2 | 89.9 | 85.8 | 89.4 |
 | Qwen3-235B-A22B (2504) | 86.3 | 88.4 | 89.4 | 85.0 | 89.0 |
 | Qwen3.8-Flash-Next (FP8) | 86.3 | 86.0 | 88.9 | 82.8 | 86.6 |
 | Qwen3.8-27B | 82.5 | 81.7 | 85.6 | 78.8 | 78.2 |
 | Qwen3-30B-A3B-Instruct-2507 | 82.0 | 82.9 | 85.5 | 76.8 | 84.2 |
 | Qwen3-30B-A3B-Base | 80.9 | 83.9 | 85.4 | 77.5 | 87.0 |
 | Qwen3-30B-A3B-Thinking-2507 | 80.9 | 81.8 | 85.0 | 74.8 | 82.4 |
-| Flint | 53.1 | 52.5 | · | · | · |
+| Mimi S | 78.8 | 76.3 | 81.4 | 74.0 | 62.8 |
+| Flint | 53.1 | 52.5 | 56.5 | 53.0 | 38.5 |
 
 | 模型 | 大小 | MMLU<br>acc 总分 | MMLU<br>acc 总分（并列均分） | MMLU<br>acc STEM | MMLU<br>acc STEM（并列均分） | MMLU-Redux<br>acc | MMLU-Redux<br>acc（并列均分） | Global-MMLU-zh<br>acc | Global-MMLU-zh<br>acc（并列均分） | INCLUDE-zh<br>acc | INCLUDE-zh<br>acc（并列均分） |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1747,12 +1715,14 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 82.0 | 82.0 | 82.9 | 83.0 | 85.5 | 85.5 | 76.8 | 76.8 | 84.2 | 84.2 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 80.9 | 80.9 | 81.8 | 81.8 | 85.0 | 85.0 | 74.8 | 74.8 | 82.4 | 82.4 |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 86.3 | 86.3 | 88.4 | 88.4 | 89.4 | 89.4 | 85.0 | 85.0 | 89.0 | 88.9 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 88.7 | 88.7 | 90.6 | 90.6 | 91.5 | 91.5 | 87.8 | 87.8 | 89.7 | 89.7 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 90.8 | 90.8 | 95.5 | 95.5 | 94.7 | 94.7 | 88.5 | 88.5 | 88.6 | 88.6 |
+| Hy3-preview-Base | 295B-A21B | 86.9 | 86.9 | 87.2 | 87.1 | 89.9 | 89.9 | 85.8 | 85.8 | 89.4 | 89.4 |
+| Mimi S | 30B-A3B | 78.8 | 78.8 | 76.3 | 76.3 | 81.4 | 81.4 | 74.0 | 74.0 | 62.8 | 62.8 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 86.3 | 86.3 | 86.0 | 85.9 | 88.9 | 88.9 | 82.8 | 82.8 | 86.6 | 86.6 |
 | Qwen3.8-27B 后训练 | 27B | 82.5 | 82.6 | 81.7 | 81.9 | 85.6 | 85.7 | 78.8 | 78.6 | 78.2 | 78.0 |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 89.4 | 89.4 | 91.7 | 91.6 | 92.4 | 92.5 | 88.0 | 88.1 | 88.6 | 88.6 |
-| Flint 后训练 | 40B-A2.5B | 53.1 | 53.1 | 52.5 | 52.5 | - | - | - | - | - | - |
-
-- = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
+| Flint 后训练 | 40B-A2.5B | 53.1 | 53.1 | 52.5 | 52.5 | 56.5 | 56.5 | 53.0 | 53.0 | 38.5 | 38.5 |
 
 **〔视图：代码〕**
 
@@ -1764,20 +1734,26 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-：Flint
+黄色：DeepSeek-V4-Flash-Base
+
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
 
 | 线 | MBPP · pass@1 | MBPP · pass@32 | HumanEval · pass@1 | HumanEval · pass@32 | LCB greedy · pass@1 | LCB 采样 · pass@1 | LCB 采样 · pass@32 |
 |---|---|---|---|---|---|---|---|
+| ERNIE-5.5-Flash-Base (FP8) | 99.1 | 100.0 | 92.3 | 99.4 | 55.5 | 54.6 | 75.4 |
 | MiMo-V2.5-Pro-Base | 89.8 | 96.9 | 70.2 | 97.6 | 45.0 | 46.1 | 64.5 |
 | Qwen3.8-Max (FP8) | 86.2 | 97.3 | 83.7 | 95.1 | 51.3 | 51.7 | 70.0 |
 | Qwen3.8-Flash-Next (FP8) | 85.5 | 96.5 | 86.7 | 96.3 | 40.6 | 37.7 | 66.2 |
 | MiMo-V2.6-Pro-RL | 84.4 | 96.5 | 80.9 | 97.0 | 49.7 | 49.9 | 70.0 |
 | Qwen3-235B-A22B (2504) | 83.9 | 94.6 | 80.6 | 92.7 | 37.8 | 36.7 | 56.5 |
 | Qwen3-30B-A3B-Instruct-2507 | 83.6 | 91.4 | 82.3 | 90.9 | 46.1 | 45.5 | 59.4 |
+| Hy3-preview-Base | 81.7 | 96.5 | 67.0 | 89.0 | 47.5 | 47.6 | 65.9 |
 | Qwen3-30B-A3B-Thinking-2507 | 80.8 | 92.6 | 71.7 | 87.2 | 25.5 | 24.8 | 33.6 |
+| Mimi S | 79.3 | 93.4 | 80.5 | 93.9 | 35.3 | 34.4 | 52.7 |
 | Qwen3-30B-A3B-Base | 78.6 | 94.9 | 69.5 | 86.6 | 36.1 | 35.8 | 51.7 |
+| DeepSeek-V4-Flash-Base | 75.7 | 93.8 | 57.4 | 83.5 | 46.5 | 46.6 | 63.7 |
 | Qwen3.8-27B | 63.0 | 92.2 | 79.2 | 91.5 | 40.4 | 41.0 | 61.8 |
-| Flint | 51.8 | 84.0 | 62.1 | 86.0 | 4.4 | · | · |
+| Flint | 51.8 | 84.0 | 62.1 | 86.0 | 4.4 | 4.1 | 15.8 |
 
 | 模型 | 大小 | MBPP<br>pass@1 | MBPP<br>pass@32 | HumanEval<br>pass@1 | HumanEval<br>pass@32 | LiveCodeBench greedy<br>pass@1 | LiveCodeBench 采样<br>pass@1 | LiveCodeBench 采样<br>pass@32 |
 |---|---|---|---|---|---|---|---|---|
@@ -1787,10 +1763,14 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 83.6 | 91.4 | 82.3 | 90.9 | 46.1 | 45.5 | 59.4 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 80.8 | 92.6 | 71.7 | 87.2 | 25.5 | 24.8 | 33.6 |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 83.9 | 94.6 | 80.6 | 92.7 | 37.8 | 36.7 | 56.5 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 75.7 | 93.8 | 57.4 | 83.5 | 46.5 | 46.6 | 63.7 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 99.1 | 100.0 | 92.3 | 99.4 | 55.5 | 54.6 | 75.4 |
+| Hy3-preview-Base | 295B-A21B | 81.7 | 96.5 | 67.0 | 89.0 | 47.5 | 47.6 | 65.9 |
+| Mimi S | 30B-A3B | 79.3 | 93.4 | 80.5 | 93.9 | 35.3 | 34.4 | 52.7 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 85.5 | 96.5 | 86.7 | 96.3 | 40.6 | 37.7 | 66.2 |
 | Qwen3.8-27B 后训练 | 27B | 63.0 | 92.2 | 79.2 | 91.5 | 40.4 | 41.0 | 61.8 |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 86.2 | 97.3 | 83.7 | 95.1 | 51.3 | 51.7 | 70.0 |
-| Flint 后训练 | 40B-A2.5B | 51.8 | 84.0 | 62.1 | 86.0 | 4.4 | - | - |
+| Flint 后训练 | 40B-A2.5B | 51.8 | 84.0 | 62.1 | 86.0 | 4.4 | 4.1 | 15.8 |
 
 - = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
 
@@ -1806,18 +1786,24 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-：Flint
+黄色：DeepSeek-V4-Flash-Base
+
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
 
 | 线 | MMLU-Pro · EM（官方） | MMLU-Pro · EM（未作答算错） | AGIEval-en · EM 宏平均（官方） | AGIEval-en · EM 宏平均（无兜底） | AGIEval-en · EM（按题数加权） |
 |---|---|---|---|---|---|
 | Qwen3.8-Max (FP8) | 79.4 | 79.4 | 75.4 | 75.4 | 73.4 |
+| Hy3-preview-Base | 78.2 | 78.1 | 72.1 | 72.1 | 69.9 |
 | Qwen3-30B-A3B-Instruct-2507 | 74.5 | 74.4 | 74.5 | 74.2 | 74.6 |
 | Qwen3-235B-A22B (2504) | 74.1 | 74.0 | 78.6 | 78.3 | 77.8 |
 | Qwen3-30B-A3B-Thinking-2507 | 72.2 | 72.2 | 74.4 | 74.0 | 74.1 |
+| ERNIE-5.5-Flash-Base (FP8) | 71.3 | 70.9 | 74.9 | 74.8 | 71.6 |
 | Qwen3.8-Flash-Next (FP8) | 71.1 | 69.2 | 66.2 | 64.1 | 66.8 |
+| Mimi S | 67.1 | 67.0 | 62.2 | 61.8 | 61.8 |
 | Qwen3.8-27B | 66.5 | 64.4 | 60.5 | 57.5 | 56.1 |
+| DeepSeek-V4-Flash-Base | 66.1 | 66.0 | 71.1 | 71.0 | 68.1 |
 | Qwen3-30B-A3B-Base | 61.7 | 61.6 | 65.6 | 65.3 | 64.1 |
-| Flint | 60.4 | 60.3 | 27.9 | 23.2 | 25.9 |
+| Flint | 60.4 | 60.3 | · | · | · |
 | MiMo-V2.6-Pro-RL | · | · | 69.0 | 68.8 | 65.6 |
 | MiMo-V2.5-Pro-Base | · | · | 67.8 | 67.5 | 64.3 |
 
@@ -1829,10 +1815,14 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 74.5 | 74.4 | 1.0 | 74.5 | 74.2 | 74.6 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 72.2 | 72.2 | 0.3 | 74.4 | 74.0 | 74.1 |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 74.1 | 74.0 | 0.4 | 78.6 | 78.3 | 77.8 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 66.1 | 66.0 | 1.7 | 71.1 | 71.0 | 68.1 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 71.3 | 70.9 | 3.6 | 74.9 | 74.8 | 71.6 |
+| Hy3-preview-Base | 295B-A21B | 78.2 | 78.1 | 0.6 | 72.1 | 72.1 | 69.9 |
+| Mimi S | 30B-A3B | 67.1 | 67.0 | 0.4 | 62.2 | 61.8 | 61.8 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 71.1 | 69.2 | 18.5 | 66.2 | 64.1 | 66.8 |
 | Qwen3.8-27B 后训练 | 27B | 66.5 | 64.4 | 17.8 | 60.5 | 57.5 | 56.1 |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 79.4 | 79.4 | 0.4 | 75.4 | 75.4 | 73.4 |
-| Flint 后训练 | 40B-A2.5B | 60.4 | 60.3 | 1.1 | 27.9 | 23.2 | 25.9 |
+| Flint 后训练 | 40B-A2.5B | 60.4 | 60.3 | 1.1 | - | - | - |
 
 - = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
 
@@ -1844,7 +1834,9 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-：Flint
+黄色：DeepSeek-V4-Flash-Base
+
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
 
 | 线 | GPQA-D greedy · EM | GPQA-D 采样 · pass@1 | GPQA-D 采样 · 多数票 | SuperGPQA · EM | MGSM-zh · EM |
 |---|---|---|---|---|---|
@@ -1852,12 +1844,16 @@ LLM 裁判判对错
 | MiMo-V2.6-Pro-RL | 62.8 | 59.0 | 75.1 | 42.2 | 88.0 |
 | MiMo-V2.5-Pro-Base | 57.7 | 58.6 | 75.2 | 7.0 | 86.8 |
 | Qwen3-235B-A22B (2504) | 56.1 | 56.7 | 66.6 | 45.8 | 91.6 |
+| ERNIE-5.5-Flash-Base (FP8) | 55.1 | 49.1 | 65.8 | 51.1 | 90.0 |
 | Qwen3.8-27B | 54.6 | 52.1 | 74.4 | 24.7 | 88.0 |
 | Qwen3.8-Max (FP8) | 50.5 | 56.9 | 70.7 | 54.2 | 88.0 |
 | Qwen3-30B-A3B-Thinking-2507 | 50.0 | 47.3 | 64.2 | 39.8 | 87.6 |
 | Qwen3-30B-A3B-Instruct-2507 | 49.5 | 50.2 | 65.7 | 43.1 | 88.8 |
+| Hy3-preview-Base | 41.8 | 44.6 | 53.6 | 46.1 | 87.2 |
+| DeepSeek-V4-Flash-Base | 40.3 | 46.1 | 58.5 | 45.1 | 86.4 |
 | Qwen3-30B-A3B-Base | 38.3 | 33.5 | 41.3 | 35.2 | 82.8 |
-| Flint | 24.0 | 33.5 | 47.2 | · | · |
+| Mimi S | 37.2 | 38.2 | 49.2 | 35.5 | 81.6 |
+| Flint | 24.0 | 33.5 | 47.2 | 29.4 | 72.8 |
 
 | 模型 | 大小 | GPQA-Diamond greedy<br>EM | GPQA-Diamond 采样<br>pass@1 | GPQA-Diamond 采样<br>多数票 | SuperGPQA<br>EM | MGSM-zh<br>EM |
 |---|---|---|---|---|---|---|
@@ -1867,10 +1863,14 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 49.5 | 50.2 | 65.7 | 43.1 | 88.8 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 50.0 | 47.3 | 64.2 | 39.8 | 87.6 |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 56.1 | 56.7 | 66.6 | 45.8 | 91.6 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 40.3 | 46.1 | 58.5 | 45.1 | 86.4 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 55.1 | 49.1 | 65.8 | 51.1 | 90.0 |
+| Hy3-preview-Base | 295B-A21B | 41.8 | 44.6 | 53.6 | 46.1 | 87.2 |
+| Mimi S | 30B-A3B | 37.2 | 38.2 | 49.2 | 35.5 | 81.6 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 66.8 | 62.5 | 82.3 | 37.9 | - |
 | Qwen3.8-27B 后训练 | 27B | 54.6 | 52.1 | 74.4 | 24.7 | 88.0 |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 50.5 | 56.9 | 70.7 | 54.2 | 88.0 |
-| Flint 后训练 | 40B-A2.5B | 24.0 | 33.5 | 47.2 | - | - |
+| Flint 后训练 | 40B-A2.5B | 24.0 | 33.5 | 47.2 | 29.4 | 72.8 |
 
 - = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
 
@@ -1884,23 +1884,25 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-：Flint
+黄色：DeepSeek-V4-Flash-Base
 
-| 横轴 | Qwen3.8-Flash-Next (FP8) | Qwen3.8-27B | Qwen3-30B-A3B-Thinking-2507 | Qwen3-30B-A3B-Instruct-2507 | Qwen3-235B-A22B (2504) | MiMo-V2.6-Pro-RL | Qwen3.8-Max (FP8) | Qwen3-30B-A3B-Base | MiMo-V2.5-Pro-Base | Flint |
-|---|---|---|---|---|---|---|---|---|---|---|
-| GSM8K NeMo 提示 · EM | 96.1 | 95.9 | 95.1 | 94.6 | 94.0 | 91.5 | 89.5 | 88.9 | 88.7 | · |
-| GSM8K Wei 提示 · EM strict | 79.2 | 95.5 | 93.3 | 87.3 | 86.1 | 81.8 | 88.3 | 82.9 | 82.9 | · |
-| GSM8K Wei 提示 · EM flexible | 79.4 | 95.5 | 93.4 | 91.2 | 93.9 | 87.3 | 95.1 | 88.8 | 89.3 | · |
-| Minerva · EM | 92.4 | 86.9 | 86.4 | 88.0 | 84.9 | 68.3 | 86.2 | 63.2 | 63.0 | · |
-| Minerva · EM（Hendrycks） | 21.9 | 70.0 | 64.8 | 74.9 | 74.7 | 63.0 | 74.6 | 57.8 | 60.0 | · |
-| MATH-500 · pass@1 | 87.3 | 84.7 | 83.4 | 87.4 | 84.9 | 64.0 | 83.6 | 58.6 | 54.5 | 48.9 |
-| MATH-500 · pass@32 | 99.2 | 99.2 | 97.2 | 98.8 | 99.2 | 98.4 | 100.0 | 93.8 | 97.8 | 97.4 |
-| AIME 24 · pass@1 | 54.9 | 46.4 | 24.5 | 41.1 | 32.5 | 17.9 | 32.5 | 4.0 | 7.7 | · |
-| AIME 24 · pass@32 | 86.7 | 86.7 | 63.3 | 73.3 | 70.0 | 73.3 | 90.0 | 40.0 | 53.3 | · |
-| AIME 25 · pass@1 | 44.1 | 37.5 | 19.0 | 28.3 | 23.6 | 9.6 | 23.8 | 2.2 | 2.3 | · |
-| AIME 25 · pass@32 | 73.3 | 76.7 | 40.0 | 56.7 | 63.3 | 63.3 | 80.0 | 26.7 | 26.7 | · |
-| HMMT 25 · pass@1 | 23.6 | 23.2 | 8.4 | 11.6 | 9.2 | 5.4 | 21.9 | 0.3 | 1.7 | · |
-| HMMT 25 · pass@32 | 70.0 | 70.0 | 16.7 | 40.0 | 36.7 | 56.7 | 80.0 | 6.7 | 26.7 | · |
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
+
+| 横轴 | Qwen3.8-Flash-Next (FP8) | Qwen3.8-27B | Qwen3-30B-A3B-Thinking-2507 | Qwen3-30B-A3B-Instruct-2507 | Qwen3-235B-A22B (2504) | MiMo-V2.6-Pro-RL | Mimi S | Hy3-preview-Base | ERNIE-5.5-Flash-Base (FP8) | Qwen3.8-Max (FP8) | Qwen3-30B-A3B-Base | MiMo-V2.5-Pro-Base | DeepSeek-V4-Flash-Base | Flint |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| GSM8K NeMo 提示 · EM | 96.1 | 95.9 | 95.1 | 94.6 | 94.0 | 91.5 | 91.4 | 90.2 | 89.8 | 89.5 | 88.9 | 88.7 | 86.7 | 79.8 |
+| GSM8K Wei 提示 · EM strict | 79.2 | 95.5 | 93.3 | 87.3 | 86.1 | 81.8 | 88.1 | 82.4 | 88.1 | 88.3 | 82.9 | 82.9 | 84.2 | 80.9 |
+| GSM8K Wei 提示 · EM flexible | 79.4 | 95.5 | 93.4 | 91.2 | 93.9 | 87.3 | 88.1 | 86.2 | 90.8 | 95.1 | 88.8 | 89.3 | 84.8 | 78.8 |
+| Minerva · EM | 92.4 | 86.9 | 86.4 | 88.0 | 84.9 | 68.3 | 83.6 | 78.6 | 70.9 | 86.2 | 63.2 | 63.0 | 60.6 | 46.8 |
+| Minerva · EM（Hendrycks） | 21.9 | 70.0 | 64.8 | 74.9 | 74.7 | 63.0 | 79.4 | 68.1 | 64.6 | 74.6 | 57.8 | 60.0 | 56.9 | 40.5 |
+| MATH-500 · pass@1 | 87.3 | 84.7 | 83.4 | 87.4 | 84.9 | 64.0 | 81.3 | 73.6 | 69.5 | 83.6 | 58.6 | 54.5 | 54.9 | 48.9 |
+| MATH-500 · pass@32 | 99.2 | 99.2 | 97.2 | 98.8 | 99.2 | 98.4 | 98.0 | 98.6 | 97.8 | 100.0 | 93.8 | 97.8 | 95.2 | 97.4 |
+| AIME 24 · pass@1 | 54.9 | 46.4 | 24.5 | 41.1 | 32.5 | 17.9 | 20.3 | 26.9 | 10.0 | 32.5 | 4.0 | 7.7 | 2.4 | 20.5 |
+| AIME 24 · pass@32 | 86.7 | 86.7 | 63.3 | 73.3 | 70.0 | 73.3 | 56.7 | 73.3 | 60.0 | 90.0 | 40.0 | 53.3 | 33.3 | 73.3 |
+| AIME 25 · pass@1 | 44.1 | 37.5 | 19.0 | 28.3 | 23.6 | 9.6 | 14.3 | 20.7 | 4.6 | 23.8 | 2.2 | 2.3 | 0.9 | 15.2 |
+| AIME 25 · pass@32 | 73.3 | 76.7 | 40.0 | 56.7 | 63.3 | 63.3 | 46.7 | 66.7 | 46.7 | 80.0 | 26.7 | 26.7 | 20.0 | 63.3 |
+| HMMT 25 · pass@1 | 23.6 | 23.2 | 8.4 | 11.6 | 9.2 | 5.4 | 6.2 | 10.5 | 1.0 | 21.9 | 0.3 | 1.7 | 0.4 | 6.5 |
+| HMMT 25 · pass@32 | 70.0 | 70.0 | 16.7 | 40.0 | 36.7 | 56.7 | 23.3 | 50.0 | 16.7 | 80.0 | 6.7 | 26.7 | 13.3 | 36.7 |
 
 | 模型 | 大小 | GSM8K NeMo 提示<br>EM | GSM8K Wei 提示<br>EM strict | GSM8K Wei 提示<br>EM flexible | Minerva MATH<br>EM | Minerva MATH<br>EM（Hendrycks） | MATH-500<br>pass@1 | MATH-500<br>pass@32 | AIME 2024<br>pass@1 | AIME 2024<br>pass@32 | AIME 2025<br>pass@1 | AIME 2025<br>pass@32 | HMMT Feb 2025<br>pass@1 | HMMT Feb 2025<br>pass@32 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1910,10 +1912,14 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 94.6 | 87.3 | 91.2 | 88.0 | 74.9 | 87.4 | 98.8 | 41.1 | 73.3 | 28.3 | 56.7 | 11.6 | 40.0 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 95.1 | 93.3 | 93.4 | 86.4 | 64.8 | 83.4 | 97.2 | 24.5 | 63.3 | 19.0 | 40.0 | 8.4 | 16.7 |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 94.0 | 86.1 | 93.9 | 84.9 | 74.7 | 84.9 | 99.2 | 32.5 | 70.0 | 23.6 | 63.3 | 9.2 | 36.7 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 86.7 | 84.2 | 84.8 | 60.6 | 56.9 | 54.9 | 95.2 | 2.4 | 33.3 | 0.9 | 20.0 | 0.4 | 13.3 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 89.8 | 88.1 | 90.8 | 70.9 | 64.6 | 69.5 | 97.8 | 10.0 | 60.0 | 4.6 | 46.7 | 1.0 | 16.7 |
+| Hy3-preview-Base | 295B-A21B | 90.2 | 82.4 | 86.2 | 78.6 | 68.1 | 73.6 | 98.6 | 26.9 | 73.3 | 20.7 | 66.7 | 10.5 | 50.0 |
+| Mimi S | 30B-A3B | 91.4 | 88.1 | 88.1 | 83.6 | 79.4 | 81.3 | 98.0 | 20.3 | 56.7 | 14.3 | 46.7 | 6.2 | 23.3 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | 96.1 | 79.2 | 79.4 | 92.4 | 21.9 | 87.3 | 99.2 | 54.9 | 86.7 | 44.1 | 73.3 | 23.6 | 70.0 |
 | Qwen3.8-27B 后训练 | 27B | 95.9 | 95.5 | 95.5 | 86.9 | 70.0 | 84.7 | 99.2 | 46.4 | 86.7 | 37.5 | 76.7 | 23.2 | 70.0 |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 89.5 | 88.3 | 95.1 | 86.2 | 74.6 | 83.6 | 100.0 | 32.5 | 90.0 | 23.8 | 80.0 | 21.9 | 80.0 |
-| Flint 后训练 | 40B-A2.5B | - | - | - | - | - | 48.9 | 97.4 | - | - | - | - | - | - |
+| Flint 后训练 | 40B-A2.5B | 79.8 | 80.9 | 78.8 | 46.8 | 40.5 | 48.9 | 97.4 | 20.5 | 73.3 | 15.2 | 63.3 | 6.5 | 36.7 |
 
 - = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
 
@@ -1927,17 +1933,21 @@ LLM 裁判判对错
 
 青绿色系：MiMo — MiMo-V2.5-Pro-Base / MiMo-V2.6-Pro-RL（由浅到深）
 
-| 横轴 | MiMo-V2.5-Pro-Base | Qwen3.8-Max (FP8) | MiMo-V2.6-Pro-RL | Qwen3-235B-A22B (2504) | Qwen3-30B-A3B-Base | Qwen3-30B-A3B-Instruct-2507 | Qwen3-30B-A3B-Thinking-2507 |
-|---|---|---|---|---|---|---|---|
-| TriviaQA · EM | 84.8 | 84.4 | 83.2 | 77.0 | 69.6 | 68.1 | 68.0 |
-| TriviaQA · EM（Wiki 子集） | 86.2 | 85.9 | 84.4 | 79.0 | 71.9 | 70.9 | 70.7 |
-| PopQA · acc（子串，官方） | 55.4 | 54.0 | 51.9 | 36.0 | 28.7 | 30.1 | 28.8 |
-| PopQA · EM | 55.1 | 53.7 | 51.6 | 35.5 | 28.3 | 29.0 | 28.3 |
-| NQ · EM | 48.2 | · | 46.8 | 34.4 | 33.1 | 28.5 | 28.4 |
-| SimpleQA · F1 | 27.7 | · | 20.9 | 8.6 | 6.2 | 16.5 | · |
-| SimpleQA · correct | 27.7 | · | 20.6 | 8.5 | 6.1 | 16.5 | · |
-| SimpleQA-V · 裁判准确率 | 28.6 | · | 21.4 | 10.6 | 6.8 | 18.2 | · |
-| FACTS · 裁判准确率 | 37.0 | · | 26.5 | 5.4 | 3.5 | 3.6 | · |
+黄色：DeepSeek-V4-Flash-Base
+
+：· — ERNIE-5.5-Flash-Base (FP8) / Hy3-preview-Base / Mimi S / Flint
+
+| 横轴 | ERNIE-5.5-Flash-Base (FP8) | DeepSeek-V4-Flash-Base | MiMo-V2.5-Pro-Base | Qwen3.8-Max (FP8) | MiMo-V2.6-Pro-RL | Hy3-preview-Base | Mimi S | Qwen3-235B-A22B (2504) | Qwen3-30B-A3B-Base | Qwen3-30B-A3B-Instruct-2507 | Qwen3-30B-A3B-Thinking-2507 | Flint |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| TriviaQA · EM | 89.4 | 86.1 | 84.8 | 84.4 | 83.2 | 83.0 | 79.0 | 77.0 | 69.6 | 68.1 | 68.0 | 49.8 |
+| TriviaQA · EM（Wiki 子集） | 90.6 | 87.5 | 86.2 | 85.9 | 84.4 | 84.6 | 81.4 | 79.0 | 71.9 | 70.9 | 70.7 | 52.5 |
+| PopQA · acc（子串，官方） | 54.7 | 51.9 | 55.4 | 54.0 | 51.9 | 51.6 | 37.5 | 36.0 | 28.7 | 30.1 | 28.8 | 19.4 |
+| PopQA · EM | 54.5 | 51.5 | 55.1 | 53.7 | 51.6 | 51.2 | 37.0 | 35.5 | 28.3 | 29.0 | 28.3 | 19.0 |
+| NQ · EM | 54.8 | 44.9 | 48.2 | · | 46.8 | 46.5 | 38.2 | 34.4 | 33.1 | 28.5 | 28.4 | 18.9 |
+| SimpleQA · F1 | 29.8 | 23.2 | 27.7 | · | 20.9 | 20.7 | 8.5 | 8.6 | 6.2 | 16.5 | · | 3.2 |
+| SimpleQA · correct | 29.7 | 19.9 | 27.7 | · | 20.6 | 19.8 | 8.5 | 8.5 | 6.1 | 16.5 | · | 3.1 |
+| SimpleQA-V · 裁判准确率 | 29.7 | 23.9 | 28.6 | · | 21.4 | 22.2 | 9.5 | 10.6 | 6.8 | 18.2 | · | 4.0 |
+| FACTS · 裁判准确率 | 33.6 | 23.5 | 37.0 | · | 26.5 | 33.4 | 10.3 | 5.4 | 3.5 | 3.6 | · | 1.6 |
 
 | 模型 | 大小 | TriviaQA<br>EM | TriviaQA<br>EM（Wiki 子集） | PopQA<br>acc（子串，官方） | PopQA<br>EM | Natural Questions<br>EM | SimpleQA<br>F1 | SimpleQA<br>correct | SimpleQA<br>not_attempted | SimpleQA-Verified<br>裁判准确率 | FACTS-parametric<br>裁判准确率 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1947,17 +1957,21 @@ LLM 裁判判对错
 | Qwen3-30B-A3B-Instruct-2507 后训练 | 30B-A3B | 68.1 | 70.9 | 30.1 | 29.0 | 28.5 | 16.5 | 16.5 | 0.1 | 18.2 | 3.6 |
 | Qwen3-30B-A3B-Thinking-2507 后训练 | 30B-A3B | 68.0 | 70.7 | 28.8 | 28.3 | 28.4 | - | - | 24.5 | - | - |
 | Qwen3-235B-A22B (2504) 后训练 | 235B-A22B | 77.0 | 79.0 | 36.0 | 35.5 | 34.4 | 8.6 | 8.5 | 3.1 | 10.6 | 5.4 |
+| DeepSeek-V4-Flash-Base | 284B-A13B | 86.1 | 87.5 | 51.9 | 51.5 | 44.9 | 23.2 | 19.9 | 28.7 | 23.9 | 23.5 |
+| ERNIE-5.5-Flash-Base (FP8) | 280B-A14B | 89.4 | 90.6 | 54.7 | 54.5 | 54.8 | 29.8 | 29.7 | 0.4 | 29.7 | 33.6 |
+| Hy3-preview-Base | 295B-A21B | 83.0 | 84.6 | 51.6 | 51.2 | 46.5 | 20.7 | 19.8 | 8.9 | 22.2 | 33.4 |
+| Mimi S | 30B-A3B | 79.0 | 81.4 | 37.5 | 37.0 | 38.2 | 8.5 | 8.5 | 0.1 | 9.5 | 10.3 |
 | Qwen3.8-Flash-Next (FP8) 后训练 | 125B-A6B | - | - | - | - | - | - | - | 100.0 | - | - |
 | Qwen3.8-27B 后训练 | 27B | - | - | - | - | - | - | - | 100.0 | - | - |
 | Qwen3.8-Max (FP8) 后训练 | 2.4T-A95B | 84.4 | 85.9 | 54.0 | 53.7 | - | - | - | 99.6 | - | - |
-| Flint 后训练 | 40B-A2.5B | - | - | - | - | - | - | - | - | - | - |
+| Flint 后训练 | 40B-A2.5B | 49.8 | 52.5 | 19.4 | 19.0 | 18.9 | 3.2 | 3.1 | 5.6 | 4.0 | 1.6 |
 
 - = 没有有效分数（不是 0 分），悬停看原因：该任务有 ≥ 20% 的回答是空的（分数无效，已撤下；悬停看比例和原始分），或者还没出分。带虚线下划线的分数 = 空回答占 5–20%，分数保留，悬停看比例。未作答率 / not_attempted 是比例，不是分数，始终显示。
 
 
 # Qwen3-MoE scaling ladder · 早期研究存档
 
-ladder 研究的存档：doc-isolated 评测（9 个 decon suite，含 private_internal，dpl 指标定义）、老实验、LR 拟合、packed。59B 生产 run 的 val loss 和下游测评在主页面 qwen3_scaling_ladder_eval.html。数据生成于 2026-11-17 13:38
+ladder 研究的存档：doc-isolated 评测（9 个 decon suite，含 private_internal，dpl 指标定义）、老实验、LR 拟合、packed。59B 生产 run 的 val loss 和下游测评在主页面 qwen3_scaling_ladder_eval.html。数据生成于 2026-11-24 10:32
 
 ## 页签：doc-isolated
 
@@ -11155,6 +11169,1658 @@ CE 与 KD 只差 loss（α = 0 vs 0.7 / 0.8 / 0.9），优化器、数据顺序�
 | q4 | MuonH | KD | 0.7 | −0.037 | −0.063 | −0.057 | −0.044 | −0.048 | −0.048 | −0.050 |
 | q4 | MuonH | KD | 0.8 | −0.034 | −0.064 | −0.059 | −0.015 | −0.048 | −0.059 | −0.046 |
 | q4 | MuonH | KD | 0.9 | −0.038 | −0.065 | −0.061 | −0.011 | −0.045 | −0.054 | −0.045 |
+
+## 页签：EMA实验
+
+### 59B checkpoint 平均 vs Qwen3-30B-A3B-Base · downstream
+
+把 59B 生产 run 的几个 checkpoint 按权重平均成一个模型，再用同一套评测。每一组用它最新的一步命名（M94 = 最新的是第 94,000 步，M97 = 最终的第 97,330 步）。分数 ×100，每个任务取主指标（和 59B downstream 成绩表相同的 36 个）。Δ = 平均模型 − Qwen3-30B-A3B-Base；▲ / ▼ = 差距超过 2 倍标准误，≈ = 在噪声以内。评测还没跑完的模型，平均 Δ 只算它已出分的任务，和别的行不能直接比（灰色）；“vs 未平均”只算两边都有分的任务。
+
+| 模型 | 平均方式 | 已出分 | 有分任务 | 平均 Δ vs Base | ▲ | ▼ | 平均 Δ vs 未平均 |
+|---|---|---|---|---|---|---|---|
+| M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 |
+| 第 94,000 步（未平均） | 这一组最新的 checkpoint 本身，作对照 | 66 / 66 | 36 / 36 | +3.44 | 17 | 2 |   |
+| M94_U2 | uniform, last 2 | 66 / 66 | 36 / 36 | +3.37 | 17 | 1 | -0.070 ▲ · 0 ▼ |
+| M94_U3 | uniform, last 3 | 66 / 66 | 36 / 36 | +3.55 | 17 | 2 | +0.101 ▲ · 0 ▼ |
+| M94_U5 | uniform, last 5 | 66 / 66 | 36 / 36 | +3.88 | 20 | 2 | +0.442 ▲ · 0 ▼ |
+| M94_U8 | uniform, last 8 | 66 / 66 | 36 / 36 | +4.09 | 20 | 1 | +0.652 ▲ · 0 ▼ |
+| M94_LIN5 | linear 5:4:3:2:1, last 5 | 66 / 66 | 36 / 36 | +3.81 | 18 | 1 | +0.372 ▲ · 0 ▼ |
+| M94_EXP6 | exp 0.67, last 6 | 66 / 66 | 36 / 36 | +3.99 | 19 | 1 | +0.552 ▲ · 0 ▼ |
+| M94_EXPr05 | exp 0.5, last 4 | 66 / 66 | 36 / 36 | +3.69 | 17 | 1 | +0.251 ▲ · 0 ▼ |
+| M94_POLYH | Polyak, 2nd half of the decay | 66 / 66 | 36 / 36 | +4.21 | 20 | 1 | +0.773 ▲ · 0 ▼ |
+| M94_POLY | Polyak, all of phase 2 | 66 / 66 | 36 / 36 | +3.25 | 18 | 2 | -0.193 ▲ · 6 ▼ |
+| M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 |
+| 第 97,330 步（未平均） | 这一组最新的 checkpoint 本身，作对照 | 66 / 66 | 36 / 36 | +3.68 | 19 | 1 |   |
+| M97_U2 | uniform, last 2 | 66 / 66 | 36 / 36 | +3.62 | 18 | 1 | -0.070 ▲ · 0 ▼ |
+| M97_U3 | uniform, last 3 | 66 / 66 | 36 / 36 | +3.80 | 19 | 1 | +0.110 ▲ · 0 ▼ |
+| M97_U5 | uniform, last 5 | 66 / 66 | 36 / 36 | +3.85 | 18 | 1 | +0.170 ▲ · 0 ▼ |
+| M97_U8 | uniform, last 8 | 66 / 66 | 36 / 36 | +4.01 | 19 | 2 | +0.330 ▲ · 0 ▼ |
+| M97_LIN5 | linear 5:4:3:2:1, last 5 | 66 / 66 | 36 / 36 | +3.87 | 19 | 1 | +0.190 ▲ · 0 ▼ |
+| M97_EXP6 | exp 0.67, last 6 | 66 / 66 | 36 / 36 | +3.95 | 20 | 1 | +0.270 ▲ · 0 ▼ |
+| M97_EXPr05 | exp 0.5, last 4 | 66 / 66 | 36 / 36 | +3.69 | 19 | 1 | +0.000 ▲ · 0 ▼ |
+| M97_POLYH | Polyak, 2nd half of the decay | 66 / 66 | 36 / 36 | +4.05 | 20 | 1 | +0.360 ▲ · 0 ▼ |
+| M97_POLY | Polyak, all of phase 2 | 66 / 66 | 36 / 36 | +3.50 | 18 | 2 | -0.182 ▲ · 6 ▼ |
+| M97_DU3 | dense: uniform, last 3 (250-step) | 66 / 66 | 36 / 36 | +3.69 | 18 | 1 | +0.010 ▲ · 0 ▼ |
+| M97_DU5 | dense: uniform, last 5 | 66 / 66 | 36 / 36 | +3.69 | 18 | 1 | +0.000 ▲ · 0 ▼ |
+| M97_DU10 | dense: uniform, last 10 (~2,080 steps) | 66 / 66 | 36 / 36 | +3.56 | 17 | 1 | -0.120 ▲ · 0 ▼ |
+| M97_DLIN5 | dense: last 5, 5:4:3:2:1 | 66 / 66 | 36 / 36 | +3.74 | 17 | 1 | +0.060 ▲ · 0 ▼ |
+| M97_DEXPT500 | dense: exp(-d/500 steps) | 66 / 66 | 36 / 36 | +3.64 | 18 | 1 | -0.040 ▲ · 0 ▼ |
+| M97_DEXPT1000 | dense: exp(-d/1000 steps) | 66 / 66 | 36 / 36 | +3.79 | 18 | 1 | +0.100 ▲ · 0 ▼ |
+
+各任务成绩：每格上面是分数，下面是 Δ vs Base；每行最高分加粗
+
+**〔视图：M94：最新 checkpoint 第 94,000 步〕**
+
+| 任务 | 指标 | Qwen3-30B-A3B-Base | 未平均 | U2 | U3 | U5 | U8 | LIN5 | EXP6 | EXPr05 | POLYH | POLY |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 |
+| MMLU-Pro | EM（官方） | 61.7 | 66.9+5.2 ▲ | 67.5+5.8 ▲ | 68.3+6.6 ▲ | 68.2+6.6 ▲ | 68.8+7.1 ▲ | 68.3+6.6 ▲ | 68.2+6.6 ▲ | 68.0+6.4 ▲ | 69.3+7.6 ▲ | 69.6+8.0 ▲ |
+| MMLU | acc 总分 | 80.9 | 84.5+3.5 ▲ | 84.6+3.7 ▲ | 84.5+3.6 ▲ | 84.7+3.8 ▲ | 84.8+3.8 ▲ | 84.7+3.8 ▲ | 84.8+3.9 ▲ | 84.7+3.8 ▲ | 84.8+3.8 ▲ | 84.4+3.5 ▲ |
+| MMLU-Redux | acc | 85.4 | 87.5+2.1 ▲ | 88.0+2.6 ▲ | 87.9+2.5 ▲ | 88.0+2.6 ▲ | 88.3+2.9 ▲ | 88.0+2.7 ▲ | 88.0+2.7 ▲ | 87.7+2.4 ▲ | 88.0+2.7 ▲ | 87.9+2.6 ▲ |
+| GPQA-Diamond 采样 | pass@1 | 33.5 | 42.7+9.2 ▲ | 42.6+9.1 ▲ | 42.6+9.2 ▲ | 43.2+9.7 ▲ | 44.0+10.6 ▲ | 42.1+8.7 ▲ | 43.8+10.3 ▲ | 43.2+9.7 ▲ | 43.9+10.4 ▲ | 41.7+8.3 ▲ |
+| GPQA-Diamond greedy | EM | 38.3 | 42.3+4.1 ≈ | 39.8+1.5 ≈ | 40.8+2.6 ≈ | 41.8+3.6 ≈ | 44.9+6.6 ≈ | 44.4+6.1 ≈ | 47.4+9.2 ≈ | 41.8+3.6 ≈ | 42.3+4.1 ≈ | 37.8-0.5 ≈ |
+| AGIEval-en | EM 宏平均（官方） | 65.6 | 67.3+1.7 ≈ | 67.2+1.6 ≈ | 68.0+2.5 ≈ | 68.9+3.4 ▲ | 69.3+3.7 ▲ | 69.4+3.8 ▲ | 68.7+3.1 ▲ | 68.0+2.4 ≈ | 69.7+4.1 ▲ | 70.1+4.6 ▲ |
+| SuperGPQA | EM | 35.2 | 38.2+3.0 ▲ | 38.4+3.2 ▲ | 38.9+3.8 ▲ | 39.3+4.1 ▲ | 39.3+4.2 ▲ | 39.2+4.0 ▲ | 39.1+3.9 ▲ | 39.1+3.9 ▲ | 39.7+4.5 ▲ | 39.0+3.8 ▲ |
+| 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 |
+| MATH-500 | pass@1 | 58.6 | 61.1+2.6 ≈ | 61.3+2.7 ≈ | 60.7+2.1 ≈ | 62.4+3.8 ≈ | 62.1+3.5 ≈ | 61.8+3.2 ≈ | 62.2+3.7 ≈ | 61.3+2.7 ≈ | 62.1+3.6 ≈ | 59.8+1.3 ≈ |
+| Minerva MATH | EM | 63.2 | 67.7+4.5 ▲ | 67.7+4.5 ▲ | 67.6+4.4 ▲ | 68.6+5.4 ▲ | 67.1+3.9 ▲ | 68.0+4.8 ▲ | 68.5+5.3 ▲ | 67.7+4.5 ▲ | 68.1+4.9 ▲ | 64.8+1.6 ≈ |
+| GSM8K NeMo 提示 | EM | 88.9 | 89.4+0.5 ≈ | 89.4+0.5 ≈ | 89.2+0.3 ≈ | 89.1+0.2 ≈ | 90.6+1.7 ≈ | 88.9+0.0 ≈ | 88.9-0.1 ≈ | 89.2+0.3 ≈ | 90.8+1.9 ≈ | 91.6+2.7 ▲ |
+| GSM8K Wei 提示 | EM strict | 82.9 | 89.1+6.1 ▲ | 90.1+7.1 ▲ | 89.8+6.9 ▲ | 90.4+7.4 ▲ | 91.2+8.3 ▲ | 90.5+7.6 ▲ | 90.8+7.8 ▲ | 90.4+7.5 ▲ | 91.8+8.9 ▲ | 91.7+8.7 ▲ |
+| AIME 2024 | pass@1 | 4.0 | 5.5+1.6 ≈ | 4.8+0.8 ≈ | 4.9+0.9 ≈ | 4.9+0.9 ≈ | 6.9+2.9 ≈ | 6.5+2.5 ≈ | 6.8+2.8 ≈ | 5.6+1.7 ≈ | 6.5+2.5 ≈ | 6.5+2.5 ≈ |
+| AIME 2025 | pass@1 | 2.2 | 3.7+1.6 ≈ | 3.1+0.9 ≈ | 3.2+1.0 ≈ | 5.3+3.1 ≈ | 3.9+1.7 ≈ | 4.2+2.0 ≈ | 4.0+1.8 ≈ | 2.5+0.3 ≈ | 4.3+2.1 ≈ | 2.9+0.7 ≈ |
+| HMMT Feb 2025 | pass@1 | 0.3 | 1.1+0.8 ≈ | 0.6+0.3 ≈ | 0.8+0.5 ≈ | 1.0+0.7 ≈ | 1.1+0.8 ≈ | 1.0+0.7 ≈ | 1.1+0.8 ≈ | 0.8+0.5 ≈ | 1.1+0.8 ≈ | 0.7+0.4 ≈ |
+| 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 |
+| LiveCodeBench greedy | pass@1 | 36.1 | 37.7+1.6 ≈ | 39.1+2.9 ≈ | 38.9+2.7 ≈ | 39.4+3.3 ≈ | 40.8+4.6 ▲ | 39.3+3.2 ≈ | 40.1+4.0 ≈ | 39.3+3.2 ≈ | 41.7+5.6 ▲ | 38.7+2.6 ≈ |
+| HumanEval | pass@1 | 69.5 | 77.1+7.6 ≈ | 77.2+7.8 ≈ | 76.8+7.4 ≈ | 78.8+9.3 ▲ | 76.9+7.5 ≈ | 77.4+8.0 ≈ | 77.7+8.3 ≈ | 77.3+7.8 ≈ | 76.6+7.2 ≈ | 76.2+6.7 ≈ |
+| MBPP | pass@1 | 78.6 | 80.5+2.0 ≈ | 80.6+2.1 ≈ | 80.2+1.6 ≈ | 80.8+2.2 ≈ | 81.2+2.7 ≈ | 80.5+2.0 ≈ | 80.9+2.3 ≈ | 80.4+1.9 ≈ | 81.8+3.3 ≈ | 81.6+3.0 ≈ |
+| LiveCodeBench 采样 | pass@1 | 35.8 | 37.8+1.9 ≈ | 38.8+3.0 ≈ | 39.1+3.3 ≈ | 40.3+4.5 ▲ | 40.7+4.9 ▲ | 39.6+3.8 ≈ | 39.8+4.0 ▲ | 39.2+3.4 ≈ | 41.1+5.3 ▲ | 39.2+3.4 ≈ |
+| 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 |
+| TriviaQA | EM | 69.6 | 81.7+12.1 ▲ | 82.1+12.5 ▲ | 81.9+12.3 ▲ | 82.1+12.5 ▲ | 81.8+12.2 ▲ | 82.2+12.6 ▲ | 82.3+12.7 ▲ | 82.2+12.6 ▲ | 81.4+11.8 ▲ | 80.0+10.4 ▲ |
+| Natural Questions | EM | 33.1 | 40.9+7.8 ▲ | 41.0+7.9 ▲ | 41.3+8.2 ▲ | 41.2+8.1 ▲ | 41.3+8.2 ▲ | 41.4+8.3 ▲ | 41.4+8.3 ▲ | 41.3+8.2 ▲ | 41.2+8.1 ▲ | 40.2+7.1 ▲ |
+| PopQA | acc（子串，官方） | 28.7 | 42.4+13.7 ▲ | 42.7+14.0 ▲ | 42.8+14.2 ▲ | 42.9+14.2 ▲ | 42.8+14.1 ▲ | 43.1+14.4 ▲ | 43.1+14.5 ▲ | 42.9+14.3 ▲ | 42.7+14.0 ▲ | 40.3+11.6 ▲ |
+| SimpleQA | F1 | 6.2 | 11.6+5.4 ▲ | 11.4+5.3 ▲ | 11.3+5.2 ▲ | 11.2+5.0 ▲ | 11.0+4.8 ▲ | 11.3+5.2 ▲ | 11.5+5.3 ▲ | 11.4+5.3 ▲ | 10.9+4.8 ▲ | 10.0+3.8 ▲ |
+| SimpleQA-Verified | 裁判准确率 | 6.8 | 12.7+5.9 ▲ | 12.6+5.8 ▲ | 13.1+6.3 ▲ | 12.5+5.7 ▲ | 12.2+5.4 ▲ | 12.5+5.7 ▲ | 12.6+5.8 ▲ | 13.1+6.3 ▲ | 12.0+5.2 ▲ | 9.8+3.0 ▲ |
+| FACTS-parametric | 裁判准确率 | 3.5 | 14.8+11.3 ▲ | 14.7+11.2 ▲ | 14.7+11.2 ▲ | 15.0+11.5 ▲ | 14.6+11.1 ▲ | 15.1+11.7 ▲ | 15.1+11.6 ▲ | 14.9+11.4 ▲ | 14.9+11.4 ▲ | 11.5+8.0 ▲ |
+| 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 |
+| Global-MMLU-zh | acc | 77.5 | 78.0+0.5 ≈ | 77.0-0.5 ≈ | 79.0+1.5 ≈ | 79.0+1.5 ≈ | 79.2+1.8 ≈ | 78.2+0.8 ≈ | 78.2+0.8 ≈ | 78.8+1.2 ≈ | 80.2+2.8 ≈ | 78.0+0.5 ≈ |
+| INCLUDE-zh | acc | 87.0 | 70.3-16.7 ▼ | 69.0-18.0 ▼ | 69.5-17.4 ▼ | 68.4-18.5 ▼ | 69.2-17.8 ▼ | 68.4-18.5 ▼ | 68.4-18.5 ▼ | 69.7-17.2 ▼ | 70.1-16.9 ▼ | 67.7-19.3 ▼ |
+| MGSM-zh | EM | 82.8 | 85.6+2.8 ≈ | 83.6+0.8 ≈ | 86.4+3.6 ≈ | 84.8+2.0 ≈ | 86.8+4.0 ≈ | 84.8+2.0 ≈ | 83.2+0.4 ≈ | 85.2+2.4 ≈ | 86.8+4.0 ≈ | 86.0+3.2 ≈ |
+| 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 |
+| HellaSwag | acc_norm | 83.1 | 86.1+3.0 ▲ | 86.2+3.1 ▲ | 86.1+3.0 ▲ | 86.0+2.9 ▲ | 86.0+2.9 ▲ | 86.1+3.0 ▲ | 86.1+3.0 ▲ | 86.2+3.1 ▲ | 86.0+2.9 ▲ | 85.7+2.6 ▲ |
+| WinoGrande | acc | 78.5 | 83.3+4.7 ▲ | 83.9+5.4 ▲ | 84.1+5.6 ▲ | 83.6+5.1 ▲ | 83.4+4.9 ▲ | 83.1+4.6 ▲ | 84.0+5.4 ▲ | 84.0+5.4 ▲ | 84.0+5.4 ▲ | 83.7+5.1 ▲ |
+| ARC-Challenge | acc_norm | 94.1 | 95.1+1.0 ≈ | 94.8+0.7 ≈ | 94.8+0.7 ≈ | 95.2+1.1 ≈ | 95.1+1.0 ≈ | 95.1+0.9 ≈ | 95.0+0.9 ≈ | 95.1+1.0 ≈ | 94.9+0.8 ≈ | 94.6+0.5 ≈ |
+| CommonsenseQA | acc | 87.0 | 83.9-3.0 ▼ | 84.2-2.8 ≈ | 83.7-3.3 ▼ | 83.8-3.2 ▼ | 84.5-2.5 ≈ | 84.4-2.6 ≈ | 84.4-2.5 ≈ | 84.4-2.6 ≈ | 84.3-2.7 ≈ | 84.0-2.9 ▼ |
+| PIQA | acc_norm | 81.1 | 85.0+3.9 ▲ | 84.7+3.6 ▲ | 84.8+3.7 ▲ | 84.8+3.7 ▲ | 85.0+3.9 ▲ | 84.8+3.7 ▲ | 84.9+3.8 ▲ | 84.7+3.6 ▲ | 85.0+3.9 ▲ | 85.4+4.2 ▲ |
+| RACE-high | acc | 89.3 | 88.3-1.0 ≈ | 88.3-1.0 ≈ | 88.6-0.7 ≈ | 88.6-0.7 ≈ | 88.9-0.5 ≈ | 88.5-0.9 ≈ | 88.3-1.0 ≈ | 88.2-1.1 ≈ | 88.9-0.4 ≈ | 88.9-0.4 ≈ |
+| OpenBookQA | acc_norm | 44.8 | 48.4+3.6 ≈ | 48.2+3.4 ≈ | 46.6+1.8 ≈ | 48.4+3.6 ≈ | 48.0+3.2 ≈ | 47.8+3.0 ≈ | 48.2+3.4 ≈ | 48.2+3.4 ≈ | 48.6+3.8 ≈ | 48.6+3.8 ≈ |
+| Social IQa | acc | 52.5 | 50.7-1.8 ≈ | 51.1-1.4 ≈ | 50.6-1.9 ≈ | 51.3-1.2 ≈ | 51.2-1.3 ≈ | 51.1-1.4 ≈ | 50.9-1.6 ≈ | 50.9-1.6 ≈ | 51.5-1.0 ≈ | 52.7+0.2 ≈ |
+| TruthfulQA | acc | 45.8 | 56.7+11.0 ▲ | 56.9+11.1 ▲ | 57.4+11.7 ▲ | 57.5+11.7 ▲ | 56.3+10.5 ▲ | 57.1+11.3 ▲ | 57.2+11.4 ▲ | 57.1+11.4 ▲ | 56.6+10.8 ▲ | 57.5+11.7 ▲ |
+
+**〔视图：M97：最新 checkpoint 第 97,330 步〕**
+
+| 任务 | 指标 | Qwen3-30B-A3B-Base | 未平均 | U2 | U3 | U5 | U8 | LIN5 | EXP6 | EXPr05 | POLYH | POLY | DU3 | DU5 | DU10 | DLIN5 | DEXPT500 | DEXPT1000 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 | 知识 / 推理考试 |
+| MMLU-Pro | EM（官方） | 61.7 | 67.8+6.1 ▲ | 67.4+5.7 ▲ | 67.3+5.6 ▲ | 68.2+6.5 ▲ | 68.5+6.8 ▲ | 67.8+6.1 ▲ | 67.9+6.2 ▲ | 67.4+5.7 ▲ | 68.9+7.2 ▲ | 69.4+7.7 ▲ | 67.4+5.7 ▲ | 67.3+5.7 ▲ | 67.4+5.7 ▲ | 67.5+5.8 ▲ | 67.6+5.9 ▲ | 67.5+5.8 ▲ |
+| MMLU | acc 总分 | 80.9 | 84.7+3.8 ▲ | 84.7+3.8 ▲ | 84.8+3.9 ▲ | 84.8+3.8 ▲ | 84.8+3.9 ▲ | 84.7+3.8 ▲ | 84.9+4.0 ▲ | 84.8+3.8 ▲ | 84.9+4.0 ▲ | 84.4+3.5 ▲ | 84.6+3.7 ▲ | 84.6+3.7 ▲ | 84.6+3.6 ▲ | 84.6+3.7 ▲ | 84.6+3.7 ▲ | 84.7+3.8 ▲ |
+| MMLU-Redux | acc | 85.4 | 88.1+2.8 ▲ | 88.1+2.8 ▲ | 87.9+2.6 ▲ | 88.1+2.7 ▲ | 88.2+2.9 ▲ | 87.9+2.5 ▲ | 88.1+2.8 ▲ | 88.0+2.6 ▲ | 88.1+2.8 ▲ | 87.9+2.5 ▲ | 87.8+2.5 ▲ | 87.9+2.6 ▲ | 87.9+2.6 ▲ | 87.8+2.5 ▲ | 88.0+2.6 ▲ | 88.0+2.6 ▲ |
+| GPQA-Diamond 采样 | pass@1 | 33.5 | 43.8+10.3 ▲ | 43.4+9.9 ▲ | 43.4+9.9 ▲ | 42.8+9.3 ▲ | 43.8+10.4 ▲ | 43.8+10.3 ▲ | 43.6+10.1 ▲ | 43.7+10.2 ▲ | 44.0+10.5 ▲ | 41.2+7.7 ▲ | 44.4+10.9 ▲ | 43.5+10.0 ▲ | 43.1+9.6 ▲ | 43.8+10.3 ▲ | 43.5+10.0 ▲ | 43.9+10.4 ▲ |
+| GPQA-Diamond greedy | EM | 38.3 | 37.8-0.5 ≈ | 39.8+1.5 ≈ | 40.8+2.6 ≈ | 42.9+4.6 ≈ | 42.9+4.6 ≈ | 43.9+5.6 ≈ | 44.9+6.6 ≈ | 37.8-0.5 ≈ | 38.8+0.5 ≈ | 42.3+4.1 ≈ | 41.8+3.6 ≈ | 42.3+4.1 ≈ | 39.3+1.0 ≈ | 41.8+3.6 ≈ | 37.2-1.0 ≈ | 41.8+3.6 ≈ |
+| AGIEval-en | EM 宏平均（官方） | 65.6 | 68.1+2.5 ▲ | 67.9+2.3 ≈ | 68.3+2.7 ▲ | 69.0+3.4 ▲ | 69.1+3.5 ▲ | 68.9+3.3 ▲ | 68.4+2.8 ▲ | 68.9+3.4 ▲ | 69.3+3.7 ▲ | 69.6+4.0 ▲ | 67.7+2.1 ≈ | 67.2+1.7 ≈ | 67.7+2.1 ≈ | 67.4+1.9 ≈ | 67.3+1.7 ≈ | 68.2+2.7 ▲ |
+| SuperGPQA | EM | 35.2 | 38.9+3.7 ▲ | 38.8+3.6 ▲ | 38.6+3.5 ▲ | 38.8+3.6 ▲ | 39.3+4.1 ▲ | 38.9+3.8 ▲ | 38.7+3.6 ▲ | 38.6+3.4 ▲ | 39.7+4.5 ▲ | 39.1+4.0 ▲ | 39.0+3.9 ▲ | 38.8+3.6 ▲ | 38.8+3.6 ▲ | 38.7+3.5 ▲ | 38.6+3.5 ▲ | 38.9+3.8 ▲ |
+| 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 | 数学 |
+| MATH-500 | pass@1 | 58.6 | 61.0+2.4 ≈ | 60.9+2.4 ≈ | 61.3+2.7 ≈ | 61.6+3.1 ≈ | 62.7+4.1 ≈ | 61.2+2.6 ≈ | 61.5+2.9 ≈ | 61.5+2.9 ≈ | 62.5+3.9 ≈ | 59.5+0.9 ≈ | 61.1+2.5 ≈ | 60.7+2.1 ≈ | 60.9+2.3 ≈ | 60.6+2.1 ≈ | 61.2+2.7 ≈ | 61.3+2.7 ≈ |
+| Minerva MATH | EM | 63.2 | 68.3+5.1 ▲ | 68.3+5.1 ▲ | 68.0+4.8 ▲ | 68.0+4.8 ▲ | 68.5+5.3 ▲ | 68.2+5.0 ▲ | 68.3+5.1 ▲ | 68.2+5.0 ▲ | 67.7+4.5 ▲ | 65.3+2.1 ▲ | 68.0+4.8 ▲ | 67.7+4.5 ▲ | 68.0+4.8 ▲ | 67.6+4.4 ▲ | 68.1+4.9 ▲ | 68.1+4.9 ▲ |
+| GSM8K NeMo 提示 | EM | 88.9 | 89.0+0.1 ≈ | 89.3+0.4 ≈ | 88.9-0.1 ≈ | 88.2-0.7 ≈ | 90.0+1.1 ≈ | 88.9-0.1 ≈ | 88.6-0.3 ≈ | 89.1+0.2 ≈ | 90.7+1.7 ≈ | 90.9+2.0 ≈ | 89.2+0.2 ≈ | 88.8-0.2 ≈ | 88.9+0.0 ≈ | 89.3+0.4 ≈ | 89.5+0.5 ≈ | 89.1+0.2 ≈ |
+| GSM8K Wei 提示 | EM strict | 82.9 | 89.2+6.2 ▲ | 89.4+6.4 ▲ | 89.8+6.9 ▲ | 90.7+7.7 ▲ | 90.7+7.7 ▲ | 90.1+7.1 ▲ | 90.3+7.4 ▲ | 90.0+7.1 ▲ | 91.0+8.0 ▲ | 92.2+9.2 ▲ | 89.0+6.1 ▲ | 89.5+6.6 ▲ | 89.5+6.5 ▲ | 89.6+6.7 ▲ | 89.5+6.6 ▲ | 89.0+6.1 ▲ |
+| AIME 2024 | pass@1 | 4.0 | 5.1+1.1 ≈ | 5.1+1.1 ≈ | 5.6+1.7 ≈ | 5.7+1.8 ≈ | 6.1+2.2 ≈ | 4.6+0.6 ≈ | 5.9+2.0 ≈ | 5.5+1.6 ≈ | 6.7+2.7 ≈ | 6.1+2.2 ≈ | 4.8+0.8 ≈ | 5.0+1.0 ≈ | 5.7+1.8 ≈ | 5.9+2.0 ≈ | 5.3+1.4 ≈ | 4.9+0.9 ≈ |
+| AIME 2025 | pass@1 | 2.2 | 4.5+2.3 ≈ | 3.7+1.6 ≈ | 3.4+1.2 ≈ | 4.8+2.6 ≈ | 4.0+1.8 ≈ | 3.4+1.2 ≈ | 4.3+2.1 ≈ | 3.5+1.4 ≈ | 4.4+2.2 ≈ | 3.1+0.9 ≈ | 3.2+1.0 ≈ | 3.9+1.7 ≈ | 3.6+1.5 ≈ | 3.7+1.6 ≈ | 3.4+1.2 ≈ | 4.1+1.9 ≈ |
+| HMMT Feb 2025 | pass@1 | 0.3 | 1.0+0.7 ≈ | 0.9+0.6 ≈ | 0.9+0.6 ≈ | 1.1+0.8 ≈ | 0.8+0.5 ≈ | 0.6+0.3 ≈ | 1.1+0.8 ≈ | 0.5+0.2 ≈ | 0.6+0.3 ≈ | 0.6+0.3 ≈ | 0.6+0.3 ≈ | 0.5+0.2 ≈ | 1.0+0.7 ≈ | 0.9+0.6 ≈ | 0.9+0.6 ≈ | 0.6+0.3 ≈ |
+| 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 | 代码 |
+| LiveCodeBench greedy | pass@1 | 36.1 | 39.2+3.1 ≈ | 39.2+3.1 ≈ | 39.2+3.1 ≈ | 39.7+3.6 ≈ | 40.3+4.2 ≈ | 40.1+4.0 ≈ | 40.7+4.5 ▲ | 40.1+4.0 ≈ | 40.9+4.7 ▲ | 39.3+3.2 ≈ | 39.5+3.4 ≈ | 39.4+3.3 ≈ | 39.5+3.4 ≈ | 39.6+3.5 ≈ | 39.7+3.6 ≈ | 39.4+3.3 ≈ |
+| HumanEval | pass@1 | 69.5 | 77.7+8.2 ≈ | 76.9+7.4 ≈ | 77.5+8.0 ≈ | 76.6+7.1 ≈ | 77.5+8.0 ≈ | 77.0+7.6 ≈ | 76.9+7.4 ≈ | 77.3+7.8 ≈ | 76.2+6.8 ≈ | 75.6+6.1 ≈ | 77.6+8.1 ≈ | 77.2+7.8 ≈ | 76.4+7.0 ≈ | 77.4+7.9 ≈ | 77.2+7.8 ≈ | 77.1+7.6 ≈ |
+| MBPP | pass@1 | 78.6 | 80.8+2.3 ≈ | 80.3+1.7 ≈ | 80.7+2.2 ≈ | 80.7+2.1 ≈ | 81.0+2.4 ≈ | 80.7+2.1 ≈ | 80.7+2.1 ≈ | 80.6+2.0 ≈ | 81.7+3.1 ≈ | 81.6+3.1 ≈ | 80.4+1.8 ≈ | 80.3+1.8 ≈ | 80.5+2.0 ≈ | 80.5+2.0 ≈ | 80.6+2.0 ≈ | 80.6+2.1 ≈ |
+| LiveCodeBench 采样 | pass@1 | 35.8 | 39.7+3.9 ▲ | 39.8+3.9 ▲ | 39.9+4.1 ▲ | 39.4+3.6 ≈ | 40.2+4.4 ▲ | 40.0+4.1 ▲ | 40.0+4.2 ▲ | 39.9+4.1 ▲ | 40.7+4.9 ▲ | 39.6+3.8 ≈ | 39.8+4.0 ▲ | 39.8+4.0 ▲ | 39.6+3.7 ≈ | 39.6+3.8 ≈ | 39.9+4.1 ▲ | 39.6+3.8 ≈ |
+| 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 | 世界知识问答 |
+| TriviaQA | EM | 69.6 | 82.4+12.8 ▲ | 82.4+12.8 ▲ | 82.2+12.6 ▲ | 82.3+12.7 ▲ | 82.2+12.6 ▲ | 82.4+12.8 ▲ | 82.3+12.7 ▲ | 82.4+12.8 ▲ | 81.7+12.1 ▲ | 80.2+10.6 ▲ | 82.4+12.8 ▲ | 82.5+12.9 ▲ | 82.4+12.8 ▲ | 82.5+12.9 ▲ | 82.5+12.9 ▲ | 82.4+12.8 ▲ |
+| Natural Questions | EM | 33.1 | 41.3+8.2 ▲ | 41.4+8.3 ▲ | 41.6+8.5 ▲ | 41.6+8.4 ▲ | 41.4+8.3 ▲ | 41.8+8.7 ▲ | 41.8+8.7 ▲ | 41.8+8.7 ▲ | 41.8+8.7 ▲ | 40.6+7.5 ▲ | 41.4+8.3 ▲ | 41.4+8.3 ▲ | 41.6+8.5 ▲ | 41.4+8.3 ▲ | 41.8+8.7 ▲ | 41.6+8.5 ▲ |
+| PopQA | acc（子串，官方） | 28.7 | 42.9+14.2 ▲ | 43.0+14.4 ▲ | 43.1+14.5 ▲ | 43.4+14.7 ▲ | 43.1+14.5 ▲ | 43.3+14.7 ▲ | 43.3+14.6 ▲ | 43.2+14.5 ▲ | 43.1+14.4 ▲ | 40.9+12.3 ▲ | 42.9+14.2 ▲ | 42.9+14.3 ▲ | 43.0+14.4 ▲ | 42.9+14.3 ▲ | 42.9+14.3 ▲ | 43.0+14.3 ▲ |
+| SimpleQA | F1 | 6.2 | 12.0+5.8 ▲ | 11.7+5.5 ▲ | 11.5+5.4 ▲ | 11.6+5.5 ▲ | 11.5+5.3 ▲ | 11.8+5.6 ▲ | 11.8+5.6 ▲ | 11.9+5.8 ▲ | 11.1+5.0 ▲ | 10.1+4.0 ▲ | 11.9+5.7 ▲ | 12.0+5.9 ▲ | 11.8+5.7 ▲ | 11.7+5.6 ▲ | 12.0+5.8 ▲ | 12.0+5.8 ▲ |
+| SimpleQA-Verified | 裁判准确率 | 6.8 | 13.4+6.6 ▲ | 13.5+6.7 ▲ | 13.5+6.7 ▲ | 12.8+6.0 ▲ | 12.9+6.1 ▲ | 13.1+6.3 ▲ | 12.9+6.1 ▲ | 13.3+6.5 ▲ | 12.1+5.3 ▲ | 10.2+3.4 ▲ | 13.2+6.4 ▲ | 13.4+6.6 ▲ | 13.7+6.9 ▲ | 13.2+6.4 ▲ | 13.3+6.5 ▲ | 13.2+6.4 ▲ |
+| FACTS-parametric | 裁判准确率 | 3.5 | 15.9+12.4 ▲ | 16.6+13.1 ▲ | 16.0+12.5 ▲ | 15.9+12.5 ▲ | 15.6+12.1 ▲ | 15.9+12.4 ▲ | 16.0+12.5 ▲ | 16.4+13.0 ▲ | 14.8+11.3 ▲ | 12.1+8.6 ▲ | 16.3+12.8 ▲ | 16.2+12.7 ▲ | 16.3+12.8 ▲ | 16.3+12.8 ▲ | 16.2+12.7 ▲ | 16.6+13.1 ▲ |
+| 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 | 中文 |
+| Global-MMLU-zh | acc | 77.5 | 78.5+1.0 ≈ | 78.2+0.8 ≈ | 79.0+1.5 ≈ | 78.8+1.2 ≈ | 78.5+1.0 ≈ | 78.0+0.5 ≈ | 78.2+0.8 ≈ | 78.0+0.5 ≈ | 80.5+3.0 ≈ | 79.0+1.5 ≈ | 78.5+1.0 ≈ | 77.5+0.0 ≈ | 78.2+0.8 ≈ | 77.5+0.0 ≈ | 78.0+0.5 ≈ | 78.0+0.5 ≈ |
+| INCLUDE-zh | acc | 87.0 | 70.6-16.3 ▼ | 69.9-17.1 ▼ | 70.3-16.7 ▼ | 69.4-17.6 ▼ | 69.5-17.4 ▼ | 69.9-17.1 ▼ | 69.5-17.4 ▼ | 69.2-17.8 ▼ | 69.5-17.4 ▼ | 68.1-18.9 ▼ | 70.1-16.9 ▼ | 70.1-16.9 ▼ | 69.9-17.1 ▼ | 70.3-16.7 ▼ | 71.2-15.8 ▼ | 70.6-16.3 ▼ |
+| MGSM-zh | EM | 82.8 | 84.0+1.2 ≈ | 82.8+0.0 ≈ | 84.8+2.0 ≈ | 84.4+1.6 ≈ | 85.2+2.4 ≈ | 84.8+2.0 ≈ | 84.0+1.2 ≈ | 83.2+0.4 ≈ | 86.8+4.0 ≈ | 87.6+4.8 ≈ | 83.6+0.8 ≈ | 84.0+1.2 ≈ | 82.8+0.0 ≈ | 84.8+2.0 ≈ | 84.4+1.6 ≈ | 85.2+2.4 ≈ |
+| 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 | 常识 / 阅读 |
+| HellaSwag | acc_norm | 83.1 | 86.3+3.2 ▲ | 86.3+3.2 ▲ | 86.4+3.3 ▲ | 86.2+3.1 ▲ | 86.1+3.0 ▲ | 86.4+3.3 ▲ | 86.3+3.2 ▲ | 86.3+3.2 ▲ | 86.1+3.0 ▲ | 85.8+2.7 ▲ | 86.3+3.2 ▲ | 86.3+3.2 ▲ | 86.4+3.3 ▲ | 86.3+3.2 ▲ | 86.3+3.2 ▲ | 86.4+3.3 ▲ |
+| WinoGrande | acc | 78.5 | 83.6+5.1 ▲ | 83.6+5.1 ▲ | 84.1+5.5 ▲ | 83.3+4.7 ▲ | 83.7+5.1 ▲ | 84.1+5.5 ▲ | 83.7+5.2 ▲ | 84.1+5.5 ▲ | 83.7+5.2 ▲ | 83.6+5.1 ▲ | 83.4+4.9 ▲ | 83.9+5.4 ▲ | 83.4+4.9 ▲ | 83.7+5.1 ▲ | 83.7+5.1 ▲ | 83.7+5.1 ▲ |
+| ARC-Challenge | acc_norm | 94.1 | 95.2+1.1 ≈ | 95.0+0.9 ≈ | 95.3+1.2 ≈ | 95.4+1.3 ≈ | 95.2+1.1 ≈ | 95.1+0.9 ≈ | 95.2+1.1 ≈ | 95.1+1.0 ≈ | 95.1+1.0 ≈ | 95.1+1.0 ≈ | 95.2+1.1 ≈ | 95.1+1.0 ≈ | 95.1+0.9 ≈ | 95.0+0.9 ≈ | 95.2+1.1 ≈ | 95.1+0.9 ≈ |
+| CommonsenseQA | acc | 87.0 | 84.8-2.1 ≈ | 84.8-2.2 ≈ | 84.2-2.8 ≈ | 84.4-2.6 ≈ | 83.9-3.0 ▼ | 84.4-2.5 ≈ | 84.7-2.3 ≈ | 84.4-2.5 ≈ | 84.4-2.5 ≈ | 83.9-3.0 ▼ | 84.8-2.1 ≈ | 84.8-2.2 ≈ | 84.4-2.6 ≈ | 84.8-2.1 ≈ | 84.6-2.4 ≈ | 84.6-2.4 ≈ |
+| PIQA | acc_norm | 81.1 | 85.0+3.9 ▲ | 84.9+3.8 ▲ | 84.9+3.8 ▲ | 85.0+3.9 ▲ | 84.8+3.6 ▲ | 84.8+3.7 ▲ | 84.8+3.7 ▲ | 85.0+3.9 ▲ | 85.0+3.9 ▲ | 85.5+4.4 ▲ | 84.9+3.8 ▲ | 85.1+4.0 ▲ | 84.9+3.8 ▲ | 85.0+3.9 ▲ | 85.1+4.0 ▲ | 84.9+3.8 ▲ |
+| RACE-high | acc | 89.3 | 88.7-0.6 ≈ | 88.6-0.7 ≈ | 88.2-1.1 ≈ | 88.5-0.8 ≈ | 88.6-0.7 ≈ | 88.3-1.0 ≈ | 88.4-0.9 ≈ | 88.5-0.9 ≈ | 88.9-0.4 ≈ | 88.9-0.5 ≈ | 88.5-0.8 ≈ | 88.6-0.7 ≈ | 88.6-0.7 ≈ | 88.6-0.7 ≈ | 88.4-0.9 ≈ | 88.6-0.7 ≈ |
+| OpenBookQA | acc_norm | 44.8 | 47.8+3.0 ≈ | 47.6+2.8 ≈ | 48.8+4.0 ≈ | 48.4+3.6 ≈ | 48.0+3.2 ≈ | 48.8+4.0 ≈ | 48.6+3.8 ≈ | 48.8+4.0 ≈ | 48.0+3.2 ≈ | 48.2+3.4 ≈ | 48.4+3.6 ≈ | 48.4+3.6 ≈ | 48.2+3.4 ≈ | 48.6+3.8 ≈ | 48.2+3.4 ≈ | 48.4+3.6 ≈ |
+| Social IQa | acc | 52.5 | 50.6-1.9 ≈ | 50.9-1.6 ≈ | 51.1-1.4 ≈ | 50.9-1.6 ≈ | 50.8-1.7 ≈ | 50.8-1.7 ≈ | 51.0-1.5 ≈ | 50.8-1.7 ≈ | 51.4-1.1 ≈ | 52.8+0.3 ≈ | 50.7-1.8 ≈ | 50.8-1.7 ≈ | 50.7-1.8 ≈ | 50.7-1.8 ≈ | 50.3-2.2 ≈ | 50.7-1.8 ≈ |
+| TruthfulQA | acc | 45.8 | 56.7+10.9 ▲ | 56.8+11.0 ▲ | 56.8+11.0 ▲ | 57.2+11.4 ▲ | 57.0+11.2 ▲ | 57.1+11.3 ▲ | 56.8+11.0 ▲ | 56.7+10.9 ▲ | 56.8+11.0 ▲ | 57.6+11.8 ▲ | 56.4+10.6 ▲ | 57.0+11.2 ▲ | 56.4+10.6 ▲ | 56.7+10.9 ▲ | 56.5+10.7 ▲ | 56.4+10.6 ▲ |
+
+### 59B checkpoint 平均 vs Qwen3-30B-A3B-Base · val loss
+
+只测了 8K 窗口的 val_v2 / v3small（val_loss）。Δ 负数 = 更低、更好。
+
+| 模型 | 平均方式 | val_v2 | Δ vs 未平均 | Δ vs Base | v3small | Δ vs 未平均 | Δ vs Base |
+|---|---|---|---|---|---|---|---|
+| M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 | M97：最新 checkpoint 第 97,330 步 |
+| 第 97,330 步（未平均） | 这一组最新的 checkpoint 本身，作对照 | 1.0308 |   | -0.0114 | 2.0223 |   | -0.0997 |
+| M97_DU3 | 密集点（每 250 步）：最近 3 个等权 | 1.0308 | -0.0000 | -0.0115 | 2.0222 | -0.0001 | -0.0998 |
+| M97_DLIN5 | 密集点：最近 5 个，5:4:3:2:1 | 1.0308 | -0.0000 | -0.0115 | 2.0221 | -0.0001 | -0.0999 |
+| M97_DEXPT500 | 密集点：exp(−距离 / 500 步) | 1.0308 | -0.0000 | -0.0115 | 2.0221 | -0.0002 | -0.0999 |
+| M97_DEXPT1000 | 密集点：exp(−距离 / 1,000 步) | 1.0309 | +0.0001 | -0.0114 | 2.0221 | -0.0002 | -0.0999 |
+| M97_DU5 | 密集点：最近 5 个等权 | 1.0309 | +0.0001 | -0.0114 | 2.0222 | -0.0001 | -0.0998 |
+| M97_EXPr05 | 最近 4 个，0.5 指数衰减 | 1.0310 | +0.0002 | -0.0113 | 2.0222 | -0.0001 | -0.0999 |
+| M97_U2 | 最近 2 个等权 | 1.0312 | +0.0004 | -0.0111 | 2.0225 | +0.0002 | -0.0995 |
+| M97_DU10 | 密集点：最近 10 个等权（约 2,080 步） | 1.0312 | +0.0004 | -0.0111 | 2.0224 | +0.0001 | -0.0996 |
+| M97_EXP6 | 最近 6 个，0.67 指数衰减 | 1.0313 | +0.0005 | -0.0109 | 2.0225 | +0.0002 | -0.0995 |
+| M97_LIN5 | 最近 5 个，5:4:3:2:1 | 1.0315 | +0.0007 | -0.0107 | 2.0226 | +0.0003 | -0.0994 |
+| M97_U3 | 最近 3 个等权 | 1.0317 | +0.0009 | -0.0105 | 2.0229 | +0.0006 | -0.0991 |
+| M97_U5 | 最近 5 个等权 | 1.0328 | +0.0019 | -0.0095 | 2.0240 | +0.0018 | -0.0980 |
+| M97_U8 | 最近 8 个等权 | 1.0353 | +0.0045 | -0.0069 | 2.0275 | +0.0052 | -0.0945 |
+| M97_POLYH | Polyak，退火后半段等权 | 1.0401 | +0.0092 | -0.0022 | 2.0343 | +0.0120 | -0.0877 |
+| M97_POLY | Polyak，phase 2 全部等权 | 1.0647 | +0.0339 | +0.0225 | 2.0726 | +0.0503 | -0.0494 |
+| M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 | M94：最新 checkpoint 第 94,000 步 |
+| 第 94,000 步（未平均） | 这一组最新的 checkpoint 本身，作对照 | 1.0370 |   | -0.0053 | 2.0289 |   | -0.0931 |
+| M94_EXPr05 | 最近 4 个，0.5 指数衰减 | 1.0349 | -0.0021 | -0.0074 | 2.0263 | -0.0027 | -0.0958 |
+| M94_EXP6 | 最近 6 个，0.67 指数衰减 | 1.0350 | -0.0019 | -0.0072 | 2.0265 | -0.0024 | -0.0955 |
+| M94_LIN5 | 最近 5 个，5:4:3:2:1 | 1.0353 | -0.0017 | -0.0070 | 2.0268 | -0.0022 | -0.0953 |
+| M94_U2 | 最近 2 个等权 | 1.0360 | -0.0010 | -0.0063 | 2.0277 | -0.0013 | -0.0944 |
+| M94_U3 | 最近 3 个等权 | 1.0360 | -0.0010 | -0.0063 | 2.0276 | -0.0013 | -0.0944 |
+| M94_U5 | 最近 5 个等权 | 1.0371 | +0.0001 | -0.0052 | 2.0291 | +0.0002 | -0.0929 |
+| M94_U8 | 最近 8 个等权 | 1.0408 | +0.0038 | -0.0015 | 2.0344 | +0.0055 | -0.0876 |
+| M94_POLYH | Polyak，退火后半段等权 | 1.0445 | +0.0075 | +0.0022 | 2.0402 | +0.0113 | -0.0818 |
+| M94_POLY | Polyak，phase 2 全部等权 | 1.0668 | +0.0299 | +0.0246 | 2.0751 | +0.0461 | -0.0470 |
+
+## 页签：LC Preliminary
+
+### LC Preliminary：59B 长上下文续训（32K → 256K → 1M）
+
+Boxiang 在 59B 生产 run 第 97,330 步（训练长度 32K）之上做的长上下文续训：先在 256K 长度训练 2,000 步（67.1B token），再在 1M 长度训练 1,000 步（33.6B token），共 100.7B token。只用交叉熵（不用 KD），常数 LR 7.9e-5，每步 2^25 token，数据一半是 phase-2 数据、一半是 Nemotron 长上下文数据。A 组做文档间屏蔽（Boxiang 发布的版本），B 组不屏蔽（对照）。这是初步结果：iso-doc 是我们的评测，RULER 和下游取自 Boxiang 11-18 的报告，没有在我们的流程里复测。
+
+### 结论
+
+- 长上下文：1M final（A）的 RULER NIAH 在 512K 是 96.3，1M 是 90.4，4K–32K 和起点持平；256K final 超过自己的训练长度就掉下来（A：512K 71.7，1M 24.2）。起点 97,330 在 128K 只剩 15.3。
+- 短文本 loss：第二轮 4 个 final 的 iso-doc overall_tsqw 比起点高 +0.0045 到 +0.0096，8K 和 32K 的变化几乎一样；1M final 比 256K final 再高一点。
+- 下游：22 项平均从 70.8 升到 73.3（256K A）和 72.6（1M A），升得最多的是数学，其次是综合知识和代码；1M 阶段 MATH-500 从 73.8 降到 66.7（Boxiang：长篇分步解答变少了）。训练数据一半是 phase-2 数据，提升的来源没有拆开。
+- 文档间屏蔽：不屏蔽（B）在 iso-doc 上 40 / 40 个集合 × 窗口都比 A 差（8K overall_tsqw 256K 差 +0.0015，1M 差 +0.0031）；下游 22 项平均比 A 低 1.7（256K）和 1.1（1M），LiveCodeBench 低 18.6 和 15.8；256K 的 B 超过 256K 基本失效（512K 16.4，1M 0.0）。B 只在 1M final 的 1M 长度上略高（93.0 对 90.4）。Boxiang 发布的是 A。
+
+### RULER NIAH 随上下文长度（Boxiang 的评测）
+
+纵轴 = 8 个 needle 任务的平均分，横轴按长度的对数等距。蓝 = 256K 阶段结束，橙 = 1M 阶段结束，灰 = 起点；实线 = A（文档间屏蔽），虚线 = B（不屏蔽）。起点在 512K 和 1M 没测。鼠标移到某个长度上看各条线的数值。
+
+| 横轴 | 起点 97,330 | A · 256K final | B · 256K final | A · 1M final | B · 1M final |
+|---|---|---|---|---|---|
+| 上下文 4K | 99.6 | 99.9 | 99.6 | 99.9 | 99.8 |
+| 上下文 8K | 99.6 | 99.3 | 99.1 | 99.1 | 99.0 |
+| 上下文 16K | 99.1 | 99.6 | 99.5 | 99.1 | 99.2 |
+| 上下文 32K | 98.9 | 99.2 | 99.6 | 98.9 | 99.0 |
+| 上下文 64K | 78.7 | 99.2 | 99.5 | 99.2 | 99.2 |
+| 上下文 128K | 15.3 | 98.8 | 98.9 | 98.7 | 99.6 |
+| 上下文 256K | 12.2 | 95.2 | 96.5 | 98.5 | 98.2 |
+| 上下文 512K | 未测 | 71.7 | 16.4 | 96.3 | 96.4 |
+| 上下文 1M | 未测 | 24.2 | 0.0 | 90.4 | 93.0 |
+
+| 检查点 | 4K | 8K | 16K | 32K | 64K | 128K | 256K | 512K | 1M |
+|---|---|---|---|---|---|---|---|---|---|
+| 起点 97,330 | 99.6 | 99.6 | 99.1 | 98.9 | 78.7 | 15.3 | 12.2 | - | - |
+| A · 256K final | 99.9 | 99.3 | 99.6 | 99.2 | 99.2 | 98.8 | 95.2 | 71.7 | 24.2 |
+| B · 256K final | 99.6 | 99.1 | 99.5 | 99.6 | 99.5 | 98.9 | 96.5 | 16.4 | 0.0 |
+| A · 1M final | 99.9 | 99.1 | 99.1 | 98.9 | 99.2 | 98.7 | 98.5 | 96.3 | 90.4 |
+| B · 1M final | 99.8 | 99.0 | 99.2 | 99.0 | 99.2 | 99.6 | 98.2 | 96.4 | 93.0 |
+
+### iso-doc val loss（我们的评测）
+
+每篇验证文档单独打分，和 59B val loss 页同一套代码、同一批文档；8K / 32K 是评测窗口，不是训练长度。只看文档内部的 loss，测不到长上下文能力。Δ = 减去起点 97,330，正数 = 比起点差。
+
+| 检查点 | 文档间屏蔽 | LC 训练 | LC token | 8K overall_tsqw | Δ | 32K overall_tsqw | Δ |
+|---|---|---|---|---|---|---|---|
+| 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 |
+| 59B · 第 97,330 步 |   |   |   | 1.2467 |   | 1.2225 |   |
+| 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） |
+| A · 256K · 第 2,000 步 | 有 | 256K × 2,000 步 | 67.1B | 1.2513 | +0.0046 | 1.2265 | +0.0041 |
+| B · 256K · 第 2,000 步 | 无 | 256K × 2,000 步 | 67.1B | 1.2531 | +0.0064 | 1.2284 | +0.0059 |
+| B + EOD 标签 · 第 500 步 | 无 | 256K × 2,000 步 + 500 步（EOD 标签） | 83.9B | 1.2534 | +0.0066 | 1.2286 | +0.0062 |
+| 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） |
+| A · 256K final | 有 | 256K × 2,000 步 | 67.1B | 1.2517 | +0.0050 | 1.2269 | +0.0045 |
+| B · 256K final | 无 | 256K × 2,000 步 | 67.1B | 1.2532 | +0.0065 | 1.2285 | +0.0060 |
+| A · 1M final | 有 | 256K × 2,000 步 + 1M × 1,000 步 | 100.7B | 1.2532 | +0.0065 | 1.2286 | +0.0061 |
+| B · 1M final | 无 | 256K × 2,000 步 + 1M × 1,000 步 | 100.7B | 1.2563 | +0.0096 | 1.2317 | +0.0092 |
+
+### 各集合明细，8K 窗口（val loss，小字 = 减去起点）
+
+| 检查点 | overall_tsqw | overall_tw | overall_macro | val_v2 | uncheatable | codefresh | v3small | private_internal | pile_test | pile_10k |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 |
+| 59B · 第 97,330 步 | 1.2467 | 1.2181 | 1.3285 | 1.0308 | 1.1885 | 0.7156 | 2.0223 | 1.5534 | 1.4606 | 1.4506 |
+| 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） |
+| A · 256K · 第 2,000 步 | 1.2513+0.0046 | 1.2235+0.0054 | 1.3328+0.0043 | 1.0330+0.0021 | 1.1957+0.0072 | 0.7193+0.0038 | 2.0284+0.0061 | 1.5556+0.0022 | 1.4647+0.0041 | 1.4527+0.0022 |
+| B · 256K · 第 2,000 步 | 1.2531+0.0064 | 1.2253+0.0072 | 1.3344+0.0059 | 1.0350+0.0041 | 1.1969+0.0084 | 0.7214+0.0059 | 2.0291+0.0068 | 1.5567+0.0034 | 1.4674+0.0069 | 1.4547+0.0041 |
+| B + EOD 标签 · 第 500 步 | 1.2534+0.0066 | 1.2254+0.0073 | 1.3349+0.0064 | 1.0351+0.0042 | 1.1965+0.0080 | 0.7216+0.0060 | 2.0308+0.0085 | 1.5574+0.0041 | 1.4683+0.0077 | 1.4548+0.0043 |
+| 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） |
+| A · 256K final | 1.2517+0.0050 | 1.2239+0.0058 | 1.3332+0.0047 | 1.0333+0.0024 | 1.1960+0.0075 | 0.7198+0.0042 | 2.0289+0.0067 | 1.5559+0.0026 | 1.4654+0.0048 | 1.4531+0.0025 |
+| B · 256K final | 1.2532+0.0065 | 1.2254+0.0073 | 1.3346+0.0061 | 1.0352+0.0044 | 1.1968+0.0084 | 0.7215+0.0059 | 2.0294+0.0071 | 1.5569+0.0035 | 1.4678+0.0072 | 1.4548+0.0042 |
+| A · 1M final | 1.2532+0.0065 | 1.2251+0.0071 | 1.3350+0.0065 | 1.0346+0.0038 | 1.1966+0.0081 | 0.7204+0.0048 | 2.0324+0.0101 | 1.5585+0.0052 | 1.4677+0.0071 | 1.4555+0.0050 |
+| B · 1M final | 1.2563+0.0096 | 1.2284+0.0103 | 1.3380+0.0095 | 1.0376+0.0068 | 1.1998+0.0113 | 0.7236+0.0081 | 2.0347+0.0124 | 1.5610+0.0077 | 1.4712+0.0106 | 1.4579+0.0074 |
+
+### 各集合明细，32K 窗口（val loss，小字 = 减去起点）
+
+| 检查点 | overall_tsqw | overall_tw | overall_macro | val_v2 | uncheatable | codefresh | v3small | private_internal | pile_test | pile_10k |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 | 起点 |
+| 59B · 第 97,330 步 | 1.2225 | 1.1946 | 1.3115 | 0.9895 | 1.1664 | 0.7156 | 2.0126 | 1.5518 | 1.4331 | 1.3966 |
+| 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） | 第一轮（checkpoint 已被删除） |
+| A · 256K · 第 2,000 步 | 1.2265+0.0041 | 1.1995+0.0049 | 1.3154+0.0039 | 0.9908+0.0013 | 1.1729+0.0065 | 0.7193+0.0038 | 2.0186+0.0061 | 1.5540+0.0022 | 1.4370+0.0038 | 1.3974+0.0008 |
+| B · 256K · 第 2,000 步 | 1.2284+0.0059 | 1.2013+0.0067 | 1.3171+0.0056 | 0.9928+0.0033 | 1.1742+0.0078 | 0.7214+0.0059 | 2.0196+0.0070 | 1.5552+0.0034 | 1.4397+0.0066 | 1.3994+0.0027 |
+| B + EOD 标签 · 第 500 步 | 1.2286+0.0062 | 1.2014+0.0068 | 1.3177+0.0062 | 0.9929+0.0034 | 1.1739+0.0075 | 0.7216+0.0060 | 2.0212+0.0086 | 1.5559+0.0041 | 1.4405+0.0074 | 1.3995+0.0029 |
+| 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） | 第二轮（Boxiang 发布的一轮：从头训练 EOD 标签） |
+| A · 256K final | 1.2269+0.0045 | 1.1999+0.0053 | 1.3159+0.0044 | 0.9912+0.0016 | 1.1731+0.0067 | 0.7198+0.0042 | 2.0192+0.0067 | 1.5543+0.0026 | 1.4376+0.0045 | 1.3977+0.0011 |
+| B · 256K final | 1.2285+0.0060 | 1.2014+0.0068 | 1.3173+0.0058 | 0.9930+0.0035 | 1.1741+0.0078 | 0.7215+0.0059 | 2.0197+0.0071 | 1.5553+0.0035 | 1.4401+0.0069 | 1.3995+0.0028 |
+| A · 1M final | 1.2286+0.0061 | 1.2013+0.0067 | 1.3178+0.0063 | 0.9928+0.0032 | 1.1741+0.0077 | 0.7204+0.0048 | 2.0227+0.0101 | 1.5570+0.0052 | 1.4399+0.0068 | 1.4004+0.0038 |
+| B · 1M final | 1.2317+0.0092 | 1.2045+0.0099 | 1.3207+0.0092 | 0.9956+0.0061 | 1.1772+0.0108 | 0.7236+0.0081 | 2.0251+0.0125 | 1.5595+0.0077 | 1.4434+0.0103 | 1.4028+0.0062 |
+
+### 下游 22 项关键指标（Boxiang 的评测）
+
+Boxiang 的下游评测（和他 32K 报告同一套 harness），他选的 22 个关键指标，和 59B downstream 页的指标集不同。LC 列下面的小字 = 减去起点；分类行 = 该类各指标差值的平均。
+
+| 指标 | 起点 97,330 | A · 256K final | B · 256K final | A · 1M final | B · 1M final |
+|---|---|---|---|---|---|
+| 22 项平均 | 70.8 | 73.3+2.46 | 71.6+0.80 | 72.6+1.79 | 71.5+0.70 |
+| 综合知识 · 5 |   | +3.17 | +3.01 | +2.46 | +2.58 |
+| MMLU | 84.7 | 84.0-0.6 | 84.2-0.5 | 84.1-0.6 | 84.1-0.6 |
+| MMLU-Pro | 67.8 | 72.9+5.1 | 72.6+4.8 | 72.9+5.1 | 72.5+4.7 |
+| SuperGPQA | 38.9 | 43.4+4.6 | 42.9+4.0 | 42.6+3.7 | 42.2+3.3 |
+| AGIEval（英文） | 68.1 | 71.1+3.0 | 71.1+3.0 | 69.7+1.6 | 69.0+0.9 |
+| GPQA Diamond（采样） | 43.8 | 47.6+3.9 | 47.4+3.6 | 46.2+2.4 | 48.2+4.4 |
+| 数学 · 3 |   | +8.54 | +2.28 | +4.49 | +2.58 |
+| GSM8K | 89.2 | 92.3+3.1 | 90.9+1.7 | 92.5+3.3 | 91.1+1.9 |
+| MATH-500 | 61.0 | 73.8+12.8 | 64.9+4.0 | 66.7+5.8 | 65.6+4.6 |
+| MATH 全集（Minerva） | 68.3 | 78.0+9.7 | 69.5+1.1 | 72.7+4.4 | 69.5+1.2 |
+| 代码 · 3 |   | +3.17 | -3.33 | +3.11 | -1.94 |
+| HumanEval | 77.7 | 80.1+2.5 | 79.3+1.7 | 79.0+1.4 | 80.0+2.3 |
+| MBPP | 80.8 | 84.7+3.8 | 84.5+3.7 | 84.9+4.1 | 84.6+3.8 |
+| LiveCodeBench | 39.2 | 42.5+3.2 | 23.9-15.4 | 43.1+3.9 | 27.3-11.9 |
+| 知识问答 · 3 |   | +0.13 | +0.08 | -0.15 | -0.34 |
+| TriviaQA | 82.4 | 82.7+0.2 | 82.3-0.2 | 82.5+0.1 | 81.7-0.8 |
+| Natural Questions | 41.3 | 41.4+0.2 | 41.9+0.7 | 40.8-0.5 | 41.4+0.2 |
+| PopQA | 42.9 | 42.9+0.0 | 42.7-0.3 | 42.8-0.1 | 42.5-0.4 |
+| 中文 · 3 |   | +1.31 | +1.64 | +1.63 | +0.87 |
+| Global-MMLU（中文） | 78.5 | 78.5+0.0 | 79.8+1.2 | 78.2-0.2 | 79.0+0.5 |
+| MGSM（中文） | 84.0 | 87.2+3.2 | 88.4+4.4 | 88.4+4.4 | 87.2+3.2 |
+| INCLUDE（中文） | 70.6 | 71.4+0.7 | 69.9-0.7 | 71.4+0.7 | 69.5-1.1 |
+| 常识与阅读 · 5 |   | -0.24 | +0.12 | -0.01 | -0.20 |
+| ARC-Challenge | 95.2 | 95.3+0.1 | 95.2+0.0 | 95.5+0.3 | 95.4+0.2 |
+| HellaSwag | 86.3 | 86.6+0.2 | 86.6+0.2 | 86.5+0.1 | 86.3-0.0 |
+| CommonsenseQA | 84.8 | 83.5-1.3 | 84.3-0.6 | 83.3-1.6 | 84.3-0.6 |
+| WinoGrande | 83.6 | 82.6-0.9 | 83.3-0.2 | 83.0-0.6 | 82.1-1.5 |
+| RACE-High | 88.7 | 89.5+0.8 | 89.9+1.2 | 90.4+1.7 | 89.7+1.0 |
+
+说明
+
+- 运行目录（Boxiang）：第二轮 ultra59b_muonh_kd_qbk3_lc_r2（A，256K）、..._lc_nomask_r2（B，256K）、..._lc1m_mask_r2（A，1M）、..._lc1m_r2（B，1M）；1M 阶段接着同一组的 256K final 训练。A 组每个样本最多屏蔽 768 段文档。
+- 第一轮（..._lc、..._lc_nomask，以及 B 组加 EOD 标签再训 500 步的 ..._lc_nomask_eod）的 checkpoint 已被 Boxiang 删除；A 组加 EOD 标签那一点的测试作业遇到节点 Lustre 故障失败，checkpoint 已删，没法补测。第二轮从一开始就训练 EOD 标签，是发布的那一轮。
+- 和 Boxiang 自己的 loss 评测对照（8K，减去起点；括号里是他的数）：A · 256K final v3small +0.0067（+0.0067）、val_v2 +0.0024（+0.0025）；B · 256K final v3small +0.0071（+0.0071）、val_v2 +0.0044（+0.0043）；A · 1M final v3small +0.0101（+0.0101）、val_v2 +0.0038（+0.0038）；B · 1M final v3small +0.0124（+0.0125）、val_v2 +0.0068（+0.0068）。
+- Boxiang 提醒：LC 之后模型结束一篇完整文档的倾向变弱（24 篇测试文档里 8 篇会结束，起点是 15 篇），生成时要显式设置停止条件。
+- RULER 和下游的数据：Boxiang 的 runs/report_lc/lc_data.json（11-18 生成）；页面读他的文件，读不到时用 results_xx/lc 里的副本。
+
+## 页签：59B v2 val loss
+
+### 59B v2 val loss：按 461B schedule 训练的 59B
+
+59B v2（ultra59b_muonh_kd_qbk3_v2）= 结构和 59B v1 相同的 59B（48 层，hidden 2048，512 个 expert 选 16），按 461B 的 schedule 训练：全程 745,058 步（25T token），LR 从 3.93e-3 线性降到 3.93e-5，KD α 0.8。用来和 461B（94 层，hidden 4096，同一 schedule，LR 2.8e-3）在同样的训练步数下对比。三个 run 每步都是 2^25 token，所以同步数 = 同 token 数。59B v1 是主页面的生产 run（全程 97,330 步，LR 7.9e-3，KD α 0.75）。59B v2 每 5,000 步自动测一次 iso-doc，测完本页自动更新。
+
+**〔窗口：8K〕**
+
+**〔视图：val_loss〕**
+
+59B v2 最新测点 · overall_tsqw · 8K · val_loss
+
+1.3777
+
+第 25,000 步 · 839B token
+
+同步数下 59B v2 − 461B
+
++0.1103
+
+461B 第 25,000 步（相邻测点线性插值）：≈1.2674
+
+相当于 59B v1 的步数
+
+≈ 第 41,200 步
+
+59B v2 用 25,000 步达到 59B v1 约第 41,200 步的数值（步数的 1.6 倍）
+
+**〔视图：bpb〕**
+
+59B v2 最新测点 · overall_tsqw · 8K · bpb
+
+0.5364
+
+第 25,000 步 · 839B token
+
+同步数下 59B v2 − 461B
+
++0.0430
+
+461B 第 25,000 步（相邻测点线性插值）：≈0.4934
+
+相当于 59B v1 的步数
+
+≈ 第 41,200 步
+
+59B v2 用 25,000 步达到 59B v1 约第 41,200 步的数值（步数的 1.6 倍）
+
+**〔窗口：32K〕**
+
+**〔视图：val_loss〕**
+
+59B v2 最新测点 · overall_tsqw · 32K · val_loss
+
+1.3511
+
+第 25,000 步 · 839B token
+
+同步数下 59B v2 − 461B
+
++0.1090
+
+461B 第 25,000 步（相邻测点线性插值）：≈1.2421
+
+相当于 59B v1 的步数
+
+≈ 第 41,100 步
+
+59B v2 用 25,000 步达到 59B v1 约第 41,100 步的数值（步数的 1.6 倍）
+
+**〔视图：bpb〕**
+
+59B v2 最新测点 · overall_tsqw · 32K · bpb
+
+0.5259
+
+第 25,000 步 · 839B token
+
+同步数下 59B v2 − 461B
+
++0.0425
+
+461B 第 25,000 步（相邻测点线性插值）：≈0.4834
+
+相当于 59B v1 的步数
+
+≈ 第 41,200 步
+
+59B v2 用 25,000 步达到 59B v1 约第 41,200 步的数值（步数的 1.6 倍）
+
+### val loss / bpb 随训练步数的变化
+
+上面的按钮切换窗口（8K / 32K）和 val_loss / bpb，整页一起切换；下面一排按钮换指标。横轴是训练步数（每步 2^25 token）。灰色虚线是 59B v1，只画到图的右边界。鼠标移到点上看数值。
+
+**〔窗口：8K〕**
+
+**〔视图：val_loss〕**
+
+**〔指标：overall_tsqw〕**
+
+| 横轴 | overall_tsqw · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.4847 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.4450 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.4276 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.4086 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.3808 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.3548 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.4898 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.4444 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.4298 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.4092 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.4036 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.3885 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.3777 | 839B token |
+| 461B · 第 8,000 步 | 1.3360 | 268B token |
+| 461B · 第 14,000 步 | 1.2951 | 470B token |
+| 461B · 第 16,000 步 | 1.2869 | 537B token |
+| 461B · 第 18,000 步 | 1.2814 | 604B token |
+| 461B · 第 20,000 步 | 1.2764 | 671B token |
+| 461B · 第 22,000 步 | 1.2717 | 738B token |
+| 461B · 第 24,000 步 | 1.2682 | 805B token |
+| 461B · 第 26,000 步 | 1.2666 | 872B token |
+| 461B · 第 28,000 步 | 1.2619 | 940B token |
+| 461B · 第 30,000 步 | 1.2593 | 1.01T token |
+| 461B · 第 32,000 步 | 1.2587 | 1.07T token |
+| 461B · 第 34,000 步 | 1.2556 | 1.14T token |
+| 461B · 第 36,000 步 | 1.2544 | 1.21T token |
+| 461B · 第 38,000 步 | 1.2508 | 1.28T token |
+| 461B · 第 40,000 步 | 1.2497 | 1.34T token |
+| 461B · 第 42,000 步 | 1.2479 | 1.41T token |
+| 461B · 第 44,000 步 | 1.2463 | 1.48T token |
+| 461B · 第 46,000 步 | 1.2450 | 1.54T token |
+
+**〔指标：overall_tw〕**
+
+| 横轴 | overall_tw · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.4602 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.4197 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.4021 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.3823 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.3545 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.3275 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.4676 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.4202 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.4054 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.3839 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.3789 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.3634 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.3522 | 839B token |
+| 461B · 第 8,000 步 | 1.3106 | 268B token |
+| 461B · 第 14,000 步 | 1.2689 | 470B token |
+| 461B · 第 16,000 步 | 1.2608 | 537B token |
+| 461B · 第 18,000 步 | 1.2552 | 604B token |
+| 461B · 第 20,000 步 | 1.2496 | 671B token |
+| 461B · 第 22,000 步 | 1.2451 | 738B token |
+| 461B · 第 24,000 步 | 1.2417 | 805B token |
+| 461B · 第 26,000 步 | 1.2403 | 872B token |
+| 461B · 第 28,000 步 | 1.2353 | 940B token |
+| 461B · 第 30,000 步 | 1.2328 | 1.01T token |
+| 461B · 第 32,000 步 | 1.2318 | 1.07T token |
+| 461B · 第 34,000 步 | 1.2291 | 1.14T token |
+| 461B · 第 36,000 步 | 1.2278 | 1.21T token |
+| 461B · 第 38,000 步 | 1.2243 | 1.28T token |
+| 461B · 第 40,000 步 | 1.2230 | 1.34T token |
+| 461B · 第 42,000 步 | 1.2213 | 1.41T token |
+| 461B · 第 44,000 步 | 1.2197 | 1.48T token |
+| 461B · 第 46,000 步 | 1.2181 | 1.54T token |
+
+**〔指标：overall_macro〕**
+
+| 横轴 | overall_macro · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.5584 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.5210 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.5034 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.4850 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.4577 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.4332 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.5634 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.5197 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.5061 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.4876 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.4800 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.4654 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.4550 | 839B token |
+| 461B · 第 8,000 步 | 1.4146 | 268B token |
+| 461B · 第 14,000 步 | 1.3752 | 470B token |
+| 461B · 第 16,000 步 | 1.3665 | 537B token |
+| 461B · 第 18,000 步 | 1.3612 | 604B token |
+| 461B · 第 20,000 步 | 1.3577 | 671B token |
+| 461B · 第 22,000 步 | 1.3529 | 738B token |
+| 461B · 第 24,000 步 | 1.3488 | 805B token |
+| 461B · 第 26,000 步 | 1.3470 | 872B token |
+| 461B · 第 28,000 步 | 1.3428 | 940B token |
+| 461B · 第 30,000 步 | 1.3405 | 1.01T token |
+| 461B · 第 32,000 步 | 1.3407 | 1.07T token |
+| 461B · 第 34,000 步 | 1.3369 | 1.14T token |
+| 461B · 第 36,000 步 | 1.3357 | 1.21T token |
+| 461B · 第 38,000 步 | 1.3317 | 1.28T token |
+| 461B · 第 40,000 步 | 1.3308 | 1.34T token |
+| 461B · 第 42,000 步 | 1.3293 | 1.41T token |
+| 461B · 第 44,000 步 | 1.3274 | 1.48T token |
+| 461B · 第 46,000 步 | 1.3268 | 1.54T token |
+
+**〔指标：val_v2〕**
+
+| 横轴 | val_v2 · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.2199 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.1880 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.1759 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.1611 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.1377 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.1166 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.2159 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.1837 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.1717 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.1550 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.1516 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.1387 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.1313 | 839B token |
+| 461B · 第 8,000 步 | 1.0916 | 268B token |
+| 461B · 第 14,000 步 | 1.0607 | 470B token |
+| 461B · 第 16,000 步 | 1.0531 | 537B token |
+| 461B · 第 18,000 步 | 1.0495 | 604B token |
+| 461B · 第 20,000 步 | 1.0443 | 671B token |
+| 461B · 第 22,000 步 | 1.0414 | 738B token |
+| 461B · 第 24,000 步 | 1.0387 | 805B token |
+| 461B · 第 26,000 步 | 1.0360 | 872B token |
+| 461B · 第 28,000 步 | 1.0324 | 940B token |
+| 461B · 第 30,000 步 | 1.0311 | 1.01T token |
+| 461B · 第 32,000 步 | 1.0292 | 1.07T token |
+| 461B · 第 34,000 步 | 1.0266 | 1.14T token |
+| 461B · 第 36,000 步 | 1.0269 | 1.21T token |
+| 461B · 第 38,000 步 | 1.0238 | 1.28T token |
+| 461B · 第 40,000 步 | 1.0224 | 1.34T token |
+| 461B · 第 42,000 步 | 1.0215 | 1.41T token |
+| 461B · 第 44,000 步 | 1.0204 | 1.48T token |
+| 461B · 第 46,000 步 | 1.0195 | 1.54T token |
+
+**〔指标：uncheatable〕**
+
+| 横轴 | uncheatable · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.4329 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.3920 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.3724 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.3516 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.3244 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.2960 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.4508 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.3975 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.3827 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.3602 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.3559 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.3390 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.3266 | 839B token |
+| 461B · 第 8,000 步 | 1.2852 | 268B token |
+| 461B · 第 14,000 步 | 1.2423 | 470B token |
+| 461B · 第 16,000 步 | 1.2347 | 537B token |
+| 461B · 第 18,000 步 | 1.2285 | 604B token |
+| 461B · 第 20,000 步 | 1.2226 | 671B token |
+| 461B · 第 22,000 步 | 1.2175 | 738B token |
+| 461B · 第 24,000 步 | 1.2151 | 805B token |
+| 461B · 第 26,000 步 | 1.2130 | 872B token |
+| 461B · 第 28,000 步 | 1.2090 | 940B token |
+| 461B · 第 30,000 步 | 1.2064 | 1.01T token |
+| 461B · 第 32,000 步 | 1.2055 | 1.07T token |
+| 461B · 第 34,000 步 | 1.2028 | 1.14T token |
+| 461B · 第 36,000 步 | 1.2011 | 1.21T token |
+| 461B · 第 38,000 步 | 1.1981 | 1.28T token |
+| 461B · 第 40,000 步 | 1.1962 | 1.34T token |
+| 461B · 第 42,000 步 | 1.1947 | 1.41T token |
+| 461B · 第 44,000 步 | 1.1934 | 1.48T token |
+| 461B · 第 46,000 步 | 1.1916 | 1.54T token |
+
+**〔指标：codefresh〕**
+
+| 横轴 | codefresh · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.9787 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.9408 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.9235 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.9079 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.8783 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.8539 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.9873 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.9417 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.9282 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.9067 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.9021 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.8888 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.8752 | 839B token |
+| 461B · 第 8,000 步 | 0.8455 | 268B token |
+| 461B · 第 14,000 步 | 0.8056 | 470B token |
+| 461B · 第 16,000 步 | 0.7974 | 537B token |
+| 461B · 第 18,000 步 | 0.7919 | 604B token |
+| 461B · 第 20,000 步 | 0.7888 | 671B token |
+| 461B · 第 22,000 步 | 0.7827 | 738B token |
+| 461B · 第 24,000 步 | 0.7797 | 805B token |
+| 461B · 第 26,000 步 | 0.7781 | 872B token |
+| 461B · 第 28,000 步 | 0.7743 | 940B token |
+| 461B · 第 30,000 步 | 0.7714 | 1.01T token |
+| 461B · 第 32,000 步 | 0.7715 | 1.07T token |
+| 461B · 第 34,000 步 | 0.7679 | 1.14T token |
+| 461B · 第 36,000 步 | 0.7672 | 1.21T token |
+| 461B · 第 38,000 步 | 0.7628 | 1.28T token |
+| 461B · 第 40,000 步 | 0.7613 | 1.34T token |
+| 461B · 第 42,000 步 | 0.7612 | 1.41T token |
+| 461B · 第 44,000 步 | 0.7582 | 1.48T token |
+| 461B · 第 46,000 步 | 0.7599 | 1.54T token |
+
+**〔指标：private_internal〕**
+
+| 横轴 | private_internal · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.7519 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.7201 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.7027 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.6884 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.6645 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.6456 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.7668 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.7252 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.7137 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.6950 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.6915 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.6765 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.6682 | 839B token |
+| 461B · 第 8,000 步 | 1.6329 | 268B token |
+| 461B · 第 14,000 步 | 1.5957 | 470B token |
+| 461B · 第 16,000 步 | 1.5886 | 537B token |
+| 461B · 第 18,000 步 | 1.5852 | 604B token |
+| 461B · 第 20,000 步 | 1.5813 | 671B token |
+| 461B · 第 22,000 步 | 1.5776 | 738B token |
+| 461B · 第 24,000 步 | 1.5760 | 805B token |
+| 461B · 第 26,000 步 | 1.5732 | 872B token |
+| 461B · 第 28,000 步 | 1.5688 | 940B token |
+| 461B · 第 30,000 步 | 1.5694 | 1.01T token |
+| 461B · 第 32,000 步 | 1.5671 | 1.07T token |
+| 461B · 第 34,000 步 | 1.5643 | 1.14T token |
+| 461B · 第 36,000 步 | 1.5640 | 1.21T token |
+| 461B · 第 38,000 步 | 1.5607 | 1.28T token |
+| 461B · 第 40,000 步 | 1.5587 | 1.34T token |
+| 461B · 第 42,000 步 | 1.5587 | 1.41T token |
+| 461B · 第 44,000 步 | 1.5563 | 1.48T token |
+| 461B · 第 46,000 步 | 1.5579 | 1.54T token |
+
+**〔视图：bpb〕**
+
+**〔指标：overall_tsqw〕**
+
+| 横轴 | overall_tsqw · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5782 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5627 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5560 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5486 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5377 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.5276 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5801 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5624 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5568 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5487 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5465 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5407 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5364 | 839B token |
+| 461B · 第 8,000 步 | 0.5202 | 268B token |
+| 461B · 第 14,000 步 | 0.5042 | 470B token |
+| 461B · 第 16,000 步 | 0.5010 | 537B token |
+| 461B · 第 18,000 步 | 0.4989 | 604B token |
+| 461B · 第 20,000 步 | 0.4969 | 671B token |
+| 461B · 第 22,000 步 | 0.4951 | 738B token |
+| 461B · 第 24,000 步 | 0.4937 | 805B token |
+| 461B · 第 26,000 步 | 0.4931 | 872B token |
+| 461B · 第 28,000 步 | 0.4913 | 940B token |
+| 461B · 第 30,000 步 | 0.4903 | 1.01T token |
+| 461B · 第 32,000 步 | 0.4900 | 1.07T token |
+| 461B · 第 34,000 步 | 0.4888 | 1.14T token |
+| 461B · 第 36,000 步 | 0.4884 | 1.21T token |
+| 461B · 第 38,000 步 | 0.4870 | 1.28T token |
+| 461B · 第 40,000 步 | 0.4865 | 1.34T token |
+| 461B · 第 42,000 步 | 0.4858 | 1.41T token |
+| 461B · 第 44,000 步 | 0.4852 | 1.48T token |
+| 461B · 第 46,000 步 | 0.4847 | 1.54T token |
+
+**〔指标：overall_tw〕**
+
+| 横轴 | overall_tw · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5737 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5578 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5509 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5431 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5322 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.5216 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5767 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5580 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5522 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5438 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5418 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5357 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5313 | 839B token |
+| 461B · 第 8,000 步 | 0.5150 | 268B token |
+| 461B · 第 14,000 步 | 0.4986 | 470B token |
+| 461B · 第 16,000 步 | 0.4954 | 537B token |
+| 461B · 第 18,000 步 | 0.4932 | 604B token |
+| 461B · 第 20,000 步 | 0.4910 | 671B token |
+| 461B · 第 22,000 步 | 0.4892 | 738B token |
+| 461B · 第 24,000 步 | 0.4879 | 805B token |
+| 461B · 第 26,000 步 | 0.4873 | 872B token |
+| 461B · 第 28,000 步 | 0.4854 | 940B token |
+| 461B · 第 30,000 步 | 0.4844 | 1.01T token |
+| 461B · 第 32,000 步 | 0.4840 | 1.07T token |
+| 461B · 第 34,000 步 | 0.4829 | 1.14T token |
+| 461B · 第 36,000 步 | 0.4824 | 1.21T token |
+| 461B · 第 38,000 步 | 0.4811 | 1.28T token |
+| 461B · 第 40,000 步 | 0.4806 | 1.34T token |
+| 461B · 第 42,000 步 | 0.4799 | 1.41T token |
+| 461B · 第 44,000 步 | 0.4792 | 1.48T token |
+| 461B · 第 46,000 步 | 0.4786 | 1.54T token |
+
+**〔指标：overall_macro〕**
+
+| 横轴 | overall_macro · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5845 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5703 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5638 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5568 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5465 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.5372 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5863 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5698 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5646 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5576 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5548 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5493 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5454 | 839B token |
+| 461B · 第 8,000 步 | 0.5301 | 268B token |
+| 461B · 第 14,000 步 | 0.5152 | 470B token |
+| 461B · 第 16,000 步 | 0.5119 | 537B token |
+| 461B · 第 18,000 步 | 0.5099 | 604B token |
+| 461B · 第 20,000 步 | 0.5086 | 671B token |
+| 461B · 第 22,000 步 | 0.5067 | 738B token |
+| 461B · 第 24,000 步 | 0.5052 | 805B token |
+| 461B · 第 26,000 步 | 0.5046 | 872B token |
+| 461B · 第 28,000 步 | 0.5029 | 940B token |
+| 461B · 第 30,000 步 | 0.5021 | 1.01T token |
+| 461B · 第 32,000 步 | 0.5021 | 1.07T token |
+| 461B · 第 34,000 步 | 0.5007 | 1.14T token |
+| 461B · 第 36,000 步 | 0.5002 | 1.21T token |
+| 461B · 第 38,000 步 | 0.4987 | 1.28T token |
+| 461B · 第 40,000 步 | 0.4984 | 1.34T token |
+| 461B · 第 42,000 步 | 0.4978 | 1.41T token |
+| 461B · 第 44,000 步 | 0.4971 | 1.48T token |
+| 461B · 第 46,000 步 | 0.4969 | 1.54T token |
+
+**〔指标：val_v2〕**
+
+| 横轴 | val_v2 · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.4959 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.4829 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.4780 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.4720 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.4625 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.4539 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.4943 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.4812 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.4763 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.4695 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.4681 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.4629 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.4599 | 839B token |
+| 461B · 第 8,000 步 | 0.4438 | 268B token |
+| 461B · 第 14,000 步 | 0.4312 | 470B token |
+| 461B · 第 16,000 步 | 0.4281 | 537B token |
+| 461B · 第 18,000 步 | 0.4266 | 604B token |
+| 461B · 第 20,000 步 | 0.4245 | 671B token |
+| 461B · 第 22,000 步 | 0.4233 | 738B token |
+| 461B · 第 24,000 步 | 0.4222 | 805B token |
+| 461B · 第 26,000 步 | 0.4212 | 872B token |
+| 461B · 第 28,000 步 | 0.4197 | 940B token |
+| 461B · 第 30,000 步 | 0.4192 | 1.01T token |
+| 461B · 第 32,000 步 | 0.4184 | 1.07T token |
+| 461B · 第 34,000 步 | 0.4173 | 1.14T token |
+| 461B · 第 36,000 步 | 0.4174 | 1.21T token |
+| 461B · 第 38,000 步 | 0.4162 | 1.28T token |
+| 461B · 第 40,000 步 | 0.4156 | 1.34T token |
+| 461B · 第 42,000 步 | 0.4153 | 1.41T token |
+| 461B · 第 44,000 步 | 0.4148 | 1.48T token |
+| 461B · 第 46,000 步 | 0.4144 | 1.54T token |
+
+**〔指标：uncheatable〕**
+
+| 横轴 | uncheatable · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5564 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5405 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5329 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5248 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5142 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.5032 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5633 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5427 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5369 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5282 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5265 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5199 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5151 | 839B token |
+| 461B · 第 8,000 步 | 0.4990 | 268B token |
+| 461B · 第 14,000 步 | 0.4824 | 470B token |
+| 461B · 第 16,000 步 | 0.4794 | 537B token |
+| 461B · 第 18,000 步 | 0.4770 | 604B token |
+| 461B · 第 20,000 步 | 0.4747 | 671B token |
+| 461B · 第 22,000 步 | 0.4727 | 738B token |
+| 461B · 第 24,000 步 | 0.4718 | 805B token |
+| 461B · 第 26,000 步 | 0.4710 | 872B token |
+| 461B · 第 28,000 步 | 0.4695 | 940B token |
+| 461B · 第 30,000 步 | 0.4684 | 1.01T token |
+| 461B · 第 32,000 步 | 0.4681 | 1.07T token |
+| 461B · 第 34,000 步 | 0.4671 | 1.14T token |
+| 461B · 第 36,000 步 | 0.4664 | 1.21T token |
+| 461B · 第 38,000 步 | 0.4652 | 1.28T token |
+| 461B · 第 40,000 步 | 0.4645 | 1.34T token |
+| 461B · 第 42,000 步 | 0.4639 | 1.41T token |
+| 461B · 第 44,000 步 | 0.4634 | 1.48T token |
+| 461B · 第 46,000 步 | 0.4627 | 1.54T token |
+
+**〔指标：codefresh〕**
+
+| 横轴 | codefresh · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.3577 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.3439 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.3376 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.3319 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.3211 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.3121 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.3609 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.3442 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.3393 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.3314 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.3297 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.3249 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.3199 | 839B token |
+| 461B · 第 8,000 步 | 0.3091 | 268B token |
+| 461B · 第 14,000 步 | 0.2945 | 470B token |
+| 461B · 第 16,000 步 | 0.2915 | 537B token |
+| 461B · 第 18,000 步 | 0.2895 | 604B token |
+| 461B · 第 20,000 步 | 0.2883 | 671B token |
+| 461B · 第 22,000 步 | 0.2861 | 738B token |
+| 461B · 第 24,000 步 | 0.2850 | 805B token |
+| 461B · 第 26,000 步 | 0.2844 | 872B token |
+| 461B · 第 28,000 步 | 0.2830 | 940B token |
+| 461B · 第 30,000 步 | 0.2820 | 1.01T token |
+| 461B · 第 32,000 步 | 0.2820 | 1.07T token |
+| 461B · 第 34,000 步 | 0.2807 | 1.14T token |
+| 461B · 第 36,000 步 | 0.2804 | 1.21T token |
+| 461B · 第 38,000 步 | 0.2788 | 1.28T token |
+| 461B · 第 40,000 步 | 0.2783 | 1.34T token |
+| 461B · 第 42,000 步 | 0.2782 | 1.41T token |
+| 461B · 第 44,000 步 | 0.2771 | 1.48T token |
+| 461B · 第 46,000 步 | 0.2778 | 1.54T token |
+
+**〔指标：private_internal〕**
+
+| 横轴 | private_internal · 8K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5881 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5774 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5715 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5667 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5587 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.5524 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5931 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5791 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5752 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5690 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5678 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5628 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5600 | 839B token |
+| 461B · 第 8,000 步 | 0.5481 | 268B token |
+| 461B · 第 14,000 步 | 0.5356 | 470B token |
+| 461B · 第 16,000 步 | 0.5333 | 537B token |
+| 461B · 第 18,000 步 | 0.5321 | 604B token |
+| 461B · 第 20,000 步 | 0.5308 | 671B token |
+| 461B · 第 22,000 步 | 0.5295 | 738B token |
+| 461B · 第 24,000 步 | 0.5290 | 805B token |
+| 461B · 第 26,000 步 | 0.5281 | 872B token |
+| 461B · 第 28,000 步 | 0.5266 | 940B token |
+| 461B · 第 30,000 步 | 0.5268 | 1.01T token |
+| 461B · 第 32,000 步 | 0.5260 | 1.07T token |
+| 461B · 第 34,000 步 | 0.5251 | 1.14T token |
+| 461B · 第 36,000 步 | 0.5250 | 1.21T token |
+| 461B · 第 38,000 步 | 0.5239 | 1.28T token |
+| 461B · 第 40,000 步 | 0.5232 | 1.34T token |
+| 461B · 第 42,000 步 | 0.5232 | 1.41T token |
+| 461B · 第 44,000 步 | 0.5224 | 1.48T token |
+| 461B · 第 46,000 步 | 0.5229 | 1.54T token |
+
+**〔窗口：32K〕**
+
+**〔视图：val_loss〕**
+
+**〔指标：overall_tsqw〕**
+
+| 横轴 | overall_tsqw · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.4566 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.4171 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.4002 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.3815 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.3540 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.3285 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.4622 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.4172 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.4027 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.3825 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.3767 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.3620 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.3511 | 839B token |
+| 461B · 第 8,000 步 | 1.3098 | 268B token |
+| 461B · 第 14,000 步 | 1.2694 | 470B token |
+| 461B · 第 16,000 步 | 1.2613 | 537B token |
+| 461B · 第 18,000 步 | 1.2560 | 604B token |
+| 461B · 第 20,000 步 | 1.2511 | 671B token |
+| 461B · 第 22,000 步 | 1.2464 | 738B token |
+| 461B · 第 24,000 步 | 1.2429 | 805B token |
+| 461B · 第 26,000 步 | 1.2414 | 872B token |
+| 461B · 第 28,000 步 | 1.2368 | 940B token |
+| 461B · 第 30,000 步 | 1.2342 | 1.01T token |
+| 461B · 第 32,000 步 | 1.2338 | 1.07T token |
+| 461B · 第 34,000 步 | 1.2306 | 1.14T token |
+| 461B · 第 36,000 步 | 1.2295 | 1.21T token |
+| 461B · 第 38,000 步 | 1.2259 | 1.28T token |
+| 461B · 第 40,000 步 | 1.2249 | 1.34T token |
+| 461B · 第 42,000 步 | 1.2231 | 1.41T token |
+| 461B · 第 44,000 步 | 1.2215 | 1.48T token |
+| 461B · 第 46,000 步 | 1.2203 | 1.54T token |
+
+**〔指标：overall_tw〕**
+
+| 横轴 | overall_tw · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.4330 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.3927 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.3754 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.3561 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.3285 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.3021 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.4408 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.3938 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.3790 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.3578 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.3528 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.3376 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.3265 | 839B token |
+| 461B · 第 8,000 步 | 1.2851 | 268B token |
+| 461B · 第 14,000 步 | 1.2439 | 470B token |
+| 461B · 第 16,000 步 | 1.2360 | 537B token |
+| 461B · 第 18,000 步 | 1.2305 | 604B token |
+| 461B · 第 20,000 步 | 1.2250 | 671B token |
+| 461B · 第 22,000 步 | 1.2203 | 738B token |
+| 461B · 第 24,000 步 | 1.2171 | 805B token |
+| 461B · 第 26,000 步 | 1.2157 | 872B token |
+| 461B · 第 28,000 步 | 1.2109 | 940B token |
+| 461B · 第 30,000 步 | 1.2083 | 1.01T token |
+| 461B · 第 32,000 步 | 1.2075 | 1.07T token |
+| 461B · 第 34,000 步 | 1.2047 | 1.14T token |
+| 461B · 第 36,000 步 | 1.2034 | 1.21T token |
+| 461B · 第 38,000 步 | 1.2001 | 1.28T token |
+| 461B · 第 40,000 步 | 1.1989 | 1.34T token |
+| 461B · 第 42,000 步 | 1.1972 | 1.41T token |
+| 461B · 第 44,000 步 | 1.1956 | 1.48T token |
+| 461B · 第 46,000 步 | 1.1941 | 1.54T token |
+
+**〔指标：overall_macro〕**
+
+| 横轴 | overall_macro · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.5388 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.5016 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.4843 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.4661 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.4391 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.4150 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.5441 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.5007 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.4872 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.4696 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.4614 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.4470 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.4365 | 839B token |
+| 461B · 第 8,000 步 | 1.3963 | 268B token |
+| 461B · 第 14,000 步 | 1.3572 | 470B token |
+| 461B · 第 16,000 步 | 1.3487 | 537B token |
+| 461B · 第 18,000 步 | 1.3436 | 604B token |
+| 461B · 第 20,000 步 | 1.3402 | 671B token |
+| 461B · 第 22,000 步 | 1.3353 | 738B token |
+| 461B · 第 24,000 步 | 1.3311 | 805B token |
+| 461B · 第 26,000 步 | 1.3295 | 872B token |
+| 461B · 第 28,000 步 | 1.3254 | 940B token |
+| 461B · 第 30,000 步 | 1.3231 | 1.01T token |
+| 461B · 第 32,000 步 | 1.3237 | 1.07T token |
+| 461B · 第 34,000 步 | 1.3195 | 1.14T token |
+| 461B · 第 36,000 步 | 1.3183 | 1.21T token |
+| 461B · 第 38,000 步 | 1.3143 | 1.28T token |
+| 461B · 第 40,000 步 | 1.3135 | 1.34T token |
+| 461B · 第 42,000 步 | 1.3120 | 1.41T token |
+| 461B · 第 44,000 步 | 1.3101 | 1.48T token |
+| 461B · 第 46,000 步 | 1.3095 | 1.54T token |
+
+**〔指标：val_v2〕**
+
+| 横轴 | val_v2 · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.1718 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.1397 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.1285 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.1145 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.0916 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.0712 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.1681 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.1367 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.1245 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.1088 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.1053 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.0932 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.0856 | 839B token |
+| 461B · 第 8,000 步 | 1.0469 | 268B token |
+| 461B · 第 14,000 步 | 1.0166 | 470B token |
+| 461B · 第 16,000 步 | 1.0096 | 537B token |
+| 461B · 第 18,000 步 | 1.0062 | 604B token |
+| 461B · 第 20,000 步 | 1.0012 | 671B token |
+| 461B · 第 22,000 步 | 0.9981 | 738B token |
+| 461B · 第 24,000 步 | 0.9954 | 805B token |
+| 461B · 第 26,000 步 | 0.9930 | 872B token |
+| 461B · 第 28,000 步 | 0.9896 | 940B token |
+| 461B · 第 30,000 步 | 0.9883 | 1.01T token |
+| 461B · 第 32,000 步 | 0.9866 | 1.07T token |
+| 461B · 第 34,000 步 | 0.9842 | 1.14T token |
+| 461B · 第 36,000 步 | 0.9843 | 1.21T token |
+| 461B · 第 38,000 步 | 0.9816 | 1.28T token |
+| 461B · 第 40,000 步 | 0.9800 | 1.34T token |
+| 461B · 第 42,000 步 | 0.9791 | 1.41T token |
+| 461B · 第 44,000 步 | 0.9783 | 1.48T token |
+| 461B · 第 46,000 步 | 0.9772 | 1.54T token |
+
+**〔指标：uncheatable〕**
+
+| 横轴 | uncheatable · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.4080 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.3672 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.3477 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.3274 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.3002 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.2723 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.4261 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.3731 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.3581 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.3358 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.3313 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.3149 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.3025 | 839B token |
+| 461B · 第 8,000 步 | 1.2611 | 268B token |
+| 461B · 第 14,000 步 | 1.2186 | 470B token |
+| 461B · 第 16,000 步 | 1.2111 | 537B token |
+| 461B · 第 18,000 步 | 1.2050 | 604B token |
+| 461B · 第 20,000 步 | 1.1991 | 671B token |
+| 461B · 第 22,000 步 | 1.1937 | 738B token |
+| 461B · 第 24,000 步 | 1.1916 | 805B token |
+| 461B · 第 26,000 步 | 1.1895 | 872B token |
+| 461B · 第 28,000 步 | 1.1857 | 940B token |
+| 461B · 第 30,000 步 | 1.1830 | 1.01T token |
+| 461B · 第 32,000 步 | 1.1821 | 1.07T token |
+| 461B · 第 34,000 步 | 1.1795 | 1.14T token |
+| 461B · 第 36,000 步 | 1.1778 | 1.21T token |
+| 461B · 第 38,000 步 | 1.1749 | 1.28T token |
+| 461B · 第 40,000 步 | 1.1732 | 1.34T token |
+| 461B · 第 42,000 步 | 1.1717 | 1.41T token |
+| 461B · 第 44,000 步 | 1.1704 | 1.48T token |
+| 461B · 第 46,000 步 | 1.1686 | 1.54T token |
+
+**〔指标：codefresh〕**
+
+| 横轴 | codefresh · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.9787 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.9408 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.9235 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.9079 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.8783 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.8539 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.9873 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.9417 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.9282 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.9067 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.9021 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.8888 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.8752 | 839B token |
+| 461B · 第 8,000 步 | 0.8455 | 268B token |
+| 461B · 第 14,000 步 | 0.8056 | 470B token |
+| 461B · 第 16,000 步 | 0.7974 | 537B token |
+| 461B · 第 18,000 步 | 0.7919 | 604B token |
+| 461B · 第 20,000 步 | 0.7888 | 671B token |
+| 461B · 第 22,000 步 | 0.7827 | 738B token |
+| 461B · 第 24,000 步 | 0.7797 | 805B token |
+| 461B · 第 26,000 步 | 0.7781 | 872B token |
+| 461B · 第 28,000 步 | 0.7743 | 940B token |
+| 461B · 第 30,000 步 | 0.7714 | 1.01T token |
+| 461B · 第 32,000 步 | 0.7715 | 1.07T token |
+| 461B · 第 34,000 步 | 0.7679 | 1.14T token |
+| 461B · 第 36,000 步 | 0.7672 | 1.21T token |
+| 461B · 第 38,000 步 | 0.7628 | 1.28T token |
+| 461B · 第 40,000 步 | 0.7613 | 1.34T token |
+| 461B · 第 42,000 步 | 0.7612 | 1.41T token |
+| 461B · 第 44,000 步 | 0.7582 | 1.48T token |
+| 461B · 第 46,000 步 | 0.7599 | 1.54T token |
+
+**〔指标：private_internal〕**
+
+| 横轴 | private_internal · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 1.7502 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 1.7183 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 1.7009 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 1.6866 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 1.6628 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 1.6439 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 1.7651 | 168B token |
+| 59B v2 · 第 8,000 步 | 1.7235 | 268B token |
+| 59B v2 · 第 10,000 步 | 1.7120 | 336B token |
+| 59B v2 · 第 14,000 步 | 1.6934 | 470B token |
+| 59B v2 · 第 15,000 步 | 1.6898 | 503B token |
+| 59B v2 · 第 20,000 步 | 1.6749 | 671B token |
+| 59B v2 · 第 25,000 步 | 1.6665 | 839B token |
+| 461B · 第 8,000 步 | 1.6312 | 268B token |
+| 461B · 第 14,000 步 | 1.5940 | 470B token |
+| 461B · 第 16,000 步 | 1.5870 | 537B token |
+| 461B · 第 18,000 步 | 1.5836 | 604B token |
+| 461B · 第 20,000 步 | 1.5797 | 671B token |
+| 461B · 第 22,000 步 | 1.5759 | 738B token |
+| 461B · 第 24,000 步 | 1.5744 | 805B token |
+| 461B · 第 26,000 步 | 1.5716 | 872B token |
+| 461B · 第 28,000 步 | 1.5672 | 940B token |
+| 461B · 第 30,000 步 | 1.5678 | 1.01T token |
+| 461B · 第 32,000 步 | 1.5655 | 1.07T token |
+| 461B · 第 34,000 步 | 1.5627 | 1.14T token |
+| 461B · 第 36,000 步 | 1.5623 | 1.21T token |
+| 461B · 第 38,000 步 | 1.5591 | 1.28T token |
+| 461B · 第 40,000 步 | 1.5571 | 1.34T token |
+| 461B · 第 42,000 步 | 1.5571 | 1.41T token |
+| 461B · 第 44,000 步 | 1.5547 | 1.48T token |
+| 461B · 第 46,000 步 | 1.5563 | 1.54T token |
+
+**〔视图：bpb〕**
+
+**〔指标：overall_tsqw〕**
+
+| 横轴 | overall_tsqw · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5670 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5516 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5450 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5378 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5270 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.5171 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5691 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5516 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5459 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5381 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5358 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5301 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5259 | 839B token |
+| 461B · 第 8,000 步 | 0.5097 | 268B token |
+| 461B · 第 14,000 步 | 0.4940 | 470B token |
+| 461B · 第 16,000 步 | 0.4909 | 537B token |
+| 461B · 第 18,000 步 | 0.4888 | 604B token |
+| 461B · 第 20,000 步 | 0.4868 | 671B token |
+| 461B · 第 22,000 步 | 0.4850 | 738B token |
+| 461B · 第 24,000 步 | 0.4836 | 805B token |
+| 461B · 第 26,000 步 | 0.4831 | 872B token |
+| 461B · 第 28,000 步 | 0.4813 | 940B token |
+| 461B · 第 30,000 步 | 0.4803 | 1.01T token |
+| 461B · 第 32,000 步 | 0.4801 | 1.07T token |
+| 461B · 第 34,000 步 | 0.4788 | 1.14T token |
+| 461B · 第 36,000 步 | 0.4784 | 1.21T token |
+| 461B · 第 38,000 步 | 0.4770 | 1.28T token |
+| 461B · 第 40,000 步 | 0.4766 | 1.34T token |
+| 461B · 第 42,000 步 | 0.4760 | 1.41T token |
+| 461B · 第 44,000 步 | 0.4753 | 1.48T token |
+| 461B · 第 46,000 步 | 0.4748 | 1.54T token |
+
+**〔指标：overall_tw〕**
+
+| 横轴 | overall_tw · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5630 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5472 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5404 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5328 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5220 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.5116 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5661 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5476 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5418 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5335 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5315 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5256 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5212 | 839B token |
+| 461B · 第 8,000 步 | 0.5049 | 268B token |
+| 461B · 第 14,000 步 | 0.4887 | 470B token |
+| 461B · 第 16,000 步 | 0.4856 | 537B token |
+| 461B · 第 18,000 步 | 0.4835 | 604B token |
+| 461B · 第 20,000 步 | 0.4813 | 671B token |
+| 461B · 第 22,000 步 | 0.4795 | 738B token |
+| 461B · 第 24,000 步 | 0.4782 | 805B token |
+| 461B · 第 26,000 步 | 0.4777 | 872B token |
+| 461B · 第 28,000 步 | 0.4758 | 940B token |
+| 461B · 第 30,000 步 | 0.4748 | 1.01T token |
+| 461B · 第 32,000 步 | 0.4745 | 1.07T token |
+| 461B · 第 34,000 步 | 0.4734 | 1.14T token |
+| 461B · 第 36,000 步 | 0.4728 | 1.21T token |
+| 461B · 第 38,000 步 | 0.4715 | 1.28T token |
+| 461B · 第 40,000 步 | 0.4711 | 1.34T token |
+| 461B · 第 42,000 步 | 0.4704 | 1.41T token |
+| 461B · 第 44,000 步 | 0.4698 | 1.48T token |
+| 461B · 第 46,000 步 | 0.4692 | 1.54T token |
+
+**〔指标：overall_macro〕**
+
+| 横轴 | overall_macro · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5767 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5626 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5561 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5493 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5390 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.5299 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5786 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5622 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5571 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5504 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5474 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5419 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5380 | 839B token |
+| 461B · 第 8,000 步 | 0.5228 | 268B token |
+| 461B · 第 14,000 步 | 0.5080 | 470B token |
+| 461B · 第 16,000 步 | 0.5048 | 537B token |
+| 461B · 第 18,000 步 | 0.5029 | 604B token |
+| 461B · 第 20,000 步 | 0.5016 | 671B token |
+| 461B · 第 22,000 步 | 0.4997 | 738B token |
+| 461B · 第 24,000 步 | 0.4981 | 805B token |
+| 461B · 第 26,000 步 | 0.4975 | 872B token |
+| 461B · 第 28,000 步 | 0.4960 | 940B token |
+| 461B · 第 30,000 步 | 0.4951 | 1.01T token |
+| 461B · 第 32,000 步 | 0.4953 | 1.07T token |
+| 461B · 第 34,000 步 | 0.4937 | 1.14T token |
+| 461B · 第 36,000 步 | 0.4933 | 1.21T token |
+| 461B · 第 38,000 步 | 0.4918 | 1.28T token |
+| 461B · 第 40,000 步 | 0.4915 | 1.34T token |
+| 461B · 第 42,000 步 | 0.4909 | 1.41T token |
+| 461B · 第 44,000 步 | 0.4902 | 1.48T token |
+| 461B · 第 46,000 步 | 0.4900 | 1.54T token |
+
+**〔指标：val_v2〕**
+
+| 横轴 | val_v2 · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.4763 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.4633 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.4587 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.4531 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.4438 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.4354 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.4748 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.4621 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.4571 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.4508 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.4493 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.4444 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.4413 | 839B token |
+| 461B · 第 8,000 步 | 0.4256 | 268B token |
+| 461B · 第 14,000 步 | 0.4133 | 470B token |
+| 461B · 第 16,000 步 | 0.4104 | 537B token |
+| 461B · 第 18,000 步 | 0.4090 | 604B token |
+| 461B · 第 20,000 步 | 0.4070 | 671B token |
+| 461B · 第 22,000 步 | 0.4057 | 738B token |
+| 461B · 第 24,000 步 | 0.4047 | 805B token |
+| 461B · 第 26,000 步 | 0.4037 | 872B token |
+| 461B · 第 28,000 步 | 0.4023 | 940B token |
+| 461B · 第 30,000 步 | 0.4018 | 1.01T token |
+| 461B · 第 32,000 步 | 0.4011 | 1.07T token |
+| 461B · 第 34,000 步 | 0.4001 | 1.14T token |
+| 461B · 第 36,000 步 | 0.4001 | 1.21T token |
+| 461B · 第 38,000 步 | 0.3990 | 1.28T token |
+| 461B · 第 40,000 步 | 0.3984 | 1.34T token |
+| 461B · 第 42,000 步 | 0.3980 | 1.41T token |
+| 461B · 第 44,000 步 | 0.3977 | 1.48T token |
+| 461B · 第 46,000 步 | 0.3972 | 1.54T token |
+
+**〔指标：uncheatable〕**
+
+| 横轴 | uncheatable · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5467 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5309 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5233 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5154 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5049 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.4940 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5538 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5332 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5274 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5187 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5170 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5106 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5058 | 839B token |
+| 461B · 第 8,000 步 | 0.4897 | 268B token |
+| 461B · 第 14,000 步 | 0.4732 | 470B token |
+| 461B · 第 16,000 步 | 0.4703 | 537B token |
+| 461B · 第 18,000 步 | 0.4679 | 604B token |
+| 461B · 第 20,000 步 | 0.4656 | 671B token |
+| 461B · 第 22,000 步 | 0.4635 | 738B token |
+| 461B · 第 24,000 步 | 0.4627 | 805B token |
+| 461B · 第 26,000 步 | 0.4619 | 872B token |
+| 461B · 第 28,000 步 | 0.4604 | 940B token |
+| 461B · 第 30,000 步 | 0.4594 | 1.01T token |
+| 461B · 第 32,000 步 | 0.4590 | 1.07T token |
+| 461B · 第 34,000 步 | 0.4580 | 1.14T token |
+| 461B · 第 36,000 步 | 0.4574 | 1.21T token |
+| 461B · 第 38,000 步 | 0.4562 | 1.28T token |
+| 461B · 第 40,000 步 | 0.4555 | 1.34T token |
+| 461B · 第 42,000 步 | 0.4550 | 1.41T token |
+| 461B · 第 44,000 步 | 0.4545 | 1.48T token |
+| 461B · 第 46,000 步 | 0.4538 | 1.54T token |
+
+**〔指标：codefresh〕**
+
+| 横轴 | codefresh · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.3577 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.3439 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.3376 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.3319 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.3211 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.3121 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.3609 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.3442 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.3393 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.3314 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.3297 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.3249 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.3199 | 839B token |
+| 461B · 第 8,000 步 | 0.3091 | 268B token |
+| 461B · 第 14,000 步 | 0.2945 | 470B token |
+| 461B · 第 16,000 步 | 0.2915 | 537B token |
+| 461B · 第 18,000 步 | 0.2895 | 604B token |
+| 461B · 第 20,000 步 | 0.2883 | 671B token |
+| 461B · 第 22,000 步 | 0.2861 | 738B token |
+| 461B · 第 24,000 步 | 0.2850 | 805B token |
+| 461B · 第 26,000 步 | 0.2844 | 872B token |
+| 461B · 第 28,000 步 | 0.2830 | 940B token |
+| 461B · 第 30,000 步 | 0.2820 | 1.01T token |
+| 461B · 第 32,000 步 | 0.2820 | 1.07T token |
+| 461B · 第 34,000 步 | 0.2807 | 1.14T token |
+| 461B · 第 36,000 步 | 0.2804 | 1.21T token |
+| 461B · 第 38,000 步 | 0.2788 | 1.28T token |
+| 461B · 第 40,000 步 | 0.2783 | 1.34T token |
+| 461B · 第 42,000 步 | 0.2782 | 1.41T token |
+| 461B · 第 44,000 步 | 0.2771 | 1.48T token |
+| 461B · 第 46,000 步 | 0.2778 | 1.54T token |
+
+**〔指标：private_internal〕**
+
+| 横轴 | private_internal · 32K | 值 |
+|---|---|---|
+| 59B v1（生产 run） · 第 10,000 步 | 0.5875 | 336B token |
+| 59B v1（生产 run） · 第 20,000 步 | 0.5768 | 671B token |
+| 59B v1（生产 run） · 第 24,000 步 | 0.5709 | 805B token |
+| 59B v1（生产 run） · 第 30,000 步 | 0.5662 | 1.01T token |
+| 59B v1（生产 run） · 第 40,000 步 | 0.5582 | 1.34T token |
+| 59B v1（生产 run） · 第 50,000 步 | 0.5518 | 1.68T token |
+| 59B v2 · 第 5,000 步 | 0.5925 | 168B token |
+| 59B v2 · 第 8,000 步 | 0.5785 | 268B token |
+| 59B v2 · 第 10,000 步 | 0.5747 | 336B token |
+| 59B v2 · 第 14,000 步 | 0.5684 | 470B token |
+| 59B v2 · 第 15,000 步 | 0.5672 | 503B token |
+| 59B v2 · 第 20,000 步 | 0.5622 | 671B token |
+| 59B v2 · 第 25,000 步 | 0.5594 | 839B token |
+| 461B · 第 8,000 步 | 0.5476 | 268B token |
+| 461B · 第 14,000 步 | 0.5351 | 470B token |
+| 461B · 第 16,000 步 | 0.5327 | 537B token |
+| 461B · 第 18,000 步 | 0.5316 | 604B token |
+| 461B · 第 20,000 步 | 0.5302 | 671B token |
+| 461B · 第 22,000 步 | 0.5290 | 738B token |
+| 461B · 第 24,000 步 | 0.5285 | 805B token |
+| 461B · 第 26,000 步 | 0.5275 | 872B token |
+| 461B · 第 28,000 步 | 0.5261 | 940B token |
+| 461B · 第 30,000 步 | 0.5263 | 1.01T token |
+| 461B · 第 32,000 步 | 0.5255 | 1.07T token |
+| 461B · 第 34,000 步 | 0.5246 | 1.14T token |
+| 461B · 第 36,000 步 | 0.5244 | 1.21T token |
+| 461B · 第 38,000 步 | 0.5233 | 1.28T token |
+| 461B · 第 40,000 步 | 0.5227 | 1.34T token |
+| 461B · 第 42,000 步 | 0.5227 | 1.41T token |
+| 461B · 第 44,000 步 | 0.5219 | 1.48T token |
+| 461B · 第 46,000 步 | 0.5224 | 1.54T token |
+
+**〔窗口：8K〕**
+
+**〔视图：val_loss〕**
+
+### 同步数对照 · overall_tsqw · 8K · val_loss
+
+每行一个 59B v2 的测点。461B 和 59B v1 取同一步数的数值；那一步没有测点时，用相邻两个测点线性插值（带 ≈，灰色），两端之外不外推（“-”）。Δ = 59B v2 减去对方，负数 = 59B v2 更好。最后一列 = 59B v1 要训练到第几步才达到 59B v2 这一步的数值（插值）。
+
+| 59B v2 测点 | token | 59B v2 | 461B | Δ | 59B v1 | Δ | 相当于 59B v1 的步数 |
+|---|---|---|---|---|---|---|---|
+| 第 25,000 步 | 839B | 1.3777 | ≈1.2674 | +0.1103 | ≈1.4245 | -0.0468 | ≈41,200 |
+| 第 20,000 步 | 671B | 1.3885 | 1.2764 | +0.1121 | 1.4450 | -0.0565 | ≈37,200 |
+| 第 15,000 步 | 503B | 1.4036 | ≈1.2910 | +0.1126 | ≈1.4648 | -0.0612 | ≈31,800 |
+| 第 14,000 步 | 470B | 1.4092 | 1.2951 | +0.1141 | ≈1.4688 | -0.0596 | ≈29,800 |
+| 第 10,000 步 | 336B | 1.4298 | ≈1.3223 | +0.1075 | 1.4847 | -0.0548 | ≈23,500 |
+| 第 8,000 步 | 268B | 1.4444 | 1.3360 | +0.1084 | - | - | ≈20,100 |
+| 第 5,000 步 | 168B | 1.4898 | - | - | - | - | - |
+
+### 数据表格 · 8K · val_loss
+
+各 run 已测的 checkpoint，最新的在前；59B v1 只列到图的右边界为止（更后面的见主页面的 59B val loss）。
+
+| checkpoint | token | overall_tsqw | overall_tw | overall_macro | val_v2 | uncheatable | codefresh | v3small | private_internal | pile_test | pile_10k |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 |
+| 59B v2 · 第 25,000 步 | 839B | 1.3777 | 1.3522 | 1.4550 | 1.1313 | 1.3266 | 0.8752 | 2.1326 | 1.6682 | 1.5961 | 1.5754 |
+| 59B v2 · 第 20,000 步 | 671B | 1.3885 | 1.3634 | 1.4654 | 1.1387 | 1.3390 | 0.8888 | 2.1437 | 1.6765 | 1.6058 | 1.5865 |
+| 59B v2 · 第 15,000 步 | 503B | 1.4036 | 1.3789 | 1.4800 | 1.1516 | 1.3559 | 0.9021 | 2.1582 | 1.6915 | 1.6209 | 1.6024 |
+| 59B v2 · 第 14,000 步 | 470B | 1.4092 | 1.3839 | 1.4876 | 1.1550 | 1.3602 | 0.9067 | 2.1817 | 1.6950 | 1.6270 | 1.6079 |
+| 59B v2 · 第 10,000 步 | 336B | 1.4298 | 1.4054 | 1.5061 | 1.1717 | 1.3827 | 0.9282 | 2.1910 | 1.7137 | 1.6495 | 1.6298 |
+| 59B v2 · 第 8,000 步 | 268B | 1.4444 | 1.4202 | 1.5197 | 1.1837 | 1.3975 | 0.9417 | 2.2040 | 1.7252 | 1.6662 | 1.6465 |
+| 59B v2 · 第 5,000 步 | 168B | 1.4898 | 1.4676 | 1.5634 | 1.2159 | 1.4508 | 0.9873 | 2.2496 | 1.7668 | 1.7102 | 1.6925 |
+| 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B |
+| 461B · 第 46,000 步 | 1.54T | 1.2450 | 1.2181 | 1.3268 | 1.0195 | 1.1916 | 0.7599 | 1.9848 | 1.5579 | 1.4472 | 1.4258 |
+| 461B · 第 44,000 步 | 1.48T | 1.2463 | 1.2197 | 1.3274 | 1.0204 | 1.1934 | 0.7582 | 1.9863 | 1.5563 | 1.4500 | 1.4275 |
+| 461B · 第 42,000 步 | 1.41T | 1.2479 | 1.2213 | 1.3293 | 1.0215 | 1.1947 | 0.7612 | 1.9882 | 1.5587 | 1.4517 | 1.4285 |
+| 461B · 第 40,000 步 | 1.34T | 1.2497 | 1.2230 | 1.3308 | 1.0224 | 1.1962 | 0.7613 | 1.9910 | 1.5587 | 1.4549 | 1.4320 |
+| 461B · 第 38,000 步 | 1.28T | 1.2508 | 1.2243 | 1.3317 | 1.0238 | 1.1981 | 0.7628 | 1.9899 | 1.5607 | 1.4549 | 1.4330 |
+| 461B · 第 36,000 步 | 1.21T | 1.2544 | 1.2278 | 1.3357 | 1.0269 | 1.2011 | 0.7672 | 1.9960 | 1.5640 | 1.4589 | 1.4360 |
+| 461B · 第 34,000 步 | 1.14T | 1.2556 | 1.2291 | 1.3369 | 1.0266 | 1.2028 | 0.7679 | 1.9994 | 1.5643 | 1.4604 | 1.4367 |
+| 461B · 第 32,000 步 | 1.07T | 1.2587 | 1.2318 | 1.3407 | 1.0292 | 1.2055 | 0.7715 | 2.0080 | 1.5671 | 1.4629 | 1.4402 |
+| 461B · 第 30,000 步 | 1.01T | 1.2593 | 1.2328 | 1.3405 | 1.0311 | 1.2064 | 0.7714 | 2.0008 | 1.5694 | 1.4641 | 1.4408 |
+| 461B · 第 28,000 步 | 940B | 1.2619 | 1.2353 | 1.3428 | 1.0324 | 1.2090 | 0.7743 | 2.0052 | 1.5688 | 1.4669 | 1.4452 |
+| 461B · 第 26,000 步 | 872B | 1.2666 | 1.2403 | 1.3470 | 1.0360 | 1.2130 | 0.7781 | 2.0068 | 1.5732 | 1.4751 | 1.4487 |
+| 461B · 第 24,000 步 | 805B | 1.2682 | 1.2417 | 1.3488 | 1.0387 | 1.2151 | 0.7797 | 2.0089 | 1.5760 | 1.4743 | 1.4512 |
+| 461B · 第 22,000 步 | 738B | 1.2717 | 1.2451 | 1.3529 | 1.0414 | 1.2175 | 0.7827 | 2.0184 | 1.5776 | 1.4798 | 1.4542 |
+| 461B · 第 20,000 步 | 671B | 1.2764 | 1.2496 | 1.3577 | 1.0443 | 1.2226 | 0.7888 | 2.0260 | 1.5813 | 1.4835 | 1.4601 |
+| 461B · 第 18,000 步 | 604B | 1.2814 | 1.2552 | 1.3612 | 1.0495 | 1.2285 | 0.7919 | 2.0221 | 1.5852 | 1.4900 | 1.4657 |
+| 461B · 第 16,000 步 | 537B | 1.2869 | 1.2608 | 1.3665 | 1.0531 | 1.2347 | 0.7974 | 2.0298 | 1.5886 | 1.4952 | 1.4730 |
+| 461B · 第 14,000 步 | 470B | 1.2951 | 1.2689 | 1.3752 | 1.0607 | 1.2423 | 0.8056 | 2.0425 | 1.5957 | 1.5043 | 1.4803 |
+| 461B · 第 8,000 步 | 268B | 1.3360 | 1.3106 | 1.4146 | 1.0916 | 1.2852 | 0.8455 | 2.0826 | 1.6329 | 1.5496 | 1.5238 |
+| 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） |
+| 59B v1 · 第 50,000 步 | 1.68T | 1.3548 | 1.3275 | 1.4332 | 1.1166 | 1.2960 | 0.8539 | 2.1103 | 1.6456 | 1.5768 | 1.5539 |
+| 59B v1 · 第 40,000 步 | 1.34T | 1.3808 | 1.3545 | 1.4577 | 1.1377 | 1.3244 | 0.8783 | 2.1364 | 1.6645 | 1.6052 | 1.5800 |
+| 59B v1 · 第 30,000 步 | 1.01T | 1.4086 | 1.3823 | 1.4850 | 1.1611 | 1.3516 | 0.9079 | 2.1655 | 1.6884 | 1.6355 | 1.6108 |
+| 59B v1 · 第 24,000 步 | 805B | 1.4276 | 1.4021 | 1.5034 | 1.1759 | 1.3724 | 0.9235 | 2.1893 | 1.7027 | 1.6569 | 1.6299 |
+| 59B v1 · 第 20,000 步 | 671B | 1.4450 | 1.4197 | 1.5210 | 1.1880 | 1.3920 | 0.9408 | 2.2120 | 1.7201 | 1.6731 | 1.6479 |
+| 59B v1 · 第 10,000 步 | 336B | 1.4847 | 1.4602 | 1.5584 | 1.2199 | 1.4329 | 0.9787 | 2.2488 | 1.7519 | 1.7179 | 1.6927 |
+
+**〔视图：bpb〕**
+
+### 同步数对照 · overall_tsqw · 8K · bpb
+
+每行一个 59B v2 的测点。461B 和 59B v1 取同一步数的数值；那一步没有测点时，用相邻两个测点线性插值（带 ≈，灰色），两端之外不外推（“-”）。Δ = 59B v2 减去对方，负数 = 59B v2 更好。最后一列 = 59B v1 要训练到第几步才达到 59B v2 这一步的数值（插值）。
+
+| 59B v2 测点 | token | 59B v2 | 461B | Δ | 59B v1 | Δ | 相当于 59B v1 的步数 |
+|---|---|---|---|---|---|---|---|
+| 第 25,000 步 | 839B | 0.5364 | ≈0.4934 | +0.0430 | ≈0.5548 | -0.0183 | ≈41,200 |
+| 第 20,000 步 | 671B | 0.5407 | 0.4969 | +0.0437 | 0.5627 | -0.0221 | ≈37,300 |
+| 第 15,000 步 | 503B | 0.5465 | ≈0.5026 | +0.0439 | ≈0.5705 | -0.0239 | ≈31,900 |
+| 第 14,000 步 | 470B | 0.5487 | 0.5042 | +0.0445 | ≈0.5720 | -0.0233 | ≈29,900 |
+| 第 10,000 步 | 336B | 0.5568 | ≈0.5148 | +0.0419 | 0.5782 | -0.0215 | ≈23,500 |
+| 第 8,000 步 | 268B | 0.5624 | 0.5202 | +0.0423 | - | - | ≈20,200 |
+| 第 5,000 步 | 168B | 0.5801 | - | - | - | - | - |
+
+### 数据表格 · 8K · bpb
+
+各 run 已测的 checkpoint，最新的在前；59B v1 只列到图的右边界为止（更后面的见主页面的 59B val loss）。
+
+| checkpoint | token | overall_tsqw | overall_tw | overall_macro | val_v2 | uncheatable | codefresh | v3small | private_internal | pile_test | pile_10k |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 |
+| 59B v2 · 第 25,000 步 | 839B | 0.5364 | 0.5313 | 0.5454 | 0.4599 | 0.5151 | 0.3199 | 0.7604 | 0.5600 | 0.6568 | 0.6167 |
+| 59B v2 · 第 20,000 步 | 671B | 0.5407 | 0.5357 | 0.5493 | 0.4629 | 0.5199 | 0.3249 | 0.7644 | 0.5628 | 0.6609 | 0.6210 |
+| 59B v2 · 第 15,000 步 | 503B | 0.5465 | 0.5418 | 0.5548 | 0.4681 | 0.5265 | 0.3297 | 0.7695 | 0.5678 | 0.6671 | 0.6273 |
+| 59B v2 · 第 14,000 步 | 470B | 0.5487 | 0.5438 | 0.5576 | 0.4695 | 0.5282 | 0.3314 | 0.7779 | 0.5690 | 0.6696 | 0.6294 |
+| 59B v2 · 第 10,000 步 | 336B | 0.5568 | 0.5522 | 0.5646 | 0.4763 | 0.5369 | 0.3393 | 0.7813 | 0.5752 | 0.6788 | 0.6380 |
+| 59B v2 · 第 8,000 步 | 268B | 0.5624 | 0.5580 | 0.5698 | 0.4812 | 0.5427 | 0.3442 | 0.7859 | 0.5791 | 0.6857 | 0.6445 |
+| 59B v2 · 第 5,000 步 | 168B | 0.5801 | 0.5767 | 0.5863 | 0.4943 | 0.5633 | 0.3609 | 0.8022 | 0.5931 | 0.7038 | 0.6625 |
+| 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B |
+| 461B · 第 46,000 步 | 1.54T | 0.4847 | 0.4786 | 0.4969 | 0.4144 | 0.4627 | 0.2778 | 0.7077 | 0.5229 | 0.5956 | 0.5581 |
+| 461B · 第 44,000 步 | 1.48T | 0.4852 | 0.4792 | 0.4971 | 0.4148 | 0.4634 | 0.2771 | 0.7083 | 0.5224 | 0.5967 | 0.5588 |
+| 461B · 第 42,000 步 | 1.41T | 0.4858 | 0.4799 | 0.4978 | 0.4153 | 0.4639 | 0.2782 | 0.7089 | 0.5232 | 0.5974 | 0.5592 |
+| 461B · 第 40,000 步 | 1.34T | 0.4865 | 0.4806 | 0.4984 | 0.4156 | 0.4645 | 0.2783 | 0.7100 | 0.5232 | 0.5988 | 0.5605 |
+| 461B · 第 38,000 步 | 1.28T | 0.4870 | 0.4811 | 0.4987 | 0.4162 | 0.4652 | 0.2788 | 0.7095 | 0.5239 | 0.5988 | 0.5609 |
+| 461B · 第 36,000 步 | 1.21T | 0.4884 | 0.4824 | 0.5002 | 0.4174 | 0.4664 | 0.2804 | 0.7117 | 0.5250 | 0.6004 | 0.5621 |
+| 461B · 第 34,000 步 | 1.14T | 0.4888 | 0.4829 | 0.5007 | 0.4173 | 0.4671 | 0.2807 | 0.7129 | 0.5251 | 0.6010 | 0.5624 |
+| 461B · 第 32,000 步 | 1.07T | 0.4900 | 0.4840 | 0.5021 | 0.4184 | 0.4681 | 0.2820 | 0.7160 | 0.5260 | 0.6021 | 0.5638 |
+| 461B · 第 30,000 步 | 1.01T | 0.4903 | 0.4844 | 0.5021 | 0.4192 | 0.4684 | 0.2820 | 0.7134 | 0.5268 | 0.6025 | 0.5640 |
+| 461B · 第 28,000 步 | 940B | 0.4913 | 0.4854 | 0.5029 | 0.4197 | 0.4695 | 0.2830 | 0.7150 | 0.5266 | 0.6037 | 0.5657 |
+| 461B · 第 26,000 步 | 872B | 0.4931 | 0.4873 | 0.5046 | 0.4212 | 0.4710 | 0.2844 | 0.7156 | 0.5281 | 0.6071 | 0.5671 |
+| 461B · 第 24,000 步 | 805B | 0.4937 | 0.4879 | 0.5052 | 0.4222 | 0.4718 | 0.2850 | 0.7163 | 0.5290 | 0.6067 | 0.5681 |
+| 461B · 第 22,000 步 | 738B | 0.4951 | 0.4892 | 0.5067 | 0.4233 | 0.4727 | 0.2861 | 0.7197 | 0.5295 | 0.6090 | 0.5692 |
+| 461B · 第 20,000 步 | 671B | 0.4969 | 0.4910 | 0.5086 | 0.4245 | 0.4747 | 0.2883 | 0.7224 | 0.5308 | 0.6105 | 0.5715 |
+| 461B · 第 18,000 步 | 604B | 0.4989 | 0.4932 | 0.5099 | 0.4266 | 0.4770 | 0.2895 | 0.7210 | 0.5321 | 0.6132 | 0.5738 |
+| 461B · 第 16,000 步 | 537B | 0.5010 | 0.4954 | 0.5119 | 0.4281 | 0.4794 | 0.2915 | 0.7238 | 0.5333 | 0.6153 | 0.5766 |
+| 461B · 第 14,000 步 | 470B | 0.5042 | 0.4986 | 0.5152 | 0.4312 | 0.4824 | 0.2945 | 0.7283 | 0.5356 | 0.6191 | 0.5795 |
+| 461B · 第 8,000 步 | 268B | 0.5202 | 0.5150 | 0.5301 | 0.4438 | 0.4990 | 0.3091 | 0.7426 | 0.5481 | 0.6377 | 0.5965 |
+| 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） |
+| 59B v1 · 第 50,000 步 | 1.68T | 0.5276 | 0.5216 | 0.5372 | 0.4539 | 0.5032 | 0.3121 | 0.7525 | 0.5524 | 0.6489 | 0.6083 |
+| 59B v1 · 第 40,000 步 | 1.34T | 0.5377 | 0.5322 | 0.5465 | 0.4625 | 0.5142 | 0.3211 | 0.7618 | 0.5587 | 0.6606 | 0.6185 |
+| 59B v1 · 第 30,000 步 | 1.01T | 0.5486 | 0.5431 | 0.5568 | 0.4720 | 0.5248 | 0.3319 | 0.7722 | 0.5667 | 0.6731 | 0.6306 |
+| 59B v1 · 第 24,000 步 | 805B | 0.5560 | 0.5509 | 0.5638 | 0.4780 | 0.5329 | 0.3376 | 0.7806 | 0.5715 | 0.6819 | 0.6380 |
+| 59B v1 · 第 20,000 步 | 671B | 0.5627 | 0.5578 | 0.5703 | 0.4829 | 0.5405 | 0.3439 | 0.7888 | 0.5774 | 0.6885 | 0.6451 |
+| 59B v1 · 第 10,000 步 | 336B | 0.5782 | 0.5737 | 0.5845 | 0.4959 | 0.5564 | 0.3577 | 0.8019 | 0.5881 | 0.7070 | 0.6626 |
+
+**〔窗口：32K〕**
+
+**〔视图：val_loss〕**
+
+### 同步数对照 · overall_tsqw · 32K · val_loss
+
+每行一个 59B v2 的测点。461B 和 59B v1 取同一步数的数值；那一步没有测点时，用相邻两个测点线性插值（带 ≈，灰色），两端之外不外推（“-”）。Δ = 59B v2 减去对方，负数 = 59B v2 更好。最后一列 = 59B v1 要训练到第几步才达到 59B v2 这一步的数值（插值）。
+
+| 59B v2 测点 | token | 59B v2 | 461B | Δ | 59B v1 | Δ | 相当于 59B v1 的步数 |
+|---|---|---|---|---|---|---|---|
+| 第 25,000 步 | 839B | 1.3511 | ≈1.2421 | +0.1090 | ≈1.3971 | -0.0459 | ≈41,100 |
+| 第 20,000 步 | 671B | 1.3620 | 1.2511 | +0.1109 | 1.4171 | -0.0552 | ≈37,100 |
+| 第 15,000 步 | 503B | 1.3767 | ≈1.2654 | +0.1114 | ≈1.4369 | -0.0602 | ≈31,700 |
+| 第 14,000 步 | 470B | 1.3825 | 1.2694 | +0.1132 | ≈1.4408 | -0.0583 | ≈29,700 |
+| 第 10,000 步 | 336B | 1.4027 | ≈1.2963 | +0.1064 | 1.4566 | -0.0539 | ≈23,400 |
+| 第 8,000 步 | 268B | 1.4172 | 1.3098 | +0.1074 | - | - | ≈20,000 |
+| 第 5,000 步 | 168B | 1.4622 | - | - | - | - | - |
+
+### 数据表格 · 32K · val_loss
+
+各 run 已测的 checkpoint，最新的在前；59B v1 只列到图的右边界为止（更后面的见主页面的 59B val loss）。
+
+| checkpoint | token | overall_tsqw | overall_tw | overall_macro | val_v2 | uncheatable | codefresh | v3small | private_internal | pile_test | pile_10k |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 |
+| 59B v2 · 第 25,000 步 | 839B | 1.3511 | 1.3265 | 1.4365 | 1.0856 | 1.3025 | 0.8752 | 2.1235 | 1.6665 | 1.5658 | 1.5166 |
+| 59B v2 · 第 20,000 步 | 671B | 1.3620 | 1.3376 | 1.4470 | 1.0932 | 1.3149 | 0.8888 | 2.1349 | 1.6749 | 1.5754 | 1.5276 |
+| 59B v2 · 第 15,000 步 | 503B | 1.3767 | 1.3528 | 1.4614 | 1.1053 | 1.3313 | 0.9021 | 2.1497 | 1.6898 | 1.5901 | 1.5433 |
+| 59B v2 · 第 14,000 步 | 470B | 1.3825 | 1.3578 | 1.4696 | 1.1088 | 1.3358 | 0.9067 | 2.1770 | 1.6934 | 1.5961 | 1.5484 |
+| 59B v2 · 第 10,000 步 | 336B | 1.4027 | 1.3790 | 1.4872 | 1.1245 | 1.3581 | 0.9282 | 2.1823 | 1.7120 | 1.6183 | 1.5705 |
+| 59B v2 · 第 8,000 步 | 268B | 1.4172 | 1.3938 | 1.5007 | 1.1367 | 1.3731 | 0.9417 | 2.1948 | 1.7235 | 1.6346 | 1.5870 |
+| 59B v2 · 第 5,000 步 | 168B | 1.4622 | 1.4408 | 1.5441 | 1.1681 | 1.4261 | 0.9873 | 2.2403 | 1.7651 | 1.6779 | 1.6322 |
+| 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B |
+| 461B · 第 46,000 步 | 1.54T | 1.2203 | 1.1941 | 1.3095 | 0.9772 | 1.1686 | 0.7599 | 1.9752 | 1.5563 | 1.4198 | 1.3714 |
+| 461B · 第 44,000 步 | 1.48T | 1.2215 | 1.1956 | 1.3101 | 0.9783 | 1.1704 | 0.7582 | 1.9768 | 1.5547 | 1.4224 | 1.3726 |
+| 461B · 第 42,000 步 | 1.41T | 1.2231 | 1.1972 | 1.3120 | 0.9791 | 1.1717 | 0.7612 | 1.9791 | 1.5571 | 1.4240 | 1.3736 |
+| 461B · 第 40,000 步 | 1.34T | 1.2249 | 1.1989 | 1.3135 | 0.9800 | 1.1732 | 0.7613 | 1.9819 | 1.5571 | 1.4272 | 1.3771 |
+| 461B · 第 38,000 步 | 1.28T | 1.2259 | 1.2001 | 1.3143 | 0.9816 | 1.1749 | 0.7628 | 1.9804 | 1.5591 | 1.4271 | 1.3778 |
+| 461B · 第 36,000 步 | 1.21T | 1.2295 | 1.2034 | 1.3183 | 0.9843 | 1.1778 | 0.7672 | 1.9870 | 1.5623 | 1.4311 | 1.3810 |
+| 461B · 第 34,000 步 | 1.14T | 1.2306 | 1.2047 | 1.3195 | 0.9842 | 1.1795 | 0.7679 | 1.9900 | 1.5627 | 1.4325 | 1.3817 |
+| 461B · 第 32,000 步 | 1.07T | 1.2338 | 1.2075 | 1.3237 | 0.9866 | 1.1821 | 0.7715 | 2.0013 | 1.5655 | 1.4351 | 1.3846 |
+| 461B · 第 30,000 步 | 1.01T | 1.2342 | 1.2083 | 1.3231 | 0.9883 | 1.1830 | 0.7714 | 1.9918 | 1.5678 | 1.4361 | 1.3856 |
+| 461B · 第 28,000 步 | 940B | 1.2368 | 1.2109 | 1.3254 | 0.9896 | 1.1857 | 0.7743 | 1.9964 | 1.5672 | 1.4390 | 1.3898 |
+| 461B · 第 26,000 步 | 872B | 1.2414 | 1.2157 | 1.3295 | 0.9930 | 1.1895 | 0.7781 | 1.9975 | 1.5716 | 1.4469 | 1.3931 |
+| 461B · 第 24,000 步 | 805B | 1.2429 | 1.2171 | 1.3311 | 0.9954 | 1.1916 | 0.7797 | 1.9992 | 1.5744 | 1.4461 | 1.3955 |
+| 461B · 第 22,000 步 | 738B | 1.2464 | 1.2203 | 1.3353 | 0.9981 | 1.1937 | 0.7827 | 2.0094 | 1.5759 | 1.4516 | 1.3990 |
+| 461B · 第 20,000 步 | 671B | 1.2511 | 1.2250 | 1.3402 | 1.0012 | 1.1991 | 0.7888 | 2.0171 | 1.5797 | 1.4552 | 1.4038 |
+| 461B · 第 18,000 步 | 604B | 1.2560 | 1.2305 | 1.3436 | 1.0062 | 1.2050 | 0.7919 | 2.0133 | 1.5836 | 1.4614 | 1.4093 |
+| 461B · 第 16,000 步 | 537B | 1.2613 | 1.2360 | 1.3487 | 1.0096 | 1.2111 | 0.7974 | 2.0204 | 1.5870 | 1.4665 | 1.4163 |
+| 461B · 第 14,000 步 | 470B | 1.2694 | 1.2439 | 1.3572 | 1.0166 | 1.2186 | 0.8056 | 2.0327 | 1.5940 | 1.4754 | 1.4236 |
+| 461B · 第 8,000 步 | 268B | 1.3098 | 1.2851 | 1.3963 | 1.0469 | 1.2611 | 0.8455 | 2.0736 | 1.6312 | 1.5197 | 1.4662 |
+| 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） |
+| 59B v1 · 第 50,000 步 | 1.68T | 1.3285 | 1.3021 | 1.4150 | 1.0712 | 1.2723 | 0.8539 | 2.1020 | 1.6439 | 1.5468 | 1.4955 |
+| 59B v1 · 第 40,000 步 | 1.34T | 1.3540 | 1.3285 | 1.4391 | 1.0916 | 1.3002 | 0.8783 | 2.1274 | 1.6628 | 1.5742 | 1.5206 |
+| 59B v1 · 第 30,000 步 | 1.01T | 1.3815 | 1.3561 | 1.4661 | 1.1145 | 1.3274 | 0.9079 | 2.1565 | 1.6866 | 1.6039 | 1.5509 |
+| 59B v1 · 第 24,000 步 | 805B | 1.4002 | 1.3754 | 1.4843 | 1.1285 | 1.3477 | 0.9235 | 2.1802 | 1.7009 | 1.6249 | 1.5697 |
+| 59B v1 · 第 20,000 步 | 671B | 1.4171 | 1.3927 | 1.5016 | 1.1397 | 1.3672 | 0.9408 | 2.2030 | 1.7183 | 1.6407 | 1.5869 |
+| 59B v1 · 第 10,000 步 | 336B | 1.4566 | 1.4330 | 1.5388 | 1.1718 | 1.4080 | 0.9787 | 2.2393 | 1.7502 | 1.6848 | 1.6311 |
+
+**〔视图：bpb〕**
+
+### 同步数对照 · overall_tsqw · 32K · bpb
+
+每行一个 59B v2 的测点。461B 和 59B v1 取同一步数的数值；那一步没有测点时，用相邻两个测点线性插值（带 ≈，灰色），两端之外不外推（“-”）。Δ = 59B v2 减去对方，负数 = 59B v2 更好。最后一列 = 59B v1 要训练到第几步才达到 59B v2 这一步的数值（插值）。
+
+| 59B v2 测点 | token | 59B v2 | 461B | Δ | 59B v1 | Δ | 相当于 59B v1 的步数 |
+|---|---|---|---|---|---|---|---|
+| 第 25,000 步 | 839B | 0.5259 | ≈0.4834 | +0.0425 | ≈0.5438 | -0.0179 | ≈41,200 |
+| 第 20,000 步 | 671B | 0.5301 | 0.4868 | +0.0432 | 0.5516 | -0.0215 | ≈37,200 |
+| 第 15,000 步 | 503B | 0.5358 | ≈0.4924 | +0.0434 | ≈0.5593 | -0.0235 | ≈31,800 |
+| 第 14,000 步 | 470B | 0.5381 | 0.4940 | +0.0441 | ≈0.5609 | -0.0228 | ≈29,800 |
+| 第 10,000 步 | 336B | 0.5459 | ≈0.5045 | +0.0415 | 0.5670 | -0.0211 | ≈23,500 |
+| 第 8,000 步 | 268B | 0.5516 | 0.5097 | +0.0419 | - | - | ≈20,000 |
+| 第 5,000 步 | 168B | 0.5691 | - | - | - | - | - |
+
+### 数据表格 · 32K · bpb
+
+各 run 已测的 checkpoint，最新的在前；59B v1 只列到图的右边界为止（更后面的见主页面的 59B val loss）。
+
+| checkpoint | token | overall_tsqw | overall_tw | overall_macro | val_v2 | uncheatable | codefresh | v3small | private_internal | pile_test | pile_10k |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 | 59B v2 |
+| 59B v2 · 第 25,000 步 | 839B | 0.5259 | 0.5212 | 0.5380 | 0.4413 | 0.5058 | 0.3199 | 0.7572 | 0.5594 | 0.6444 | 0.5937 |
+| 59B v2 · 第 20,000 步 | 671B | 0.5301 | 0.5256 | 0.5419 | 0.4444 | 0.5106 | 0.3249 | 0.7613 | 0.5622 | 0.6484 | 0.5980 |
+| 59B v2 · 第 15,000 步 | 503B | 0.5358 | 0.5315 | 0.5474 | 0.4493 | 0.5170 | 0.3297 | 0.7665 | 0.5672 | 0.6544 | 0.6041 |
+| 59B v2 · 第 14,000 步 | 470B | 0.5381 | 0.5335 | 0.5504 | 0.4508 | 0.5187 | 0.3314 | 0.7763 | 0.5684 | 0.6569 | 0.6061 |
+| 59B v2 · 第 10,000 步 | 336B | 0.5459 | 0.5418 | 0.5571 | 0.4571 | 0.5274 | 0.3393 | 0.7781 | 0.5747 | 0.6660 | 0.6148 |
+| 59B v2 · 第 8,000 步 | 268B | 0.5516 | 0.5476 | 0.5622 | 0.4621 | 0.5332 | 0.3442 | 0.7826 | 0.5785 | 0.6727 | 0.6212 |
+| 59B v2 · 第 5,000 步 | 168B | 0.5691 | 0.5661 | 0.5786 | 0.4748 | 0.5538 | 0.3609 | 0.7988 | 0.5925 | 0.6905 | 0.6389 |
+| 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B | 461B |
+| 461B · 第 46,000 步 | 1.54T | 0.4748 | 0.4692 | 0.4900 | 0.3972 | 0.4538 | 0.2778 | 0.7043 | 0.5224 | 0.5843 | 0.5368 |
+| 461B · 第 44,000 步 | 1.48T | 0.4753 | 0.4698 | 0.4902 | 0.3977 | 0.4545 | 0.2771 | 0.7049 | 0.5219 | 0.5854 | 0.5373 |
+| 461B · 第 42,000 步 | 1.41T | 0.4760 | 0.4704 | 0.4909 | 0.3980 | 0.4550 | 0.2782 | 0.7057 | 0.5227 | 0.5861 | 0.5377 |
+| 461B · 第 40,000 步 | 1.34T | 0.4766 | 0.4711 | 0.4915 | 0.3984 | 0.4555 | 0.2783 | 0.7067 | 0.5227 | 0.5874 | 0.5391 |
+| 461B · 第 38,000 步 | 1.28T | 0.4770 | 0.4715 | 0.4918 | 0.3990 | 0.4562 | 0.2788 | 0.7062 | 0.5233 | 0.5873 | 0.5394 |
+| 461B · 第 36,000 步 | 1.21T | 0.4784 | 0.4728 | 0.4933 | 0.4001 | 0.4574 | 0.2804 | 0.7085 | 0.5244 | 0.5889 | 0.5406 |
+| 461B · 第 34,000 步 | 1.14T | 0.4788 | 0.4734 | 0.4937 | 0.4001 | 0.4580 | 0.2807 | 0.7096 | 0.5246 | 0.5895 | 0.5409 |
+| 461B · 第 32,000 步 | 1.07T | 0.4801 | 0.4745 | 0.4953 | 0.4011 | 0.4590 | 0.2820 | 0.7136 | 0.5255 | 0.5906 | 0.5420 |
+| 461B · 第 30,000 步 | 1.01T | 0.4803 | 0.4748 | 0.4951 | 0.4018 | 0.4594 | 0.2820 | 0.7102 | 0.5263 | 0.5910 | 0.5424 |
+| 461B · 第 28,000 步 | 940B | 0.4813 | 0.4758 | 0.4960 | 0.4023 | 0.4604 | 0.2830 | 0.7119 | 0.5261 | 0.5922 | 0.5440 |
+| 461B · 第 26,000 步 | 872B | 0.4831 | 0.4777 | 0.4975 | 0.4037 | 0.4619 | 0.2844 | 0.7123 | 0.5275 | 0.5955 | 0.5454 |
+| 461B · 第 24,000 步 | 805B | 0.4836 | 0.4782 | 0.4981 | 0.4047 | 0.4627 | 0.2850 | 0.7129 | 0.5285 | 0.5951 | 0.5463 |
+| 461B · 第 22,000 步 | 738B | 0.4850 | 0.4795 | 0.4997 | 0.4057 | 0.4635 | 0.2861 | 0.7165 | 0.5290 | 0.5974 | 0.5477 |
+| 461B · 第 20,000 步 | 671B | 0.4868 | 0.4813 | 0.5016 | 0.4070 | 0.4656 | 0.2883 | 0.7192 | 0.5302 | 0.5989 | 0.5495 |
+| 461B · 第 18,000 步 | 604B | 0.4888 | 0.4835 | 0.5029 | 0.4090 | 0.4679 | 0.2895 | 0.7179 | 0.5316 | 0.6014 | 0.5517 |
+| 461B · 第 16,000 步 | 537B | 0.4909 | 0.4856 | 0.5048 | 0.4104 | 0.4703 | 0.2915 | 0.7204 | 0.5327 | 0.6035 | 0.5544 |
+| 461B · 第 14,000 步 | 470B | 0.4940 | 0.4887 | 0.5080 | 0.4133 | 0.4732 | 0.2945 | 0.7248 | 0.5351 | 0.6072 | 0.5573 |
+| 461B · 第 8,000 步 | 268B | 0.5097 | 0.5049 | 0.5228 | 0.4256 | 0.4897 | 0.3091 | 0.7394 | 0.5476 | 0.6254 | 0.5740 |
+| 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） | 59B v1（生产 run） |
+| 59B v1 · 第 50,000 步 | 1.68T | 0.5171 | 0.5116 | 0.5299 | 0.4354 | 0.4940 | 0.3121 | 0.7495 | 0.5518 | 0.6366 | 0.5854 |
+| 59B v1 · 第 40,000 步 | 1.34T | 0.5270 | 0.5220 | 0.5390 | 0.4438 | 0.5049 | 0.3211 | 0.7586 | 0.5582 | 0.6478 | 0.5953 |
+| 59B v1 · 第 30,000 步 | 1.01T | 0.5378 | 0.5328 | 0.5493 | 0.4531 | 0.5154 | 0.3319 | 0.7690 | 0.5662 | 0.6601 | 0.6071 |
+| 59B v1 · 第 24,000 步 | 805B | 0.5450 | 0.5404 | 0.5561 | 0.4587 | 0.5233 | 0.3376 | 0.7774 | 0.5709 | 0.6687 | 0.6145 |
+| 59B v1 · 第 20,000 步 | 671B | 0.5516 | 0.5472 | 0.5626 | 0.4633 | 0.5309 | 0.3439 | 0.7855 | 0.5768 | 0.6752 | 0.6212 |
+| 59B v1 · 第 10,000 步 | 336B | 0.5670 | 0.5630 | 0.5767 | 0.4763 | 0.5467 | 0.3577 | 0.7985 | 0.5875 | 0.6934 | 0.6385 |
+
+说明
+
+- 测法和 59B val loss 页相同：每篇验证文档单独打分（doc-isolated，packed），115 个子集、9 个集合，8K 和 32K 出自同一次模型加载。三个 run 用的是同一份冻结的评测代码，数值是同一个量。
+- 59B v2 的 5,000 步测点由 doc-isolate 会话的监控自动提交（checkpoint 存好就测，1 个节点约 48 分钟）；第 8,000 / 14,000 步和 461B 的全部测点来自 461B 评测流程（tmp/eval461）。
+- 59B v2 和 461B 在第 448,000 步换成 phase-2 数据（59B v1 是第 58,000 步）；461B 每 2,000 步一个测点。
+- ≈ = 相邻两个测点之间的线性插值。loss 曲线是下凸的，插值会略高于真实值，只用来看量级。
 
 ## 附录 A：核心 6 组的绝对 loss（doc-isolated，8K 窗口）
 

@@ -1,0 +1,2723 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>megatron-lm ultra-prod detail</title><style>
+:root { --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --head:#f6f8fa; --good:#1a7f37; --bad:#cf222e; --accent:#0969da; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#9198a1; --border:#3d444d; --head:#151b23; --good:#3fb950; --bad:#f85149; --accent:#4493f8; }
+  body { background:#0d1117; }
+}
+body { color:var(--fg); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; margin:0; }
+main { max-width:1200px; margin:0 auto; padding:24px 32px 64px; }
+nav { position:sticky; top:0; background:inherit; border-bottom:1px solid var(--border); padding:8px 32px; font-size:13px;
+      backdrop-filter:blur(6px); z-index:1; }
+nav a { color:var(--accent); text-decoration:none; margin-right:14px; white-space:nowrap; }
+h1 { font-size:26px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+h2 { font-size:20px; margin-top:36px; border-bottom:1px solid var(--border); padding-bottom:4px; }
+code { background:var(--head); padding:1px 5px; border-radius:4px; font-size:12.5px; }
+table { border-collapse:collapse; margin:12px 0; display:block; overflow-x:auto; max-width:100%; }
+th, td { border:1px solid var(--border); padding:5px 10px; white-space:nowrap; }
+th { background:var(--head); font-weight:600; }
+tr:nth-child(even) td { background:color-mix(in srgb, var(--head) 50%, transparent); }
+td { font-variant-numeric:tabular-nums; }
+.neg { color:var(--good); }
+.pos { color:var(--bad); }
+hr { border:0; border-top:1px solid var(--border); margin:28px 0; }
+em { color:var(--muted); }
+
+main { max-width:1080px; }
+nav { background:color-mix(in srgb, Canvas 92%, transparent); }
+p, li { line-height:1.65; }
+h3 { font-size:16px; margin-top:26px; }
+table { display:table; width:100%; }
+th, td { white-space:normal; vertical-align:top; text-align:left; overflow-wrap:anywhere; }
+th { white-space:nowrap; }
+td:first-child { min-width:8em; }
+td code, li code, p code { overflow-wrap:anywhere; }
+pre { background:var(--head); border:1px solid var(--border); border-radius:6px; padding:10px 14px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; font-size:12.5px; white-space:pre; }
+blockquote { margin:14px 0; padding:8px 16px; border-left:4px solid var(--accent); background:var(--head); border-radius:0 6px 6px 0; }
+blockquote p { margin:4px 0; }
+.box ul { margin:6px 0; padding-left:22px; }
+.box.ex { font-size:13px; }
+main > table{display:table;width:100%}
+.math{margin:14px 0 14px 18px;font-size:1.15em;overflow:visible;padding:4px 0}.math math{display:block;text-align:left;margin:12px 0;overflow:visible}
+.cols.boxed .col{border:1px solid var(--border);border-radius:8px;padding:4px 18px;background:color-mix(in srgb, var(--head) 45%, transparent)}
+.cols{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start}.cols .col{flex:1 1 380px;min-width:0}
+.tabbar{display:flex;gap:4px;border-bottom:2px solid var(--border);margin:8px 0 18px;position:sticky;top:0;background:#fff;z-index:5;padding-top:6px}@media (prefers-color-scheme: dark){.tabbar{background:#0d1117}}.tab{border:1px solid var(--border);border-bottom:none;background:transparent;color:inherit;font:inherit;padding:6px 16px;border-radius:6px 6px 0 0;cursor:pointer;opacity:.7}.tab.on{background:color-mix(in srgb, var(--head) 70%, transparent);opacity:1;font-weight:600}
+</style></head>
+<body><main>
+<h1>megatron-lm ultra-prod detail</h1>
+<style>
+:root{--hl:#9a6700}
+@media (prefers-color-scheme: dark){:root{--hl:#e3b341}}
+.hl,.hl code,.hl strong{color:var(--hl)}
+main{max-width:1700px}
+figure svg{max-width:min(100%,960px) !important}
+</style>
+
+<div class="tabbar"><button class="tab on" data-t="t0">461B-A26B Prod Config</button><button class="tab" data-t="t1">59B-A4B Prod Config</button><button class="tab" data-t="t2">Start-up checks</button><button class="tab" data-t="t3">MR changes</button><button class="tab" data-t="t4">The cuBLAS bug</button><button class="tab" data-t="t5">MXFP8 drift</button><button class="tab" data-t="t6">HybridEP</button><button class="tab" data-t="t7">Gradient reduction order</button><button class="tab" data-t="t8">MoE Q&A</button><button class="tab" data-t="t9">CP Q&A</button></div><section class="tabpanel" id="t0">
+
+<p>Taken from <code>production/ultra_461b_phase1.sh</code> at ultra-prod <code>b3e5b5602</code>. The phase 2 script differs only in data and exit step; see section 7.</p>
+<h2 id="s1">1. Scale and training plan</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Model</td>
+<td>461B-A26B: 461B total parameters, about 26B used per token</td>
+</tr>
+<tr>
+<td class="n">Sequence length</td>
+<td>32,768 tokens</td>
+</tr>
+<tr>
+<td class="n">GBS</td>
+<td>1,024 sequences × 32,768 = 33,554,432 tokens (2 to the power 25)</td>
+</tr>
+<tr>
+<td class="n">Total steps</td>
+<td>745,058 steps, 25T tokens in total</td>
+</tr>
+<tr>
+<td class="n">TPP</td>
+<td>About 1,024: 25.00T tokens ÷ 24.4B parameters used per token (excluding embedding and output layer)</td>
+</tr>
+<tr>
+<td class="n">phase 1</td>
+<td>Up to step 448,000, 15.03T tokens</td>
+</tr>
+<tr>
+<td class="n">phase 2</td>
+<td>Step 448,000 to 745,058: 297,058 steps, 9.97T tokens</td>
+</tr>
+<tr>
+<td class="n">seed</td>
+<td>1234</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s2">2. Model architecture</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Layers</td>
+<td>94</td>
+</tr>
+<tr>
+<td class="n">hidden</td>
+<td>4,096</td>
+</tr>
+<tr>
+<td class="n">Which layers are MoE</td>
+<td>Layer 1 is a dense MLP (intermediate size 13,824); the other 93 layers are MoE</td>
+</tr>
+<tr>
+<td class="n">attention head</td>
+<td>64, 128 dims each</td>
+</tr>
+<tr>
+<td class="n">K/V groups</td>
+<td>4 groups (grouped-query attention)</td>
+</tr>
+<tr>
+<td class="n">Position encoding</td>
+<td>RoPE, base 10000</td>
+</tr>
+<tr>
+<td class="n">Window attention</td>
+<td>Window of 512 tokens</td>
+</tr>
+<tr>
+<td class="n">Full-attention layers</td>
+<td>Layers 6, 12, …, 90 and layer 94, 16 in total; these layers have no RoPE</td>
+</tr>
+<tr>
+<td class="n">Other attention settings</td>
+<td>Layernorm on Q and K; softmax type is learnable</td>
+</tr>
+<tr>
+<td class="n">Normalization</td>
+<td>RMSNorm, epsilon 1e-6</td>
+</tr>
+<tr>
+<td class="n">Activation function</td>
+<td>SwiGLU</td>
+</tr>
+<tr>
+<td class="n">Other</td>
+<td>No bias in linear layers; dropout 0; embedding and output layer do not share weights</td>
+</tr>
+<tr>
+<td class="n">Vocabulary</td>
+<td>151,936, the Qwen3-32B tokenizer</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s3">3. MoE</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Number of experts</td>
+<td>512</td>
+</tr>
+<tr>
+<td class="n">Experts chosen per token</td>
+<td>16</td>
+</tr>
+<tr>
+<td class="n">Expert MLP intermediate size</td>
+<td>1,536</td>
+</tr>
+<tr>
+<td class="n">Latent dimension</td>
+<td>2,048 (projected down from 4,096 before the experts and back up afterwards; a norm sits before the up-projection)</td>
+</tr>
+<tr>
+<td class="n">Shared expert intermediate size</td>
+<td>1,536</td>
+</tr>
+<tr>
+<td class="n">Router scoring</td>
+<td>sigmoid, fp32</td>
+</tr>
+<tr>
+<td class="n">Load balance</td>
+<td>Expert bias plus QBK3 (1,000 bins, EMA off), no aux loss</td>
+</tr>
+<tr>
+<td class="n">Top-k scaling factor</td>
+<td>2.5</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s4">4. Parallel layout</h2>
+<p>1,024 nodes, 4 GPUs per node, 4,096 ranks in total.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">TP</td>
+<td>1</td>
+</tr>
+<tr>
+<td class="n">CP</td>
+<td>4, communication via a2a</td>
+</tr>
+<tr>
+<td class="n">PP</td>
+<td>4, 28 pipeline stages in total (7 per PP rank)</td>
+</tr>
+<tr>
+<td class="n">EP</td>
+<td>16</td>
+</tr>
+<tr>
+<td class="n">DP</td>
+<td>256</td>
+</tr>
+<tr>
+<td class="n">micro batch</td>
+<td>1 sequence; 4 micro-batches per rank per step</td>
+</tr>
+<tr>
+<td>Tokens per micro-batch per rank</td>
+<td>8,192, cap 8,448</td>
+</tr>
+</tbody>
+</table>
+<p>Pipeline layout (<code>E</code> is the embedding, <code>t</code> is one layer, <code>L</code> is the loss, vertical bars separate the stages):</p>
+<pre><code>Ett|tt|ttt|(ttt|)*8,(tttt|)*15,ttt|L
+</code></pre>
+<h2 id="s5">5. Optimizer and learning rate</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Weight matrices</td>
+<td>MuonH: momentum 0.95, Nesterov, 5 Newton-Schulz steps (quintic coefficients)</td>
+</tr>
+<tr>
+<td class="n">router</td>
+<td>AdamH</td>
+</tr>
+<tr>
+<td class="n">Other parameters (embedding, gains)</td>
+<td>Adam: beta 0.9 and 0.95, epsilon 1e-8, weight decay 0</td>
+</tr>
+<tr>
+<td class="n">peak LR</td>
+<td>2.8e-3</td>
+</tr>
+<tr>
+<td class="n">LR schedule</td>
+<td>No warmup; linear decay to 2.8e-5 over all 745,058 steps</td>
+</tr>
+<tr>
+<td class="n">Gradient clipping</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td class="n">Initialization</td>
+<td>kaiming uniform; embedding std 1e-4; output layer std 0.02</td>
+</tr>
+<tr>
+<td class="n">Optimizer implementation</td>
+<td>LayerWise; batched updates, norms computed per matrix; Newton-Schulz uses a single memory layout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s6">6. KD</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">teacher cache</td>
+<td><code>tc_full/mimo-v2.5-pro-base</code></td>
+</tr>
+<tr>
+<td class="n">alpha</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td class="n">top-k</td>
+<td>64</td>
+</tr>
+<tr>
+<td class="n">temperature</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td class="n">tail</td>
+<td>sampled, 4 samples</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s7">7. Data</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>phase 1</th>
+<th>phase 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Training data</td>
+<td>pack plan <code>prepack_tcfull_snap1120_1421_rtf500_461b_p1_dedup_15p033T_W32768_first_fit_B8W_s1</code></td>
+<td>Pack plan not built yet; the script stops here</td>
+</tr>
+<tr>
+<td class="n">blend</td>
+<td><code>blend_phase1_ultra_v3_dedup_valv2.json</code></td>
+<td><code>blend_461b_phase2_lightning_papers_valv2.json</code></td>
+</tr>
+<tr>
+<td class="n">Exit step</td>
+<td>448,000</td>
+<td>745,058</td>
+</tr>
+</tbody>
+</table>
+<p>Settings shared by both phases:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">No loss at EOD positions</td>
+<td>On</td>
+</tr>
+<tr>
+<td class="n">Loss at positions whose label is EOD</td>
+<td>On</td>
+</tr>
+<tr>
+<td class="n">Token mismatch limit</td>
+<td>0</td>
+</tr>
+<tr>
+<td class="n">Documents can't see each other</td>
+<td>On</td>
+</tr>
+<tr>
+<td class="n">DataLoader worker</td>
+<td>4</td>
+</tr>
+<tr>
+<td class="n">Read time that triggers a log / ends the job</td>
+<td>10 s / 3,000 s</td>
+</tr>
+<tr>
+<td class="n">validation</td>
+<td>Every 1,000 steps, 8 iterations each time</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s8">8. Precision and memory</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Precision</td>
+<td>BF16</td>
+</tr>
+<tr>
+<td class="n">MXFP8</td>
+<td>Off</td>
+</tr>
+<tr>
+<td class="n">Gradient reduction</td>
+<td>BF16, NCCL pinned to tree order</td>
+</tr>
+<tr>
+<td class="n">Selective recompute</td>
+<td><code>moe_act</code>, <code>layernorm</code>, <code>mlp</code></td>
+</tr>
+<tr>
+<td class="n">Expert fc1</td>
+<td>Output not kept; recomputed in backward</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s9">9. throughput stack</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Token dispatch</td>
+<td>HybridEP: 48 SMs for dispatch and combine, 32 SMs for metadata preparation, 128 tokens per combine chunk</td>
+</tr>
+<tr>
+<td class="n">NVLink domain</td>
+<td>16 ranks, i.e. 4 consecutive nodes in the same rack</td>
+</tr>
+<tr>
+<td class="n">Receive budget</td>
+<td>3.0; the whole step is replayed when exceeded</td>
+</tr>
+<tr>
+<td class="n">MoE flow</td>
+<td>Captured as a CUDA graph: 1 chunk, 1 warm-up step, shared expert included</td>
+</tr>
+<tr>
+<td class="n">paged stash</td>
+<td>On, policy <code>intermediates</code></td>
+</tr>
+<tr>
+<td class="n">attention</td>
+<td>Captured as a CUDA graph, up to 192 packed sequences</td>
+</tr>
+<tr>
+<td class="n">CP a2a</td>
+<td>Fast pack, fast unpack, K/V merge</td>
+</tr>
+<tr>
+<td class="n">Other</td>
+<td>Fast query copy; gradient reduction overlapped with backward, 6 buckets</td>
+</tr>
+<tr>
+<td class="n">Libraries in the overlay</td>
+<td>cuDNN 9.26.1.1, cuBLAS 13.6.3.23, patched Transformer Engine, patched DeepEP</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s10">10. Checkpoints, logging and guards</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Save</td>
+<td>Every 250 steps; the one at every 2,000 steps is kept long-term; format <code>torch_dist</code></td>
+</tr>
+<tr>
+<td class="n">Logging</td>
+<td>One line every 10 steps</td>
+</tr>
+<tr>
+<td class="n">TensorBoard and W&amp;B</td>
+<td>Written every 10 steps; loss has a point at every step</td>
+</tr>
+<tr>
+<td class="n">W&amp;B</td>
+<td>project <code>cosmos3_transformer</code>, entity <code>cosmos-lab</code></td>
+</tr>
+<tr>
+<td class="n">step watchdog</td>
+<td>Exit if a step makes no progress for 45 minutes; 180 minutes allowed during start-up</td>
+</tr>
+<tr>
+<td class="n">Process group timeout</td>
+<td>60 minutes</td>
+</tr>
+<tr>
+<td class="n">Job saves and exits on its own</td>
+<td>At 2,850 minutes (47.5 hours) of run time</td>
+</tr>
+<tr>
+<td class="n">Hash check of replica weights</td>
+<td>Every 20,000 steps; LayerWise hash every 1,000 steps</td>
+</tr>
+<tr>
+<td class="n">MDT of the run directory</td>
+<td>Pinned to the parent directory's MDT; start-up is refused if the run directory or <code>checkpoints/</code> lands on MDT 9</td>
+</tr>
+<tr>
+<td class="n">Library read before start-up</td>
+<td>Each rank first reads the 5 overlay library files on its own node; if it can't, it doesn't start</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s11">11. Cluster</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Nodes</td>
+<td>1,024, 4 tasks and 4 GPUs per node</td>
+</tr>
+<tr>
+<td class="n">Time limit</td>
+<td>48 hours</td>
+</tr>
+<tr>
+<td class="n">partition</td>
+<td><code>batch_long</code></td>
+</tr>
+<tr>
+<td>account / reservation / QOS / wckey</td>
+<td><code>cosmos_base_training</code> / <code>sla_res_quota</code> / <code>normal</code> / <code>p0</code></td>
+</tr>
+<tr>
+<td class="n">segment</td>
+<td>4</td>
+</tr>
+<tr>
+<td class="n">Excluded nodes</td>
+<td><code>nvl72d189-t11</code>, <code>nvl72d298-t08</code>, <code>nvl72d116-t02</code>, <code>nvl72d208-t16</code>, <code>nvl72d034-t14</code></td>
+</tr>
+<tr>
+<td class="n">Jobs with the same name</td>
+<td>Only one runs at a time (<code>--dependency=singleton</code>)</td>
+</tr>
+<tr>
+<td class="n">Job name</td>
+<td><code>ultra461b_muonh_kd_phase1</code></td>
+</tr>
+<tr>
+<td class="n">Run directory</td>
+<td><code>cosmos_base_training/users/boxiangw/runs/ultra461b_muonh_kd_qbk3</code></td>
+</tr>
+</tbody>
+</table>
+</section><section class="tabpanel" id="t1">
+
+<p>Model architecture, optimizer, throughput stack and start-up settings are taken from <code>production/ultra_59b_phase1_fast.sh</code> at ultra-prod <code>b3e5b5602</code>, i.e. the 59B script with the throughput stack. Parallel layout: CP 4, same as 461B (with CP 1 each micro-batch is 32K tokens, and with the stack it runs out of GPU memory); nodes cut from 256 to 128 so it can run alongside 461B; 8 micro-batches per rank per step, with gradient accumulation. Phase 2 differs only in data and exit step; see section 7.</p>
+<p><span class="hl">Training plan and data are the same as 461B: same phases, same token counts.</span></p>
+<h2 id="s1">1. Scale and training plan</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Model</td>
+<td>59B-A4B: 59B total parameters, about 4B used per token</td>
+</tr>
+<tr>
+<td class="n">Sequence length</td>
+<td>32,768 tokens</td>
+</tr>
+<tr>
+<td class="n">GBS</td>
+<td>1,024 sequences × 32,768 = 33,554,432 tokens (2 to the power 25)</td>
+</tr>
+<tr>
+<td class="n">Total steps</td>
+<td>745,058 steps, 25T tokens in total</td>
+</tr>
+<tr>
+<td class="n">TPP</td>
+<td>About 7,840: 25.00T tokens ÷ 3.19B parameters used per token (excluding embedding and output layer); 7.7 times that of 461B</td>
+</tr>
+<tr>
+<td class="n">phase 1</td>
+<td>Up to step 448,000, 15.03T tokens</td>
+</tr>
+<tr>
+<td class="n">phase 2</td>
+<td>Step 448,000 to 745,058: 297,058 steps, 9.97T tokens</td>
+</tr>
+<tr>
+<td class="n">seed</td>
+<td>1234</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s2">2. Model architecture</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Layers</td>
+<td>48</td>
+</tr>
+<tr>
+<td class="n">hidden</td>
+<td>2,048</td>
+</tr>
+<tr>
+<td class="n">Which layers are MoE</td>
+<td>Layer 1 is a dense MLP (intermediate size 6,912); the other 47 layers are MoE</td>
+</tr>
+<tr>
+<td class="n">attention head</td>
+<td>32, 128 dims each</td>
+</tr>
+<tr>
+<td class="n">K/V groups</td>
+<td>4 groups (grouped-query attention)</td>
+</tr>
+<tr>
+<td class="n">Position encoding</td>
+<td>RoPE, base 10000</td>
+</tr>
+<tr>
+<td class="n">Window attention</td>
+<td>Window of 512 tokens</td>
+</tr>
+<tr>
+<td class="n">Full-attention layers</td>
+<td>Layers 6, 12, …, 48, 8 in total; these layers have no RoPE</td>
+</tr>
+<tr>
+<td class="n">Other attention settings</td>
+<td>Layernorm on Q and K; softmax type is learnable</td>
+</tr>
+<tr>
+<td class="n">Normalization</td>
+<td>RMSNorm, epsilon 1e-6</td>
+</tr>
+<tr>
+<td class="n">Activation function</td>
+<td>SwiGLU</td>
+</tr>
+<tr>
+<td class="n">Other</td>
+<td>No bias in linear layers; dropout 0; embedding and output layer do not share weights</td>
+</tr>
+<tr>
+<td class="n">Vocabulary</td>
+<td>151,936, the Qwen3-32B tokenizer</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s3">3. MoE</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Number of experts</td>
+<td>512</td>
+</tr>
+<tr>
+<td class="n">Experts chosen per token</td>
+<td>16</td>
+</tr>
+<tr>
+<td class="n">Expert MLP intermediate size</td>
+<td>768</td>
+</tr>
+<tr>
+<td class="n">Latent dimension</td>
+<td>1,024 (projected down from 2,048 before the experts and back up afterwards; a norm sits before the up-projection)</td>
+</tr>
+<tr>
+<td class="n">Shared expert intermediate size</td>
+<td>768</td>
+</tr>
+<tr>
+<td class="n">Router scoring</td>
+<td>sigmoid, fp32</td>
+</tr>
+<tr>
+<td class="n">Load balance</td>
+<td>Expert bias plus QBK3 (1,000 bins, EMA off), no aux loss</td>
+</tr>
+<tr>
+<td class="n">Top-k scaling factor</td>
+<td>2.5</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s4">4. Parallel layout</h2>
+<p>128 nodes, 4 GPUs per node, 512 ranks in total.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">TP</td>
+<td>1</td>
+</tr>
+<tr>
+<td class="n">CP</td>
+<td>4, communication via a2a</td>
+</tr>
+<tr>
+<td class="n">PP</td>
+<td>1, no pipeline stages</td>
+</tr>
+<tr>
+<td class="n">EP</td>
+<td>16</td>
+</tr>
+<tr>
+<td class="n">DP</td>
+<td>128</td>
+</tr>
+<tr>
+<td class="n">micro batch</td>
+<td>1 sequence; 8 micro-batches per rank per step, gradients accumulated before reduction</td>
+</tr>
+<tr>
+<td>Tokens per micro-batch per rank</td>
+<td>8,192, cap 8,448</td>
+</tr>
+</tbody>
+</table>
+<p>No pipeline layout.</p>
+<h2 id="s5">5. Optimizer and learning rate</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Weight matrices</td>
+<td>MuonH: momentum 0.95, Nesterov, 5 Newton-Schulz steps (quintic coefficients)</td>
+</tr>
+<tr>
+<td class="n">router</td>
+<td>AdamH</td>
+</tr>
+<tr>
+<td class="n">Other parameters (embedding, gains)</td>
+<td>Adam: beta 0.9 and 0.95, epsilon 1e-8, weight decay 0</td>
+</tr>
+<tr>
+<td class="n">peak LR</td>
+<td>3.93e-3</td>
+</tr>
+<tr>
+<td class="n">LR schedule</td>
+<td>No warmup; linear decay to 3.93e-5 over all 745,058 steps</td>
+</tr>
+<tr>
+<td class="n">Gradient clipping</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td class="n">Initialization</td>
+<td>kaiming uniform; embedding std 1e-4; output layer std 0.02</td>
+</tr>
+<tr>
+<td class="n">Optimizer implementation</td>
+<td>LayerWise; batched updates, norms computed per matrix; Newton-Schulz uses a single memory layout</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s6">6. KD</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">teacher cache</td>
+<td><code>tc_full/mimo-v2.5-pro-base</code></td>
+</tr>
+<tr>
+<td class="n">alpha</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td class="n">top-k</td>
+<td>64</td>
+</tr>
+<tr>
+<td class="n">temperature</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td class="n">tail</td>
+<td>sampled, 4 samples</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s7">7. Data</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>phase 1</th>
+<th>phase 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Training data</td>
+<td>pack plan <code>prepack_tcfull_snap1120_1421_rtf500_461b_p1_dedup_15p033T_W32768_first_fit_B8W_s1</code></td>
+<td>Pack plan not built yet</td>
+</tr>
+<tr>
+<td class="n">blend</td>
+<td><code>blend_phase1_ultra_v3_dedup_valv2.json</code></td>
+<td><code>blend_461b_phase2_lightning_papers_valv2.json</code></td>
+</tr>
+<tr>
+<td class="n">Exit step</td>
+<td>448,000</td>
+<td>745,058</td>
+</tr>
+</tbody>
+</table>
+<p>Settings shared by both phases:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">No loss at EOD positions</td>
+<td>On</td>
+</tr>
+<tr>
+<td class="n">Loss at positions whose label is EOD</td>
+<td>On</td>
+</tr>
+<tr>
+<td class="n">Token mismatch limit</td>
+<td>0</td>
+</tr>
+<tr>
+<td class="n">Documents can't see each other</td>
+<td>On</td>
+</tr>
+<tr>
+<td class="n">DataLoader worker</td>
+<td>4</td>
+</tr>
+<tr>
+<td class="n">Read time that triggers a log / ends the job</td>
+<td>10 s / 3,000 s</td>
+</tr>
+<tr>
+<td class="n">validation</td>
+<td>Not done</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s8">8. Precision and memory</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Precision</td>
+<td>BF16</td>
+</tr>
+<tr>
+<td class="n">MXFP8</td>
+<td>Off</td>
+</tr>
+<tr>
+<td class="n">Gradient reduction</td>
+<td>fp32, NCCL pinned to tree order (<code>NCCL_ALGO=allreduce:tree</code>)</td>
+</tr>
+<tr>
+<td class="n">Selective recompute</td>
+<td><code>moe_act</code>, <code>layernorm</code></td>
+</tr>
+<tr>
+<td class="n">Expert fc1</td>
+<td>Output not kept; recomputed in backward</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s9">9. throughput stack</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Token dispatch</td>
+<td>HybridEP: 48 SMs for dispatch and combine, 32 SMs for metadata preparation, 128 tokens per combine chunk</td>
+</tr>
+<tr>
+<td class="n">NVLink domain</td>
+<td>16 ranks, i.e. 4 consecutive nodes in the same rack</td>
+</tr>
+<tr>
+<td class="n">Receive budget</td>
+<td>4.8; the whole step is replayed when exceeded</td>
+</tr>
+<tr>
+<td class="n">MoE flow</td>
+<td>Captured as a CUDA graph: 1 chunk, 1 warm-up step, shared expert included</td>
+</tr>
+<tr>
+<td class="n">paged stash</td>
+<td>On, policy <code>intermediates</code></td>
+</tr>
+<tr>
+<td class="n">attention</td>
+<td>Captured as a CUDA graph, up to 192 packed sequences</td>
+</tr>
+<tr>
+<td class="n">CP a2a</td>
+<td>Fast pack, fast unpack, K/V merge</td>
+</tr>
+<tr>
+<td class="n">Other</td>
+<td>Fast query copy; gradient reduction overlapped with backward, 6 buckets</td>
+</tr>
+<tr>
+<td class="n">Libraries in the overlay</td>
+<td>cuDNN 9.26.1.1, cuBLAS 13.6.3.23, patched Transformer Engine, patched DeepEP</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s10">10. Checkpoints, logging and guards</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Save</td>
+<td>Every 5,000 steps, all kept; format <code>torch_dist</code></td>
+</tr>
+<tr>
+<td class="n">Logging</td>
+<td>One line every 10 steps</td>
+</tr>
+<tr>
+<td class="n">TensorBoard and W&amp;B</td>
+<td>Written every 10 steps; loss also one point every 10 steps</td>
+</tr>
+<tr>
+<td class="n">W&amp;B</td>
+<td>project <code>cosmos3_transformer</code>, entity <code>cosmos-lab</code></td>
+</tr>
+<tr>
+<td class="n">step watchdog</td>
+<td>Exit if a step makes no progress for 45 minutes; 180 minutes allowed during start-up</td>
+</tr>
+<tr>
+<td class="n">Process group timeout</td>
+<td>60 minutes</td>
+</tr>
+<tr>
+<td class="n">Job saves and exits on its own</td>
+<td>At 2,850 minutes (47.5 hours) of run time</td>
+</tr>
+<tr>
+<td class="n">Hash check of replica weights</td>
+<td>Every 20,000 steps; LayerWise hash every 1,000 steps</td>
+</tr>
+<tr>
+<td class="n">MDT of the run directory</td>
+<td>Pinned to the parent directory's MDT; start-up is refused if the run directory or <code>checkpoints/</code> lands on MDT 9</td>
+</tr>
+<tr>
+<td class="n">Library read before start-up</td>
+<td>Each rank first reads the 5 overlay library files on its own node; if it can't, it doesn't start</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s11">11. Cluster</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Nodes</td>
+<td>128, 4 tasks and 4 GPUs per node</td>
+</tr>
+<tr>
+<td class="n">Time limit</td>
+<td>48 hours</td>
+</tr>
+<tr>
+<td class="n">partition</td>
+<td><code>batch_long</code></td>
+</tr>
+<tr>
+<td>account / reservation / QOS / wckey</td>
+<td><code>cosmos_base_training</code> / <code>sla_res_quota</code> / <code>normal</code> / <code>p0</code></td>
+</tr>
+<tr>
+<td class="n">segment</td>
+<td>4</td>
+</tr>
+<tr>
+<td class="n">Excluded nodes</td>
+<td><code>nvl72d189-t11</code>, <code>nvl72d298-t08</code>, <code>nvl72d116-t02</code>, <code>nvl72d208-t16</code>, <code>nvl72d034-t14</code></td>
+</tr>
+<tr>
+<td class="n">Jobs with the same name</td>
+<td>Only one runs at a time (<code>--dependency=singleton</code>)</td>
+</tr>
+<tr>
+<td class="n">Job name</td>
+<td><code>ultra59b_muonh_kd_phase1</code></td>
+</tr>
+<tr>
+<td class="n">Run directory</td>
+<td><code>cosmos_base_training/users/xingqianx/runs/ultra59b_muonh_kd_qbk3_v2</code></td>
+</tr>
+</tbody>
+</table>
+</section><section class="tabpanel" id="t2">
+
+<p>The checks in a normal launch of 461B phase 1, in order. Taken from <code>production/ultra_461b_phase1.sh</code> and the entry point <code>examples/hyperp_layerwise/pretrain_hyperp_layerwise.py</code> at ultra-prod <code>b3e5b5602</code>.</p>
+<h2 id="s1">1. Launch script: after node allocation, before <code>srun</code></h2>
+<p>Runs only on the job's first node, before any rank has started. If any item fails, the script does <code>exit 1</code>. The first 4 items can also be checked before submitting: <code>DRY_RUN=1 bash production/ultra_461b_phase1.sh</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Order</th>
+<th>Check</th>
+<th>Guards against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">1</td>
+<td>All inputs exist: entry point, <code>env.sh</code>, the ladder's <code>hyperp</code> and <code>kd</code> packages, <code>tokenizer.json</code>, blend, the pack plan's <code>manifest.json</code>, teacher cache directory, W&amp;B key file</td>
+<td>A missing entry point means the job was not submitted from the checkout root</td>
+</tr>
+<tr>
+<td class="n"><span style="color:var(--muted)">2</span></td>
+<td><span style="color:var(--muted)">The first line of the W&amp;B key file holds a key</span></td>
+<td><span style="color:var(--muted)">W&amp;B can't connect</span></td>
+</tr>
+<tr>
+<td class="n">3</td>
+<td><span class="hl">sha256 of the overlay libraries checked file by file (<code>production/overlays/verify_overlays.sh</code>): cuDNN 9.26.1.1, cuBLAS 13.6.3.23, Transformer Engine, DeepEP / HybridEP</span></td>
+<td>A library that is not the verified build</td>
+</tr>
+<tr>
+<td class="n">4</td>
+<td>The checked-out code recognizes <code>--moe-router-qbk3</code></td>
+<td>If the code is older than the script, all 4,096 ranks die together in argument parsing after node allocation</td>
+</tr>
+<tr>
+<td class="n">5</td>
+<td>The tracker (<code>latest_checkpointed_iteration.txt</code>) holds a plain number</td>
+<td>Megatron writes only a plain number; anything else is rejected</td>
+</tr>
+<tr>
+<td class="n">6</td>
+<td><code>latest_train_state.pt</code> is byte-identical to the <code>iter_&lt;step&gt;/train_state.pt</code> the tracker points to</td>
+<td>Megatron reads the former first; if the two differ, it resumes from a different step</td>
+</tr>
+<tr>
+<td class="n">7</td>
+<td>If the tracker is already at 448,000: print that phase 1 is done, <code>exit 0</code>, no training</td>
+<td>Past the boundary, Megatron starts a new phase and rereads the phase 1 data from the first sample</td>
+</tr>
+<tr>
+<td class="n"><span style="color:var(--muted)">8</span></td>
+<td><span style="color:var(--muted)">Must be submitted with <code>sbatch</code> (<code>SLURM_JOB_ID</code> is set)</span></td>
+<td><span style="color:var(--muted)">Running it directly with bash</span></td>
+</tr>
+<tr>
+<td class="n">9</td>
+<td>Run directory and <code>checkpoints/</code> are not on MDT 9; also stops if <code>lfs getdirstripe</code> can't read the parent directory's MDT</td>
+<td>MDT 9 went read-only and stopped responding on 11-13; a save landing on it would end the job</td>
+</tr>
+<tr>
+<td class="n"><span style="color:var(--muted)">10</span></td>
+<td><span style="color:var(--muted)">node 0 reports the rendezvous hostname and a free port</span></td>
+<td><span style="color:var(--muted)">On this cluster, node 0 (where rank 0 runs) is not the first node of the sorted node list</span></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Item 9 also does one more thing: it creates the run directory on the parent directory's MDT and sets a default layout, so everything created under it later stays on that MDT. Otherwise Lustre deals new subdirectories round-robin across the 16 MDTs, and one in every 16 <code>iter_*</code> lands on MDT 9.</li>
+<li>After item 9, the script writes the checkout's HEAD, <code>git status</code>, <code>git diff</code>, all paths, the overlay check results, environment variables, arguments and the command into <code>logs/phase1/*.env.log</code>, and only then runs <code>srun</code>.</li>
+<li>The script starts with <code>set -euo pipefail</code>: if any command fails, the script stops.</li>
+</ul>
+<h2 id="s2">2. Each rank: before Python starts</h2>
+<ul>
+<li><span class="hl">Each rank first reads the first 64 KiB of 5 files on its own node, and does <code>exit 1</code> if it can't</span>: <code>libcublas.so.13</code>, <code>libcublasLt.so.13</code>, <code>libcudnn.so.9</code>, Transformer Engine's <code>grouped_linear.py</code>, and the HybridEP extension module.</li>
+<li><strong>What it guards against.</strong> The sha256 check in section 1 runs only on the first node. When a node can't read the overlay (the Lustre client fault of 11-15), the process loads the environment's own cuBLAS 13.1.1.3 (the version with the BF16 bug) and stock Transformer Engine from further down the search path, and then keeps training without a word.</li>
+<li><strong>One rank stops, the whole job stops.</strong> Ranks are launched with <code>srun --kill-on-bad-exit=1</code>: if any rank exits non-zero, the job ends at once. Every "stop" below relies on this to turn one rank's stop into the whole job's.</li>
+</ul>
+<h2 id="s3">3. Entry point: before anything is built</h2>
+<p>Runs on every rank, before the process groups, model and data are built.</p>
+<table>
+<thead>
+<tr>
+<th>Log marker</th>
+<th>What it checks</th>
+<th>On failure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[pretrain_hyperp_layerwise] cannot run with these arguments</code></td>
+<td>Whether the arguments are consistent with each other</td>
+<td>All problems listed in one block, then exit</td>
+</tr>
+<tr>
+<td class="n"><span class="hl"><code>[checkpoint-dir]</code></span></td>
+<td><span class="hl">Whether this launch's starting step matches what is actually in the checkpoint directory</span></td>
+<td>Rank 0 prints the reason and the fix, all ranks exit; nothing on disk is touched</td>
+</tr>
+<tr>
+<td class="n"><code>[kd-recipe]</code></td>
+<td>The KD settings are the recipe of record</td>
+<td>Problems listed in the <code>[kd-packplan]</code> block, then exit</td>
+</tr>
+<tr>
+<td class="n"><code>[kd-packplan]</code></td>
+<td>KD arguments for the pack plan path are consistent: alpha between 0 and 1, <code>--dataloader-inter-document-masking</code> passed</td>
+<td>All problems listed in one block, then exit</td>
+</tr>
+</tbody>
+</table>
+<p>On success, the <code>[checkpoint-dir]</code> line gives the step the run starts from and how many complete and incomplete checkpoints the directory holds; the <code>[kd-recipe]</code> line says on the recipe of record.</p>
+<p><strong>Argument checks relevant to 461B.</strong></p>
+<ul>
+<li>With CP over a2a, the numbers of query heads and K/V heads must both be divisible by CP. Without this check, TE would only assert at the first attention call.</li>
+<li>With PP greater than 1, the embedding and output layer cannot share weights.</li>
+<li>The three MuonH split switches (<code>--hyperp-split-qkv</code>, <code>--hyperp-split-gate-up-spheres</code>, <code>--hyperp-dense-blocks</code>) require Megatron's own optimizer class and TP 1.</li>
+<li>Batched MuonH updates must state the norm mode explicitly (<code>--hyperp-muonh-norms</code>); there is no default.</li>
+<li>Old environment variables (<code>HYPERP_MUONH_FOREACH</code>, <code>HYPERP_MUONH_NORMS</code>, <code>HYPERP_NS_LAYOUT</code>) still set while the arguments lack the matching flag: rejected.</li>
+<li>Expert bias on, update rate 0, and no <code>--moe-router-qbk3</code>: rejected, because nothing would ever update the bias.</li>
+<li>Both watchdog minute values are valid, and the start-up one is not smaller than the training one.</li>
+</ul>
+<p><strong>The six cases <code>[checkpoint-dir]</code> rejects.</strong></p>
+<ol>
+<li>This launch loads nothing, but the <code>--save</code> or <code>--load</code> directory holds a loadable checkpoint. Both tracker files lost while <code>iter_*</code> is still there is this case.</li>
+<li>The run would leave behind or overwrite checkpoints in <code>--save</code>: the directory has a complete checkpoint newer than the step to be loaded.</li>
+<li>The step to be loaded has no <code>iter_</code> directory, or the directory has no file Megatron can load, or it is incomplete (no <code>train_state.pt</code>).</li>
+<li><code>--save</code> holds checkpoints, but <code>--load</code> is a different directory.</li>
+<li>A directory or file exists but cannot be listed, read or opened. Megatron would treat it as missing.</li>
+<li>The file Megatron reads the step number from exists, but does not contain a step number.</li>
+</ol>
+<p><strong>What <code>[kd-recipe]</code> checks.</strong></p>
+<ul>
+<li>The recipe is alpha 0.8, top-64, temperature 1.0, tail from the 4 stored samples. These flags must be written on the command line, not left to defaults.</li>
+<li>With a pack plan it must be <code>--pack-plan-max-token-mismatch 0</code>, plus <code>--pack-plan-eod-mask-loss</code>.</li>
+<li>No environment variable that changes the teacher's contribution is set: <code>LADDER_KD_ALLOW_MISSING_PREFIX</code>, <code>LADDER_KD_MAX_SEGMENTS</code>, <code>PACK_PLAN_MIN_KD_COVERAGE</code> below 1, <code>HYPERP_KD_SLICE_NEGCTL</code>.</li>
+<li>The first unit of the teacher cache has the sample files; stops if the cache meta cannot be read.</li>
+<li>The teacher scored fixed 32K blocks with no context before each block, so on-the-fly KD without a pack plan counts as off-recipe.</li>
+<li>Anything off-recipe can run only with <code>--kd-off-recipe reason</code>. The production scripts don't pass it.</li>
+</ul>
+<h2 id="s4">4. Building the model, building the optimizer, loading the checkpoint, building the data</h2>
+<p>In Megatron's start-up order.</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Log marker</th>
+<th>What it checks</th>
+<th>On failure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">After the model is wrapped</td>
+<td><span class="hl"><code>[grad-reduce-check]</code></span></td>
+<td><span class="hl">BF16 gradient-reduction self-test</span>: on the model's own reduction groups (the 1,024-rank dp_cp group for dense, the 64-rank expert-DP group for expert), at the real bucket sizes, run one BF16 all-reduce of same-sign BF16 values and compare it with an fp32 all-reduce</td>
+<td>Rejected if mean error or rms exceeds 3%; for groups of more than 128 ranks, also rejected if rms exceeds 0.75× that of ring order</td>
+</tr>
+<tr>
+<td class="n">Build optimizer</td>
+<td><code>[hyperball] SPLIT GATE UP</code>, <code>[hyperball] DENSE BLOCKS</code></td>
+<td>The three split switches really reach every weight that should be split: <code>linear_qkv</code>, the fused SwiGLU fc1, and the dense fc1 and fc2 all carry the split marker</td>
+<td>Stops if any lacks the marker; otherwise it would be updated as one matrix, with no error</td>
+</tr>
+<tr>
+<td class="n">Load checkpoint</td>
+<td>Megatron's own assert</td>
+<td>Layer count, hidden size, head count, <code>--moe-router-qbk3</code> and its bins / EMA, and global batch size match the arguments stored in the checkpoint</td>
+<td>Stop</td>
+</tr>
+<tr>
+<td class="n">Load checkpoint</td>
+<td><code>[hyperp]</code></td>
+<td><code>--hyperp-init-routed-fc2-depth-scale 0</code> matches how the checkpoint's weights were originally drawn</td>
+<td>Rejected on mismatch</td>
+</tr>
+<tr>
+<td class="n">Load checkpoint</td>
+<td><code>[kd-recipe]</code></td>
+<td>KD settings (switch, alpha, top-k, temperature, tail, sample count) match the run that saved this checkpoint</td>
+<td>Stop, unless <code>--kd-change-at-resume reason</code> is passed</td>
+</tr>
+<tr>
+<td class="n">Load checkpoint</td>
+<td><code>[finite-guard]</code></td>
+<td>The loaded model and optimizer state are all finite, with absolute values at most 1e9</td>
+<td>Rejected; nothing is trained or written</td>
+</tr>
+<tr>
+<td class="n">Build data</td>
+<td><code>[pack-plan] train =</code></td>
+<td>Whether the plan can feed this run</td>
+<td>All problems listed in one block, stop</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>SPLIT GATE UP</code> still needs a human look: the numbers on this line across ranks should sum to 47,710 (93 × 512 + 93 + 1), and in <code>DENSE BLOCKS</code> exactly one rank should report dense fc1 and one rank dense fc2. The code does not check this total.</li>
+<li>On resume, if the three split switches differ from those stored in the checkpoint: only one <code>[hyperball] WARNING</code> line is printed, no stop.</li>
+</ul>
+<p><strong>What <code>[pack-plan]</code> checks.</strong></p>
+<ul>
+<li>Every rank: the plan format is <code>dpl.pack_plan_32k/1</code>; the row length equals <code>--seq-length</code>; the row count is at least the number of samples this phase reads (the plan has 458,784,768 rows, phase 1 reads 458,752,000); the shard start rows in the manifest line up; the run's train list is the same blend the plan was packed from; documents in the first 64 rows all end with the same EOD id.</li>
+<li>Rank 0 only: every shard's <code>blocks.npy</code> and <code>nblocks.npy</code> exist, with the sizes recorded in the manifest; every prefix's <code>.idx</code> header is an int32 token index.</li>
+<li>Ranks that read the teacher, and rank 0: <code>--kd-cache-dir</code> is the teacher root recorded in the plan; the first teacher unit's <code>meta.json</code> is <code>dpl.teacher_cache/2.2</code>, k 64, m 4, same temperature, window 32,769 with no context before the block, EOD id same as the corpus, vocab_limit not above the padded vocab.</li>
+</ul>
+<h2 id="s5">5. The first step</h2>
+<table>
+<thead>
+<tr>
+<th>Log marker</th>
+<th>When</th>
+<th>What it checks</th>
+<th>On failure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n"><code>[row-guard]</code></td>
+<td>First training step and first evaluation batch, once each per launch</td>
+<td>The 256 data-parallel replicas get distinct rows: at least 90%, i.e. 231; rows already duplicated in the corpus are allowed</td>
+<td>Stop before forward</td>
+</tr>
+<tr>
+<td class="n"><code>[row-guard]</code></td>
+<td>Before every step's forward</td>
+<td>All pipeline stages and CP ranks of one sample read the same row (comparing digests of tokens and document boundaries)</td>
+<td>Stop before forward</td>
+</tr>
+<tr>
+<td class="n"><code>[row-guard]</code></td>
+<td>During every step's forward</td>
+<td>Every model chunk on a rank reads this step's row</td>
+<td>Stop before that chunk computes</td>
+</tr>
+<tr>
+<td class="n"><code>[layerwise hash]</code></td>
+<td>Before and after the first update</td>
+<td>Every parameter's and persistent buffer's fingerprint is identical within its group: dense compared in the dp_cp group, expert in the expert-DP group</td>
+<td>All ranks stop; this state is not saved</td>
+</tr>
+<tr>
+<td class="n"><span class="hl"><code>[kd-packplan]</code></span></td>
+<td>Every training micro-batch, before the loss</td>
+<td><span class="hl">Teacher rows are present; after the CP split, the next token each teacher row records is the label at its position; teacher coverage is 1 at every position with loss</span></td>
+<td>Stop; never falls back to CE-only training</td>
+</tr>
+<tr>
+<td class="n"><code>[pack-plan]</code></td>
+<td>Every row read</td>
+<td>Zero teacher-row/token mismatches; the seven rules on teacher-row content; each unit's <code>meta.json</code> checked on its first read</td>
+<td>Stop, reporting which plan row and which rank</td>
+</tr>
+</tbody>
+</table>
+<p>The first <code>[layerwise hash]</code> only shows that loading gave every rank the same values.</p>
+<h2 id="s6">6. Installed at start-up, checking throughout training</h2>
+<table>
+<thead>
+<tr>
+<th>Log marker</th>
+<th>When</th>
+<th>What it checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n"><code>[step-watchdog]</code></td>
+<td>From the entry point's first line</td>
+<td>If a rank completes no training step, evaluation step or timed log milestone for 45 minutes, it dumps the stacks of all threads and exits; before the job's first training step returns, the limit is 180 minutes</td>
+</tr>
+<tr>
+<td class="n">NaN / Inf check</td>
+<td>Recorded on GPU every step, read every 10 steps</td>
+<td>Loss and each rank's own gradients; still stops the run, at most 10 steps late</td>
+</tr>
+<tr>
+<td class="n"><code>[finite-guard]</code></td>
+<td>Before every update; before every save</td>
+<td>Reduced gradient norm non-finite or above 1e12: no update, no save. Non-finite values or values above 1e9 in the state: this checkpoint is not written, nothing is deleted</td>
+</tr>
+<tr>
+<td class="n"><code>[layerwise hash]</code></td>
+<td>Before the update every 1,000 steps; before every save</td>
+<td>Same as section 5</td>
+</tr>
+<tr>
+<td class="n">Megatron's built-in replica weight hash</td>
+<td>Every 20,000 steps</td>
+<td>Data-parallel replicas' weights agree</td>
+</tr>
+<tr>
+<td class="n"><code>[pack-plan]</code></td>
+<td>Every file read</td>
+<td>A read not returning within 10 s logs which file; not returning within 3,000 s, the process ends itself</td>
+</tr>
+<tr>
+<td class="n">Process group timeout</td>
+<td>Every collective</td>
+<td>60 minutes</td>
+</tr>
+</tbody>
+</table>
+<p><span style="color:var(--muted)">Two more start-up lines are not checks: <code>[per-step-loss]</code> (every step's loss goes to TensorBoard / W&amp;B) and <code>[mem world-max]</code> (every 10 steps, reports the cluster-wide peak GPU memory and the EP routing imbalance).</span></p>
+<h2 id="s7">7. How the other three scripts differ</h2>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Differences from the above</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n"><code>ultra_461b_phase2.sh</code></td>
+<td>Two extra items: rejected if <code>PACK_PLAN</code> is empty; rejected if the tracker has not reached 448,000, so phase 1 must run first. Otherwise the same</td>
+</tr>
+<tr>
+<td><code>ultra_59b_phase1.sh</code>, <code>ultra_59b_phase2.sh</code></td>
+<td>No overlay sha256 check, no step where every rank reads the libraries, no MDT item; gradients are reduced in fp32, so <code>[grad-reduce-check]</code> has no group to test; watchdog is 30 and 120 minutes; no <code>[per-step-loss]</code>. Phase 2 likewise requires the tracker to reach its own boundary first</td>
+</tr>
+</tbody>
+</table>
+</section><section class="tabpanel" id="t3">
+
+<p>Updated 2026-11-22 01:25. Repo <code>boxiangw/megatron-lm</code>. Scope: from ultra-prod as of 11-20 00:00 (<code>30e01c389</code>) to the current ultra-prod (<code>b3e5b5602</code>, 11-22 00:28), 57 commits, explained MR by MR from newest to oldest, newest at the top. <span class="hl">Yellow entries are major changes.</span><span style="color:var(--muted)">Gray entries are minor changes: adding an argument, excluding nodes, editing comments and the like.</span></p>
+<h2 id="s1">1. Current state (11-22 01:20)</h2>
+<ul>
+<li><span class="hl"><strong>ultra-prod is now <code>b3e5b5602</code></strong> (11-22 00:28).</span> Three MRs went in between the evening of 11-21 and the early hours of 11-22: !70 at 23:07 (together with the cuBLAS of !66 and the run-directory fix of !72), !71 at 23:47 (six guards), and !73 at 00:28 (every step's loss goes to TensorBoard and W&amp;B).</li>
+</ul>
+<h2 id="s2">2. What the line looks like</h2>
+<p>A straight line with no branches, newest at the top. All of it is now in ultra-prod.</p>
+<pre><code> ┌─ !73   11-22 00:28  merged           every step's loss to TensorBoard / W&amp;B      ← ultra-prod is here now (b3e5b5602)
+ ├─ !71   11-21 23:47  merged           six guards: stop on a problem instead of quietly training on
+ ├─ !70   11-21 23:07  merged           461B pre-launch fixes (merged together with !72 and !66)
+ ├─ !72   11-21 22:24  merged via !70   run dir pinned to one MDT: two holes patched
+ ├─ !66   11-21 13:19  merged via !70   cuBLAS 13.6.3.23
+ ├─ !65   11-21 03:21  merged           one script per 461B phase
+ ├─ !63   11-21 02:47  merged           extra pack plan checks for PP &gt; 1
+ ├─ !64   11-20 23:10  merged           leftover review items from !47
+ ├─ !47   11-20 21:44  merged           E2X throughput stack layers 2 and 3
+ ├─ !61   11-20 16:36  merged           461B reads the pack plan; pack plan KD supports PP &gt; 1
+ ├─ !60   11-20 14:01  merged           461B last layer full attention + fp32 gradient reduction
+ ├─ !48   11-20 13:58  merged           59B long context
+ ├─ !55   11-20 12:48  merged           DocumentRange takes a single document id
+30e01c389  11-19 23:35  start (ultra-prod)
+</code></pre>
+<h2 id="s3">3. Summary table</h2>
+<table>
+<thead>
+<tr>
+<th>Time</th>
+<th>MR</th>
+<th>Author</th>
+<th>Status</th>
+<th>Summary</th>
+<th>Size</th>
+<th>Touches <code>megatron/</code>?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">11-22 00:28</td>
+<td>!73</td>
+<td>Boxiang</td>
+<td>Merged</td>
+<td>461B writes every step's loss to TensorBoard / W&amp;B; the logging interval stays 10 steps</td>
+<td>7 files, +274 −3</td>
+<td>No</td>
+</tr>
+<tr>
+<td class="n">11-21 23:47</td>
+<td>!71</td>
+<td>Runlong's branch</td>
+<td>Merged</td>
+<td>Six guards: restart check, step watchdog, finite guard, replica check, teacher-row content check, row guard</td>
+<td>43 files, +7,607 −387</td>
+<td>Yes: 7 files, including <code>pack_plan_dataset.py</code></td>
+</tr>
+<tr>
+<td class="n">11-21 23:07</td>
+<td>!70</td>
+<td>Boxiang</td>
+<td>Merged</td>
+<td>461B pre-launch fixes, peak LR 2.8e-3</td>
+<td>11 files, +422 −89 (incl. !66, !72)</td>
+<td>No</td>
+</tr>
+<tr>
+<td class="n">11-21 22:24</td>
+<td>!72</td>
+<td>Runlong's branch</td>
+<td>Merged via !70</td>
+<td>Two holes patched in pinning the run dir to one MDT</td>
+<td>4 files, +139 −24</td>
+<td>No</td>
+</tr>
+<tr>
+<td class="n">11-21 13:19</td>
+<td>!66</td>
+<td>Boxiang</td>
+<td>Merged via !70</td>
+<td>Overlay cuBLAS switched to 13.6.3.23</td>
+<td>2 commits</td>
+<td>No</td>
+</tr>
+<tr>
+<td class="n">11-21 03:21</td>
+<td>!65</td>
+<td>Boxiang</td>
+<td>Merged</td>
+<td>One script per 461B phase; the stack folded into the official scripts</td>
+<td>12 files, +1,108 −958</td>
+<td>No</td>
+</tr>
+<tr>
+<td class="n">11-21 02:47</td>
+<td>!63</td>
+<td>Runlong's branch</td>
+<td>Merged</td>
+<td>With a pack plan and PP &gt; 1, rank 0 checks the teacher root; GPU check records</td>
+<td>10 files, +297 −54</td>
+<td>Yes: <code>pack_plan_dataset.py</code>, <code>arguments.py</code></td>
+</tr>
+<tr>
+<td class="n">11-20 23:10</td>
+<td>!64</td>
+<td>Boxiang</td>
+<td>Merged</td>
+<td>Five items left over from the !47 review</td>
+<td>19 files, +1,635 −282</td>
+<td>Only <code>hyperball.py</code></td>
+</tr>
+<tr>
+<td class="n">11-20 21:44</td>
+<td>!47</td>
+<td>Yufan Huang</td>
+<td>Merged</td>
+<td>E2X throughput stack layers 2 and 3 (without MXFP8)</td>
+<td>65 files, +7,902 −291</td>
+<td>Yes: moe, distributed, optimizer and many more</td>
+</tr>
+<tr>
+<td class="n">11-20 16:36</td>
+<td>!61</td>
+<td>Boxiang</td>
+<td>Merged</td>
+<td>461B switches to reading the pack plan; pack plan KD supports PP &gt; 1</td>
+<td>11 files, +593 −152</td>
+<td>Yes: <code>pack_plan_dataset.py</code>, <code>pretrain_gpt.py</code></td>
+</tr>
+<tr>
+<td class="n">11-20 14:01</td>
+<td>!60</td>
+<td>Boxiang</td>
+<td>Merged</td>
+<td>461B last layer becomes a full-attention layer; gradients reduced in fp32</td>
+<td>5 files, +100 −24</td>
+<td>No</td>
+</tr>
+<tr>
+<td class="n">11-20 13:58</td>
+<td>!48</td>
+<td>Boxiang</td>
+<td>Merged</td>
+<td>59B long context: two stages, 262,144 and 1,048,576 tokens</td>
+<td>15 files, +6,637</td>
+<td>Yes: attention, <code>gpt_dataset.py</code>, arguments</td>
+</tr>
+<tr>
+<td class="n">11-20 12:48</td>
+<td>!55</td>
+<td>Boxiang</td>
+<td>Merged</td>
+<td><code>DocumentRange</code> no longer builds the whole array to fetch a single document id</td>
+<td>2 files, +43</td>
+<td>Yes: <code>megatron_dataset.py</code></td>
+</tr>
+</tbody>
+</table>
+<p>!66, !70 and !72 changed only the <code>production/</code> scripts, the overlay, the README and the tests in <code>examples/hyperp_layerwise/</code>. After 11-21 03:21, only !71 touched <code>megatron/</code>: 7 files, of which the dataloader's <code>pack_plan_dataset.py</code> is +141 −15.</p>
+<h2 id="s4">4. !73: every step's loss written to TensorBoard / W&amp;B</h2>
+<p>Boxiang; squashed into 1 commit on merge (<code>848eadcbf</code>), 7 files, +274 −3. Did not touch <code>megatron/</code>.</p>
+<p><strong>The problem.</strong> The 461B scripts write to TensorBoard and W&amp;B every 10 steps, so the loss curve has only one point per 10 steps. The most direct way to get a point for every step is to set the interval to 1, but that is slower: measured on 512 nodes, 3.416 s per step versus 3.268 and 3.297 s with interval 10, i.e. 4.1% slower (job 95306). The reason is that with interval 1 the logging rank has to read the loss back from the GPU every step, and the parameter norm is also computed every step.</p>
+<p><strong>Approach</strong> (new file <code>examples/hyperp_layerwise/per_step_loss.py</code>, enabled with <code>--hyperp-per-step-loss</code>).</p>
+<ul>
+<li>The interval stays at 10. For the 9 steps in between, the logging rank only keeps that step's loss on the GPU and does not read it back.</li>
+<li>At step 10, the 9 kept losses are read back in one go and written to TensorBoard and W&amp;B in step order, under the same names as before. Step 10 itself is written as before.</li>
+<li>Learning rate, gradient norm and parameter norm are still written every 10 steps.</li>
+<li>Both 461B scripts always pass this flag. The 59B and long-context scripts are unchanged.</li>
+</ul>
+<p><strong>Measured</strong> (512 nodes, global batch 512, 200 steps per run, run one after another on the same set of nodes; jobs 95762, 95921).</p>
+<table>
+<thead>
+<tr>
+<th>Order</th>
+<th>With this flag</th>
+<th>Seconds per step</th>
+<th>lm loss at step 200</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Before</td>
+<td>No</td>
+<td>3.306</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="n">Before</td>
+<td>No</td>
+<td>3.326</td>
+<td>3.2036</td>
+</tr>
+<tr>
+<td class="n">This run</td>
+<td>Yes</td>
+<td>3.281</td>
+<td>3.1941</td>
+</tr>
+<tr>
+<td class="n">After</td>
+<td>No</td>
+<td>3.3</td>
+<td>3.1922</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>No measurable difference in step time.</li>
+<li>Over 200 steps TensorBoard has 200 <code>lm loss</code> points (20 without the flag); learning rate and parameter norm still have 20 points.</li>
+<li>Averaging every 10 per-step points matches the 10-step average in the corresponding log line to within 7e-7.</li>
+</ul>
+<p><strong>Limitations.</strong></p>
+<ul>
+<li>A point can appear in TensorBoard and W&amp;B up to 9 steps late.</li>
+<li>If the process dies between two 10-step boundaries, the points for the last few steps are never written out.</li>
+<li>What ran on GPU was <code>379f79c14</code> (the branch before !70 was merged) plus this change, not the merged commit. At merge time the merged commit had not yet run on GPU.</li>
+</ul>
+<h2 id="s5">5. !71: six guards (stop on failure instead of silently training on)</h2>
+<p>Branch <code>runlong/ultra-prod-guards</code>, squashed into 1 commit on merge (<code>39c97e4bc</code>), 43 files, +7,607 −387.</p>
+<p><strong>Why.</strong> GPU validation on 11-20 found six cases where a production run goes wrong without a single extra line in the log. Each was reproduced on GPU, and this MR adds one guard for each.</p>
+<ol>
+<li><strong>Restart check</strong> (<code>checkpoint_dir_guard.py</code>). Before: if both tracker files in the run directory were lost but <code>iter_*</code> was still there, start-up began again from random weights at step 0 and overwrote the run's checkpoints. Now: before creating anything, the start step of this launch is checked against what is actually in the directory; a launch that would overwrite or resume from the wrong step is rejected, and nothing on disk is touched.</li>
+<li><strong>Step watchdog extension</strong>. Before, it only timed training steps. Now every rank has a timer from the first line of the entry point, covering start-up, training steps, evaluation and saving; if there is no progress before the timeout, every waiting rank prints its stack and the job ends itself. The two 461B scripts go from the 65 minutes of !70 to 45 minutes, plus a separate 180 minutes for start-up; the 59B and long-context scripts use 30 and 120 minutes.</li>
+<li><span class="hl"><strong>Finite guard</strong> (<code>megatron/core/optimizer/finite_guard.py</code>).</span> Before: a NaN that appeared after the per-rank check turned all parameters into NaN one step later, and this was saved as the latest checkpoint. Now: if the reduced gradient norm is not finite, there is no update and no save; state is checked on every save and load; the router's balance bias is checked in its own update.</li>
+<li><strong>Replica check</strong> (<code>replica_check.py</code>). Before: a mismatch between data-parallel replicas only printed one line. Now: every 1,000 steps and before every save, fingerprints of every parameter and buffer are compared; on a mismatch the run stops and reports which rank. Each check takes 0.3 to 1.3 s.</li>
+<li><span class="hl"><strong>Teacher row content check</strong> (<code>teacher_row_checks.py</code>, <code>pack_plan_dataset.py</code>).</span> Before: a corrupted block of teacher rows in the cache was trained on as teacher output, and no loss curve would show it. Now: every block read is checked against seven rules (see below); the first block that fails stops the run, which reports which rows of which unit.</li>
+<li><strong>Row guard</strong> (<code>row_guard.py</code>). Before: nothing compared the data that the pipeline stages, CP ranks and model chunks received in the same step. Now: before the forward pass, a digest of each micro-batch is compared within each group; data-parallel replicas must receive different rows. On a mismatch the run stops before the update.</li>
+</ol>
+<p><strong>The seven rules of the teacher row content check</strong> (the merged code has seven; the "five" in the MR description is outdated). For every block of teacher rows read, all seven row files are read, regardless of which tail KD uses.</p>
+<pre><code>teacher row content check
+├─ ids sane?
+│   ├─ id_range    top-64 ids, the 4 sampled ids and the recorded next token are all below the unit's vocab_limit
+│   ├─ id_repeat   the 64 ids in a row are all distinct
+│   └─ rank        the next token is recorded as id and rank: for rank 0..63, top-64 id number rank must be that token;
+│                  for rank 255, it must not be among the 64 ids; any other rank value fails
+├─ probabilities sane?
+│   ├─ logp_order  the 64 log-probs are all finite, ≤ 0 and in descending order
+│   ├─ mass        the 64 probs plus the tail prob sum to within 0.01 of 1; the tail log-prob is ≤ 0
+│   └─ next_logp   log p_y is finite; for rank below 64 it must be bit-identical to the log-prob in top-64 column rank,
+│                  otherwise it must not exceed column 63
+└─ 4 tail samples sane?
+    └─ draws       sampled ids are not in top-64; their log-prob is finite, ≤ column 63 and ≤ the total tail mass;
+                   samples with the same id have the same log-prob; if the next token is sampled, its log-prob must equal log p_y
+</code></pre>
+<ul>
+<li><strong>When it stops.</strong> If a block has a failing row and that row would actually be used for training (loss enabled, not dropped by the token check), the run stops and reports the unit, row number, rule, plan line and rank. No flag lets it through.</li>
+</ul>
+<p><strong>What a normal run pays.</strong></p>
+<ul>
+<li>Logging: one line per guard at start-up, and one line per replica check, per save and per load; nothing else.</li>
+<li>Numerics: with frozen weights (learning rate 0), 10 steps of lm loss, kd loss etc. are exactly identical to the original ultra-prod; tested on the 59B layout (8 nodes), the 461B layout (16 nodes) and 461B with stack.</li>
+<li>Speed: median step time is within the run-to-run variation (59B 1,129 vs 1,126 ms; 461B 3,640 vs 3,699 ms; 461B with stack 1,699 vs 1,714 ms).</li>
+</ul>
+<p><strong>Validation.</strong></p>
+<ul>
+<li>CPU: all 81 tests under <code>examples/hyperp_layerwise</code> pass; <code>test_pack_plan_dataset</code> 105 passed (was 32).</li>
+<li>GPU: four jobs, 59B layout on 8 nodes and 461B layout on 16 nodes. One fault was injected per guard, and each stopped as expected: tracker files moved away, rejected before any step; one rank hung, the job ended itself after about 185 s; one NaN in the gradients, all ranks stopped before the update and nothing was saved; one weight bit flipped on one rank, all ranks stopped before the next update and reported which rank; a corrupted block of teacher rows, the run stopped at the point where it was read; data-parallel replicas given the same rows, stopped before the first step.</li>
+</ul>
+<p><strong>Side finding.</strong> On the original ultra-prod, <code>scancel --signal=USR2</code> kills a running job: always for scripts without <code>HYPERP_STACK_SIGNAL=1</code>, and 11 times out of 14 for scripts with it (the rank died while printing the stacks of all threads). Now only the stack of the thread that received the signal is printed, and all 16 attempts survived.</p>
+<p><strong>Not covered.</strong> The batch node or <code>srun</code> itself hanging after all ranks have exited; when a 461B job hangs, the cluster's idle-GPU service (about 30 minutes) may cancel it before the 45-minute watchdog fires, so no stacks are seen; how long 461B takes to save and cold-start on 4,096 ranks has not been measured, so the first production save and resume should be checked against the 45 and 180 minutes.</p>
+<h2 id="s6">6. !70: fixes before the 461B launch</h2>
+<p>Boxiang, 3 commits, stacked on the two commits of !66; merged into ultra-prod at 11-21 23:07 together with !66 and !72. Only touches <code>ultra_461b_phase1.sh</code>, <code>ultra_461b_phase2.sh</code>, the tests and the README.</p>
+<ul>
+<li><strong><code>b60fbc8dc</code>: run directory and read timeout.</strong><ul>
+<li><code>RUN_ROOT</code> moved to <code>cosmos_base_training/users/boxiangw/runs</code> (Lustre project 10583, about 2.6P available). The old location was on project 10582 with only 17.3T left, while one full 461B checkpoint is estimated at 4.2 TiB, so a few thousand steps would fill it. Input paths are unchanged.</li>
+<li><code>PACK_PLAN_SLOW_READ_S=10</code>, <code>PACK_PLAN_READ_ABORT_S=3000</code>. By default the pack plan reader ends the job once a single read has been stuck for 900 s, but this file system has had 20 to 30 minute metadata server stalls, which have already cost the 59B run jobs. This item only sets environment variables; the dataloader code is unchanged.</li>
+</ul>
+</li>
+<li><strong><code>98ca5a378</code>: five fixes.</strong><ol>
+<li><span style="color:var(--muted)">The <code>--exclude</code> in the sbatch header excludes three more nodes with hardware problems: <code>nvl72d116-t02</code> (uncorrectable host memory error), <code>nvl72d208-t16</code> (GPU ECC), <code>nvl72d034-t14</code> (suspected silent data corruption on GPU 2). Passing <code>--exclude</code> on the command line replaces the whole header list.</span></li>
+<li><span style="color:var(--muted)"><code>PEAK_LR</code> is hard-coded in the script and no longer read from the calling shell.</span></li>
+<li><span style="color:var(--muted)">Adds <code>--hyperp-step-watchdog-minutes 65</code> (the switch introduced in !64). 65 minutes is above the 3,000 s read timeout and the 60-minute process group timeout. Not run on GPU. !71 later changed it to 45 minutes, plus a separate 180 minutes for start-up.</span></li>
+<li>The run directory is created on the metadata server (MDT) of its parent directory, with a default layout that keeps all subdirectories below it on the same MDT; a run directory that lands on MDT 9 is rejected. The project's default layout spreads new directories round-robin over 16 MDTs.</li>
+<li>Before Python starts, each rank reads the head of 5 overlay files on its own node and ends the job if it can't. Otherwise that node would silently fall back to the cuBLAS 13.1.1.3 bundled with the environment.</li>
+</ol>
+</li>
+<li><span class="hl"><strong><code>379f79c14</code>: peak LR from 2.71e-3 to 2.8e-3.</strong> Changed in both phase scripts; the minimum LR is 1% of it, now 2.8e-05. Validated on CPU only.</span></li>
+</ul>
+<p><strong>Validation.</strong> The phase-1 script of <code>98ca5a378</code> served as the vehicle for the 461B LR sweep: jobs 94960, 94771, 94691, 256 nodes each, LR 3.22e-3, 2.71e-3 and 3.83e-3 respectively, 2,000 steps each. Observed: MDT check, overlay check (cuBLAS 13.6.3.23), overlay reads on 1,024 ranks, step watchdog start-up, 10.4 to 11.2 s per step with no errors. The vehicle differs from the script itself in a few ways: no CUDA graph captured for attention, the plan used is the <code>/1</code>-format copy, and the save interval is 500. No GPU run on this branch has used 2.8e-3 yet.</p>
+<h2 id="s7">7. !72: two holes in the run-directory MDT pinning</h2>
+<p>Branch <code>runlong/ultra-prod-461b-rundir-fix</code>, 1 commit (<code>99d70ee45</code>), 4 files, +139 −24. Merged into the !70 branch at 11-21 23:06, then into ultra-prod with !70. Fixes two holes found by testing on 16 nodes while reviewing !70.</p>
+<ul>
+<li><strong>Start-up went ahead when <code>lfs getdirstripe</code> failed.</strong> Before, this code printed "not on Lustre" and carried on with a plain <code>mkdir</code>, so the run started with no layout: the run directory landed on MDT 9 and its 12 subdirectories were spread over 9 MDTs (job 95554). Now a failure of this command is an error and the script exits.</li>
+<li><strong>An existing <code>checkpoints/</code> was not bound by the new layout.</strong> The default layout used to be set only on the run directory. If <code>checkpoints/</code> was created before the layout (by an old ultra-prod script or by hand), it still allocated round-robin: the script printed "new directories all stay on MDT 1", but the two directories of the next save went to MDT 10 and 11 (job 95605). Now a <code>checkpoints/</code> on MDT 9 is rejected, and <code>checkpoints/</code>, <code>logs/</code>, <code>tensorboard/</code> and <code>data_cache/</code> each get a default layout on the MDT they sit on. Existing contents are not moved.</li>
+</ul>
+<p><strong>Validation.</strong> GPU job 95670 (16 nodes): when <code>lfs</code> fails, the script exits within 10 s, before <code>srun</code>, having created nothing; when a run directory created by the old script is resumed with the new one, new checkpoints stay on the MDT of <code>checkpoints/</code>; in a brand-new run directory all 10 directories are on one MDT. Not run: 1,024 nodes; the real run root.</p>
+<h2 id="s8">8. !66: cuBLAS switched to 13.6.3.23</h2>
+<p>Boxiang, 2 commits. !66 itself was closed without being merged on its own; these two commits are the base of the !70 branch and went into ultra-prod with !70 at 11-21 23:07.</p>
+<ul>
+<li><span class="hl"><strong><code>1a07e8f51</code>: switch cuBLAS.</strong></span><ul>
+<li>NVBug 6580689: for half-precision A × Bᵀ at certain sizes, cuBLAS 13.5.1.27 in the overlay misses the last few terms, so the experts' weight gradients lose their last few rows.</li>
+<li>Fixed in 13.8.0 and later, and in the patch releases 13.6.3, 13.4.3, 13.1.2 and 12.9.3; 13.5 has no fixed release. 13.6.3.23 is the closest version with the fix.</li>
+<li><code>OVERLAY_DIR</code> in the two 461B scripts and the 59B fast script points to the new overlay (<code>overlays/mr47_faafe48_cublas1363</code>); the checksum file, <code>verify_overlays.sh</code>, the two launch tests and the README are updated to match.</li>
+</ul>
+</li>
+<li><strong><code>f5e5a4289</code>: single-node GPU validation (job 92857).</strong> Tests bf16 Aᵀ·B on four expert shapes, with row counts from 1 to 70,000:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>cuBLAS version</th>
+<th>Row counts with wrong results (four shapes)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">13.1.1.3 shipped with the environment</td>
+<td>751 / 565 / 354 / 0</td>
+</tr>
+<tr>
+<td class="n">13.5.1.27 in the old overlay</td>
+<td>731 / 565 / 354 / 0</td>
+</tr>
+<tr>
+<td class="n">13.6.3.23 in the new overlay</td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<p>No training run had loaded this cuBLAS at the time.</p>
+<h2 id="s9">9. !65: one script per phase for 461B</h2>
+<p>Boxiang, 6 commits, 12 files, +1,108 −958. <code>megatron/</code> untouched.</p>
+<p><strong>Decision (Boxiang, 11-20).</strong> Keep only one script per phase. Before this, the !47 stack was launched by a separate script, <code>ultra_461b_phase1_fast.sh</code>, alongside <code>ultra_461b_phase1.sh</code> without the stack.</p>
+<p><strong>Changes.</strong></p>
+<ul>
+<li><span class="hl"><strong><code>58df78ee9</code>: stack merged into the production scripts.</strong></span><ul>
+<li><code>ultra_461b_phase1.sh</code> now carries the fast script's launch content, with the production script's own job name and run directory (<code>ultra461b_muonh_kd_phase1</code>, <code>runs/ultra461b_muonh_kd_qbk3</code>).</li>
+<li><code>ultra_461b_phase2.sh</code> gets the same change; the two phases differ only in <code>--exit-interval</code>. Phase 2 still stops at the empty pack plan line.</li>
+<li>The 461B fast script is deleted.</li>
+<li><span class="hl">Open issue written into both scripts: gradient reduction. With the stack, they use BF16 with NCCL tree order; fp32 plus the stack runs out of GPU memory on 128 nodes (job 88893, run only once), which says nothing about 1,024 nodes (where each rank holds less optimizer state).</span></li>
+</ul>
+</li>
+<li><strong><code>6e048c274</code>: tests and README updated.</strong> The 461B expectations in <code>test_ultra_launch_cpu.py</code> now match the stack config: HybridEP with 48 SMs, 28 pipeline stages (PP 4 × VPP 7, previously VPP 12), selective recompute of <code>moe_act layernorm mlp</code>, gradients reduced in bf16; layout CP 4, EP 16, PP 4, VPP 7, DP 256, 4 micro-batches per rank. 461B now has 138 checks.</li>
+<li><span style="color:var(--muted)"><strong><code>e7752eb4f</code>, <code>0c76d2f60</code>:</strong> update stale comments; the README records that job 89089 saved the model at steps 1000 and 2000 (model only, 860 GB each).</span></li>
+<li><span style="color:var(--muted)"><strong><code>0a69fea3a</code>: 59B fast script kept.</strong> The 59B stack config has not been merged into the production script or validated, so <code>ultra_59b_phase1_fast.sh</code> and its test (23 checks) are restored.</span></li>
+</ul>
+<p><strong>Validation.</strong> What ran on GPUs was this set of launch arguments at GBS 128: 128 nodes (jobs 88113, 88216) and 256 nodes (job 88463), from other script files. The two script files themselves have not been run; 1,024 nodes has not been run; phase 2 has never been run.</p>
+<h2 id="s10">10. !63: extra pack plan checks for PP &gt; 1</h2>
+<p>Branch <code>runlong/ultra-prod-461b-packplan-followup</code>, 2 commits, 10 files, +297 −54. Follow-up to !61.</p>
+<ul>
+<li><strong><code>8f174294a</code>: global rank 0 checks the teacher root.</strong><ul>
+<li>With PP &gt; 1, global rank 0 is on the first stage and its dataset does not read the teacher, so after !61 it stopped checking this run's teacher root, although its start-up log still printed that root.</li>
+<li>Now rank 0 runs two start-up checks even when its own dataset does not read the teacher: whether this root is the one listed in the plan, and the first unit's <code>meta.json</code>.</li>
+<li><code>test_kd_packplan_cpu.py</code> adds an 8th case: with 461B's PP 4 × VPP 12, it goes through the real provider in <code>pretrain_gpt.py</code> and <code>vpp_shared_data</code>. One pipeline builds 4 datasets, and only the one on PP rank 3 (built for chunk 11) carries the teacher root; the chunk that computes the loss has teacher rows at every loss position; all 48 chunks get the same batch.</li>
+</ul>
+</li>
+<li><span style="color:var(--muted)"><strong><code>9427c40cc</code>: comments and docs only.</strong></span><ul>
+<li><span style="color:var(--muted)">Records the 11-20 GPU checks (Runlong): 59B at CP 4 × PP 4 × VPP 6 vs PP 1, reading the same plan rows, gives identical loss over 30, 100 and 300 steps, also covering validation, one save and resume, and a negative control; 461B itself, reading its own phase-1 plan, ran 60, 300 and 150 steps on 16 and 64 nodes.</span></li>
+<li><span style="color:var(--muted)">Not yet run on a plan: 461B at full scale, 461B's own resume, the phase boundary, HybridEP.</span></li>
+<li><span style="color:var(--muted)">Spells out what the phase-2 plan needs: train list, row counts, <code>continue_from</code> (with the sha256 of the phase-1 plan manifest), teacher root, document index.</span></li>
+</ul>
+</li>
+</ul>
+<h2 id="s11">11. !64: leftover review items from !47</h2>
+<p>Boxiang, 6 commits, 19 files, +1,635 −282.</p>
+<ul>
+<li><strong><code>b953db76d</code>: BF16 gradient reduction check no longer depends on the environment.</strong><ul>
+<li>Previously, four environment variables in the shell that submitted the job could affect this check: one skipped it outright, two replaced thresholds, and one set the size of the large buffer. None of them is read any more; the thresholds are constants in the module. The only remaining switch is the entry argument <code>--hyperp-grad-reduce-check 0</code> (default 1), which shows up in the launch script, the log and the checkpoint.</li>
+<li>The large buffer used to be fixed at 256 MiB, but NCCL picks the order by buffer size: on 256 ranks, a 128 MiB buffer goes tree and passes the check, while a 256 MiB buffer and the real buckets go ring (+10.9%, job 87941). The check now takes its sizes from the model: the smallest and largest BF16 bucket in each group.</li>
+<li>Not run on GPU.</li>
+</ul>
+</li>
+<li><span style="color:var(--muted)"><strong><code>c7cbcc91d</code>: overlay directory hard-coded in the fast scripts.</strong> <code>OVERLAY_DIR</code> used to be read from the calling shell with no default; it is now a fixed line in the script. The launch tests also pin the line count and sha256 of "the lines only the fast script has", so lines that only take effect in a real launch cannot be changed silently either.</span></li>
+<li><span style="color:var(--muted)"><strong><code>91bc0005a</code>: kernel determinism check passes again.</strong> After !47 merged, this check was failing: <code>capacity_need.py</code> (a Triton kernel) was not registered, and <code>param_and_grad_buffer.py</code> changed without a matching test. Both are fixed. The new kernel test needs a GPU and has not been run.</span></li>
+<li><strong><code>1139867e7</code>: <code>--hyperp-step-watchdog-minutes N</code>, default 0 (off).</strong><ul>
+<li>Problem: a node stuck inside a step can keep the whole job holding its nodes until the time limit. In an 11-20 test (8 nodes, SIGSTOP on the 4 training processes of one node), the process-group timeout fired on time, but no process exited afterwards.</li>
+<li>Approach: with N &gt; 0, each rank starts a timer when a step begins and cancels it when the step returns. A rank still in the same step after N minutes writes every thread's call stack to stderr and exits with code 1; <code>srun --kill-on-bad-exit=1</code> then ends the whole job.</li>
+<li>Covers only the <code>train_step</code> call. Start-up, logging, evaluation and checkpoint saving are not timed.</li>
+<li>N of at least 20 minutes is recommended. Not validated on GPU.</li>
+</ul>
+</li>
+<li><span style="color:var(--muted)"><strong><code>f5692a117</code>: MuonH switches.</strong> <code>--hyperp-muonh-norms</code> no longer has a default; with batched updates on, the norm must be given explicitly; <code>--hyperp-ns-layout 0|1</code> replaces the environment variable <code>HYPERP_NS_LAYOUT</code>.</span></li>
+<li><span style="color:var(--muted)"><strong><code>415949f2f</code>:</strong> the fast scripts now pass <code>--hyperp-ns-layout 1</code>.</span></li>
+</ul>
+<h2 id="s12">12. !47: E2X throughput stack, layers 2 and 3</h2>
+<p>Yufan Huang (last commit by Boxiang), 16 commits, 65 files, +7,902 −291. MR title: routing unchanged, MFU from 7.8% to 22.6%.</p>
+<p><span class="hl"><strong>Scope.</strong> This is the version without MXFP8. On 11-19, MXFP8 was found on 59B to make the gain before the MoE MLP drift, so production leaves it out for now and the MXFP8 parts stay in !51. Every item is inactive unless its option is passed. <code>router.py</code>, <code>moe_utils.py</code> and <code>finalize_model_grads.py</code> are untouched.</span></p>
+<p><strong>Layer 2 (<code>e9e761904</code>): MoE EP communication/compute overlap.</strong></p>
+<ul>
+<li>Scheduled MoE plan: dispatch, experts, combine and the shared expert for one or two token blocks each run on their own stream and are captured as a CUDA graph. New files <code>moe_ep_overlap.py</code> (+1,008) and <code>moe_ep_overlap_capture.py</code> (+484).</li>
+<li>Paged stash: expert intermediates are stashed in pages, with a pool that can grow (<code>paged_stash.py</code>, +727).</li>
+<li>Fixed HybridEP receive budget; when a step exceeds the budget, that step is replayed without dropping tokens.</li>
+</ul>
+<p><strong>Layer 3 (<code>41e509865</code>).</strong></p>
+<ul>
+<li><code>HYPERP_NS_LAYOUT</code>: Newton-Schulz computes in a single, consistent memory layout.</li>
+<li><code>HYPERP_QKV_FASTSPLIT</code>: the query copy is done in 8-byte words.</li>
+<li>Fused KD loss: later removed in <code>143e8f6e8</code>. It supported only the bucket tail, while the current KD recipe uses the sampled tail (4 samples), so no launch script would use it.</li>
+</ul>
+<p><strong>Entry points and tools.</strong></p>
+<ul>
+<li><span style="color:var(--muted)"><code>HYPERP_STACK_SIGNAL=1</code>: sending SIGUSR2 to a rank makes it print every thread's Python call stack and keep running.</span></li>
+<li><span style="color:var(--muted)">Rejects <code>--overlap-param-gather</code> when a receive budget is set; rejects two MuonH switch combinations.</span></li>
+<li><strong>Overlay tooling (<code>production/overlays</code>)</strong>: libraries loaded first at launch, including cuDNN 9.26.1.1, cuBLAS 13.5.1.27, Transformer Engine with 5 patches and DeepEP HybridEP with 1 patch. The repo holds only the patches, checksum lists and build and verify scripts, no binaries.</li>
+<li><span class="hl">DeepEP's <code>02_wait_timeout</code> patch was dropped: after its 300 s timeout it carries on computing with the data that never arrived, so the step's result is finite but wrong, and nothing stops or replays the step.</span></li>
+</ul>
+<p><strong>Two fast scripts (<code>5c6249363</code>).</strong> <code>ultra_461b_phase1_fast.sh</code> and <code>ultra_59b_phase1_fast.sh</code>, each "the production script plus the stack switches". The 461B receive budget is 3.0, not 4.8: without MXFP8, 461B fits in GPU memory only with budget 3.0 and fc1 recompute (64 nodes: 3.14 to 3.22 s per step, MFU 15.9% to 16.3%; with MXFP8: 2.33 s, 21.9%).</p>
+<p><strong>Start-up check for BF16 gradient reduction (<code>21602fa07</code>).</strong></p>
+<ul>
+<li>With a BF16 gradient buffer, gradients are summed by one all-reduce over the whole data-parallel group (1,024 ranks at 1,024 nodes). Added in ring order, once a few hundred terms have accumulated, BF16 drops small addends of the same sign.</li>
+<li>New <code>grad_reduce_check.py</code>: before the first step, it runs one BF16 all-reduce grouped by the model's own BF16 buckets and compares it with the fp32 result. It refuses to start if the mean error or rms exceeds 3%; groups larger than 128 ranks have an extra, stricter rule (rms must not approach the ring-sum level).</li>
+<li>Comparison test on 256 ranks (59B, without MXFP8, compared with fp32 after 150 updates):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Reduction order</th>
+<th>Embedding norm</th>
+<th>Norm of Adam-trained params</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ring (NCCL's own choice at 256 ranks)</td>
+<td>−1.95%</td>
+<td>−1.45%</td>
+</tr>
+<tr>
+<td>Tree (<code>NCCL_ALGO=allreduce:tree</code>)</td>
+<td>−0.32%</td>
+<td>−0.22%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><span class="hl">Tree adds no step time, so the 461B fast script pins <code>NCCL_ALGO=allreduce:tree</code> (<code>faafe486e</code>). Each order was run only once; nothing above 256 ranks was tested.</span></li>
+</ul>
+<p><strong>Last commit (<code>bfb8032cd</code>, Boxiang).</strong> The fast script picks up two changes from that day's production script: reading the pack plan (!61) and full attention in the last layer (!60). One change is deliberately not followed: the fast script keeps <code>--grad-reduce-in-bf16</code> plus the tree order. The reason is that with the stack, fp32 reduction does not fit in GPU memory: on 128 nodes three ranks ran out of GPU memory at step 2 (job 88893), while with this flag the same nodes ran 2,000 steps (job 88216).</p>
+<p><strong>Validation.</strong> GPU: this set of flags ran 800 and 2,000 steps on 128 nodes (job 88113, 88216) and 300 steps on 256 nodes (job 88463). The script file itself, 1,024 nodes, and checkpoint save and resume have not been run.</p>
+<h2 id="s13">13. !61: 461B switches to reading the pack plan; pack plan KD supports PP &gt; 1</h2>
+<p>Boxiang, 4 commits, 11 files, +593 −152.</p>
+<p><strong>Why.</strong> The two 461B scripts used to pack the blend on the fly. Since 11-18 this has been forbidden for 461B, because the tc_full teacher scored fixed 32K blocks without context, which on-the-fly packing does not line up with. So the scripts exited right at start-up.</p>
+<p><strong>Four commits.</strong></p>
+<ul>
+<li><span class="hl"><strong><code>293d6d245</code>: scripts read the pack plan; PP &gt; 1 allowed.</strong></span><ul>
+<li>The scripts replace <code>--eod-label-loss</code> with the four plan flags from 59B (<code>--pack-plan</code>, <code>--pack-plan-max-token-mismatch 0</code>, <code>--pack-plan-eod-mask-loss</code>, <code>--pack-plan-eod-label-loss</code>).</li>
+<li>461B uses PP 4, and the entry point used to reject pack plan KD with PP &gt; 1: every pipeline stage has to build the plan dataset (each needs <code>cu_seqlens</code>), so every stage would read the teacher, yet only the last chunk of the last stage computes the loss.</li>
+<li>Now only that one dataset carries the teacher (<code>pack_plan_dataset.reads_teacher</code>). Every dataset uses the same sampler, the same consumed-sample count and DP rank, so a given micro-batch is the same plan row on every stage.</li>
+</ul>
+</li>
+<li><span style="color:var(--muted)"><strong><code>c7e684ea1</code>: <code>PACK_PLAN_LOG_DRAWS=N</code>.</strong> Off by default. When on, each rank prints a token digest and a <code>cu_seqlens</code> digest for its first N training batches, plus whether a teacher row is present, to check that all stages read the same row.</span></li>
+<li><strong><code>70496480e</code>: GPU check.</strong><ul>
+<li>Two 8-node jobs, the 59B model reading the 59B phase-1 plan, with KD, 60 steps, GBS 32, CP 4: PP 1 (job 87454) vs PP 2 × VPP 3 (job 87455).</li>
+<li>In the PP 2 job, all 45,200 batches were the rows the sampler specified, identical across both stages and all three chunks; teacher rows appeared only in the last chunk of the last stage; KD coverage was 1 and the token mismatch count was 0.</li>
+<li>The step-1 lm loss matches the PP 1 job in the first 7 digits; over steps 31 to 60 the mean difference is at most 0.014.</li>
+</ul>
+</li>
+<li><span class="hl"><strong><code>08dbe28d9</code>: phase 1 switches to 461B's own plan.</strong></span><ul>
+<li>The plan was built on 11-20: 458,784,768 rows of 32,768 tokens each, 15.03T tokens in total. Phase 1 reads the first 458,752,000 rows (448,000 steps × 1,024), leaving 32 steps spare.</li>
+<li>Built from the train list of the de-dup blend (all 1,975 prefixes), covering 147,131 tc_full units.</li>
+<li>The script no longer has any code that blocks start-up. The phase 2 plan line is still empty, and the script stops there.</li>
+<li>This also corrects an earlier claim: under VPP the entry point builds one dataset per rank (<code>vpp_shared_data</code>), not one per chunk. So before PP &gt; 1 was allowed, the teacher was read once by each of the 4 PP ranks, not by 48 datasets.</li>
+</ul>
+</li>
+</ul>
+<p><strong>Validation.</strong> CPU: <code>check_plan</code> finds 0 issues on the real plan; rows 0 and 458,751,999 read back with the teacher, every loss position has a teacher row, and the token mismatch count is 0. The start-up test pins the sha256 of the plan manifest. At merge time no GPU run had read this plan yet; !63 covers that.</p>
+<h2 id="s14">14. !60: full attention in the last layer of 461B, gradients reduced in fp32</h2>
+<p>Boxiang, 1 commit (<code>6c12012ef</code>), 5 files, +100 −24. Only the script, tests and README change.</p>
+<p><strong>Change 1: attention layout.</strong></p>
+<ul>
+<li>461B has 94 layers: 15 groups of 6 layers plus 4. The old <code>--window-attn-skip-freq 6</code> made layers 91 to 94 all window layers, so the topmost layers of the whole model could only see 512 tokens.</li>
+<li>Tested on the scaling ladder: models with window layers at the top lose long-context extrapolation (18 layers, R3 vs R3T, 11-03).</li>
+<li><span class="hl">Full attention layers are now layers 6, 12, …, 90 plus layer 94, 16 in total (previously 15). Full attention layers are also the layers without positional encoding. Layers 1 to 90 are unchanged.</span></li>
+<li>800 steps each on 128 nodes, new vs old layout: lm loss 1.4909 vs 1.4912, validation 1.8204 vs 1.8209, step time 6.464 s vs 6.465 s, memory 129.9 GiB for both. Long context was not tested on 461B.</li>
+</ul>
+<p><strong>Change 2: gradient reduction precision.</strong></p>
+<ul>
+<li><span class="hl">Removed <code>--grad-reduce-in-bf16</code>; gradients are now accumulated and reduced in fp32, as in the 59B script.</span></li>
+<li>Reason: with bf16, dense gradients are summed over 1,024 ranks, which is beyond the tested range (README Known issue 14).</li>
+<li><span class="hl">This was later reverted by !65: after the stack was merged into the production script, it went back to bf16 plus the NCCL tree order. So the current 461B production script uses BF16 plus the tree order (<code>NCCL_ALGO=allreduce:tree</code>), not fp32; the 59B script uses fp32. The reason is that with the stack, fp32 reduction ran out of GPU memory on 128 nodes (job 88893, run only once); the script still marks this item as unresolved.</span></li>
+</ul>
+<p><strong>Validation.</strong> The two changes were never run together as one configuration on GPU: the new layout ran with bf16 gradients, and fp32 ran with HybridEP.</p>
+<h2 id="s15">15. !48: 59B long context</h2>
+<p>Boxiang, 1 commit (<code>6bb972852</code>, squashed at merge), 15 files, +6,637 −3.</p>
+<p><strong>What.</strong> The long-context extension after the first 59B run (<code>ultra59b_muonh_kd_qbk3</code>, 32,768-token samples, ended at step 97,330), in two stages: 262,144 tokens and 1,048,576 tokens. Both stages already ran on 11-17 and 11-18; this MR adds the code changes and launch scripts used then to the repo.</p>
+<p><strong>Two code changes.</strong></p>
+<ul>
+<li><strong>Cap on attention segments</strong>: <code>--dataloader-max-documents-per-sample N</code> and <code>--dataloader-max-documents-per-train-sample N</code>.<ul>
+<li>With inter-document masking on, each document in a sample is one sequence in fused attention, and cuDNN 9.26 accepts at most 4,096 per call. A 262,144-token sample made entirely of short documents can exceed this (the sample that broke two trial runs had 4,324 documents).</li>
+<li>Above the cap, adjacent short documents share a segment. By default there is no cap and behaviour is unchanged.</li>
+<li>When used with <code>--pack-plan</code>, the cap applies only to validation and test, and a warning is printed at start-up.</li>
+</ul>
+</li>
+<li><span class="hl"><strong>Repeated K/V heads</strong>: <code>--attention-kv-head-repeat R</code>.</span><ul>
+<li><span class="hl">a2a context parallel switches the split from tokens to heads at the attention step: each rank gets a subset of heads over the whole sequence. So the number of K/V heads must be a multiple of CP. The Ultra model has only 4 K/V groups, so CP tops out at 4.</span></li>
+<li><span class="hl">This flag copies the K and V activations of each group R times before attention (it copies the computed activations, not the weights). The function is unchanged, and so are the weights and checkpoints. With R = 4, 59B can run CP 16, with 65,536 tokens per GPU at 1,048,576 tokens. The default is 1, with unchanged behaviour.</span></li>
+</ul>
+</li>
+</ul>
+<p><strong>Scripts and data.</strong> <code>production/ultra_59b_lc256k.sh</code> (stage 1), <code>ultra_59b_lc1m.sh</code> (stage 2), <code>ultra_59b_lc.sh</code> (both stages in one job), two blend files, the <em>Long context</em> section of the README, and the CPU start-up check <code>test_ultra_lc_launch_cpu.py</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Stage 1</th>
+<th>Stage 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Sample length</td>
+<td>262,144 tokens</td>
+<td>1,048,576 tokens</td>
+</tr>
+<tr>
+<td class="n">Start point (weights only)</td>
+<td><code>ultra59b_muonh_kd_qbk3</code> step 97,330</td>
+<td>Stage 1 step 2,000</td>
+</tr>
+<tr>
+<td class="n">Nodes and layout</td>
+<td>128 nodes; TP1 · CP4 · PP1 · EP16 · DP128</td>
+<td>128 nodes; TP1 · CP16 · PP1 · EP16 · DP32, K/V repeated 4 times</td>
+</tr>
+<tr>
+<td class="n">batch</td>
+<td>GBS 128</td>
+<td>GBS 32</td>
+</tr>
+<tr>
+<td class="n">Steps</td>
+<td>2,000 steps, 67.1B tokens</td>
+<td>1,000 steps, 33.6B tokens</td>
+</tr>
+<tr>
+<td class="n">Loss and LR</td>
+<td>Cross-entropy only; constant LR 7.9e-5, no warmup</td>
+<td>Same as stage 1</td>
+</tr>
+<tr>
+<td class="n">Training data</td>
+<td>Half the phase 2 train list, half Nemotron long-context data; packed on the fly, no pack plan</td>
+<td>Same as stage 1</td>
+</tr>
+<tr>
+<td class="n">Segment cap</td>
+<td>Training samples 768, validation samples 4,000</td>
+<td>Same as stage 1</td>
+</tr>
+<tr>
+<td class="n">Actual run (job 79451)</td>
+<td>5 h 42 min, about 9.5 s per step</td>
+<td>5 h 55 min, about 20 s per step</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Results.</strong> RULER (mean score over 8 needle subtasks): 12.2 at 262,144 tokens before the extension; the last stage 2 checkpoint scores 98.5 / 96.3 / 90.4 at 262,144 / 524,288 / 1,048,576 tokens.</p>
+<p><strong>Validation.</strong></p>
+<ul>
+<li>CPU: unit tests for the two new flags (26 passed, 2 that need CUDA skipped); all 58 items of <code>test_ultra_lc_launch_cpu.py</code> passed.</li>
+<li>GPU: all run on the code snapshot of the time, not on this branch. The segment-cap trial runs (job 74418, 74423) completed 40 steps; the two jobs without a cap failed at step 27. K/V repeat gives the same loss and gradient norm in three configurations: CP 4, CP 4 + repeat 4, and CP 16 + repeat 4.</li>
+<li>The MR itself states: <strong>no GPU job was run from this branch.</strong></li>
+</ul>
+<h2 id="s16">16. !55: DocumentRange fetches a single document index</h2>
+<p>Boxiang, 1 commit (<code>1a1fe5faa</code>), 2 files, +43.</p>
+<p><strong>Problem.</strong> <code>DocumentRange</code> (introduced in MR !8) stores a split's document indices as a range and builds the int32 array only when needed. But its <code>__getitem__</code> builds the whole array first for any index, even a single integer. <code>GPTDataset</code> reads these indices only when building the cache, so the impact there is small; <code>SFTDataset</code> and <code>VarlenDataset</code> read <code>self.indices[idx % len(self.indices)]</code> once per sample, so every sample fetched allocates memory sized by the split's document count (4 bytes per document).</p>
+<p><strong>Changes.</strong></p>
+<ul>
+<li>Integer indices (Python or numpy, negatives included) return <code>start + index</code> directly, as <code>numpy.int32</code>; an out-of-range index raises <code>IndexError</code>, as an array would.</li>
+<li>Slices and index arrays still go through the array, unchanged.</li>
+<li>File: <code>megatron/core/datasets/megatron_dataset.py</code> (+12).</li>
+</ul>
+<p><strong>Validation.</strong> New test <code>test_document_range_indexing</code>: values and types checked against <code>numpy.arange</code>, a single index does not trigger building the array, and out-of-range indices raise. This test fails before the change. Only this one test was run, on a Mac without a GPU; the other unit tests were not run.</p>
+</section><section class="tabpanel" id="t4">
+
+<h2 id="s1">1. What cuBLAS is</h2>
+<ul>
+<li><strong>Who makes it</strong>: NVIDIA. It is a closed-source library shipped with the CUDA toolkit and released with each CUDA version.</li>
+<li><strong>What it does</strong>: the GPU version of BLAS (Basic Linear Algebra Subprograms), doing the most basic vector and matrix operations on GPU. In deep learning, its most used part is matrix multiplication (GEMM).</li>
+<li><strong>cuBLASLt</strong>: the part dedicated to matrix multiplication. It supports mixed precision and picks an algorithm automatically based on the matrix shapes. The entry point is <code>cublasLtMatmul()</code>.</li>
+<li><strong>How the two libraries relate</strong>:<ul>
+<li>They are in the same package (<code>nvidia-cublas</code>), share a version number, and are released and swapped together.</li>
+<li><code>libcublas.so.13</code> depends on <code>libcublasLt.so.13</code>, not the other way round. cuBLASLt is 612 MB, cuBLAS only 70 MB: the matrix multiplication algorithms are mainly implemented in cuBLASLt.</li>
+</ul>
+</li>
+<li><strong>Relation to training</strong>: when PyTorch and Transformer Engine compute linear layers on GPU, this is what they call underneath. The forward pass is <code>y = x · Wᵀ</code>; the backward weight gradient is <code>dW = dyᵀ · x</code>.</li>
+</ul>
+<h2 id="s2">2. What the bug is: NVBug 6580689</h2>
+<ul>
+<li><span class="hl">When <code>cublasLtMatmul()</code> uses a split-K algorithm and the number of K splits does not evenly divide K, the result is wrong, yet the function still returns success with no error.</span></li>
+<li>Symptom: in half precision (bf16, fp16), A × Bᵀ drops the last few terms at certain sizes. fp32 is not affected.</li>
+<li>The bug has existed since cuBLAS 12.6.3.</li>
+</ul>
+<h2 id="s3">3. What split-K is</h2>
+<p>A way to parallelize matrix multiplication: split the summed dimension into several pieces, compute the pieces at the same time, then add their results together.</p>
+<ul>
+<li><strong>What K is</strong>: <code>C = A × B</code>, where A is M×K, B is K×N, and the result C is M×N. Each element of C is a sum of K products; K is the dimension being summed over.</li>
+<li><strong>Why split K</strong>:<ul>
+<li>GPUs usually parallelize over the output: C is split into many small tiles, and each tile is handled by one group of threads that sums the K terms from start to end.</li>
+<li>When the output is small and K is large, there are few tiles, most of the GPU sits idle, and each tile has to serially sum a very long sequence.</li>
+<li>split-K cuts K into S pieces; each output tile is computed by S groups of threads at once, each on its own piece, and the S partial sums are then added. Parallelism goes up S times, at the cost of an extra summation step and some scratch space.</li>
+</ul>
+</li>
+<li><strong>Weight gradients are exactly this case</strong>: the output of <code>dW = dyᵀ · x</code> has the weight's shape (59B's <code>fc2</code> is 1024 × 768, not large), and K is the number of rows, i.e. the number of tokens routed to this expert (e.g. 16,384, large). So at some row counts cuBLASLt picks split-K, which is why the bug shows up only at some row counts.</li>
+<li><strong>The bug is in the remainder</strong>: when S does not divide K, a small leftover piece remains, and that piece is dropped. Example (illustrative numbers, not cuBLAS's real parameters): K = 10 split into 4 pieces of 2 terms each covers only 8 terms, and the last 2 are lost. In measurements, what is lost is always the last 1 to 8 rows, and there is no error when the row count divides evenly.</li>
+</ul>
+<p>cuBLAS is closed source, so how it splits internally and when it picks split-K are not visible; the description of the mechanism above comes from NVIDIA's bug description and observed behavior.</p>
+<h2 id="s4">4. Impact on training</h2>
+<p>The summed dimension is the number of tokens routed to an expert in this step, so the result is: the expert's weight gradient loses the contribution of the last 1 to 8 tokens, and training updates with a truncated gradient without any warning.</p>
+<p>bf16, measured on a single node, row counts from 1 to 70,000 (job 92857):</p>
+<table>
+<thead>
+<tr>
+<th>Weight (output × input)</th>
+<th>First failing row count: 13.1.1.3 / 13.5.1.27</th>
+<th>Number of failing row counts: 13.1.1.3 / 13.5.1.27 / 13.6.3.23</th>
+<th>Rows per expert per micro-batch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">59B <code>fc2</code> (1024 × 768)</td>
+<td>9,601 / 12,161</td>
+<td>751 / 731 / 0</td>
+<td>16,384 (CP 1 × EP 16)</td>
+</tr>
+<tr>
+<td class="n">59B <code>fc1</code> (1536 × 1024)</td>
+<td>18,433 / 18,433</td>
+<td>565 / 565 / 0</td>
+<td>16,384</td>
+</tr>
+<tr>
+<td class="n">461B <code>fc2</code> (2048 × 1536)</td>
+<td>24,705 / 24,705</td>
+<td>354 / 354 / 0</td>
+<td>4,096 (CP 4 × EP 16)</td>
+</tr>
+<tr>
+<td class="n">461B <code>fc1</code> (3072 × 2048)</td>
+<td>None / none</td>
+<td>0 / 0 / 0</td>
+<td>4,096</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><span class="hl"><strong>59B is in the failing range</strong>: about 1% of row counts between 12,000 and 24,000 fail, and it averages 16,384 rows per expert.</span></li>
+<li><strong>461B is below the range on average</strong>: 4,096 rows on average; it hits the bug when an expert receives 6 times the average number of tokens.</li>
+</ul>
+<p><strong>Relation to the parallel layout (PP, EP, CP).</strong> split-K is not triggered by any particular layout; the trigger depends only on the size of this one matrix multiplication on a single GPU.</p>
+<ul>
+<li>cuBLASLt knows nothing about PP, EP or CP. It looks only at this call's output shape, the size of K, the precision and the GPU model, then decides whether to use split-K.</li>
+<li>Reproducing it needs no parallelism at all: the table above was measured on one node using only torch to compute bf16 <code>Aᵀ · B</code>.</li>
+<li>The layout matters only indirectly: it determines K, i.e. the number of tokens routed to an expert in one micro-batch on one rank.<ul>
+<li>CP splits a sample's tokens across several ranks: 59B is CP 1, with 16,384 rows per expert; 461B is CP 4, with 4,096 rows per expert.</li>
+<li>EP, the number of experts, the number of experts each token picks, and whether routing is balanced also change this number.</li>
+<li>PP only assigns layers to different ranks and does not change the number of tokens each layer sees, so it does not affect K.</li>
+</ul>
+</li>
+<li>The table only tests the four expert weight shapes. For other linear layers, K is all tokens on the rank; whether they hit failing row counts has not been tested.</li>
+</ul>
+<h2 id="s5">5. Discovery and fixed versions</h2>
+<ul>
+<li><strong>11-20</strong>: Runlong found it in our training, wrote a C reproducer, reproduced it on both 13.1.1 and 13.5.1, and reported it to the cuBLAS team. It was later also reproduced with torch alone on the environment's built-in 13.1.1.3 (job 88872).</li>
+<li><strong>11-21</strong>: The cuBLAS team replied with the versions that contain the fix: 13.8.0 and later, plus the patch releases 13.6.3, 13.4.3, 13.1.2 (13.1.2.11) and 12.9.3. 13.5 has no patch release.</li>
+<li><strong>This is a bug NVIDIA already knew about and had fixed</strong>: the 13.6.3.23 library files in the overlay are dated October 26, almost a month before we found it. We hit it independently because neither of the two versions we use includes the fix.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Used by</th>
+<th>Has the bug?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">13.1.1.3</td>
+<td>Built into the environment. Loaded by scripts that don't use an overlay: the two 59B production scripts and the long-context script</td>
+<td>Yes (its fixed version is 13.1.2.11)</td>
+</tr>
+<tr>
+<td class="n">13.5.1.27</td>
+<td>The 11-20 overlay (<code>overlays/mr47_faafe48</code>). Used by the 461B scripts and the 59B fast script on ultra-prod before 11-21 23:07</td>
+<td>Yes (13.5 has no patch release)</td>
+</tr>
+<tr>
+<td class="n">13.6.3.23</td>
+<td>The 11-21 overlay (<code>overlays/mr47_faafe48_cublas1363</code>). Since !70 merged, used by both the 461B scripts and the 59B fast script on ultra-prod</td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s6">6. How we fixed it</h2>
+<p>Switched to a cuBLAS version that has the fix; no training code was changed.</p>
+<ul>
+<li><strong>Swap the library (!66)</strong>:<ul>
+<li>The new overlay directory <code>overlays/mr47_faafe48_cublas1363</code> is the 11-20 overlay with only cuBLAS swapped from 13.5.1.27 to 13.6.3.23; all other files are byte-identical.</li>
+<li>The <code>OVERLAY_DIR</code> of the two 461B scripts and the 59B fast script points to it. At start-up the libraries in this directory are loaded ahead of the environment's built-in ones.</li>
+<li>The checksum list and <code>verify_overlays.sh</code> are updated to match: at start-up the files in the overlay are verified, and the job does not start on a mismatch.</li>
+</ul>
+</li>
+<li><strong>Validating the new library</strong>:<ul>
+<li>Single-node GPU test (job 92857): four expert shapes, row counts 1 to 70,000; no row count gives a wrong result on 13.6.3.23.</li>
+<li>Transformer Engine's <code>Linear</code> and <code>GroupedLinear</code> give correct results on the new library. TE was compiled against the 13.5.1.27 headers and runs directly on 13.6.3.23 without recompiling.</li>
+<li>The !70 LR sweep (3 jobs of 256 nodes each) actually loaded it, at 10.4 to 11.2 seconds per step, with no errors.</li>
+</ul>
+</li>
+<li><strong>Guard against silently falling back to the old library (!70)</strong>: before Python starts, each rank reads the beginning of 5 files in the overlay on its own node, and ends the job if it can't read them. Otherwise that node would silently load the environment's built-in 13.1.1.3.</li>
+<li><span class="hl"><strong>Already in ultra-prod.</strong></span> !66 was not merged on its own; its two commits went into ultra-prod with !70 at 11-21 23:07. Before that, the fix existed only on the !70 branch.</li>
+</ul>
+<h2 id="s7">7. Not yet fixed</h2>
+<ul>
+<li><strong>The two 59B production scripts and the long-context script are unchanged.</strong> They don't use an overlay and load the environment's built-in 13.1.1.3, which has this bug at 59B's shapes.</li>
+<li><strong>Runs already finished were not re-run.</strong> This includes the finished 59B runs and the 11-20 128-node 461B tests on the old overlay (jobs 88216, 89089, 91283). How much the bug affects their results has not been measured.</li>
+</ul>
+</section><section class="tabpanel" id="t5">
+
+<h2 id="s1">1. What MXFP8 is</h2>
+<ul>
+<li>An 8-bit number format. Linear-layer weights and activations are stored as 8-bit codes (E4M3), with every 32 elements sharing one power-of-two scale factor. Matrix multiplications run directly in this format.</li>
+<li>It is used for speed and GPU memory. For 461B on 64 nodes: MFU is 16.4% with BF16 and 21.9% with MXFP8.</li>
+</ul>
+<h2 id="s2">2. Where in the network it was meant to be used</h2>
+<p>The linear layers in all layers except the first and last.</p>
+<ul>
+<li><strong>By depth</strong>: the first and last layers stay in BF16 (script flag <code>--first-last-layers-bf16</code>, 1 layer at each end). All middle layers use MXFP8: layers 2 to 93 for 461B (94 layers total), layers 2 to 47 for 59B (48 layers total).</li>
+<li><strong>Within a layer</strong>, the linear layers below use MXFP8. The share is each part's fraction of the MXFP8 multiply-add work on 59B.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Share</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Routed expert fc1, fc2 (fused expert MLP)</td>
+<td>57.6%</td>
+</tr>
+<tr>
+<td class="n">Attention QKV projection and output projection</td>
+<td>28.8%</td>
+</tr>
+<tr>
+<td class="n">Shared expert fc1, fc2</td>
+<td>7.2%</td>
+</tr>
+<tr>
+<td>Latent projection (the two projections that reduce the dimension before the experts and restore it after)</td>
+<td>6.4%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>"Using MXFP8" means three things</strong>:<ul>
+<li>Weights are stored in MXFP8. The optimizer still keeps fp32 master weights and converts them again every step.</li>
+<li>Input activations of matrix multiplications are rounded to MXFP8 before multiplying, in both forward and backward.</li>
+<li>Intermediate results the experts stash for the backward pass are also stored in MXFP8. This memory saving is exactly what let the receive budget go from 3.0 to 4.8.</li>
+</ul>
+</li>
+<li><strong>What doesn't use MXFP8</strong>: the word embedding, all RMSNorm gains, the router, and the final output layer. These gains are exactly what drifts: they are not quantized themselves, but their gradients flow back through quantized matrix multiplications.</li>
+<li><strong>A narrower variant we tried</strong>: keep the shared expert and the two latent projections in BF16, everything else unchanged. In practice it did not remove the remaining drift, and the attention side got worse.</li>
+</ul>
+<h2 id="s3">3. What drifts</h2>
+<p>With MXFP8 on, several groups of parameters steadily change in size in one direction, step after step, while the loss barely shows it. The numbers below are on 59B, compared with a finished reference run (same seed, data and teacher).</p>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>MXFP8 on (two runs)</th>
+<th>MXFP8 off (three runs)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Total parameter norm minus reference, step 2,500</td>
+<td>+5.4, +8.0</td>
+<td>+1.1, +0.1</td>
+</tr>
+<tr>
+<td class="n">Same, step 16,600 to 18,500</td>
+<td>+75, +72 (total norm about 4,900, i.e. about 1.5%)</td>
+<td>Didn't run this far</td>
+</tr>
+<tr>
+<td>Mean of the gain before the MoE MLP, step 501</td>
+<td>1.0114</td>
+<td>1.0035 to 1.0040</td>
+</tr>
+<tr>
+<td class="n">Training lm loss vs reference</td>
+<td>+0.05% to +0.15%</td>
+<td>−0.10%, −0.02%</td>
+</tr>
+<tr>
+<td class="n">Validation vs reference</td>
+<td>Scatter of about ±0.003</td>
+<td>Same scatter</td>
+</tr>
+<tr>
+<td>Range of router balance bias, after step 8,000</td>
+<td>0.47 to 0.48</td>
+<td>Didn't run this far (reference 0.41)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><span class="hl"><strong>The first to drift is the RMSNorm gain before each MoE MLP</strong> (<code>pre_mlp_layernorm</code>).</span> All 47 MoE layers go up together; it isn't just a few channels. It is 0.7% higher at step 501 and 2.2% higher at step 1,000.</li>
+<li><strong>Later, the word embedding</strong>. By step 18,500 the gap in total norm is already larger than the sum of squared norms of all gains, so most of the gap is now in the embedding (at step 17,700 the embedding's squared norm is about 7% higher). Whether the embedding is pushed directly by MXFP8 or dragged along by the drifted gains has not been measured.</li>
+<li><strong>The attention-side gains and the norm gain before fc2 also drift</strong>. This was seen later in a 12,000-step long run (section 6).</li>
+<li><strong>The router reacts too</strong>: it reads the same gain-scaled input, and both the range of its balance bias and the load imbalance are higher.</li>
+</ul>
+<h2 id="s4">4. Why it drifts</h2>
+<p><span class="hl"><strong>In one sentence: the MXFP8 forward uses the rounded activation Q(x), but the backward treats it as x. This leaves a small gradient error along the "overall scale" direction whose sign is always the same.</strong></span></p>
+<ul>
+<li><strong>What the gain's gradient should be.</strong> This gain only sets the overall magnitude of the MLP input, and the MLP output is normalized again before it returns to the residual stream. So the loss is essentially independent of this magnitude, and the true gradient along the "scale up the whole input" direction is zero.</li>
+<li><strong>What backprop actually computes under MXFP8.</strong> The backward treats Q(x) as x, so the gradient along the scale direction becomes "gradient at Q(x) · x". This equals the true value minus "gradient at Q(x) · rounding error". On average the extra term is negative (rounding-noise variance × loss curvature), the same for every channel, and independent of the input's magnitude, because MXFP8 rounding error is relative.</li>
+<li><strong>Result.</strong> Every step's gradient says "make the gain a bit larger and the loss will drop", but the loss doesn't actually change, and nothing pulls the gain back.</li>
+</ul>
+<p>Function-level measurement on the real MXFP8 kernel (single GPU, 20 seeds, random weights, a test loss that does not depend on input magnitude):</p>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Scale-direction gradient, BF16 forward</td>
+<td>Zero mean</td>
+</tr>
+<tr>
+<td class="n">Same, MXFP8 forward, computed by backprop</td>
+<td>−0.56% to −0.61% of the loss per factor-of-e scale-up, the same under all conditions</td>
+</tr>
+<tr>
+<td>Same, MXFP8 forward, true derivative measured by finite differences</td>
+<td>−0.001% to −0.03%</td>
+</tr>
+<tr>
+<td class="n">Switch the backward to BF16</td>
+<td>Offset unchanged (−0.5647 vs −0.5637)</td>
+</tr>
+<tr>
+<td class="n">Which quantities the error comes from</td>
+<td>The two rounded activations (MLP input −0.29%, after the activation function −0.28%); rounded weights contribute 0</td>
+</tr>
+<tr>
+<td class="n">One fewer mantissa bit</td>
+<td>Offset becomes 3.94× (rounding-noise power is 3.93×), showing it is a second-order effect</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why our recipe amplifies it.</strong></p>
+<ul>
+<li>Adam normalizes by gradient magnitude, so a 0.5% bias turns into a fixed-size move every step and does not average out.</li>
+<li>These gains share the 7.9e-3 learning rate with the matrices handled by MuonH, so they move about 0.00004 per step. At a typical AdamW learning rate, the same bias would be 20 to 30 times smaller.</li>
+<li>The gains have no weight decay, and Adam's epsilon is 1e-8; nothing pulls them back.</li>
+<li>MuonH fixes the norm of every matrix, so the magnitude of the MLP input is set entirely by this gain and cannot be absorbed elsewhere.</li>
+</ul>
+<p><strong>Why the loss barely moves.</strong> The drift is along exactly the direction the loss can barely see: everything that moves is a "magnitude", and every place that uses it is followed by a normalization that divides the magnitude out. And it is precisely because the true gradient in this direction is so small that a 0.5% bias isn't drowned out by the signal. So "drifts far" and "loss doesn't react" have the same cause.</p>
+<h2 id="s5">5. How it was found</h2>
+<ul>
+<li><strong>Early 11-18: spotted from the total parameter norm in the logs.</strong> In the optimized 59B run with MXFP8 (code from !47), the logged <code>params norm</code> minus the reference run's value is a straight line from about step 700, growing 4.5 to 5.0 per 1,000 steps; every 256-node optimized run shows this, while the loss stays right on the reference. It was first visible at steps 1,910 to 3,000 of job 79468 and formally raised at 14:52 that day. Runlong also saw the same thing independently while reviewing !47.</li>
+<li><strong>First ruled out a misreading.</strong> The gap in the first 800 steps is spurious: the logged norm reads the MXFP8 copies of weights the rank doesn't own. The later growth is real: in a 64-node run that logged the true norm of the fp32 master weights every 50 steps (job 84007), the gap still grows.</li>
+<li><strong>11-18 21:10: Yufan sent out 4 agents to investigate in parallel.</strong> Each agent took one angle (mechanism, noise path, controls, impact and fix), and a 5th agent ran the GPU experiments. The rule: every finding went onto one shared bulletin board, labelled as measured, read from code or inferred; before finishing, each agent had to confirm or refute at least two of the others' conclusions with its own checks.</li>
+<li><strong>The 21:25 conclusion was "can't yet say it is MXFP8".</strong> At that point every optimized run longer than 31 steps had MXFP8 on, so there was no control; the hypothesis "MXFP8 gradient noise accumulates through Adam's epsilon" did not match the time curve. The conclusion listed the control experiments to run.</li>
+<li><strong>Settled on the morning of 11-19</strong> (04:15 root-cause summary, 06:45 team summary). The decisive experiments:<ol>
+<li><strong>Fixed-state replay.</strong> Take a state saved at step 500 with MXFP8 off and continue it with and without MXFP8, same seed and data. At the first step the weights are identical and the gain-gradient cosine between the two is 0.998, but the MXFP8 run is shifted in the same direction by 0.3% to 1.3% at every one of the first 21 steps. The mean gain is 0.0006 higher after 20 updates, 0.0038 after 100 and 0.0107 after 300, a straight line. So the effect is there immediately and does not depend on how far training has gone.</li>
+<li><strong>MXFP8 mode on but nothing quantized: clean.</strong> So parameter gather, gradient buffer reuse, stash and master-weight handling are not the cause.</li>
+<li><strong>Component by component.</strong> MXFP8 only in the routed experts gives the full shift; MXFP8 everywhere except the routed experts gives about half.</li>
+<li><strong>Ruled out.</strong> The fused expert kernel (unfused drifts the same), the first and last layers, node count (64 and 256 nodes agree), run-to-run randomness.</li>
+</ol>
+</li>
+<li><strong>Tried without success</strong>: more BF16 layers at the input end (worse); unfused experts; BF16 for the experts' first matmul; MXFP8 forward with high-precision backward (identical shift, so the bias comes in through the forward); pinning this gain's norm (the gain stops moving, but the embedding grows instead).</li>
+</ul>
+<h2 id="s6">6. Where the fix stands: corrected backward</h2>
+<ul>
+<li><strong>Method.</strong> For each input row x, let the rounding error be e = Q(x) − x; the backward returns <code>dX + x · &lt;dX, e&gt; / &lt;x, x&gt;</code>, and the forward is bit-identical. It adds a term; it is not a more exact gradient.</li>
+<li><strong>Applied in three places</strong>: the input of <code>te.Linear</code> in the MoE (shared expert and latent projection); the routed experts' fc1 input (before the dispatch copy, so once per token); the routed experts' fc2 input (inside the SwiGLU backward kernel).</li>
+<li><strong>Function-level effect</strong>: the shift along the scaling direction drops from −0.56% to −0.008%.</li>
+</ul>
+<p>Effect in training (59B, 16 nodes, 4 seeds, step 250 to 1,250, gain before the MoE MLP in layers 17 to 47):</p>
+<table>
+<thead>
+<tr>
+<th>Config</th>
+<th>Drift beyond BF16</th>
+<th>Share removed</th>
+<th>Step time (vs uncorrected MXFP8)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">MXFP8, uncorrected</td>
+<td>+1.24</td>
+<td>—</td>
+<td>2,516 ms</td>
+</tr>
+<tr>
+<td class="n">Correct first matmul only</td>
+<td>+0.80</td>
+<td>36%</td>
+<td>+0.4%</td>
+</tr>
+<tr>
+<td class="n">Yufan's full correction (separate pass)</td>
+<td>+0.14</td>
+<td>89%</td>
+<td>+27%</td>
+</tr>
+<tr>
+<td>Correction fused into the kernel (Rohit, adopted)</td>
+<td>+0.12</td>
+<td>91%</td>
+<td>+0.8%</td>
+</tr>
+<tr>
+<td class="n">BF16</td>
+<td>Reference</td>
+<td></td>
+<td>+16% (2,923 ms)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Long 59B run (12,000 steps)</strong>: with the correction, the gain before the MoE MLP stays at the BF16 level throughout (+0.24%; two BF16 runs already differ by +0.43%; uncorrected is +2.09%).</li>
+<li><span class="hl"><strong>Not fixed</strong>: the attention-side gains and the norm gain before fc2.</span> At step 11,900 the corrected run is at +2.76% (gain before attention), +2.64% (QKV norm gain) and +3.37% (fc2 norm gain): a bit over half the uncorrected values, still rising, and 2.5 to 4 times the difference between two BF16 runs. Training and validation loss show no difference at all.</li>
+<li><strong>On 461B</strong>: the correction reduces the drift but does not remove it. The 59B result "same level as BF16" does not carry over directly.</li>
+<li><strong>Speed</strong> (461B, 64 and 128 nodes): BF16 16.4% MFU; MXFP8 21.9%; MXFP8 with correction 21.5% to 21.7%.</li>
+</ul>
+<h2 id="s7">7. Current decision and open questions</h2>
+<ul>
+<li><span class="hl"><strong>461B production runs BF16, without MXFP8</strong> (model owner's decision, 11-21).</span> The script states: MXFP8 is not used in production until corrected backward lands in the main code. The cost is about 5 points of MFU.</li>
+<li><strong>Where the code is</strong>: !47, merged into ultra-prod, is the version without MXFP8. MXFP8 plus corrected backward lives in !51 (Yufan, Draft) and several of Rohit's branches, not merged.</li>
+<li><strong>Still unknown</strong>:<ul>
+<li>Whether the mechanism above accounts for the full size of the drift in training. The form matches; the size depends on the curvature of the real loss, which has not been measured.</li>
+<li>Why the embedding grows later on, and why it grows faster once the gain is pinned.</li>
+<li>Whether 461B is harmed by this over its full 745,000 steps. 59B was only followed to step 18,500, with loss always within +0.15%.</li>
+</ul>
+</li>
+</ul>
+</section><section class="tabpanel" id="t6">
+
+<h2 id="s1">1. The problem: tokens must reach the GPUs holding their experts</h2>
+<ul>
+<li>In an MoE layer, the router picks the top-k experts for each token. The experts are spread over several GPUs of an expert group (EP group), so a token's vector must first be sent to the GPU holding the expert (dispatch), and the result sent back and merged after compute (combine).</li>
+<li>461B numbers: 512 experts, 16 selected per token; EP is 16, so each rank holds 32 experts. Each rank has 8,192 tokens per micro-batch (32,768 divided by CP 4). Each token goes to 16 experts, so on average each rank receives 131,072 rows per micro-batch, 4,096 rows per expert.</li>
+<li>It happens once in the forward and once more in the backward of every MoE layer, so its speed feeds straight into step time.</li>
+</ul>
+<figure style="margin:18px 0"><svg viewBox="0 0 850 300" role="img" aria-label="A token is dispatched from rank 0 over NVLink to the ranks holding its experts, and sent back to rank 0 after compute" style="max-width:100%;height:auto"><defs><marker id="hy1b" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" style="fill:var(--accent)"/></marker><marker id="hy1y" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" style="fill:var(--hl)"/></marker><marker id="hy1c" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="currentColor"/></marker></defs><rect x="10" y="36" width="830" height="252" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-dasharray="6 5"/><text x="22" y="26" font-size="13" fill="currentColor">One NVLink domain: 4 nodes in one rack, 16 ranks (one expert group)</text><rect x="50" y="58" width="160" height="192" rx="6" style="fill:var(--head)" opacity="0.45"/><text x="130" y="74" text-anchor="middle" font-size="12" fill="currentColor">rank 0</text><rect x="60" y="82" width="140" height="38" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="130" y="105" text-anchor="middle" font-size="12" fill="currentColor">8,192 tokens</text><rect x="60" y="148" width="140" height="28" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="130" y="166" text-anchor="middle" font-size="12" fill="currentColor">Receive buffer</text><rect x="60" y="198" width="140" height="42" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="130" y="223" text-anchor="middle" font-size="12" fill="currentColor">32 experts</text><rect x="240" y="58" width="160" height="192" rx="6" style="fill:var(--head)" opacity="0.45"/><text x="320" y="74" text-anchor="middle" font-size="12" fill="currentColor">rank 1</text><rect x="250" y="82" width="140" height="38" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="320" y="105" text-anchor="middle" font-size="12" fill="currentColor">8,192 tokens</text><rect x="250" y="148" width="140" height="28" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="320" y="166" text-anchor="middle" font-size="12" fill="currentColor">Receive buffer</text><rect x="250" y="198" width="140" height="42" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="320" y="223" text-anchor="middle" font-size="12" fill="currentColor">32 experts</text><rect x="430" y="58" width="160" height="192" rx="6" style="fill:var(--head)" opacity="0.45"/><text x="510" y="74" text-anchor="middle" font-size="12" fill="currentColor">rank 2</text><rect x="440" y="82" width="140" height="38" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="510" y="105" text-anchor="middle" font-size="12" fill="currentColor">8,192 tokens</text><rect x="440" y="148" width="140" height="28" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="510" y="166" text-anchor="middle" font-size="12" fill="currentColor">Receive buffer</text><rect x="440" y="198" width="140" height="42" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="510" y="223" text-anchor="middle" font-size="12" fill="currentColor">32 experts</text><rect x="650" y="58" width="160" height="192" rx="6" style="fill:var(--head)" opacity="0.45"/><text x="730" y="74" text-anchor="middle" font-size="12" fill="currentColor">rank 15</text><rect x="660" y="82" width="140" height="38" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="730" y="105" text-anchor="middle" font-size="12" fill="currentColor">8,192 tokens</text><rect x="660" y="148" width="140" height="28" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="730" y="166" text-anchor="middle" font-size="12" fill="currentColor">Receive buffer</text><rect x="660" y="198" width="140" height="42" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="730" y="223" text-anchor="middle" font-size="12" fill="currentColor">32 experts</text><text x="620" y="160" text-anchor="middle" font-size="18" fill="currentColor">…</text><g fill="none" stroke-width="1.8" style="stroke:var(--accent)"><path d="M130 120 L130 147" marker-end="url(#hy1b)"/><path d="M130 134 L730 134"/><path d="M320 134 L320 147" marker-end="url(#hy1b)"/><path d="M730 134 L730 147" marker-end="url(#hy1b)"/></g><text x="525" y="129" text-anchor="middle" font-size="12" style="fill:var(--accent)">① dispatch: write to target rank's buffer</text><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M130 176 L130 197" marker-end="url(#hy1c)"/><path d="M320 176 L320 197" marker-end="url(#hy1c)"/><path d="M730 176 L730 197" marker-end="url(#hy1c)"/></g><text x="338" y="191" font-size="12" fill="currentColor">② MLP compute</text><g fill="none" stroke-width="1.8" style="stroke:var(--hl)"><path d="M130 240 L130 262"/><path d="M320 240 L320 262"/><path d="M730 240 L730 262"/><path d="M730 262 L30 262 L30 101 L58 101" marker-end="url(#hy1y)"/></g><text x="525" y="279" text-anchor="middle" font-size="12" style="fill:var(--hl)">③ combine: back to rank 0, sum weighted by routing probs</text></svg><figcaption style="color:var(--muted);font-size:13px;margin-top:6px">Figure 1: the router assigns a token on rank 0 to experts on ranks 0, 1 and 15. Blue is outbound, yellow is the return. Rank 2 holds none of its chosen experts, so it receives nothing.</figcaption></figure>
+
+<h2 id="s2">2. What HybridEP is</h2>
+<ul>
+<li>A token-dispatch backend written by NVIDIA; the code is on the <code>hybrid-ep</code> branch of the DeepEP repo. Megatron calls it through its flex dispatcher.</li>
+<li>Target hardware: machines where all GPUs in a rack are connected by NVLink (GB200, GB300 NVL72).</li>
+<li>Approach: a GPU kernel writes tokens directly into the target GPU's receive buffer over NVLink, bypassing both NCCL and the CPU. Sorting, sending, and arranging by expert at the destination are fused into a single kernel call.</li>
+<li>The hybrid in the name refers to two paths: NVLink within an NVLink domain, RDMA across domains. <span class="hl">The version we use has no cross-rack path, so an EP group must sit within one rack.</span></li>
+</ul>
+<figure style="margin:18px 0"><svg viewBox="0 0 850 215" role="img" aria-label="all-to-all runs in five steps; HybridEP fuses sorting and sending into one kernel" style="max-width:100%;height:auto"><defs><marker id="hy2c" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="currentColor"/></marker></defs><text x="20" y="24" font-size="13" fill="currentColor">all-to-all: 5 separate steps; sends via generic comm lib NCCL</text><rect x="20" y="36" width="140" height="40" rx="5" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="90" y="60" text-anchor="middle" font-size="12" fill="currentColor">Sort by expert</text><path d="M160 56 L178 56" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#hy2c)"/><rect x="180" y="36" width="140" height="40" rx="5" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="250" y="60" text-anchor="middle" font-size="12" fill="currentColor">NCCL all-to-all</text><path d="M320 56 L338 56" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#hy2c)"/><rect x="340" y="36" width="140" height="40" rx="5" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="410" y="60" text-anchor="middle" font-size="12" fill="currentColor">Expert compute</text><path d="M480 56 L498 56" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#hy2c)"/><rect x="500" y="36" width="140" height="40" rx="5" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="570" y="60" text-anchor="middle" font-size="12" fill="currentColor">NCCL all-to-all</text><path d="M640 56 L658 56" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#hy2c)"/><rect x="660" y="36" width="140" height="40" rx="5" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="730" y="60" text-anchor="middle" font-size="12" fill="currentColor">Restore order</text><text x="20" y="128" font-size="13" fill="currentColor">HybridEP: sort + send fused in one GPU kernel, writes peer GPU memory</text><rect x="20" y="140" width="300" height="40" rx="5" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.8"/><text x="170" y="164" text-anchor="middle" font-size="12" fill="currentColor">dispatch kernel: sort+send+group by expert</text><path d="M320 160 L338 160" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#hy2c)"/><rect x="340" y="140" width="140" height="40" rx="5" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="410" y="164" text-anchor="middle" font-size="12" fill="currentColor">Expert compute</text><path d="M480 160 L498 160" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#hy2c)"/><rect x="500" y="140" width="300" height="40" rx="5" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.8"/><text x="650" y="164" text-anchor="middle" font-size="12" fill="currentColor">combine kernel: restore+return+weighted sum</text><g stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="3 4"><path d="M20 80 L20 138"/><path d="M320 80 L320 138"/><path d="M500 80 L500 138"/><path d="M800 80 L800 138"/></g></svg><figcaption style="color:var(--muted);font-size:13px;margin-top:6px">Figure 2: how the two approaches divide the same work. The top two boxes are a single box in HybridEP; likewise the bottom two.</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+<th></th>
+<th>all-to-all</th>
+<th>HybridEP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Who moves the data</td>
+<td>NCCL (generic communication library)</td>
+<td>A dedicated GPU kernel writing peer GPU memory directly</td>
+</tr>
+<tr>
+<td class="n">Sorting and sending</td>
+<td>Separate steps</td>
+<td>Fused into one step</td>
+</tr>
+<tr>
+<td class="n">GPU resources used</td>
+<td>Decided by NCCL</td>
+<td>A fixed, configurable number of SMs (the GPU's compute units)</td>
+</tr>
+<tr>
+<td class="n">Hardware requirement</td>
+<td>None in particular</td>
+<td>EP group within one NVLink domain</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s3">3. The four steps in an MoE layer</h2>
+<ol>
+<li><strong>Routing.</strong> The router gives each token's 16 experts and their probabilities.</li>
+<li><strong>Prepare metadata.</strong> The routing tables are exchanged within the EP group (one all-gather), so each rank knows how many rows it will receive from whom.</li>
+<li><strong>Dispatch, then expert compute.</strong> Tokens are written into the target rank's receive buffer already arranged by expert, and the expert MLP computes on them in place.</li>
+<li><strong>Combine.</strong> Results go back to the rank that sent the token, are summed weighted by routing probability, and the original token order is restored.</li>
+</ol>
+<p>The backward is the exact reverse: the backward of combine dispatches the gradients, and the backward of dispatch collects them back.</p>
+<h2 id="s4">4. Receive budget: how big the buffer is, and what happens on overflow</h2>
+<figure style="margin:18px 0"><svg viewBox="0 0 850 200" role="img" aria-label="The receive buffer is fixed at 3.0× the average; a step that overflows is replayed in full" style="max-width:100%;height:auto"><g font-size="12" fill="currentColor"><text x="140" y="62" text-anchor="end">Normal step</text><text x="140" y="122" text-anchor="end">Over-budget step</text><text x="330" y="26" text-anchor="middle">Average</text><text x="690" y="26" text-anchor="middle">Budget 3.0</text></g><g stroke="currentColor" stroke-opacity="0.5" stroke-dasharray="3 4"><path d="M330 32 L330 150"/></g><path d="M690 32 L690 150" stroke="currentColor" stroke-width="1.6"/><rect x="150" y="44" width="540" height="28" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.45"/><rect x="150" y="44" width="250" height="28" rx="4" style="fill:var(--accent)" opacity="0.55"/><rect x="150" y="104" width="540" height="28" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.45"/><rect x="150" y="104" width="540" height="28" rx="4" style="fill:var(--accent)" opacity="0.55"/><rect x="690" y="104" width="80" height="28" style="fill:var(--hl)" opacity="0.85"/><text x="780" y="122" font-size="12" style="fill:var(--hl)">Overflow</text><text x="150" y="172" font-size="12" fill="currentColor">Box = fixed receive buffer; blue = rows received this step</text><text x="150" y="190" font-size="12" style="fill:var(--hl)">Overflow drops no token: step replayed, sized to the rows needed</text></svg><figcaption style="color:var(--muted);font-size:13px;margin-top:6px">Figure 3: receive budget. Routing differs from step to step, so the number of rows a rank receives varies; the buffer size is fixed.</figcaption></figure>
+
+<ul>
+<li><strong>What the budget is.</strong> <code>--moe-expert-rank-capacity-factor</code> sets a fixed cap on the rows each rank receives. 461B uses 3.0.</li>
+<li><strong>Why fixed.</strong> The stack captures the whole MoE flow as a CUDA graph, which needs fixed shapes; the receive buffer and the intermediates the experts stash for the backward are also allocated in GPU memory according to this cap.</li>
+<li><span class="hl"><strong>On overflow: no token dropped, the whole step is replayed.</strong></span> HybridEP's own behaviour is to drop the overflowing tokens. When we detect an overflow, we replay the whole step without the fixed cap, sized to the rows this step actually needs. For this we patched DeepEP: on overflow, the kernel reports how many rows the step actually needs.</li>
+<li><strong>3.0 vs 4.8.</strong> With MXFP8 the experts stash 8-bit data, GPU memory suffices, and the budget can be 4.8. Without MXFP8 (current production) only 3.0 fits, and the experts recompute fc1 in the backward instead of keeping its output.</li>
+<li><strong>Not measured</strong>: how many steps on real data exceed 3.0, and how much GPU memory the replayed step needs.</li>
+</ul>
+<h2 id="s5">5. How we integrated it</h2>
+<ul>
+<li><strong>Library.</strong> DeepEP <code>hybrid-ep</code> branch, commit <code>4e890fd</code>. It is not in the Python environment; <code>production/build_deepep_hybridep.sh</code> compiles it for our environment. Launches with the stack use the patched copy in the overlay, placed first on <code>PYTHONPATH</code>.</li>
+<li><strong>Megatron side.</strong> The flags are <code>--moe-token-dispatcher-type flex --moe-flex-dispatcher-backend hybridep</code>. The code is in <code>megatron/core/transformer/moe/fused_a2a.py</code> (<code>HybridEPDispatch</code>, <code>HybridEPCombine</code>) and <code>token_dispatcher.py</code> (<code>_HybridEPManager</code>).</li>
+<li><strong>Kernels compile at start-up.</strong> At start-up each rank compiles its own dispatch and combine kernels with <code>nvcc</code> into a node-local directory (<code>HYBRID_EP_CACHE_DIR=/tmp/&lt;user&gt;/hybridep</code>). The library's default directory is home (NFS); on Lustre we hit storage jitter and the first step stalled for several minutes.</li>
+<li><strong>Rack constraint.</strong> The 16 ranks of an EP group are 4 consecutive nodes and must be in the same rack; sbatch guarantees this with <code>--segment=4</code>. A group spanning two racks hangs at the first dispatch of the first step.</li>
+<li><span class="hl"><strong>The library's built-in all-gather is disabled.</strong></span> When a rank is about 20 seconds late, it gives up waiting and reuses that rank's previous routing table, silently corrupting the data. We use NCCL's all-gather instead.</li>
+</ul>
+<p>461B settings:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--moe-flex-dispatcher-num-sms</code></td>
+<td>48</td>
+<td>SMs used by the dispatch and combine kernels</td>
+</tr>
+<tr>
+<td><code>--moe-hybridep-num-sms-preprocessing</code></td>
+<td>32</td>
+<td>SMs used by the metadata-preparation kernel</td>
+</tr>
+<tr>
+<td><code>NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN</code></td>
+<td>16</td>
+<td>Ranks in one NVLink domain, equal to the EP group size</td>
+</tr>
+<tr>
+<td class="n"><code>USE_MNNVL</code></td>
+<td>1</td>
+<td>Use multi-node NVLink</td>
+</tr>
+<tr>
+<td><code>NUM_OF_TOKENS_PER_CHUNK_COMBINE_API</code></td>
+<td>128</td>
+<td>Tokens moved per block by the combine kernel</td>
+</tr>
+<tr>
+<td><code>--moe-expert-rank-capacity-factor</code></td>
+<td>3.0</td>
+<td>Receive budget</td>
+</tr>
+<tr>
+<td class="n"><code>--moe-permute-fusion</code></td>
+<td>On</td>
+<td>Fuse sorting and sending</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s6">6. Results and limitations</h2>
+<ul>
+<li><strong>Speed</strong> (59B, 8 nodes): with combine moving 128 tokens per block, a step takes 3.16 s vs 3.53 s for all-to-all, 11% shorter. With the library default of 64 it matches all-to-all: both 3.62 s. On the full stack, switching back to all-to-all is 14% to 18% slower.</li>
+<li><strong>Numerics.</strong> Same initial weights and data, step-1 lm loss: HybridEP 12.33947, all-to-all 12.34046. The difference of about 1.3e-3 is the magnitude of a different summation order in bf16. That run set no budget, and no token was dropped.</li>
+<li><strong>When it came into use.</strong> 59B since 11-11; 461B since 11-20, before which it used Megatron's all-to-all.</li>
+<li><strong>Limitations</strong>: the EP group must be in one rack; routing probabilities must be fp32; dispatch does not support FP8.</li>
+</ul>
+</section><section class="tabpanel" id="t7">
+
+<h2 id="s1">1. The task: summing 1,024 gradients</h2>
+<ul>
+<li>Under data parallelism, each rank computes a gradient from its own data. Before the update, the gradients of all ranks must be summed (all-reduce).</li>
+<li>On 461B the dense gradients are summed over 1,024 ranks, and the expert gradients over 64 ranks.</li>
+<li>This is done by the communication library NCCL. The summation order is chosen by NCCL itself from the rank count and chunk size; we don't know it in advance.</li>
+<li>With <code>--grad-reduce-in-bf16</code>, the gradient buffer is BF16: each rank first divides its gradient by the rank count, then the sum is done in BF16. Without this flag it is fp32.</li>
+</ul>
+<h2 id="s2">2. Two summation orders</h2>
+<figure style="margin:18px 0"><svg viewBox="0 0 850 235" role="img" aria-label="Ring adds one value at a time to a running sum; tree adds in pairs, then pairs of pairs" style="max-width:100%;height:auto"><defs><marker id="gr1c" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="currentColor"/></marker></defs><text x="20" y="22" font-size="13" fill="currentColor">Ring: one by one, onto the running sum</text><text x="455" y="22" font-size="13" fill="currentColor">Tree: add in pairs, then pairs of results</text><path d="M425 10 L425 225" stroke="currentColor" stroke-opacity="0.3" stroke-dasharray="3 4"/><circle cx="45" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="45" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><path d="M45 76 L45 97" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><rect x="28" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="45" y="116" text-anchor="middle" font-size="12" fill="currentColor">1</text><path d="M62 112 L73 112" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><circle cx="91" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="91" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><path d="M91 76 L91 97" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><rect x="74" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="91" y="116" text-anchor="middle" font-size="12" fill="currentColor">2</text><path d="M108 112 L119 112" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><circle cx="137" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="137" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><path d="M137 76 L137 97" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><rect x="120" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="137" y="116" text-anchor="middle" font-size="12" fill="currentColor">3</text><path d="M154 112 L165 112" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><circle cx="183" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="183" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><path d="M183 76 L183 97" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><rect x="166" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="183" y="116" text-anchor="middle" font-size="12" fill="currentColor">4</text><path d="M200 112 L211 112" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><circle cx="229" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="229" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><path d="M229 76 L229 97" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><rect x="212" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="229" y="116" text-anchor="middle" font-size="12" fill="currentColor">5</text><path d="M246 112 L257 112" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><circle cx="275" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="275" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><path d="M275 76 L275 97" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><rect x="258" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="275" y="116" text-anchor="middle" font-size="12" fill="currentColor">6</text><path d="M292 112 L303 112" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><circle cx="321" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="321" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><path d="M321 76 L321 97" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><rect x="304" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="321" y="116" text-anchor="middle" font-size="12" fill="currentColor">7</text><path d="M338 112 L349 112" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><circle cx="367" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="367" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><path d="M367 76 L367 97" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#gr1c)"/><rect x="350" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="367" y="116" text-anchor="middle" font-size="12" fill="currentColor">8</text><text x="20" y="150" font-size="12" fill="currentColor">Top: each rank's value. Bottom: running sum at that rank.</text><text x="20" y="170" font-size="12" style="fill:var(--hl)">Further along, it's ever more "big + small".</text><circle cx="470" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="470" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><circle cx="516" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="516" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><circle cx="562" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="562" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><circle cx="608" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="608" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><circle cx="654" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="654" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><circle cx="700" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="700" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><circle cx="746" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="746" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><circle cx="792" cy="62" r="14" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="792" y="66" text-anchor="middle" font-size="12" fill="currentColor">1</text><g fill="none" stroke="currentColor" stroke-width="1.3"><path d="M470 76 L493 99"/><path d="M516 76 L493 99"/><path d="M562 76 L585 99"/><path d="M608 76 L585 99"/><path d="M654 76 L677 99"/><path d="M700 76 L677 99"/><path d="M746 76 L769 99"/><path d="M792 76 L769 99"/><path d="M493 125 L539 147"/><path d="M585 125 L539 147"/><path d="M677 125 L723 147"/><path d="M769 125 L723 147"/><path d="M539 173 L631 195"/><path d="M723 173 L631 195"/></g><rect x="476" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="493" y="116" text-anchor="middle" font-size="12" fill="currentColor">2</text><rect x="568" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="585" y="116" text-anchor="middle" font-size="12" fill="currentColor">2</text><rect x="660" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="677" y="116" text-anchor="middle" font-size="12" fill="currentColor">2</text><rect x="752" y="99" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="769" y="116" text-anchor="middle" font-size="12" fill="currentColor">2</text><rect x="522" y="147" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="539" y="164" text-anchor="middle" font-size="12" fill="currentColor">4</text><rect x="706" y="147" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="723" y="164" text-anchor="middle" font-size="12" fill="currentColor">4</text><rect x="614" y="195" width="34" height="26" rx="4" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="631" y="212" text-anchor="middle" font-size="12" fill="currentColor">8</text><text x="455" y="215" font-size="12" style="fill:var(--accent)">Each add: two numbers of equal size.</text></svg><figcaption style="color:var(--muted);font-size:13px;margin-top:6px">Figure 1: the two summation orders with 8 ranks, each holding the value 1. Both give 8; the difference is how far apart in size the two numbers are at each addition.</figcaption></figure>
+
+<ul>
+<li><strong>Ring</strong>: the ranks form a chain, the running sum is passed along one by one, and each rank adds its own value. The formula is <code>((g1 + g2) + g3) + g4 + …</code>.</li>
+<li><strong>Tree</strong>: add in pairs, then add the results in pairs, level by level upward. The expression is <code>(g1 + g2) + (g3 + g4)</code>, merged further up.</li>
+</ul>
+<h2 id="s3">3. Why the order matters in BF16</h2>
+<p>BF16 has only 8 significant binary digits. When a small number is added to a large one and the small number is less than half the gap between two adjacent representable values near the large one, it is rounded away, as if never added.</p>
+<figure style="margin:18px 0"><svg viewBox="0 0 850 265" role="img" aria-label="Adding 1,024 ones in BF16 in ring order: the running sum stops growing at 256" style="max-width:100%;height:auto"><path d="M90 25 L90 220 L785 220" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M260 220 L260 225" stroke="currentColor"/><text x="260" y="239" text-anchor="middle" font-size="12" fill="currentColor">256</text><path d="M430 220 L430 225" stroke="currentColor"/><text x="430" y="239" text-anchor="middle" font-size="12" fill="currentColor">512</text><path d="M600 220 L600 225" stroke="currentColor"/><text x="600" y="239" text-anchor="middle" font-size="12" fill="currentColor">768</text><path d="M770 220 L770 225" stroke="currentColor"/><text x="770" y="239" text-anchor="middle" font-size="12" fill="currentColor">1,024</text><path d="M85 172.5 L90 172.5" stroke="currentColor"/><text x="81" y="176.5" text-anchor="end" font-size="12" fill="currentColor">256</text><path d="M85 125 L90 125" stroke="currentColor"/><text x="81" y="129" text-anchor="end" font-size="12" fill="currentColor">512</text><path d="M85 77.5 L90 77.5" stroke="currentColor"/><text x="81" y="81.5" text-anchor="end" font-size="12" fill="currentColor">768</text><path d="M85 30 L90 30" stroke="currentColor"/><text x="81" y="34" text-anchor="end" font-size="12" fill="currentColor">1,024</text><text x="437.5" y="260" text-anchor="middle" font-size="12" fill="currentColor">Ones added so far</text><text x="98" y="20" font-size="12" fill="currentColor">Running sum</text><path d="M260 172.5 L260 220" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="3 4"/><path d="M90 220 L770 30" fill="none" stroke-width="2.2" style="stroke:var(--accent)"/><path d="M90 220 L260 172.5 L770 172.5" fill="none" stroke-width="2.6" style="stroke:var(--hl)"/><text x="762" y="34" text-anchor="end" font-size="12" style="fill:var(--accent)">fp32, or BF16 tree: 1,024</text><text x="515" y="163.5" text-anchor="middle" font-size="12" style="fill:var(--hl)">BF16 ring: stuck at 256, the other 768 ones lost</text></svg><figcaption style="color:var(--muted);font-size:13px;margin-top:6px">Figure 2: adding up 1,024 ones. Above 256, BF16 can represent only even numbers, so 256 + 1 rounds back to 256.</figcaption></figure>
+
+<ul>
+<li><strong>Ring</strong>: after a few hundred additions, the running sum is already hundreds of times larger than each addend, later addends start being dropped, and the result is systematically too small.</li>
+<li><strong>Tree</strong>: each addition combines two numbers of similar size, so far less is lost, but not nothing.</li>
+<li><strong>fp32</strong>: with 24 significant bits, summing 1,024 numbers has no such problem.</li>
+<li><strong>What gets lost is precisely the signal.</strong> Only the part of the gradient whose sign agrees across ranks keeps growing the running sum, and that sign-consistent part is exactly the useful signal in the gradient. The noise part, with random signs, is unaffected.</li>
+<li><strong>Other checks can't see it.</strong> Every rank receives the same (too small) sum, so checks that compare replicas for consistency don't catch it.</li>
+</ul>
+<h2 id="s4">4. Measurements</h2>
+<p>Gap between BF16 and fp32 reduction on the same input (job 36698):</p>
+<table>
+<thead>
+<tr>
+<th>Ranks</th>
+<th>Ring</th>
+<th>Tree</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">128</td>
+<td>Off by 1.1% to 1.6% (the order NCCL chose by itself on 128 ranks)</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="n">256</td>
+<td>Off by 1.6% to 5.2%, systematic bias up to 3%</td>
+<td>Off by 0.3% to 0.5%</td>
+</tr>
+</tbody>
+</table>
+<p>In training (59B, 256 ranks, no MXFP8, same nodes, compared with an fp32-reduction run after 150 updates):</p>
+<table>
+<thead>
+<tr>
+<th>Reduction order</th>
+<th>Embedding norm</th>
+<th>Norm of the Adam-trained parameters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ring (NCCL's own choice for dense gradients on 256 ranks)</td>
+<td>−1.95%</td>
+<td>−1.45%</td>
+</tr>
+<tr>
+<td>Tree (<code>NCCL_ALGO=allreduce:tree</code>)</td>
+<td>−0.32%</td>
+<td>−0.22%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Tree adds no step time.</li>
+<li>Each order was run only once. <span class="hl">Not tested above 256 ranks, and not tested on 461B.</span></li>
+<li>The bias left with tree is only estimated: NCCL's tree is a tree only across nodes; the 4 ranks within a node are still a chain. Estimating from this structure, the bias is about −0.65% at 1,024 ranks and about −0.96% at 4,096 ranks.</li>
+</ul>
+<h2 id="s5">5. Start-up checks</h2>
+<p><code>examples/hyperp_layerwise/grad_reduce_check.py</code>, added in !47, changed in !64.</p>
+<ul>
+<li><strong>What it does.</strong> Before the first step, on the process groups the model actually uses for gradient reduction, it runs one BF16 reduction of a set of known same-sign numbers, compares it with the fp32 result, and prints one line per group.</li>
+<li><strong>When it refuses to start.</strong> Mean error or rms above 3%; or the group has more than 128 ranks and the result is not clearly better than a ring sum.</li>
+<li><strong>Why test at the model's chunk sizes.</strong> NCCL picks the order by chunk size. Measured on 256 ranks: the 128 MiB chunk went tree and passed the check; the 256 MiB chunk and the real gradient chunks went ring and were off by 10.9% (job 87941). So !64 changed the check to test at the sizes of the model's smallest and largest BF16 gradient chunks.</li>
+<li><strong>Cannot be disabled by environment variables.</strong> Four environment variables used to skip the check or loosen the thresholds; since !64 none of them is read. The only remaining switch is the launch argument <code>--hyperp-grad-reduce-check 0</code>; using it is recorded in the log and the checkpoint, and no production script passes it.</li>
+<li>Launches with fp32 reduction (59B) skip this check and print nothing.</li>
+</ul>
+<h2 id="s6">6. What each script uses now</h2>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Gradient reduction</th>
+<th>Order</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">59B production script</td>
+<td>fp32 (since 11-09)</td>
+<td>Not pinned, NCCL chooses (ring for bucket-sized buffers); doesn't affect results under fp32</td>
+</tr>
+<tr>
+<td class="n">461B production script</td>
+<td>BF16</td>
+<td>Pinned to tree: <code>NCCL_ALGO=allreduce:tree</code></td>
+</tr>
+</tbody>
+</table>
+<p>How 461B got to its current setting:</p>
+<table>
+<thead>
+<tr>
+<th>Time</th>
+<th>461B setting</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Before 11-20</td>
+<td>BF16, order not pinned</td>
+<td>Original default</td>
+</tr>
+<tr>
+<td class="n">11-20 14:01 (!60)</td>
+<td>fp32</td>
+<td>BF16 summation over 1,024 ranks was beyond the tested range</td>
+</tr>
+<tr>
+<td class="n">11-21 03:21 (!65) to now</td>
+<td>BF16, pinned to tree</td>
+<td>After the stack was merged in, fp32 reduction no longer fit in GPU memory</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><span class="hl"><strong>461B production now uses BF16 with tree.</strong></span></li>
+<li><strong>Why not fp32.</strong> With the stack, dropping <code>--grad-reduce-in-bf16</code> from otherwise identical arguments ran three ranks out of GPU memory at step 2 on 128 nodes (job 88893, run only once); with the flag, the same nodes completed 2,000 steps (job 88216).</li>
+<li><strong>Cost of fp32</strong> (59B numbers): the gradient buffer takes 2 more bytes per parameter, about 17 GiB more per GPU; the data reduced per step doubles.</li>
+<li><strong>Still open.</strong> The script marks this item as unresolved: running out of memory on 128 nodes says nothing about 1,024 nodes, where each rank holds less optimizer state. Either try fp32 once on 1,024 nodes to see whether it fits, or decide to stay with BF16.</li>
+</ul>
+</section><section class="tabpanel" id="t8">
+
+<h2 id="s71">Question 1: Each expert gets a different number of tokens; how does the code handle this</h2>
+<p><span class="hl">Experts are not padded to the same length. All rows are sorted by expert into one contiguous large tensor, with a table of "rows per expert", and the matrix multiply is done segment by segment according to that table.</span></p>
+<figure style="margin:18px 0"><svg viewBox="0 0 850 345" role="img" aria-label="6 tokens each pick 2 experts, are sorted by expert into 12 rows, split into three segments of 5, 4 and 3 rows that each multiply their own weights, then added back to their original positions" style="max-width:100%;height:auto"><defs><marker id="mq1c" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="currentColor"/></marker></defs><text x="30" y="20" font-size="13" fill="currentColor">6 tokens, 2 experts each</text><text x="300" y="20" font-size="13" fill="currentColor">12 rows sorted by expert</text><text x="700" y="20" font-size="13" fill="currentColor">Added back in place</text><rect x="30" y="40" width="130" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="95" y="56" text-anchor="middle" font-size="12" fill="currentColor">t0: E0, E1</text><rect x="30" y="70" width="130" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="95" y="86" text-anchor="middle" font-size="12" fill="currentColor">t1: E0, E2</text><rect x="30" y="100" width="130" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="95" y="116" text-anchor="middle" font-size="12" fill="currentColor">t2: E0, E1</text><rect x="30" y="130" width="130" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="95" y="146" text-anchor="middle" font-size="12" fill="currentColor">t3: E0, E1</text><rect x="30" y="160" width="130" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="95" y="176" text-anchor="middle" font-size="12" fill="currentColor">t4: E0, E2</text><rect x="30" y="190" width="130" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="95" y="206" text-anchor="middle" font-size="12" fill="currentColor">t5: E1, E2</text><rect x="300" y="40" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="345" y="54" text-anchor="middle" font-size="12" fill="currentColor">t0</text><rect x="300" y="63" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="345" y="77" text-anchor="middle" font-size="12" fill="currentColor">t1</text><rect x="300" y="86" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="345" y="100" text-anchor="middle" font-size="12" fill="currentColor">t2</text><rect x="300" y="109" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="345" y="123" text-anchor="middle" font-size="12" fill="currentColor">t3</text><rect x="300" y="132" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--accent)" stroke-width="1.6"/><text x="345" y="146" text-anchor="middle" font-size="12" fill="currentColor">t4</text><rect x="300" y="155" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="345" y="169" text-anchor="middle" font-size="12" fill="currentColor">t0</text><rect x="300" y="178" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="345" y="192" text-anchor="middle" font-size="12" fill="currentColor">t2</text><rect x="300" y="201" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="345" y="215" text-anchor="middle" font-size="12" fill="currentColor">t3</text><rect x="300" y="224" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--hl)" stroke-width="1.6"/><text x="345" y="238" text-anchor="middle" font-size="12" fill="currentColor">t5</text><rect x="300" y="247" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--good)" stroke-width="1.6"/><text x="345" y="261" text-anchor="middle" font-size="12" fill="currentColor">t1</text><rect x="300" y="270" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--good)" stroke-width="1.6"/><text x="345" y="284" text-anchor="middle" font-size="12" fill="currentColor">t4</text><rect x="300" y="293" width="90" height="20" rx="3" style="fill:var(--head);stroke:var(--good)" stroke-width="1.6"/><text x="345" y="307" text-anchor="middle" font-size="12" fill="currentColor">t5</text><path d="M398 40 L404 40 L404 152 L398 152" fill="none" stroke-width="1.8" style="stroke:var(--accent)"/><text x="412" y="100" font-size="12" style="fill:var(--accent)">expert 0: 5 rows, × W0</text><path d="M398 155 L404 155 L404 244 L398 244" fill="none" stroke-width="1.8" style="stroke:var(--hl)"/><text x="412" y="203.5" font-size="12" style="fill:var(--hl)">expert 1: 4 rows, × W1</text><path d="M398 247 L404 247 L404 313 L398 313" fill="none" stroke-width="1.8" style="stroke:var(--good)"/><text x="412" y="284" font-size="12" style="fill:var(--good)">expert 2: 3 rows, × W2</text><rect x="700" y="40" width="120" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="760" y="56" text-anchor="middle" font-size="12" fill="currentColor">t0 output</text><rect x="700" y="70" width="120" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="760" y="86" text-anchor="middle" font-size="12" fill="currentColor">t1 output</text><rect x="700" y="100" width="120" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="760" y="116" text-anchor="middle" font-size="12" fill="currentColor">t2 output</text><rect x="700" y="130" width="120" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="760" y="146" text-anchor="middle" font-size="12" fill="currentColor">t3 output</text><rect x="700" y="160" width="120" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="760" y="176" text-anchor="middle" font-size="12" fill="currentColor">t4 output</text><rect x="700" y="190" width="120" height="24" rx="4" style="fill:var(--head)" stroke="currentColor" stroke-opacity="0.45"/><text x="760" y="206" text-anchor="middle" font-size="12" fill="currentColor">t5 output</text><path d="M166 112 L292 112" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#mq1c)"/><text x="229" y="104" text-anchor="middle" font-size="12" fill="currentColor">① Sort</text><text x="229" y="130" text-anchor="middle" font-size="12" fill="currentColor">index_select</text><text x="412" y="322" font-size="12" fill="currentColor">② One grouped GEMM, segments [5, 4, 3]</text><path d="M585 112 L692 112" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#mq1c)"/><text x="638" y="104" text-anchor="middle" font-size="12" fill="currentColor">③ Restore</text><text x="638" y="130" text-anchor="middle" font-size="12" fill="currentColor">scatter_add</text></svg><figcaption style="color:var(--muted);font-size:13px;margin-top:6px">Figure 1: the three experts get 5, 4 and 3 rows. The middle column is one contiguous tensor with three segments of different lengths, not padded to the same length. t0 picked E0 and E1, so it appears twice in the middle, and its two results are added back to the same position.</figcaption></figure>
+
+<p><strong>Four steps and the corresponding code</strong> (under <code>megatron/core/transformer/moe/</code>)</p>
+<ol>
+<li><strong>Routing map and count table.</strong> The router produces a <code>[tokens × experts]</code> 0/1 matrix <code>routing_map</code>; a 1 means this token picked this expert. Summing each column gives the count table: <code>tokens_per_expert = routing_map.sum(dim=0)</code>, which is <code>[5, 4, 3]</code> in the figure.</li>
+<li><strong>Sort</strong> (<code>permute</code> in <code>moe_utils.py</code>). Transpose the routing map to <code>[expert × token]</code>, flatten it row by row, and take all positions that are 1, giving a list of token indices <code>sorted_indices</code>: first all tokens of expert 0, then those of expert 1, and so on. Then one line fetches the data: <code>permuted_input = tokens.index_select(0, sorted_indices)</code>. A token appears in this large tensor once for each expert it picked.</li>
+<li><strong>Expert computation</strong> (<code>TEGroupedMLP</code> in <code>experts.py</code>). The large tensor and the count table are passed together to Transformer Engine's <code>GroupedLinear</code>. It splits the input into segments by the count table, multiplies each segment by its expert's weights, and computes everything in one call. This is grouped GEMM; segments can differ in length.</li>
+<li><strong>Restore</strong> (<code>unpermute</code> in <code>moe_utils.py</code>). Each row is first multiplied by its routing probability, then added back by <code>sorted_indices</code> into an all-zero <code>[tokens × hidden]</code> tensor with <code>scatter_add_</code>. This is the step where a token's outputs from its several experts are summed.</li>
+</ol>
+<p><strong>The most naive version</strong> is <code>SequentialMLP</code> in <code>experts.py</code>: <code>torch.split(permuted_input, tokens_per_expert)</code> splits the large tensor into segments, a Python loop computes them expert by expert, and <code>torch.cat</code> joins the results back. Same result, just slow when there are many experts.</p>
+<p><strong>When padding does happen</strong></p>
+<ul>
+<li><strong>Alignment.</strong> Quantized formats (FP8 etc.) and the path that CUDA graph can capture require each segment's row count to be a multiple of 16 or 32. A few rows are then padded at the end of each segment, and the count table records the padded row counts. Little is wasted.</li>
+<li><strong>Fixed budget.</strong> With a receive budget set, the large tensor has a fixed total row count and its tail is empty. What is empty is the tail of the whole tensor, not a pad per expert.</li>
+<li><strong>Fixed per-expert capacity mode</strong> (<code>drop_and_pad</code>, which we don't use). Every expert has the same capacity; excess tokens are dropped and shortfalls are padded. Only this mode "pads everything to the same length".</li>
+</ul>
+<p><strong>Backward.</strong> The backward of <code>index_select</code> is a scatter-add, done automatically by autograd. In the grouped GEMM backward, each expert's weight gradient is <code>dW = dyᵀ · x</code>, where the row count of x is the number of tokens this expert got this step. The "row count" in that cuBLAS bug refers to exactly this number.</p>
+<p><strong>Relation to EP.</strong> The four steps above already hold on a single GPU and have nothing to do with EP. With EP on, "send rows to the GPU holding the expert" is added between sorting and expert computation, and "send them back" between expert computation and restore. HybridEP fuses sorting and sending into one kernel.</p>
+<p><strong>Which path 461B uses.</strong> <code>--moe-grouped-gemm --moe-use-grouped-tensor --moe-permute-fusion</code>: sorting is fused into HybridEP's dispatch; expert computation takes Transformer Engine's GroupedTensor path, with each segment padded to the alignment multiple and the count table kept on the GPU, so the whole flow can be captured by CUDA graph.</p>
+</section><section class="tabpanel" id="t9">
+
+<h2 id="s72">Question 1: Does CP split by token or by head</h2>
+<p><span class="hl">Overall it splits by token. Only inside attention does the a2a communication scheme temporarily switch to splitting by head.</span></p>
+<figure style="margin:18px 0"><svg viewBox="0 0 850 315" role="img" aria-label="Outside attention each rank holds one token segment with all heads; inside attention each rank holds all tokens with a subset of heads; all-to-all swaps between the two" style="max-width:100%;height:auto"><defs><marker id="cp1c" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="currentColor"/></marker></defs><text x="210" y="24" text-anchor="middle" font-size="13" fill="currentColor">Outside attn: split by token</text><text x="640" y="24" text-anchor="middle" font-size="13" fill="currentColor">Inside attn: split by head</text><text x="210" y="44" text-anchor="middle" font-size="12" fill="currentColor">Each rank: 8,192 tokens × 64 heads</text><text x="640" y="44" text-anchor="middle" font-size="12" fill="currentColor">Each rank: 32,768 tokens × 16 heads</text><rect x="90" y="70" width="60" height="38" style="fill:var(--accent)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="150" y="70" width="60" height="38" style="fill:var(--hl)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="210" y="70" width="60" height="38" style="fill:var(--good)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="270" y="70" width="60" height="38" style="fill:var(--bad)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="90" y="108" width="60" height="38" style="fill:var(--accent)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="150" y="108" width="60" height="38" style="fill:var(--hl)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="210" y="108" width="60" height="38" style="fill:var(--good)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="270" y="108" width="60" height="38" style="fill:var(--bad)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="90" y="146" width="60" height="38" style="fill:var(--accent)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="150" y="146" width="60" height="38" style="fill:var(--hl)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="210" y="146" width="60" height="38" style="fill:var(--good)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="270" y="146" width="60" height="38" style="fill:var(--bad)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="90" y="184" width="60" height="38" style="fill:var(--accent)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="150" y="184" width="60" height="38" style="fill:var(--hl)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="210" y="184" width="60" height="38" style="fill:var(--good)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="270" y="184" width="60" height="38" style="fill:var(--bad)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="520" y="70" width="60" height="38" style="fill:var(--accent)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="580" y="70" width="60" height="38" style="fill:var(--accent)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="640" y="70" width="60" height="38" style="fill:var(--accent)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="700" y="70" width="60" height="38" style="fill:var(--accent)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="520" y="108" width="60" height="38" style="fill:var(--hl)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="580" y="108" width="60" height="38" style="fill:var(--hl)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="640" y="108" width="60" height="38" style="fill:var(--hl)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="700" y="108" width="60" height="38" style="fill:var(--hl)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="520" y="146" width="60" height="38" style="fill:var(--good)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="580" y="146" width="60" height="38" style="fill:var(--good)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="640" y="146" width="60" height="38" style="fill:var(--good)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="700" y="146" width="60" height="38" style="fill:var(--good)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="520" y="184" width="60" height="38" style="fill:var(--bad)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="580" y="184" width="60" height="38" style="fill:var(--bad)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="640" y="184" width="60" height="38" style="fill:var(--bad)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><rect x="700" y="184" width="60" height="38" style="fill:var(--bad)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><text x="210" y="240" text-anchor="middle" font-size="12" fill="currentColor">Tokens: 4 segments of 8,192</text><text x="76" y="146" text-anchor="middle" font-size="12" fill="currentColor" transform="rotate(-90 76 146)">Heads: 4 groups of 16</text><text x="640" y="240" text-anchor="middle" font-size="12" fill="currentColor">Tokens: 4 segments of 8,192</text><text x="506" y="146" text-anchor="middle" font-size="12" fill="currentColor" transform="rotate(-90 506 146)">Heads: 4 groups of 16</text><path d="M345 120 L505 120" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#cp1c)"/><text x="425" y="112" text-anchor="middle" font-size="12" fill="currentColor">Into attn: all-to-all</text><path d="M505 176 L345 176" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#cp1c)"/><text x="425" y="196" text-anchor="middle" font-size="12" fill="currentColor">Out of attn: all-to-all</text><rect x="255" y="278" width="16" height="16" style="fill:var(--accent)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><text x="277" y="291" font-size="12" fill="currentColor">rank 0</text><rect x="345" y="278" width="16" height="16" style="fill:var(--hl)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><text x="367" y="291" font-size="12" fill="currentColor">rank 1</text><rect x="435" y="278" width="16" height="16" style="fill:var(--good)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><text x="457" y="291" font-size="12" fill="currentColor">rank 2</text><rect x="525" y="278" width="16" height="16" style="fill:var(--bad)" fill-opacity="0.5" stroke="currentColor" stroke-opacity="0.5"/><text x="547" y="291" font-size="12" fill="currentColor">rank 3</text></svg><figcaption style="color:var(--muted);font-size:13px;margin-top:6px">Figure 1: one 461B sequence (32,768 tokens, 64 heads, CP 4). The same data, split two ways. Each colour is the part one rank holds: a vertical strip on the left, a horizontal strip on the right.</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+<th>Location</th>
+<th>What each CP rank gets</th>
+<th>Dimension split</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Outside attention (QKV projection, MLP, norm)</td>
+<td>8,192 tokens × all 64 heads</td>
+<td>token</td>
+</tr>
+<tr>
+<td class="n">Inside attention</td>
+<td>All 32,768 tokens × 16 heads</td>
+<td>head</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Why switch the split inside attention.</strong> Attention is the only operation that needs "every token sees the whole sequence". With a token split, a rank doesn't have the other segments' K and V and has to get them somehow.</li>
+<li><strong>The a2a approach.</strong> Entering attention, one all-to-all switches the data to a head split: each rank gets the whole sequence, but only some of the heads. Heads are independent of each other, so each rank can compute its own heads on its own. Leaving attention, another all-to-all switches back.</li>
+<li><strong>CP splits data, not weights.</strong> Every CP rank holds the full weights.</li>
+</ul>
+<h2 id="s73">Question 2: Why must the number of K/V groups be divisible by CP, and what is "repeating K/V heads"</h2>
+<ul>
+<li>With a head split, the Q, K and V tensors must all be divided evenly by head across the ranks.</li>
+<li>Our model uses grouped-query attention: query has many heads, while K and V have only 4 groups, each shared by several query heads. 4 groups can be split evenly over at most 4 ranks, so CP is at most 4.</li>
+<li>461B uses CP 4: each rank gets 16 query heads and 1 K/V group, an exact fit.</li>
+<li>The 59B long-context script needs CP 16. It uses <code>--attention-kv-head-repeat 4</code>: the QKV projection computes 4 groups of K and V as usual, and before attention each of these 4 groups of <strong>activations</strong> is copied 4 times, giving 16 groups, 1 per rank.</li>
+<li>What is copied is the computed activations, not the weights. Each query head still sees the values of its original K/V group, so the result is unchanged, and so are the weights and the checkpoint.</li>
+</ul>
+<h2 id="s74">Question 3: Does every rank then compute full attention</h2>
+<p>Yes, each rank computes its own heads over the whole sequence. But the total amount does not grow.</p>
+<ul>
+<li><strong>The compute is just divided differently.</strong> Attention compute is number of heads × sequence length squared. With a token split, each rank computes "its own segment" against "the whole sequence" for all heads; with a head split, each rank computes "the whole sequence" against "the whole sequence" for a quarter of the heads. Both are a quarter of the total.</li>
+<li><strong>The full attention matrix is never stored.</strong> Fused attention implementations compute in blocks and never put the "sequence × sequence" matrix in GPU memory. What takes GPU memory on each rank is the Q, K, V of its own heads, the same size as with a token split.</li>
+<li><strong>Actual compute is much smaller still.</strong> The dozens of documents packed into one sample can't see each other, so compute is the sum of the squared document lengths; also, only 16 of the 94 layers are full attention, and in the rest each token attends to only 512 tokens.</li>
+<li><strong>The real cost is communication</strong>: two all-to-alls per attention layer.</li>
+</ul>
+<h2 id="s75">Question 4: Is a2a used only inside attention</h2>
+<p>Yes. <code>--cp-comm-type a2a</code> is passed only to each layer's attention, and all 94 layers use it. QKV projection, MLP and norm are computed per token and need no communication between CP ranks.</p>
+<p>There is other communication between CP ranks, but this argument doesn't control it:</p>
+<ul>
+<li>Gradient reduction: all-reduce over the whole DP × CP group.</li>
+<li>Reduction of each step's loss and token count.</li>
+<li>MoE token dispatch: the 16 ranks of an EP group are carved out of the DP × CP ranks.</li>
+<li>QBK3 reduces routing statistics across ranks at the end of each step.</li>
+</ul>
+<p>How a sequence is cut into 4 segments is fixed when the data is loaded (cut by document), with no communication involved.</p>
+<h2 id="s76">Question 5: What options are there besides a2a</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Data layout inside attention</th>
+<th>How the whole sequence is assembled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">p2p</td>
+<td>Still split by token</td>
+<td>Ranks pass K, V segments around in rounds, computing one part per round</td>
+</tr>
+<tr>
+<td class="n">allgather</td>
+<td>Still split by token</td>
+<td>Each rank gathers the K, V of the whole sequence</td>
+</tr>
+<tr>
+<td class="n">a2a</td>
+<td>Switched to a head split</td>
+<td>One all-to-all to switch over, another to switch back after computing</td>
+</tr>
+<tr>
+<td class="n">a2a+p2p</td>
+<td>A mix of the two</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Only a2a has the "number of heads must be divisible by CP" constraint. All our scripts use a2a.</p></section><script>(function(){var b=document.querySelectorAll('.tab'),p=document.querySelectorAll('.tabpanel');
+function show(id){p.forEach(function(x){x.style.display=x.id===id?'':'none'});b.forEach(function(x){x.classList.toggle('on',x.dataset.t===id)});}
+b.forEach(function(x){x.addEventListener('click',function(){show(x.dataset.t);history.replaceState(null,'','#'+x.dataset.t);window.scrollTo(0,0);});});
+show(/^#t\d+$/.test(location.hash)&&document.getElementById(location.hash.slice(1))?location.hash.slice(1):'t0');})();</script>
+</main></body></html>

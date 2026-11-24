@@ -38,10 +38,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROD_FAM = {"QWEN3_30B_A3B_BASE": "--c1", "QWEN3_30B_A3B_INSTRUCT_2507": "--db2", "QWEN3_30B_A3B_THINKING_2507": "--db3",
             "QWEN38_27B": "--dq1", "QWEN38_FLASH_NEXT": "--dq2", "QWEN35_397B_A17B": "--dq3", "QWEN38_MAX": "--dq4", "MIMO_V25_PRO_BASE": "--dt",
             "NEMOTRON35_LIGHTNING_30B_BASE": "--dn",
-            "NEMOTRON35_LIGHTNING_30B_A3B_BASE": "--dn"}   # the same model under its downstream run code (job 76598, Downstream测试); unused until listed
-PROD_FAM_CSS = ('<style>.viz-root{--db2:#4b96f5;--db3:#72affe;--dq1:#ff7e2d;--dq2:#e56806;--dq3:#af4e03;--dq4:#893b01;--dt:#5341b1;--dn:#b95e9d}'
+            # 11-20 (user to Doc-isolate测试: "这三个都放到外部参考，也放在prod 59B iso-doc as a non default but clickable baseline"):
+            # DeepSeek-V4-Flash-Base, ERNIE-5.5-Flash-Base, Hy3-preview-Base. Searched like --dn over OKLCH against every colour of this
+            # table + the ladder aquas + the production line: worst CVD dE (protan / deutan) light / dark = --dv 10.7 / 10.4,
+            # --de 10.1 / 7.2, --dh 6.2 / 7.0 (6-8 = the floor that needs the end labels, which the chart has); normal-vision dE >= 15
+            # to every other colour; contrast >= 2.9. The palette's free slots (yellow, green, red) sit at CVD dE 1-3 from the oranges.
+            "DEEPSEEK_V4_FLASH_BASE": "--dv", "ERNIE55_FLASH_BASE": "--de", "HY3_PREVIEW_BASE": "--dh",
+            "NEMOTRON35_LIGHTNING_30B_A3B_BASE": "--dn",
+            "FLINT": "--df"}   # 11-17 (Runlong "flint downstream 这些也加"): plum / pale lilac, searched like --dn: worst CVD dE 18.2 (light) / 14.3 (dark) to every colour above, contrast 14.1 / 11.1   # the same model under its downstream run code (job 76598, Downstream测试); unused until listed
+PROD_FAM_CSS = ('<style>.viz-root{--db2:#4b96f5;--db3:#72affe;--dq1:#ff7e2d;--dq2:#e56806;--dq3:#af4e03;--dq4:#893b01;--dt:#5341b1;--dn:#b95e9d;--df:#461052;--dv:#163101;--de:#8a1a6f;--dh:#955bfe}'
                 '@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) '
-                '.viz-root{--db2:#1a69c4;--db3:#0250a0;--dq1:#964101;--dq2:#d86105;--dq3:#f4741e;--dq4:#ff9f6d;--dt:#9c95fe;--dn:#cd70b0}}</style>')
+                '.viz-root{--db2:#1a69c4;--db3:#0250a0;--dq1:#964101;--dq2:#d86105;--dq3:#f4741e;--dq4:#ff9f6d;--dt:#9c95fe;--dn:#cd70b0;--df:#e3c1fe;--dv:#87f91f;--de:#984780;--dh:#863ef3}}</style>')
 # y-range variants of a chart whose references follow tick boxes (prod val loss and prod downstream, 11-16 review): a chart block .rk-wrap
 # holds one drawing per y range and data-rv = its reference values in tick-box order; the page script shows the drawing whose data-rk holds
 # "lo,hi" = the indices of the lowest / highest ticked value (first index on ties), "e" = nothing ticked. O(k^2) drawings instead of one per
@@ -771,7 +778,7 @@ AVG_CSS = ("<style>.b-tab td.av-c{line-height:1.25;vertical-align:top}.b-tab td.
 AVG_TX = {
     "zh": {"h": "59B checkpoint 平均 vs {base}",
            "note": "把 59B 生产 run 的几个 checkpoint 按权重平均成一个模型，再用同一套评测。每一组用它最新的一步命名（M94 = 最新的是第 94,000 步，"
-                   "M97 = 最终的第 97,330 步）。分数 ×100，每个任务取主指标（和上面成绩表相同的 {t} 个）。Δ = 平均模型 − {base}；▲ / ▼ = 差距超过 2 倍"
+                   "M97 = 最终的第 97,330 步）。分数 ×100，每个任务取主指标（和 59B downstream 成绩表相同的 {t} 个）。Δ = 平均模型 − {base}；▲ / ▼ = 差距超过 2 倍"
                    "标准误，≈ = 在噪声以内。评测还没跑完的模型，平均 Δ 只算它已出分的任务，和别的行不能直接比（灰色）；“vs 未平均”只算两边都有分的任务。",
            "wave": "{w}：最新 checkpoint 第 {s} 步", "plain": "第 {s} 步（未平均）", "plain_d": "这一组最新的 checkpoint 本身，作对照",
            "head": ["模型", "平均方式", "已出分", "有分任务", "平均 Δ vs Base", "▲", "▼", "平均 Δ vs 未平均"],
@@ -780,7 +787,7 @@ AVG_TX = {
     "en": {"h": "59B checkpoint averages vs {base}",
            "note": "Several checkpoints of the 59B production run averaged into one model with the given weights, evaluated on the same task "
                    "list. A group is named after its newest step (M94 = newest checkpoint 94,000, M97 = the final 97,330). Scores x100, the "
-                   "headline metric of each task (the same {t} as the scoreboard above). Δ = averaged model − {base}; ▲ / ▼ = beyond 2 standard "
+                   "headline metric of each task (the same {t} as the scoreboard of 59B downstream). Δ = averaged model − {base}; ▲ / ▼ = beyond 2 standard "
                    "errors, ≈ = within noise. For a model still being evaluated the mean Δ covers only its scored tasks and is not comparable "
                    "with the other rows (grey); \"vs un-averaged\" covers the tasks both have.",
            "wave": "{w}: newest checkpoint step {s}", "plain": "step {s} (not averaged)", "plain_d": "the newest checkpoint of the group itself, for reference",
@@ -789,8 +796,10 @@ AVG_TX = {
            "h_tab": "Score per task: the score on top, Δ vs Base below; the best score of each row in bold", "task": "task", "metric": "metric", "raw": "not averaged"}}
 
 
-def ce_avg(lang, esc, groups, base, base_name):
-    """HTML of the chapter "59B checkpoint 平均 vs <base>" of the prod downstream tab: a summary table (one row per averaged model: metrics
+def ce_avg(lang, esc, groups, base, base_name, where=""):
+    """HTML of the chapter "59B checkpoint 平均 vs <base>" (in the prod downstream tab 11-17 .. 11-21; since 11-21 in the archive's tab
+    "EMA实验", user: "移动到新的tab，早期研究的另一个文件上，叫EMA实验"; where = what the title adds there, " · downstream"; the note names the
+    scoreboard of 59B downstream instead of "above"): a summary table (one row per averaged model: metrics
     scored, mean Δ vs the baseline over the headline metrics of PROD_TABS, how many tasks are beyond 2 standard errors, mean Δ vs the
     un-averaged checkpoint of the same step) and a table of every task per group.
     groups = [(wave, newest step, code of the un-averaged checkpoint of that step or None, [(code, recipe, description)])].
@@ -916,7 +925,7 @@ def ce_avg(lang, esc, groups, base, base_name):
                                                                     for i, (w, lab, _) in enumerate(panes)) + "</div>") if len(panes) > 1 else ""
     detail = (f'<div class="card"><p class="note" style="margin-top:0">{esc(ax["h_tab"])}</p>{btns}'
               + "".join(f'<div data-ref="av_{esc(w)}"{"" if i == 0 else " hidden"}>{tbl}</div>' for i, (w, _, tbl) in enumerate(panes)) + "</div>")
-    return (RCSS + BCSS + AVG_CSS + f'<h2>{esc(ax["h"].format(base=base_name))}</h2>'
+    return (RCSS + BCSS + AVG_CSS + f'<h2>{esc(ax["h"].format(base=base_name) + where)}</h2>'
             f'<p class="note">{esc(ax["note"].format(base=base_name, t=nt))}</p>{summary}{detail}')
 
 

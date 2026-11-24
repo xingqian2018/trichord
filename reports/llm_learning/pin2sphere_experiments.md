@@ -22,7 +22,7 @@
 
 ## 2. 正在做的 P2S 对齐版本
 
-Runlong 在看完 `pin2sphere.md` §7 的对照后要求：半径按公式固定，router 按文档，gate / up / down 都分开，放在本地另一个代码树里。
+Runlong 在看完 `llmlearning.md` §7 的对照后要求：半径按公式固定，router 按文档，gate / up / down 都分开，放在本地另一个代码树里。
 
 ### 2.1 两条线
 
@@ -37,12 +37,12 @@ Runlong 在看完 `pin2sphere.md` §7 的对照后要求：半径按公式固定
 | `--hyperp-dense-blocks`          | 第 0 层 dense 切成 9 块，每块再分 gate / up / fc2                         |
 
 - 残差输出矩阵的 1/√(2L) 默认保留（`--hyperp-fixed-radius-depth-scale`）。
-- 路由 expert 除以 √(选中数) 的依据是 Muse 的实测（`pin2sphere.md` §5.2）。
+- 路由 expert 除以 √(选中数) 的依据是 Muse 的实测（`llmlearning.md` §5.2）。
 - router 半径用的是 1。Muse 实际是 √(h/E)：q0 时正好是 1，q1 1.22，q2 1.41，q3 1.58，59B 2.0。
 
 ### 2.2 开了之后和文档还差什么【推导】
 
-按 `pin2sphere.md` §7.2 的表逐项看，四个开关全开之后仍然不同的有：
+按 `llmlearning.md` §7.2 的表逐项看，四个开关全开之后仍然不同的有：
 
 - embedding 仍然用 AdamW，不上球面。
 - 仍然没有坐标裁剪。

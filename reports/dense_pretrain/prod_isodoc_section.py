@@ -12,7 +12,8 @@ A full result replaces the pooled one of the same checkpoint and window. Referen
 of the reference tab's table (TABLE_COLS; model size and vocab size first). A checkpoint / window without a score shows "-".
 
     from prod_isodoc_section import prod_tab
-    prod_tab(lang, esc, R, ladder_size, sizes, vocab) -> (tab label, pane HTML), or None when there is no result yet
+    prod_tab(lang, esc, R, ladder_size, sizes, vocab) -> (tab label, pane HTML, the 59B averages chapter for the archive's tab "ema"),
+    or None when there is no result yet
 """
 import glob
 import itertools
@@ -49,7 +50,9 @@ SIZE_AS = {"PROD1_DPSK_LATENT2_E2X_KD_A0P8_S64Y_MIMO25_PPFULL": "PROD1_DPSK_LATE
 # teacher orange (the next categorical slot), Qwen3-30B-A3B-Base grey as before; the production run is blue (COL).
 # 11-16 16:5x (user "prod iso-doc实验列表，色系用square，而且色系要能统一"): the external models take their colour from
 # cosmos_eval_section.PROD_FAM, the same as in prod downstream (Qwen3-30B blues, Qwen3.8 / 3.5 oranges, teacher violet); ladder aqua kept.
-REFS = [("PROD1_DPSK", "q5", "r_p5", "--c3", True),
+# Ticked by default since 11-17 14:0x (user: "prod iso doc，默认把 q5取消，把mimo-v2.5-pro-base默认选上"): Qwen3-30B-A3B-Base and the KD teacher
+# MiMo-V2.5-Pro-Base; PROD1_DPSK q5 keeps its tick box, unticked.
+REFS = [("PROD1_DPSK", "q5", "r_p5", "--c3", False),
         ("PROD1_DPSK_LATENT2_E2X", "q4", "r_ce", "--g07", False),
         ("PROD1_DPSK_LATENT2_E2X_KD_A0P8_S64Y_MIMO25_PPFULL", "q3", "r_kd", "--g09", False),
         ("QWEN3_30B_A3B_BASE", "ref", "r_qwen", "--muted", True),
@@ -63,20 +66,30 @@ REFS = [("PROD1_DPSK", "q5", "r_p5", "--c3", True),
         # 11-16 (user: "我们有Qwen3.5和3.8的分数吗，也最好再prod里面变成指标", "两边都是，可选的，不是default的指标"): not ticked by default.
         # One family = one hue (violet, the palette's slot 7), stepped by model size: --pq1 .. --pq4 (PQ_CSS). An entry without a result
         # (Qwen3.5 until its eval, job 71603, is collected) is left out of the list, the chart and the tables.
+        # Order since 11-17 14:0x (user: "Qwen3.5-397B-A17B 这个放在qwen3.8上面，让3.8的模型连在一个"): Qwen3.5 first, then the three
+        # Qwen3.8 together (it sat between Flash-Next and Max, by size). Colours unchanged (PROD_FAM, by size).
+        ("QWEN35_397B_A17B", "ref", "r_q35", "--pq3", False),
         ("QWEN38_27B", "ref", "r_q38_27", "--pq1", False),
         ("QWEN38_FLASH_NEXT", "ref", "r_q38_fn", "--pq2", False),
-        ("QWEN35_397B_A17B", "ref", "r_q35", "--pq3", False),
         ("QWEN38_MAX", "ref", "r_q38_max", "--pq4", False),
         # 11-17 (user "nemo 3.5 nano", then "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16": the iso-doc eval, job 76578). That it is
         # also a line here is my inference from the Qwen3.5 / 3.8 request (told to the user): optional, not ticked. Own tokenizer
         # (131,072 rows, the Nemotron-3 one) -> bpb only. Its colour is PROD_FAM's --dn.
         ("NEMOTRON35_LIGHTNING_30B_BASE", "ref", "r_nemo35l", "--dn", False),
-        ("MIMO_V25_PRO_BASE", "ref", "r_teacher", "--c2", False)]
+        # 11-20 (user: "这三个都放到外部参考，也放在prod 59B iso-doc as a non default but clickable baseline"): the three large base models
+        # DeepSeek-V4-Flash-Base (284B-A13B), ERNIE-5.5-Flash-Base (280B-A14B, FP8) and Hy3-preview-Base (295B-A21B). Optional, not ticked;
+        # own tokenizers -> bpb only (OWN_TOK). Colours from PROD_FAM (--dv / --de / --dh). ERNIE and Hy3 show once their evals (jobs
+        # 87446 / 87510) are collected (refs_on).
+        ("DEEPSEEK_V4_FLASH_BASE", "ref", "r_dsv4f", "--dv", False),
+        ("ERNIE55_FLASH_BASE", "ref", "r_ernie55", "--de", False),
+        ("HY3_PREVIEW_BASE", "ref", "r_hy3", "--dh", False),
+        ("MIMO_V25_PRO_BASE", "ref", "r_teacher", "--c2", True)]
 # References with their own tokenizer (Qwen3.5 / Qwen3.8: 248,320 rows, one BPE vocab for both). The same text is a different number
 # of tokens (about 2 % fewer bytes per token than Qwen3 overall, 7 % on codefresh), so their loss per token is NOT comparable with the
 # production run's: Qwen3.8-27B at 8K has overall_tsqw 1.2678 per token against 1.2761 of step 86,000, but 0.5030 bpb against 0.4970.
 # The chart draws their line only under bpb; the tables list their own per-token loss as the 外部参考 tab does (the vocab column tells).
-OWN_TOK = {"QWEN38_27B", "QWEN38_FLASH_NEXT", "QWEN35_397B_A17B", "QWEN38_MAX", "NEMOTRON35_LIGHTNING_30B_BASE"}
+OWN_TOK = {"QWEN38_27B", "QWEN38_FLASH_NEXT", "QWEN35_397B_A17B", "QWEN38_MAX", "NEMOTRON35_LIGHTNING_30B_BASE",
+           "DEEPSEEK_V4_FLASH_BASE", "ERNIE55_FLASH_BASE", "HY3_PREVIEW_BASE"}
 SIZE_OWN = {"QWEN35_397B_A17B": "397B-A17B"}             # until gen_eval_html.py's REF_SIZE / REF_VOCAB know the model
 VOCAB_OWN = {"QWEN35_397B_A17B": 248320}
 # the violet ramp of the Qwen3.5 / Qwen3.8 family, lightest = smallest model; validate_palette.js --ordinal passes in both modes
@@ -108,7 +121,7 @@ TX = {"zh": {
     "win": "{w} 窗口", "full": "全量", "part": "全量（已跑完的部分）", "pooled": "合并集合", "ours": "我们", "ref_h": "参考",
     "r_kd": "ladder E2X + KD q3（teacher MiMo-V2.5）", "r_ce": "ladder E2X q4（CE）",
     "r_qwen": "Qwen3-30B-A3B-Base", "r_qwen_i": "Qwen3-30B-A3B-Instruct-2507", "r_qwen_t": "Qwen3-30B-A3B-Thinking-2507", "r_teacher": "MiMo-V2.5-Pro-Base（KD teacher）",
-    "r_q38_27": "Qwen3.8-27B", "r_q38_fn": "Qwen3.8-Flash-Next", "r_q35": "Qwen3.5-397B-A17B", "r_q38_max": "Qwen3.8-Max", "r_nemo35l": "Mimi 3.5 Small",   # 11-17 13:3x (user: "麻烦名字改成mimi lighting", then "mimi lighting -> Mimi 3.5 Lighting", then "Mimi 3.5 Lighting -> Mimi 3.5 Small")
+    "r_q38_27": "Qwen3.8-27B", "r_q38_fn": "Qwen3.8-Flash-Next", "r_q35": "Qwen3.5-397B-A17B", "r_q38_max": "Qwen3.8-Max", "r_nemo35l": "Mimi S", "r_dsv4f": "DeepSeek-V4-Flash-Base", "r_ernie55": "ERNIE-5.5-Flash-Base", "r_hy3": "Hy3-preview-Base",   # 11-17 13:3x (user: "麻烦名字改成mimi lighting", then "mimi lighting -> Mimi 3.5 Lighting", then "Mimi 3.5 Lighting -> Mimi 3.5 Small"; 13:4x to Downstream测试 "Mimi 3.5 Small -> Mimi S")
     "l_both": "val_loss、bpb", "l_bpb": "bpb",
     "own_tok": "有些外部模型用自己的 tokenizer（实验列表里“可比的指标”一列只写 bpb 的那些）：同一段文本切出的 token 数和 Qwen3 的不同，每 token 的 val loss 不能和 prod 直接比。所以它们的虚线只在 bpb 下画；表格里它们的 val loss 是按各自 token 计的数值，和外部参考页相同。",
     "r_p5": "PROD1_DPSK · q5", "c_p5": "PROD1_DPSK · q5", "c_qwen": "Qwen3-30B-A3B-Base",
@@ -129,7 +142,7 @@ TX = {"zh": {
                    "每个读数是验证集的一次随机抽样，单个读数的噪声 σ 约 0.006：灰点 = 单个读数，线 = 同一数据阶段内最近 5 个读数的均值；竖虚线 = 第 58,000 步（59.6 %）换成 phase 2 数据。只画第 40,000 步（41.1 %）以后。",
     "t_inloop": "in-loop val（训练日志）", "t_inloop_s": "{at}；最近 5 个读数均值 {m}（单个读数 σ ≈ 0.006）", "inloop_mean": "最近 5 个均值",
     "merge_row": "59B 平均 {name}（{recipe}；最新点第 {step} 步）", "merge_h": "checkpoint 平均",
-    "h_avg": "59B checkpoint 平均 vs Qwen3-30B-A3B-Base", "avg_note": "只测了 8K 窗口的 val_v2 / v3small（val_loss），不随页顶的按钮切换。Δ 负数 = 更低、更好。",
+    "h_avg": "59B checkpoint 平均 vs Qwen3-30B-A3B-Base", "avg_note": "只测了 8K 窗口的 val_v2 / v3small（val_loss）。Δ 负数 = 更低、更好。",
     "avg_wave": "{w}：最新 checkpoint 第 {s} 步", "avg_plain": "第 {s} 步（未平均）", "avg_plain_d": "这一组最新的 checkpoint 本身，作对照",
     "avg_head": ["模型", "平均方式", "val_v2", "Δ vs 未平均", "Δ vs Base", "v3small", "Δ vs 未平均", "Δ vs Base"],
     "h_table": "数据表（最新在上）", "h_sum": "最新数值 vs Qwen3-30B-A3B-Base", "d_row": "Δ 第 {step} 步 − Qwen3-30B-A3B-Base", "pooled_lab": "（仅 val_v2 / v3small）",
@@ -149,7 +162,7 @@ TX = {"zh": {
     "win": "{w} window", "full": "full", "part": "full (parts finished so far)", "pooled": "pooled", "ours": "ours", "ref_h": "References",
     "r_kd": "ladder E2X + KD q3 (teacher MiMo-V2.5)", "r_ce": "ladder E2X q4 (CE)",
     "r_qwen": "Qwen3-30B-A3B-Base", "r_qwen_i": "Qwen3-30B-A3B-Instruct-2507", "r_qwen_t": "Qwen3-30B-A3B-Thinking-2507", "r_teacher": "MiMo-V2.5-Pro-Base (KD teacher)",
-    "r_q38_27": "Qwen3.8-27B", "r_q38_fn": "Qwen3.8-Flash-Next", "r_q35": "Qwen3.5-397B-A17B", "r_q38_max": "Qwen3.8-Max", "r_nemo35l": "Mimi 3.5 Small",   # 11-17 13:3x (user: "麻烦名字改成mimi lighting", then "mimi lighting -> Mimi 3.5 Lighting", then "Mimi 3.5 Lighting -> Mimi 3.5 Small")
+    "r_q38_27": "Qwen3.8-27B", "r_q38_fn": "Qwen3.8-Flash-Next", "r_q35": "Qwen3.5-397B-A17B", "r_q38_max": "Qwen3.8-Max", "r_nemo35l": "Mimi S", "r_dsv4f": "DeepSeek-V4-Flash-Base", "r_ernie55": "ERNIE-5.5-Flash-Base", "r_hy3": "Hy3-preview-Base",   # 11-17 13:3x (user: "麻烦名字改成mimi lighting", then "mimi lighting -> Mimi 3.5 Lighting", then "Mimi 3.5 Lighting -> Mimi 3.5 Small"; 13:4x to Downstream测试 "Mimi 3.5 Small -> Mimi S")
     "l_both": "val_loss, bpb", "l_bpb": "bpb",
     "own_tok": "Some external models have their own tokenizer (those whose \"comparable on\" column in the experiment list says bpb only): the same text is a different number of tokens than with Qwen3's, so their val loss per token does not compare with the production run's. Their dashed lines are drawn under bpb only; their val loss in the tables is per token of their own, as in the external reference tab.",
     "r_p5": "PROD1_DPSK · q5", "c_p5": "PROD1_DPSK · q5", "c_qwen": "Qwen3-30B-A3B-Base",
@@ -169,7 +182,7 @@ TX = {"zh": {
                    "Each reading is one random draw of the validation set, noise sigma about 0.006 per reading: grey dots = single readings, line = mean of the last 5 readings within the same data phase; dotted line = the switch to the phase-2 data at step 58,000 (59.6 %). From step 40,000 (41.1 %) on.",
     "t_inloop": "In-loop val (training log)", "t_inloop_s": "{at}; mean of the last 5 readings {m} (one reading sigma ≈ 0.006)", "inloop_mean": "mean of last 5",
     "merge_row": "59B average {name} ({recipe}; newest step {step})", "merge_h": "checkpoint averages",
-    "h_avg": "59B checkpoint averages vs Qwen3-30B-A3B-Base", "avg_note": "Only val_v2 / v3small at the 8K window were evaluated (val_loss); the buttons at the top do not switch this table. Negative Δ = lower = better.",
+    "h_avg": "59B checkpoint averages vs Qwen3-30B-A3B-Base", "avg_note": "Only val_v2 / v3small at the 8K window were evaluated (val_loss). Negative Δ = lower = better.",
     "avg_wave": "{w}: newest checkpoint step {s}", "avg_plain": "step {s} (not averaged)", "avg_plain_d": "the newest checkpoint of the group itself, for reference",
     "avg_head": ["model", "averaging", "val_v2", "Δ vs un-averaged", "Δ vs Base", "v3small", "Δ vs un-averaged", "Δ vs Base"],
     "h_table": "Data table (latest first)", "h_sum": "Latest values vs Qwen3-30B-A3B-Base", "d_row": "Δ step {step} − Qwen3-30B-A3B-Base", "pooled_lab": " (val_v2 / v3small only)",
@@ -228,7 +241,10 @@ VIEW_CSS = ("<style>.pi-ctl{position:sticky;top:var(--nav-h,38px);z-index:1;back
             ".gap-grid svg,.rk-v svg{display:block}tr.drow td{color:var(--text-secondary);font-style:italic}"
             "details.notes>summary{cursor:pointer;color:var(--text-secondary);font-size:13px}"
             ".tile .dl{font-size:13px;font-weight:600;margin:2px 0}.tile .dl span{font-weight:400;color:var(--text-secondary)}"
-            ".lead{font-size:15px;margin:6px 0 12px}</style>")
+            ".lead{font-size:15px;margin:6px 0 12px}"
+            # 11-17 (user, on the bpb-only rows of 实验列表: "在非bpb模式下，这些选不了的，斜体gray吧"): while the val_loss button is on, the rows of
+            # the references that only have a bpb line (OWN_TOK, tr.pi-own) are grey italic. CSS only; the tick boxes still work.
+            'section[data-pane="prod"]:has(.pi-ctl button[data-r="loss"].on) tr.pi-own td{color:var(--muted);font-style:italic}</style>')
 
 
 # 11-17 checkpoint averages (Runlong "尝试几个加权平均的版本，都测试下，都发"; tmp/ablate59/merge59.sh): their doc evals (8K, val_v2 / v3small)
@@ -626,7 +642,7 @@ def prod_tab(lang, esc, R, ladder_size=None, sizes=None, vocab=None):
     lrows = (f'<tr><td style="text-align:center"><input type="checkbox" checked disabled></td><td>{sample(COL)}</td>'
              f'<td class="l" style="white-space:nowrap">{esc(RUN)}</td><td class="l nt-d">{esc(size)}</td><td class="l nt-d">{esc(t["l_both"])}</td></tr>')
     for ch, q, key, c, on in refs_on:
-        lrows += (f'<tr><td style="text-align:center"><input type="checkbox" class="pi-cb" value="{esc(code(ch, q))}"{" checked" if on else ""}></td>'
+        lrows += (f'<tr{" class=\"pi-own\"" if ch in OWN_TOK else ""}><td style="text-align:center"><input type="checkbox" class="pi-cb" value="{esc(code(ch, q))}"{" checked" if on else ""}></td>'
                   f'<td>{sample(c)}</td><td class="l" style="white-space:nowrap">{esc(t[key])}</td><td class="l nt-d">{esc(ref_size(ch, q)[0])}</td>'
                   f'<td class="l nt-d">{esc(t["l_bpb" if ch in OWN_TOK else "l_both"])}</td></tr>')
     out += (f'<h2>{esc(t["h_list"])}</h2><div class="card"><div style="overflow-x:auto"><table style="display:table;width:100%;font-size:12.5px"><thead><tr>'
@@ -639,7 +655,9 @@ def prod_tab(lang, esc, R, ladder_size=None, sizes=None, vocab=None):
     # ---- "59B checkpoint 平均": a chapter of its own, as in 59B downstream (user 11-17 "平均的 59B 在 59B val loss，也单独一个section吧"; rows
     # of the data table 11-17 morning, folded there for 20 minutes). The averages' doc evals (_merges): 8K val_v2 / v3small, val_loss only.
     # One group per wave (M97 = newest step 97,330), first the un-averaged checkpoint of that step, then the averages, best val_v2 first.
-    mg = _merges()
+    # 11-21 (user: "59B checkpoint 平均 vs Qwen3-30B-A3B-Base / 移动到新的tab，早期研究的另一个文件上，叫EMA实验"): the chapter is no longer part of
+    # this tab; it is returned as the third value and gen_eval_html.py puts it into the archive's tab "ema", after the downstream averages.
+    mg, avg = _merges(), ""
     if mg:
         K2, K3 = "01_val_v2_overall_tw", "04_v3small_tw"
         own = lambda it, k: (((res.get(8192, {}).get(it) or {}).get("metrics") or {}).get(k) or {}).get("loss")
@@ -658,7 +676,7 @@ def prod_tab(lang, esc, R, ladder_size=None, sizes=None, vocab=None):
                 arows += (f'<tr><td class="l" style="white-space:nowrap">{esc(name)}</td><td class="l nt-d">{esc(MERGE_RECIPE[lang].get(rk, rk))}</td>'
                           + cell(v2) + dl(v2, p2) + dl(v2, b2) + cell(v3) + dl(v3, p3) + dl(v3, b3) + "</tr>")
         ahead = "".join(f'<th class="l">{esc(x)}</th>' if j < 2 else f"<th>{esc(x)}</th>" for j, x in enumerate(t["avg_head"]))
-        out += (BCSS + AVG_CSS + f'<h2>{esc(t["h_avg"])}</h2><p class="note">{esc(t["avg_note"])}</p><div class="card"><div style="overflow-x:auto">'
-                f'<table class="b-tab" style="display:table;width:100%"><thead><tr>{ahead}</tr></thead><tbody>{arows}</tbody></table></div></div>')
+        avg = (BCSS + AVG_CSS + f'<h2>{esc(t["h_avg"])} · val loss</h2><p class="note">{esc(t["avg_note"])}</p><div class="card"><div style="overflow-x:auto">'
+               f'<table class="b-tab" style="display:table;width:100%"><thead><tr>{ahead}</tr></thead><tbody>{arows}</tbody></table></div></div>')
     out += notes_card + "</div>"
-    return t["tab"], out
+    return t["tab"], out, avg

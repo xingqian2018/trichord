@@ -5,7 +5,7 @@
 > - 路径约定：相对路径都相对 `$WORK` = `/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx`。
 > - 模型约定：59B = 正在跑的 de-risk run；461B = 生产目标；q0–q3 = ladder 的小规模档位；"1.4× LR" = 该档位最优 LR 的 1.4 倍。
 > - 可信度标记：**【核对】** = 我读过代码或文件；**【会话】** = 转述来源会话报告的数字或结论，我没有重新验证；**【推导】** = 本笔记里的推导或粗算；**【推断】** = 没有验证的解释。
-> - 相关笔记：同目录的 `HyperP.md`、`Muon.md`（hyperball 和 MuonH 的背景）；`pin2sphere.md`（我们的球面约束和 P2S 文档、Muse、其他公开模型的对照，含各家第 0 层的做法）。
+> - 相关笔记：同目录的 `HyperP.md`、`Muon.md`（hyperball 和 MuonH 的背景）；`llmlearning.md`（我们的球面约束和 P2S 文档、Muse、其他公开模型的对照，含各家第 0 层的做法）。
 
 ---
 

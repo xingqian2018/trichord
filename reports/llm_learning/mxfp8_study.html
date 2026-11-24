@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MXFP8 图解</title>
+<style>
+/* Layout: sidebar table of contents + one reading column; expert side = blue, token side = amber, gradient = violet, everywhere */
+:root{
+  --bg:#f5f7fa; --panel:#ffffff; --ink:#1b2230; --muted:#5b6677; --rule:#d7dde6; --soft:#eef1f5; --code:#eef1f5;
+  --accent:#2453b3; --exp:#2563a8; --exp-soft:#dce7f5; --tok:#b5610c; --tok-soft:#f7e4cc;
+  --grad:#7c3aed; --grad-soft:#ede4fd; --good:#17803a; --good-soft:#dcf2e2; --bad:#c42b2b; --bad-soft:#fbe1e1;
+  --warn:#94620a; --warn-soft:#fbf0d4; --sel:#33415a; --sel-soft:#c9d1de; --cell:#eef1f5;
+  --f-body:"PingFang SC","Noto Sans SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  --f-mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10141b; --panel:#171d26; --ink:#e3e8ef; --muted:#97a2b3; --rule:#2c3543; --soft:#1e2531; --code:#1e2531;
+  --accent:#7aa7f0; --exp:#79aee9; --exp-soft:#1d3350; --tok:#eba75a; --tok-soft:#45301a;
+  --grad:#b89af7; --grad-soft:#2d2347; --good:#56c27a; --good-soft:#173823; --bad:#f07b7b; --bad-soft:#3d1c1c;
+  --warn:#e2b45a; --warn-soft:#3a2e15; --sel:#c3cddb; --sel-soft:#3a4556; --cell:#222a36; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10141b; --panel:#171d26; --ink:#e3e8ef; --muted:#97a2b3; --rule:#2c3543; --soft:#1e2531; --code:#1e2531;
+  --accent:#7aa7f0; --exp:#79aee9; --exp-soft:#1d3350; --tok:#eba75a; --tok-soft:#45301a;
+  --grad:#b89af7; --grad-soft:#2d2347; --good:#56c27a; --good-soft:#173823; --bad:#f07b7b; --bad-soft:#3d1c1c;
+  --warn:#e2b45a; --warn-soft:#3a2e15; --sel:#c3cddb; --sel-soft:#3a4556; --cell:#222a36; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.75}
+a{color:var(--accent)}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;max-width:1260px;margin:0 auto;
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+aside{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;padding:28px 0 28px;font-size:13.5px}
+aside .tt{font-weight:700;font-size:12px;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+aside a{display:block;color:var(--muted);text-decoration:none;padding:4px 10px;border-left:2px solid var(--rule);line-height:1.5}
+aside a:hover,aside a:focus-visible{color:var(--ink);border-left-color:var(--accent);outline:none}
+aside a.sub{padding-left:22px;font-size:12.5px}
+main{min-width:0;padding-block:32px 80px}
+header.hero{display:flex;flex-direction:column;gap:10px;padding-bottom:22px;border-bottom:1px solid var(--rule)}
+h1{font-size:30px;line-height:1.3;margin:0;text-wrap:balance;letter-spacing:.01em}
+.sub-t{font-size:16.5px;color:var(--muted);margin:0;max-width:62ch}
+.meta{font-size:13px;color:var(--muted)}
+h2{font-size:22px;margin:56px 0 6px;padding-top:6px;text-wrap:balance;scroll-margin-top:12px}
+h2 .no{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:8px}
+h3{font-size:17px;margin:32px 0 6px;scroll-margin-top:12px}
+h4{font-size:15px;margin:22px 0 4px}
+.lead{color:var(--muted);margin:0 0 14px;max-width:72ch}
+p,li{max-width:76ch}
+ul,ol{padding-left:1.4em}
+code{font-family:var(--f-mono);font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px}
+pre{font-family:var(--f-mono);font-size:12.8px;line-height:1.6;background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;overflow-x:auto}
+pre code{background:none;padding:0}
+.scroll{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;margin:10px 0 14px;font-size:14px;min-width:520px}
+th,td{border-bottom:1px solid var(--rule);padding:7px 11px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px;white-space:nowrap;border-bottom:2px solid var(--rule)}
+td{font-variant-numeric:tabular-nums}
+td.n{white-space:nowrap}
+td.num{text-align:right;white-space:nowrap;font-family:var(--f-mono);font-size:13px}
+td.g{color:var(--good);font-weight:600}
+td.b{color:var(--bad);font-weight:600}
+td.z{color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:18px 0 6px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.card .k{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--accent)}
+.card p{margin:0;font-size:14px}
+.box{border-radius:8px;padding:10px 16px;margin:14px 0;border:1px solid var(--rule);background:var(--panel)}
+.box p{margin:6px 0}
+.box.key{background:var(--warn-soft);border-color:transparent}
+.box.note{background:var(--exp-soft);border-color:transparent}
+.box.grad{background:var(--grad-soft);border-color:transparent}
+.box.ex{background:var(--soft);border-color:transparent}
+.box .h{font-weight:700;font-size:13px;letter-spacing:.04em}
+.formula{font-family:var(--f-mono);font-size:15px;text-align:center;margin:8px 0;padding:10px;background:var(--panel);border-radius:6px}
+.e{color:var(--exp);font-weight:600}.t{color:var(--tok);font-weight:600}.v{color:var(--grad);font-weight:600}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:0 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;line-height:1.7}
+.pill.ok{color:var(--good)}.pill.bad{color:var(--bad)}.pill.warn{color:var(--warn)}.pill.na{color:var(--muted)}
+details{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:8px 14px;margin:12px 0}
+details summary{cursor:pointer;font-weight:600;color:var(--accent)}
+details[open] summary{margin-bottom:6px}
+figure{margin:18px 0;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+figure svg{display:block;width:100%;height:auto}
+figure.wide svg{min-width:760px}
+figcaption{font-size:13.5px;color:var(--muted)}
+.foot{font-size:13px;color:var(--muted);border-top:1px solid var(--rule);padding-top:14px;margin-top:48px}
+/* svg classes */
+svg text{font-family:var(--f-body);font-size:12.5px}
+svg .mono{font-family:var(--f-mono);font-size:12px}
+svg .h{font-size:14px;font-weight:600}
+svg .s{font-size:11.5px}
+.ink{fill:var(--ink)}.mut{fill:var(--muted)}.ex{fill:var(--exp)}.tk{fill:var(--tok)}.vi{fill:var(--grad)}
+.nd{fill:var(--panel);stroke:var(--rule);stroke-width:1.4}
+.ndE{fill:var(--exp-soft);stroke:var(--exp);stroke-width:1.4}
+.ndV{fill:var(--grad-soft);stroke:var(--grad);stroke-width:1.2}
+.cell{fill:var(--cell);stroke:var(--panel);stroke-width:2}
+.selc{fill:var(--sel);stroke:var(--panel);stroke-width:2}
+.top{fill:var(--sel-soft);stroke:var(--panel);stroke-width:2}
+.ruT{fill:var(--tok-soft);stroke:var(--tok);stroke-width:2}
+.ruE{fill:var(--exp-soft);stroke:var(--exp);stroke-width:2}
+.bstrip{fill:var(--exp-soft);stroke:var(--exp);stroke-width:1.2}
+.astrip{fill:var(--tok-soft);stroke:var(--tok);stroke-width:1.2}
+.box2{fill:var(--panel);stroke:var(--rule);stroke-width:1.2}
+.ln{stroke:var(--muted);stroke-width:1.4;fill:none}
+.lnE{stroke:var(--exp);stroke-width:1.6;fill:none}
+.lnT{stroke:var(--tok);stroke-width:1.6;fill:none}
+.lnV{stroke:var(--grad);stroke-width:1.6;fill:none;stroke-dasharray:6 4}
+.dash{stroke-dasharray:4 4}
+.dot{stroke-dasharray:2 4}
+.arrM{fill:var(--muted)}.arrE{fill:var(--exp)}.arrT{fill:var(--tok)}.arrV{fill:var(--grad)}
+.dotP{fill:var(--exp)}.dotN{fill:var(--panel);stroke:var(--muted);stroke-width:1.5}
+@media (max-width:1000px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:0}
+  aside{position:static;height:auto;padding:16px 0 4px;border-bottom:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:4px 2px}
+  aside .tt{width:100%;margin:0}
+  aside a{border-left:none;padding:2px 8px;background:var(--panel);border-radius:999px;font-size:12.5px}
+  aside a.sub{display:none}
+  h1{font-size:25px}
+}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+
+/* mxfp8 page: blue = high precision, amber = 8-bit elements, violet = block scale */
+.hp{fill:var(--exp-soft);stroke:var(--exp);stroke-width:1.4}
+.q8{fill:var(--tok-soft);stroke:var(--tok);stroke-width:1.4}
+.sc{fill:var(--grad-soft);stroke:var(--grad);stroke-width:1.4}
+.okc{fill:var(--good-soft);stroke:var(--good);stroke-width:1.2}
+.badc{fill:var(--bad-soft);stroke:var(--bad);stroke-width:1.2}
+.big{fill:var(--sel);stroke:var(--panel);stroke-width:1.5}
+.gd{fill:var(--good)}.bd{fill:var(--bad)}
+.lnG{stroke:var(--good);stroke-width:1.6;fill:none}.lnB{stroke:var(--bad);stroke-width:1.6;fill:none}
+.blk{fill:none;stroke:var(--grad);stroke-width:2.2}
+.gem{fill:var(--panel);stroke:var(--ink);stroke-width:1.6}
+td.q{background:var(--tok-soft)}td.s{background:var(--grad-soft)}td.h{background:var(--exp-soft)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1.4px solid}
+.lg .a{background:var(--exp-soft);border-color:var(--exp)}.lg .b{background:var(--tok-soft);border-color:var(--tok)}.lg .c{background:var(--grad-soft);border-color:var(--grad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<aside aria-label="目录">
+  <div class="tt">目录</div>
+  <a href="#s0">先看这里</a>
+  <a href="#s1">1. 一行数怎么存</a>
+  <a href="#s2">2. 8 位数里面是什么</a>
+  <a href="#s3">3. 算一遍</a>
+  <a href="#s4">4. 为什么按块</a>
+  <a href="#s5">5. 训练里在哪用</a>
+  <a href="#s6">6. 块的方向</a>
+  <a href="#s7">7. 容易出错的地方</a>
+  <a href="#s8">8. 来源</a>
+</aside>
+<main>
+<header class="hero">
+  <h1>MXFP8 图解</h1>
+  <p class="sub-t">把数切成 32 个一块，每块共用一个缩放系数，块里每个数只用 8 位存。矩阵乘法直接在 8 位数据上算。</p>
+  <p class="meta">2026-11-21 · 给 agent 读的文字版：同目录 <code>mxfp8_study.md</code></p>
+</header>
+
+<h2 id="s0">先看这里</h2>
+<div class="cards">
+  <div class="card"><span class="k">是什么</span><p>一种存数的格式：每 32 个数一块，<b>每块 1 个缩放系数 + 32 个 8 位数</b>。真实值 = 缩放系数 × 8 位数。</p></div>
+  <div class="card"><span class="k">省在哪</span><p>矩阵乘法的输入从 16 位变成 8 位，Blackwell 的 GPU 能直接在这种数据上算，更快，也更省带宽。</p></div>
+  <div class="card"><span class="k">丢了什么</span><p>每个数只剩 8 个刻度可选，舍入误差最大约 6%。主权重和优化器不受影响，它们一直是高精度的。</p></div>
+</div>
+<div class="lg"><span><i class="a"></i>蓝色 = 高精度的数</span><span><i class="b"></i>橙色 = 8 位的数</span><span><i class="c"></i>紫色 = 每块的缩放系数</span></div>
+
+<h2 id="s1"><span class="no">1</span>一行数怎么存</h2>
+<p class="lead">把一行数从左到右每 32 个切成一块。每一块单独看：先找出块里最大的数，据此定一个缩放系数；再把块里每个数除以它，存成 8 位。</p>
+<figure class="wide"><div class="scroll"><svg viewBox="0 0 900 256" role="img" aria-label="一行高精度的数按 32 个一块切开，每块存成一个 8 位的缩放系数加 32 个 8 位数"><defs><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrM"/></marker></defs><text x="20" y="26" class="ink h" text-anchor="start">原来的一行数（高精度，每个数 16 位）</text><rect x="40" y="42" width="20" height="26" rx="3" class="hp"/><rect x="62" y="42" width="20" height="26" rx="3" class="hp"/><rect x="84" y="42" width="20" height="26" rx="3" class="hp"/><rect x="106" y="42" width="20" height="26" rx="3" class="hp"/><text x="150" y="60" class="mut" text-anchor="middle">⋯</text><rect x="172" y="42" width="20" height="26" rx="3" class="hp"/><rect x="194" y="42" width="20" height="26" rx="3" class="hp"/><rect x="216" y="42" width="20" height="26" rx="3" class="hp"/><rect x="238" y="42" width="20" height="26" rx="3" class="hp"/><path d="M40,78 L40,84 L258,84 L258,78" class="ln"/><text x="149" y="100" class="mut s" text-anchor="middle">第 0 块：32 个数</text><path d="M149,108 L149,140" class="ln" marker-end="url(#am)"/><rect x="40" y="146" width="62" height="40" rx="5" class="sc"/><text x="71" y="163" class="vi s" text-anchor="middle">缩放系数</text><text x="71" y="179" class="vi mono" text-anchor="middle">2⁻⁶</text><rect x="112" y="153" width="18" height="26" rx="3" class="q8"/><rect x="132" y="153" width="18" height="26" rx="3" class="q8"/><rect x="152" y="153" width="18" height="26" rx="3" class="q8"/><text x="186" y="171" class="mut" text-anchor="middle">⋯</text><rect x="200" y="153" width="18" height="26" rx="3" class="q8"/><rect x="220" y="153" width="18" height="26" rx="3" class="q8"/><rect x="240" y="153" width="18" height="26" rx="3" class="q8"/><text x="71" y="204" class="vi s" text-anchor="middle">8 位</text><text x="186" y="204" class="tk s" text-anchor="middle">32 个数，每个 8 位</text><rect x="320" y="42" width="20" height="26" rx="3" class="hp"/><rect x="342" y="42" width="20" height="26" rx="3" class="hp"/><rect x="364" y="42" width="20" height="26" rx="3" class="hp"/><rect x="386" y="42" width="20" height="26" rx="3" class="hp"/><text x="430" y="60" class="mut" text-anchor="middle">⋯</text><rect x="452" y="42" width="20" height="26" rx="3" class="hp"/><rect x="474" y="42" width="20" height="26" rx="3" class="hp"/><rect x="496" y="42" width="20" height="26" rx="3" class="hp"/><rect x="518" y="42" width="20" height="26" rx="3" class="hp"/><path d="M320,78 L320,84 L538,84 L538,78" class="ln"/><text x="429" y="100" class="mut s" text-anchor="middle">第 1 块：32 个数</text><path d="M429,108 L429,140" class="ln" marker-end="url(#am)"/><rect x="320" y="146" width="62" height="40" rx="5" class="sc"/><text x="351" y="163" class="vi s" text-anchor="middle">缩放系数</text><text x="351" y="179" class="vi mono" text-anchor="middle">2⁻³</text><rect x="392" y="153" width="18" height="26" rx="3" class="q8"/><rect x="412" y="153" width="18" height="26" rx="3" class="q8"/><rect x="432" y="153" width="18" height="26" rx="3" class="q8"/><text x="466" y="171" class="mut" text-anchor="middle">⋯</text><rect x="480" y="153" width="18" height="26" rx="3" class="q8"/><rect x="500" y="153" width="18" height="26" rx="3" class="q8"/><rect x="520" y="153" width="18" height="26" rx="3" class="q8"/><text x="351" y="204" class="vi s" text-anchor="middle">8 位</text><text x="466" y="204" class="tk s" text-anchor="middle">32 个数，每个 8 位</text><rect x="600" y="42" width="20" height="26" rx="3" class="hp"/><rect x="622" y="42" width="20" height="26" rx="3" class="hp"/><rect x="644" y="42" width="20" height="26" rx="3" class="hp"/><rect x="666" y="42" width="20" height="26" rx="3" class="hp"/><text x="710" y="60" class="mut" text-anchor="middle">⋯</text><rect x="732" y="42" width="20" height="26" rx="3" class="hp"/><rect x="754" y="42" width="20" height="26" rx="3" class="hp"/><rect x="776" y="42" width="20" height="26" rx="3" class="hp"/><rect x="798" y="42" width="20" height="26" rx="3" class="hp"/><path d="M600,78 L600,84 L818,84 L818,78" class="ln"/><text x="709" y="100" class="mut s" text-anchor="middle">第 2 块：32 个数</text><path d="M709,108 L709,140" class="ln" marker-end="url(#am)"/><rect x="600" y="146" width="62" height="40" rx="5" class="sc"/><text x="631" y="163" class="vi s" text-anchor="middle">缩放系数</text><text x="631" y="179" class="vi mono" text-anchor="middle">2⁻⁹</text><rect x="672" y="153" width="18" height="26" rx="3" class="q8"/><rect x="692" y="153" width="18" height="26" rx="3" class="q8"/><rect x="712" y="153" width="18" height="26" rx="3" class="q8"/><text x="746" y="171" class="mut" text-anchor="middle">⋯</text><rect x="760" y="153" width="18" height="26" rx="3" class="q8"/><rect x="780" y="153" width="18" height="26" rx="3" class="q8"/><rect x="800" y="153" width="18" height="26" rx="3" class="q8"/><text x="631" y="204" class="vi s" text-anchor="middle">8 位</text><text x="746" y="204" class="tk s" text-anchor="middle">32 个数，每个 8 位</text><text x="850" y="60" class="mut h" text-anchor="middle">⋯</text><text x="850" y="171" class="mut h" text-anchor="middle">⋯</text><text x="20" y="128" class="mut s" text-anchor="start">量化</text><text x="450" y="240" class="ink" text-anchor="middle">真实值 = 这一块的缩放系数 × 块里的 8 位数。平均每个数占 8 + 8 ÷ 32 = 8.25 位。</text></svg></div><figcaption>一行数被切成很多块。每块存两样东西：一个缩放系数（紫色）和 32 个 8 位数（橙色）。不同的块可以有不同的缩放系数。</figcaption></figure>
+<ul>
+  <li>缩放系数只能是 2 的幂（2⁻⁶、2⁻³ 这种）。乘、除 2 的幂在浮点数里只是改指数，本身不产生误差。</li>
+  <li>名字里的 MX 是 microscaling，意思就是"按小块缩放"。</li>
+</ul>
+
+<h2 id="s2"><span class="no">2</span>8 位数里面是什么</h2>
+<p class="lead">块里的每个数用一种叫 E4M3 的 8 位浮点格式：1 位符号，4 位指数，3 位尾数。</p>
+<figure class="wide"><div class="scroll"><svg viewBox="0 0 900 216" role="img" aria-label="E4M3 的 8 位：1 位符号、4 位指数、3 位尾数；每个 2 倍区间只有 8 个刻度"><rect x="40" y="30" width="40" height="40" rx="5" class="nd"/><text x="60" y="56" class="ink h" text-anchor="middle">S</text><rect x="84" y="30" width="40" height="40" rx="5" class="sc"/><text x="104" y="56" class="ink h" text-anchor="middle">E</text><rect x="128" y="30" width="40" height="40" rx="5" class="sc"/><text x="148" y="56" class="ink h" text-anchor="middle">E</text><rect x="172" y="30" width="40" height="40" rx="5" class="sc"/><text x="192" y="56" class="ink h" text-anchor="middle">E</text><rect x="216" y="30" width="40" height="40" rx="5" class="sc"/><text x="236" y="56" class="ink h" text-anchor="middle">E</text><rect x="260" y="30" width="40" height="40" rx="5" class="q8"/><text x="280" y="56" class="ink h" text-anchor="middle">M</text><rect x="304" y="30" width="40" height="40" rx="5" class="q8"/><text x="324" y="56" class="ink h" text-anchor="middle">M</text><rect x="348" y="30" width="40" height="40" rx="5" class="q8"/><text x="368" y="56" class="ink h" text-anchor="middle">M</text><text x="60" y="90" class="mut s" text-anchor="middle">符号</text><text x="60" y="106" class="mut s" text-anchor="middle">1 位</text><text x="172" y="90" class="vi s" text-anchor="middle">指数 4 位</text><text x="172" y="106" class="vi s" text-anchor="middle">数在哪个 2 倍区间</text><text x="348" y="90" class="tk s" text-anchor="middle">尾数 3 位</text><text x="348" y="106" class="tk s" text-anchor="middle">区间里的第几个刻度</text><path d="M470,60 L870,60" class="ln"/><path d="M470.0,53 L470.0,67" class="lnT"/><text x="470.0" y="84" class="mut s mono" text-anchor="middle">1</text><path d="M520.0,53 L520.0,67" class="lnT"/><text x="520.0" y="84" class="mut s mono" text-anchor="middle">1.125</text><path d="M570.0,53 L570.0,67" class="lnT"/><text x="570.0" y="84" class="mut s mono" text-anchor="middle">1.25</text><path d="M620.0,53 L620.0,67" class="lnT"/><text x="620.0" y="84" class="mut s mono" text-anchor="middle">1.375</text><path d="M670.0,53 L670.0,67" class="lnT"/><text x="670.0" y="84" class="mut s mono" text-anchor="middle">1.5</text><path d="M720.0,53 L720.0,67" class="lnT"/><text x="720.0" y="84" class="mut s mono" text-anchor="middle">1.625</text><path d="M770.0,53 L770.0,67" class="lnT"/><text x="770.0" y="84" class="mut s mono" text-anchor="middle">1.75</text><path d="M820.0,53 L820.0,67" class="lnT"/><text x="820.0" y="84" class="mut s mono" text-anchor="middle">1.875</text><path d="M870.0,53 L870.0,67" class="ln"/><text x="870.0" y="84" class="mut s mono" text-anchor="middle">2</text><text x="670.0" y="44" class="ink s" text-anchor="middle">1 到 2 之间：只有 8 个刻度</text><path d="M470,150 L870,150" class="ln"/><path d="M470.0,143 L470.0,157" class="lnT"/><text x="470.0" y="174" class="mut s mono" text-anchor="middle">128</text><path d="M520.0,143 L520.0,157" class="lnT"/><text x="520.0" y="174" class="mut s mono" text-anchor="middle">144</text><path d="M570.0,143 L570.0,157" class="lnT"/><text x="570.0" y="174" class="mut s mono" text-anchor="middle">160</text><path d="M620.0,143 L620.0,157" class="lnT"/><text x="620.0" y="174" class="mut s mono" text-anchor="middle">176</text><path d="M670.0,143 L670.0,157" class="lnT"/><text x="670.0" y="174" class="mut s mono" text-anchor="middle">192</text><path d="M720.0,143 L720.0,157" class="lnT"/><text x="720.0" y="174" class="mut s mono" text-anchor="middle">208</text><path d="M770.0,143 L770.0,157" class="lnT"/><text x="770.0" y="174" class="mut s mono" text-anchor="middle">224</text><path d="M820.0,143 L820.0,157" class="lnT"/><text x="820.0" y="174" class="mut s mono" text-anchor="middle">240</text><path d="M870.0,143 L870.0,157" class="ln"/><text x="870.0" y="174" class="mut s mono" text-anchor="middle">256</text><text x="670.0" y="134" class="ink s" text-anchor="middle">128 到 256 之间：只有 8 个刻度</text><text x="670" y="204" class="ink s" text-anchor="middle">每个 2 倍区间都是 8 个刻度，相邻刻度差 12.5%，所以舍入误差最大约 6%</text><text x="214" y="150" class="ink" text-anchor="middle">能表示的最大值：448</text><text x="214" y="172" class="ink" text-anchor="middle">能表示的最小非零值：约 0.002</text></svg></div><figcaption>左：8 位的分工。右：尾数只有 3 位，所以每个 2 倍区间（1 到 2、128 到 256）里都只有 8 个刻度可选，一个数只能落在最近的刻度上。</figcaption></figure>
+<p>对比一下：平时训练用的 BF16 有 7 位尾数，每个 2 倍区间有 128 个刻度。E4M3 只有 8 个，所以单个数粗糙得多。它能用，是因为矩阵乘法把很多个数的乘积加在一起，各自的舍入误差有正有负，大部分互相抵消。</p>
+
+<h2 id="s3"><span class="no">3</span>算一遍</h2>
+<p class="lead">拿一块里的 4 个数做例子。块里绝对值最大的是 3.7。</p>
+<ol>
+  <li><b>定缩放系数。</b>8 位数最大能表示 448，所以要让 3.7 ÷ 缩放系数 不超过 448，同时尽量接近它。选 2⁻⁶：3.7 ÷ 2⁻⁶ = 236.8。</li>
+  <li><b>每个数除以缩放系数</b>（就是乘 64）。</li>
+  <li><b>舍入到最近的刻度</b>，存下来。</li>
+  <li>用的时候再乘回缩放系数。</li>
+</ol>
+<div class="scroll"><table>
+<thead><tr><th>原来的数</th><th>÷ 2⁻⁶</th><th>最近的刻度（存下来的 8 位数）</th><th>× 2⁻⁶ 还原</th><th>误差</th></tr></thead>
+<tbody>
+<tr><td class="num h">3.7</td><td class="num">236.8</td><td class="num q">240</td><td class="num">3.75</td><td class="num">+1.4%</td></tr>
+<tr><td class="num h">−1.2</td><td class="num">−76.8</td><td class="num q">−80</td><td class="num">−1.25</td><td class="num">+4.2%</td></tr>
+<tr><td class="num h">0.8</td><td class="num">51.2</td><td class="num q">52</td><td class="num">0.8125</td><td class="num">+1.6%</td></tr>
+<tr><td class="num h">0.05</td><td class="num">3.2</td><td class="num q">3.25</td><td class="num">0.0508</td><td class="num">+1.6%</td></tr>
+</tbody></table></div>
+<p>这一块最后存的是：缩放系数 <span class="v">2⁻⁶</span>，加上 <span class="t">240、−80、52、3.25 …</span> 共 32 个 8 位数。</p>
+<h3>缩放系数选小一档会怎样</h3>
+<figure class="wide"><div class="scroll"><svg viewBox="0 0 900 150" role="img" aria-label="缩放系数选对时 3.7 落在范围内，选小一档时超过 448 被截断"><path d="M60,70 L820,70" class="ln"/><rect x="714.7692307692308" y="52" width="105.23076923076917" height="36" class="badc" rx="0"/><path d="M60.0,63 L60.0,77" class="ln"/><text x="60.0" y="100" class="mut s mono" text-anchor="middle">0</text><path d="M247.0769230769231,63 L247.0769230769231,77" class="ln"/><text x="247.0769230769231" y="100" class="mut s mono" text-anchor="middle">128</text><path d="M434.1538461538462,63 L434.1538461538462,77" class="ln"/><text x="434.1538461538462" y="100" class="mut s mono" text-anchor="middle">256</text><path d="M714.7692307692308,63 L714.7692307692308,77" class="ln"/><text x="714.7692307692308" y="100" class="mut s mono" text-anchor="middle">448</text><text x="767.3846153846154" y="44" class="bd s" text-anchor="middle">超出范围</text><circle cx="406.0923076923077" cy="70" r="6" class="gd"/><text x="406.0923076923077" y="40" class="gd s" text-anchor="middle">缩放系数 2⁻⁶：3.7 → 236.8</text><text x="406.0923076923077" y="24" class="gd s" text-anchor="middle">在范围内，正常舍入到 240</text><circle cx="752.1846153846154" cy="70" r="6" class="bd"/><text x="752.1846153846154" y="124" class="bd s" text-anchor="end">缩放系数 2⁻⁷：3.7 → 473.6</text><text x="752.1846153846154" y="140" class="bd s" text-anchor="end">超过 448，被截成 448，还原后是 3.5（少了 5%）</text></svg></div><figcaption>缩放系数选 2⁻⁶ 时，3.7 落在范围内。选成 2⁻⁷ 时，3.7 变成 473.6，超过 448，只能截成 448。</figcaption></figure>
+<div class="box key"><p>舍入误差有正有负，加起来大部分抵消。截断不一样：它总是把数变小，是朝一个方向的偏差，不会抵消。所以缩放系数宁可选大一档，不能选小。</p></div>
+
+<h2 id="s4"><span class="no">4</span>为什么按块，不是整个张量一个缩放系数</h2>
+<p class="lead">老的 FP8 做法是整个张量共用一个缩放系数。问题出在有个别特别大的数的时候。</p>
+<figure class="wide"><div class="scroll"><svg viewBox="0 0 900 190" role="img" aria-label="整个张量共用一个缩放系数时，一个大值让其他小数都变成 0；按块缩放时只影响它所在的一块"><text x="20" y="34" class="ink h" text-anchor="start">整个张量</text><text x="20" y="52" class="ink s" text-anchor="start">共用一个缩放系数</text><rect x="150" y="22" width="20" height="28" rx="3" class="badc"/><rect x="172" y="22" width="20" height="28" rx="3" class="badc"/><rect x="194" y="22" width="20" height="28" rx="3" class="badc"/><rect x="216" y="22" width="20" height="28" rx="3" class="badc"/><rect x="238" y="22" width="20" height="28" rx="3" class="badc"/><rect x="260" y="22" width="20" height="28" rx="3" class="badc"/><rect x="282" y="22" width="20" height="28" rx="3" class="badc"/><rect x="304" y="22" width="20" height="28" rx="3" class="badc"/><rect x="326" y="22" width="20" height="28" rx="3" class="badc"/><rect x="348" y="22" width="20" height="28" rx="3" class="badc"/><rect x="390" y="22" width="20" height="28" rx="3" class="badc"/><rect x="412" y="22" width="20" height="28" rx="3" class="badc"/><rect x="434" y="22" width="20" height="28" rx="3" class="badc"/><rect x="456" y="22" width="20" height="28" rx="3" class="badc"/><rect x="478" y="22" width="20" height="28" rx="3" class="big"/><rect x="500" y="22" width="20" height="28" rx="3" class="badc"/><rect x="522" y="22" width="20" height="28" rx="3" class="badc"/><rect x="544" y="22" width="20" height="28" rx="3" class="badc"/><rect x="566" y="22" width="20" height="28" rx="3" class="badc"/><rect x="588" y="22" width="20" height="28" rx="3" class="badc"/><rect x="630" y="22" width="20" height="28" rx="3" class="badc"/><rect x="652" y="22" width="20" height="28" rx="3" class="badc"/><rect x="674" y="22" width="20" height="28" rx="3" class="badc"/><rect x="696" y="22" width="20" height="28" rx="3" class="badc"/><rect x="718" y="22" width="20" height="28" rx="3" class="badc"/><rect x="740" y="22" width="20" height="28" rx="3" class="badc"/><rect x="762" y="22" width="20" height="28" rx="3" class="badc"/><rect x="784" y="22" width="20" height="28" rx="3" class="badc"/><rect x="806" y="22" width="20" height="28" rx="3" class="badc"/><rect x="828" y="22" width="20" height="28" rx="3" class="badc"/><rect x="146" y="17" width="706" height="38" rx="6" class="blk"/><text x="500" y="80" class="bd s" text-anchor="middle">一个大值（深色，约 300）决定了缩放系数；其他约 0.0003 的数比它小一百万倍，全部变成 0</text><text x="20" y="130" class="ink h" text-anchor="start">每 32 个一块</text><text x="20" y="148" class="ink s" text-anchor="start">每块自己的缩放系数</text><rect x="150" y="118" width="20" height="28" rx="3" class="okc"/><rect x="172" y="118" width="20" height="28" rx="3" class="okc"/><rect x="194" y="118" width="20" height="28" rx="3" class="okc"/><rect x="216" y="118" width="20" height="28" rx="3" class="okc"/><rect x="238" y="118" width="20" height="28" rx="3" class="okc"/><rect x="260" y="118" width="20" height="28" rx="3" class="okc"/><rect x="282" y="118" width="20" height="28" rx="3" class="okc"/><rect x="304" y="118" width="20" height="28" rx="3" class="okc"/><rect x="326" y="118" width="20" height="28" rx="3" class="okc"/><rect x="348" y="118" width="20" height="28" rx="3" class="okc"/><rect x="146" y="113" width="226" height="38" rx="6" class="blk"/><rect x="390" y="118" width="20" height="28" rx="3" class="badc"/><rect x="412" y="118" width="20" height="28" rx="3" class="badc"/><rect x="434" y="118" width="20" height="28" rx="3" class="badc"/><rect x="456" y="118" width="20" height="28" rx="3" class="badc"/><rect x="478" y="118" width="20" height="28" rx="3" class="big"/><rect x="500" y="118" width="20" height="28" rx="3" class="badc"/><rect x="522" y="118" width="20" height="28" rx="3" class="badc"/><rect x="544" y="118" width="20" height="28" rx="3" class="badc"/><rect x="566" y="118" width="20" height="28" rx="3" class="badc"/><rect x="588" y="118" width="20" height="28" rx="3" class="badc"/><rect x="386" y="113" width="226" height="38" rx="6" class="blk"/><rect x="630" y="118" width="20" height="28" rx="3" class="okc"/><rect x="652" y="118" width="20" height="28" rx="3" class="okc"/><rect x="674" y="118" width="20" height="28" rx="3" class="okc"/><rect x="696" y="118" width="20" height="28" rx="3" class="okc"/><rect x="718" y="118" width="20" height="28" rx="3" class="okc"/><rect x="740" y="118" width="20" height="28" rx="3" class="okc"/><rect x="762" y="118" width="20" height="28" rx="3" class="okc"/><rect x="784" y="118" width="20" height="28" rx="3" class="okc"/><rect x="806" y="118" width="20" height="28" rx="3" class="okc"/><rect x="828" y="118" width="20" height="28" rx="3" class="okc"/><rect x="626" y="113" width="226" height="38" rx="6" class="blk"/><text x="500" y="176" class="gd s" text-anchor="middle">只有大值所在的那一块受影响；别的块按自己的大小选缩放系数，精度正常</text></svg></div><figcaption>上：整个张量共用一个缩放系数，被那个大值定死，其他很小的数全变成 0（红色）。下：按块缩放，只有大值所在的一块受影响，其他块正常（绿色）。</figcaption></figure>
+<p>8 位数能表示的范围是有限的：比块里最大值小五个数量级以上的数，会直接变成 0。按块缩放把这个影响限制在 32 个数以内。</p>
+
+<h2 id="s5"><span class="no">5</span>训练里在哪用</h2>
+<p class="lead">只用在线性层的矩阵乘法上。一个线性层在一步训练里要做三次矩阵乘法：前向一次，反向两次。</p>
+<figure class="wide"><div class="scroll"><svg viewBox="0 0 900 340" role="img" aria-label="一个线性层的三次矩阵乘法：前向一次、反向两次，输入都先量化成 8 位，输出是高精度"><defs><marker id="em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrM"/></marker></defs><text x="40" y="26" class="mut" text-anchor="start">先把高精度的 x、W、dy 各自量化成 8 位（W 要量化两份，见下一节）</text><rect x="40" y="50" width="150" height="40" rx="6" class="q8"/><text x="115" y="75" class="tk" text-anchor="middle">x（8 位）</text><rect x="210" y="50" width="150" height="40" rx="6" class="q8"/><text x="285" y="75" class="tk" text-anchor="middle">W（8 位，按行切块）</text><path d="M360,70 L404,70" class="ln" marker-end="url(#em)"/><rect x="410" y="44" width="220" height="52" rx="8" class="gem"/><text x="520" y="64" class="ink h" text-anchor="middle">① 前向  y = W · x</text><text x="520" y="83" class="mut s" text-anchor="middle">8 位矩阵乘法</text><path d="M630,70 L674,70" class="ln" marker-end="url(#em)"/><rect x="680" y="50" width="150" height="40" rx="6" class="hp"/><text x="755" y="75" class="ex" text-anchor="middle">y（高精度）</text><rect x="40" y="130" width="150" height="40" rx="6" class="q8"/><text x="115" y="155" class="tk" text-anchor="middle">dy（8 位）</text><rect x="210" y="130" width="150" height="40" rx="6" class="q8"/><text x="285" y="155" class="tk" text-anchor="middle">W（8 位，按列切块）</text><path d="M360,150 L404,150" class="ln" marker-end="url(#em)"/><rect x="410" y="124" width="220" height="52" rx="8" class="gem"/><text x="520" y="144" class="ink h" text-anchor="middle">② 反向  dx = Wᵀ · dy</text><text x="520" y="163" class="mut s" text-anchor="middle">对输入的梯度</text><path d="M630,150 L674,150" class="ln" marker-end="url(#em)"/><rect x="680" y="130" width="150" height="40" rx="6" class="hp"/><text x="755" y="155" class="ex" text-anchor="middle">dx（高精度）</text><rect x="40" y="210" width="150" height="40" rx="6" class="q8"/><text x="115" y="235" class="tk" text-anchor="middle">x（8 位）</text><rect x="210" y="210" width="150" height="40" rx="6" class="q8"/><text x="285" y="235" class="tk" text-anchor="middle">dy（8 位）</text><path d="M360,230 L404,230" class="ln" marker-end="url(#em)"/><rect x="410" y="204" width="220" height="52" rx="8" class="gem"/><text x="520" y="224" class="ink h" text-anchor="middle">③ 反向  dW = dy · xᵀ</text><text x="520" y="243" class="mut s" text-anchor="middle">对权重的梯度</text><path d="M630,230 L674,230" class="ln" marker-end="url(#em)"/><rect x="680" y="210" width="150" height="40" rx="6" class="hp"/><text x="755" y="235" class="ex" text-anchor="middle">dW（高精度）</text><path d="M755,250 L755,284" class="ln" marker-end="url(#em)"/><rect x="560" y="290" width="270" height="40" rx="6" class="hp"/><text x="695" y="315" class="ex" text-anchor="middle">优化器更新高精度的主权重 W</text><text x="40" y="306" class="mut" text-anchor="start">结果、主权重、优化器都是高精度的；</text><text x="40" y="324" class="mut" text-anchor="start">只有三次矩阵乘法的输入是 8 位的。</text></svg></div><figcaption>每次矩阵乘法之前，把两个输入现场量化成 8 位（橙色）；乘出来的结果是高精度的（蓝色）。主权重 W 一直以高精度保存，优化器也在高精度上更新它。</figcaption></figure>
+<ul>
+  <li>主权重不是 8 位的。8 位的只是每次乘法前临时做出来的一份副本。</li>
+  <li>norm、softmax、embedding 这些通常不量化，保持高精度。</li>
+  <li>这种带块缩放的 8 位矩阵乘法，Blackwell（B200 / GB200 / GB300）的 Tensor Core 原生支持。</li>
+</ul>
+
+<h2 id="s6"><span class="no">6</span>块的方向</h2>
+<p class="lead">块不能随便切，必须沿着矩阵乘法里"被加起来"的那个方向切。</p>
+<figure class="wide"><div class="scroll"><svg viewBox="0 0 900 248" role="img" aria-label="前向沿 W 的行求和，块横着切；反向沿 W 的列求和，块竖着切；所以同一个权重要量化两份"><text x="160" y="26" class="ink h" text-anchor="middle">① 前向：y = W · x</text><text x="160" y="46" class="mut s" text-anchor="middle">沿 W 的每一行求和 → 块横着切</text><rect x="40" y="62" width="28" height="28" rx="3" class="q8"/><rect x="70" y="62" width="28" height="28" rx="3" class="q8"/><rect x="100" y="62" width="28" height="28" rx="3" class="q8"/><rect x="130" y="62" width="28" height="28" rx="3" class="q8"/><rect x="160" y="62" width="28" height="28" rx="3" class="q8"/><rect x="190" y="62" width="28" height="28" rx="3" class="q8"/><rect x="220" y="62" width="28" height="28" rx="3" class="q8"/><rect x="250" y="62" width="28" height="28" rx="3" class="q8"/><rect x="40" y="92" width="28" height="28" rx="3" class="q8"/><rect x="70" y="92" width="28" height="28" rx="3" class="q8"/><rect x="100" y="92" width="28" height="28" rx="3" class="q8"/><rect x="130" y="92" width="28" height="28" rx="3" class="q8"/><rect x="160" y="92" width="28" height="28" rx="3" class="q8"/><rect x="190" y="92" width="28" height="28" rx="3" class="q8"/><rect x="220" y="92" width="28" height="28" rx="3" class="q8"/><rect x="250" y="92" width="28" height="28" rx="3" class="q8"/><rect x="40" y="122" width="28" height="28" rx="3" class="q8"/><rect x="70" y="122" width="28" height="28" rx="3" class="q8"/><rect x="100" y="122" width="28" height="28" rx="3" class="q8"/><rect x="130" y="122" width="28" height="28" rx="3" class="q8"/><rect x="160" y="122" width="28" height="28" rx="3" class="q8"/><rect x="190" y="122" width="28" height="28" rx="3" class="q8"/><rect x="220" y="122" width="28" height="28" rx="3" class="q8"/><rect x="250" y="122" width="28" height="28" rx="3" class="q8"/><rect x="40" y="152" width="28" height="28" rx="3" class="q8"/><rect x="70" y="152" width="28" height="28" rx="3" class="q8"/><rect x="100" y="152" width="28" height="28" rx="3" class="q8"/><rect x="130" y="152" width="28" height="28" rx="3" class="q8"/><rect x="160" y="152" width="28" height="28" rx="3" class="q8"/><rect x="190" y="152" width="28" height="28" rx="3" class="q8"/><rect x="220" y="152" width="28" height="28" rx="3" class="q8"/><rect x="250" y="152" width="28" height="28" rx="3" class="q8"/><rect x="38" y="60" width="122" height="32" rx="5" class="blk"/><rect x="158" y="60" width="122" height="32" rx="5" class="blk"/><rect x="38" y="90" width="122" height="32" rx="5" class="blk"/><rect x="158" y="90" width="122" height="32" rx="5" class="blk"/><rect x="38" y="120" width="122" height="32" rx="5" class="blk"/><rect x="158" y="120" width="122" height="32" rx="5" class="blk"/><rect x="38" y="150" width="122" height="32" rx="5" class="blk"/><rect x="158" y="150" width="122" height="32" rx="5" class="blk"/><text x="700" y="26" class="ink h" text-anchor="middle">② 反向：dx = Wᵀ · dy</text><text x="700" y="46" class="mut s" text-anchor="middle">沿 W 的每一列求和 → 块竖着切</text><rect x="580" y="62" width="28" height="28" rx="3" class="q8"/><rect x="610" y="62" width="28" height="28" rx="3" class="q8"/><rect x="640" y="62" width="28" height="28" rx="3" class="q8"/><rect x="670" y="62" width="28" height="28" rx="3" class="q8"/><rect x="700" y="62" width="28" height="28" rx="3" class="q8"/><rect x="730" y="62" width="28" height="28" rx="3" class="q8"/><rect x="760" y="62" width="28" height="28" rx="3" class="q8"/><rect x="790" y="62" width="28" height="28" rx="3" class="q8"/><rect x="580" y="92" width="28" height="28" rx="3" class="q8"/><rect x="610" y="92" width="28" height="28" rx="3" class="q8"/><rect x="640" y="92" width="28" height="28" rx="3" class="q8"/><rect x="670" y="92" width="28" height="28" rx="3" class="q8"/><rect x="700" y="92" width="28" height="28" rx="3" class="q8"/><rect x="730" y="92" width="28" height="28" rx="3" class="q8"/><rect x="760" y="92" width="28" height="28" rx="3" class="q8"/><rect x="790" y="92" width="28" height="28" rx="3" class="q8"/><rect x="580" y="122" width="28" height="28" rx="3" class="q8"/><rect x="610" y="122" width="28" height="28" rx="3" class="q8"/><rect x="640" y="122" width="28" height="28" rx="3" class="q8"/><rect x="670" y="122" width="28" height="28" rx="3" class="q8"/><rect x="700" y="122" width="28" height="28" rx="3" class="q8"/><rect x="730" y="122" width="28" height="28" rx="3" class="q8"/><rect x="760" y="122" width="28" height="28" rx="3" class="q8"/><rect x="790" y="122" width="28" height="28" rx="3" class="q8"/><rect x="580" y="152" width="28" height="28" rx="3" class="q8"/><rect x="610" y="152" width="28" height="28" rx="3" class="q8"/><rect x="640" y="152" width="28" height="28" rx="3" class="q8"/><rect x="670" y="152" width="28" height="28" rx="3" class="q8"/><rect x="700" y="152" width="28" height="28" rx="3" class="q8"/><rect x="730" y="152" width="28" height="28" rx="3" class="q8"/><rect x="760" y="152" width="28" height="28" rx="3" class="q8"/><rect x="790" y="152" width="28" height="28" rx="3" class="q8"/><rect x="578" y="60" width="32" height="62" rx="5" class="blk"/><rect x="578" y="120" width="32" height="62" rx="5" class="blk"/><rect x="608" y="60" width="32" height="62" rx="5" class="blk"/><rect x="608" y="120" width="32" height="62" rx="5" class="blk"/><rect x="638" y="60" width="32" height="62" rx="5" class="blk"/><rect x="638" y="120" width="32" height="62" rx="5" class="blk"/><rect x="668" y="60" width="32" height="62" rx="5" class="blk"/><rect x="668" y="120" width="32" height="62" rx="5" class="blk"/><rect x="698" y="60" width="32" height="62" rx="5" class="blk"/><rect x="698" y="120" width="32" height="62" rx="5" class="blk"/><rect x="728" y="60" width="32" height="62" rx="5" class="blk"/><rect x="728" y="120" width="32" height="62" rx="5" class="blk"/><rect x="758" y="60" width="32" height="62" rx="5" class="blk"/><rect x="758" y="120" width="32" height="62" rx="5" class="blk"/><rect x="788" y="60" width="32" height="62" rx="5" class="blk"/><rect x="788" y="120" width="32" height="62" rx="5" class="blk"/><text x="430" y="110" class="ink h" text-anchor="middle">同一个 W</text><text x="430" y="132" class="ink h" text-anchor="middle">要量化两份</text><text x="430" y="156" class="vi s" text-anchor="middle">紫框 = 一个块</text><text x="430" y="172" class="mut s" text-anchor="middle">（图里每块画 4 个，实际 32 个）</text><text x="430" y="214" class="ink mono" text-anchor="middle">块里的点积： (2^a·w₁)(2^b·x₁) + (2^a·w₂)(2^b·x₂) + ⋯  =  2^(a+b) × (w₁x₁ + w₂x₂ + ⋯)</text><text x="430" y="236" class="mut s" text-anchor="middle">两边的缩放系数能提到求和号外面，括号里是纯 8 位数的点积，硬件直接算</text></svg></div><figcaption>前向用 W，沿每一行求和，块横着切。反向用 W 的转置，沿每一列求和，块竖着切。所以同一个权重要按两个方向各量化一份。</figcaption></figure>
+<p>原因在图下面那行式子：只有当一个块里的数都参加同一个求和时，缩放系数才能提到求和号外面，剩下的才是纯 8 位数的点积。</p>
+
+<h2 id="s7"><span class="no">7</span>容易出错的地方</h2>
+<p class="lead">这些是一般性的风险点，不是对某个具体问题的诊断。</p>
+<div class="scroll"><table>
+<thead><tr><th>哪里</th><th>错了会怎样</th><th>为什么难发现</th></tr></thead>
+<tbody>
+<tr><td class="n">缩放系数选小了</td><td>块里最大的数被截断（第 3 节的图）</td><td>不报错；偏差朝一个方向，会慢慢积累</td></tr>
+<tr><td class="n">块的方向用错</td><td>反向用了按行切的那份 W，或者块没沿求和方向切</td><td>不报错；前向的 loss 看着正常，梯度是错的</td></tr>
+<tr><td class="n">小数变成 0</td><td>比块里最大值小五个数量级以上的数丢失</td><td>只在数值范围很宽的张量上出现，比如某些梯度</td></tr>
+<tr><td class="n">不该量化的被量化了</td><td>norm、softmax 之类对精度敏感的地方变粗</td><td>影响是渐进的，表现为某些量慢慢漂移</td></tr>
+</tbody></table></div>
+
+<h2 id="s8"><span class="no">8</span>来源</h2>
+<ul>
+  <li><b>已核对：</b>"每 1×32 一块、缩放系数是 2 的幂、用 E4M3、Blackwell 原生支持、权重有按行 / 按列两份"见本地 <code>megatron-lm/docs/user-guide/features/low_precision_training.md</code>（ultra-prod 分支）。</li>
+  <li><b>凭记忆，未对源码核实：</b>E4M3 的位宽和数值范围、缩放系数的取整方向，来自 OCP Microscaling Formats 规范和 NVIDIA 的 MXFP8 预训练论文。没有对着 TransformerEngine 的源码核对。</li>
+  <li>第 3 节的数字是手算的例子，用来说明过程。</li>
+</ul>
+<p class="foot">2026-11-21</p>
+</main>
+</div>
+</body>
+</html>

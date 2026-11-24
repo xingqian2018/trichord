@@ -104,7 +104,7 @@ T = {
   "ce_lack": "还没有按这份清单测的外部模型（只有旧协议 nemo6 的分数，不在下面的表里）：{names}。",
   "ce_ours": "我们自己的 checkpoint 用同一份清单测，分数在“prod downstream”页。",
   "down_old": "只有旧协议（nemo6）分数的 {n} 个 checkpoint：按这份清单测过之后会自动出现在上面的列表里 — 点击展开",
-  "tab_fit": "LR 拟合实验", "fit_tab_note": "最优 LR 的扫描与拟合（MuonH 网格、Muon 网格、深度 × 宽度假设检查）。数据同 doc-isolated tab（我们的评测）。", "tab_packed": "packed（Boxiang 训练时验证）",
+  "tab_fit": "LR 拟合实验", "fit_tab_note": "最优 LR 的扫描与拟合（MuonH 网格、Muon 网格、深度 × 宽度假设检查）。数据同 doc-isolated tab（我们的评测）。", "tab_packed": "packed（Boxiang 训练时验证）", "tab_ema": "EMA实验",
   "p_notes": ["数据来自 Boxiang 的 <code>results/&lt;Change ID&gt;/scores.json</code>：训练结束时自带的 <b>packed</b> 验证（文档首尾拼接、不加 attention mask），我们不重新测。",
               "只有他的 6 个合并验证集（val_v2 不拆 split，没有 private_internal）；“六集平均”= 这 6 个的简单平均（Boxiang 的定义）。",
               "packed 比 doc-isolated 高约 0.013–0.016，<b>两个 tab 的绝对值不能互相比较</b>，只在同一 tab 内比差值。"],
@@ -198,7 +198,7 @@ T = {
   "ce_lack": "External models not evaluated with this list yet (they only have scores of the earlier nemo6 protocol and are not in the tables below): {names}.",
   "ce_ours": "Our own checkpoints are evaluated with the same list; their scores are in the \"prod downstream\" tab.",
   "down_old": "{n} checkpoints that only have scores of the earlier protocol (nemo6): they appear in the list above once evaluated with this task list - click to expand",
-  "tab_fit": "LR fitting", "fit_tab_note": "Best-LR sweeps and fits (MuonH grid, Muon grid, depth × width assumption check). Same data as the doc-isolated tab (our eval).", "tab_packed": "packed (Boxiang's training-time validation)",
+  "tab_fit": "LR fitting", "fit_tab_note": "Best-LR sweeps and fits (MuonH grid, Muon grid, depth × width assumption check). Same data as the doc-isolated tab (our eval).", "tab_packed": "packed (Boxiang's training-time validation)", "tab_ema": "EMA experiments",
   "p_notes": ["From Boxiang's <code>results/&lt;Change ID&gt;/scores.json</code>: the <b>packed</b> final validation of each training run (documents concatenated, no attention mask); we do not re-measure it.",
               "Only his 6 pooled sets (val_v2 not split, no private_internal); “mean of 6” = the simple mean of those 6 (his definition).",
               "Packed is ~0.013–0.016 above doc-isolated: <b>do not compare absolute values across the two tabs</b>, only deltas within a tab."],
@@ -2140,11 +2140,13 @@ REF_MODELS = [("MIMO_V25_PRO_BASE", "MiMo-V2.5-Pro-Base", False), ("MIMO_V26_PRO
               ("QWEN3_VL_235B_A22B_INSTRUCT", "Qwen3-VL-235B-A22B-Instruct", False),   # 11-05 (user "追加 qwen3-235B-VL-instruct/thinking")
               ("QWEN3_VL_235B_A22B_THINKING", "Qwen3-VL-235B-A22B-Thinking", False),
               ("DEEPSEEK_V4_FLASH_BASE", "DeepSeek-V4-Flash-Base", True), ("KIMI_K3", "Kimi-K3", True),
+              ("ERNIE55_FLASH_BASE", "ERNIE-5.5-Flash-Base (FP8)", True),   # 11-20 (user to Doc-isolate测试 "ERNIE5.5-flash-base ... 帮忙测试下iso-doc", "hy3-base ... 也要测试",
+              ("HY3_PREVIEW_BASE", "Hy3-preview-Base", True),               #   "这三个都放到外部参考"): jobs 87446 / 87510, 8K + 32K, own tokenizers -> bpb; rows appear once collected
               ("KIMI_K31_PRO", "Kimi-K3.1-Pro (MXFP4)", True),   # 11-04 (user "kimik3.1出了也要测试"; "kimi 也放一起": right under K3): post-trained from K3, own tokenizer (differs from K3's)
               ("NEMOTRON3_ULTRA_550B_BASE", "Nemotron-3-Ultra-Base", True),   # 11-05 (user "nemo 最好模型 ... 也请测试"): the largest Nemotron
               ("NEMOTRON35_SUPER_VL_120B_BASE", "Nemotron-3.5-Super-VL-Base", True),   #   + the newest (3.5 Super VL, LM distilled from Ultra Base;
                                                                                       #   text-only NemotronH extract); own tokenizer (131072) -> bpb
-              ("NEMOTRON35_LIGHTNING_30B_BASE", "Mimi 3.5 Small", True),   # name: user 11-17 13:3x to Doc-isolate测试 "麻烦名字改成mimi lighting", then "mimi lighting -> Mimi 3.5 Lighting", then "Mimi 3.5 Lighting -> Mimi 3.5 Small" (as typed; Nemotron-3.5-Lightning-Base before)
+              ("NEMOTRON35_LIGHTNING_30B_BASE", "Mimi S", True),   # name: user 11-17 13:3x to Doc-isolate测试 "麻烦名字改成mimi lighting", then "mimi lighting -> Mimi 3.5 Lighting", then "Mimi 3.5 Lighting -> Mimi 3.5 Small", 13:4x to Downstream测试 "Mimi 3.5 Small -> Mimi S" (as typed; Nemotron-3.5-Lightning-Base before)
                 # 11-17 (user to Doc-isolate测试 "nemo 3.5 nano", then the full name
                                                                                       #   NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16): job 76578, 8K + 32K,
                                                                                       #   Ultra-Base's tokenizer and recipe; row appears once collected
@@ -2162,7 +2164,7 @@ REF_SIZE = {"MIMO_V25_PRO_BASE": "1.02T-A42B", "MIMO_V26_PRO_RL": "1.02T-A42B", 
             "QWEN3_235B_A22B": "235B-A22B", "QWEN3_235B_A22B_INSTRUCT_2507": "235B-A22B", "QWEN3_235B_A22B_THINKING_2507": "235B-A22B",
             "QWEN3_VL_30B_A3B_INSTRUCT": "30B-A3B", "QWEN3_VL_30B_A3B_THINKING": "30B-A3B", "QWEN3_VL_235B_A22B_INSTRUCT": "235B-A22B",
             "QWEN3_VL_235B_A22B_THINKING": "235B-A22B", "NEMOTRON3_ULTRA_550B_BASE": "550B-A55B", "NEMOTRON35_SUPER_VL_120B_BASE": "120B-A12B",
-            "DEEPSEEK_V4_FLASH_BASE": "284B-A13B", "KIMI_K3": "2.8T-A104B", "KIMI_K31_PRO": "2.8T-A104B", "QWEN38_FLASH_NEXT": "125B-A6B",
+            "DEEPSEEK_V4_FLASH_BASE": "284B-A13B", "ERNIE55_FLASH_BASE": "280B-A14B", "HY3_PREVIEW_BASE": "295B-A21B", "KIMI_K3": "2.8T-A104B", "KIMI_K31_PRO": "2.8T-A104B", "QWEN38_FLASH_NEXT": "125B-A6B",
             "QWEN38_27B": "27B", "QWEN38_MAX": "2.4T-A95B", "MISTRAL_LARGE4": "1T-A52B", "FLINT": "40B-A2.5B", "RIPPLE_65B_BASE": "65B",
             "QWEN3_30B_A3B_INSTRUCT_2507": "30B-A3B", "QWEN3_30B_A3B_THINKING_2507": "30B-A3B", "QWEN35_397B_A17B": "397B-A17B",
             "NEMOTRON35_LIGHTNING_30B_BASE": "30B-A3B"}
@@ -2241,7 +2243,7 @@ def size_td(lbl, tot=None):
 # (text_config.vocab_size for the VL checkpoints), read 11-05 from the snapshots in the shared HF cache; tokenizer token counts are a
 # little lower where the embedding is padded (Qwen3: 151,936 rows / 151,665 tokens).
 REF_VOCAB = {"MIMO_V25_PRO_BASE": 152576, "MIMO_V26_PRO_RL": 152576, "QWEN3_30B_A3B_BASE": 151936, "QWEN3_235B_A22B": 151936,
-             "DEEPSEEK_V4_FLASH_BASE": 129280, "KIMI_K3": 163840, "QWEN38_FLASH_NEXT": 248320, "QWEN38_27B": 248320, "QWEN38_MAX": 248320,
+             "DEEPSEEK_V4_FLASH_BASE": 129280, "ERNIE55_FLASH_BASE": 201216, "HY3_PREVIEW_BASE": 120832, "KIMI_K3": 163840, "QWEN38_FLASH_NEXT": 248320, "QWEN38_27B": 248320, "QWEN38_MAX": 248320,
              "QWEN35_397B_A17B": 248320,
              "MISTRAL_LARGE4": 204800, "FLINT": 150144, "RIPPLE_65B_BASE": 100352,
              "QWEN3_VL_30B_A3B_INSTRUCT": 151936, "QWEN3_VL_30B_A3B_THINKING": 151936, "QWEN3_235B_A22B_INSTRUCT_2507": 151936,
@@ -3324,7 +3326,13 @@ DOWN_BASE = [("QWEN3_30B_A3B_BASE", "Qwen3-30B-A3B-Base", "--c1"), ("QWEN3_30B_A
              ("QWEN3_30B_A3B_THINKING_2507", "Qwen3-30B-A3B-Thinking-2507", "--db3"), ("QWEN3_235B_A22B_THINKING_2507", "Qwen3-235B-A22B-Thinking-2507", "--k08"),
              ("QWEN38_27B", "Qwen3.8-27B", "--dq1"), ("QWEN38_FLASH_NEXT", "Qwen3.8-Flash-Next (FP8)", "--dq2"),   # 11-16: optional, unticked
              ("QWEN38_MAX", "Qwen3.8-Max (FP8)", "--dq4"),                                                          #   (Qwen3.5: no 66-metric score)
-             ("MIMO_V25_PRO_BASE", "MiMo-V2.5-Pro-Base", "--dt")]   # 11-16 review: the KD teacher, optional (unticked); also a scoreboard column
+             ("MIMO_V25_PRO_BASE", "MiMo-V2.5-Pro-Base", "--dt"),
+             ("NEMOTRON35_LIGHTNING_30B_BASE", "Mimi S", "--dn"),   # 11-17 (user to Downstream测试: "Mimi S 要加入 downstream"): optional, unticked; the key is the report's code of this model (its run directory is ..._30B_A3B_BASE)
+             # 11-21 (user to Downstream测试, looking for them on this tab: "downstream ERIEN hy deepseek flash这些有没有挂起来", "没找到啊"): the three large base
+             # models of 外部参考, optional, unticked; names as REF_MODELS, colours from PROD_FAM. Hy3 shows once its run is collected.
+             ("DEEPSEEK_V4_FLASH_BASE", "DeepSeek-V4-Flash-Base", "--dv"), ("ERNIE55_FLASH_BASE", "ERNIE-5.5-Flash-Base (FP8)", "--de"),
+             ("HY3_PREVIEW_BASE", "Hy3-preview-Base", "--dh"),
+             ("FLINT", "Flint", "--df")]   # 11-17 (Runlong "flint 也都打分 加上去即可", "flint downstream 这些也加"): optional, unticked   # 11-16 review: the KD teacher, optional (unticked); also a scoreboard column
 # colours: cosmos_eval_section.PROD_FAM is the source (one colour per model in both prod tabs); downstream_tab applies it over these
 DOWN_BASE_ON = {"QWEN3_30B_A3B_BASE"}
 DOWN_FOLD = 80000                                        # "实验列表": checkpoints of the tracked run before this step are folded (user 11-16: < 50000; 11-17 "放到 < 70000", then "算了 fold < 80000")
@@ -3341,6 +3349,9 @@ DOWN_HIDE = {"PROD1_DPSK_LATENT2_E2X_q3", "PROD1_DPSK_LATENT2_E2X_QBK3_q3"}
 # run's scoreboard, against the same baseline (cosmos_eval_section.ce_avg), and no rows in "实验列表" / the folded tables any more
 # (user 11-17: "能否把 [59B avg ...] 在 prod downstream 里面，但开一个 section，baseline 还是 qwen3-30b-base")
 DOWN_AVG_RE = re.compile(r"MERGE59_(M\d+)_(\w+?)_iter0*(\d+)$")
+EMA_DOWN = {}                                            # lang -> the averages chapter that downstream_tab built (for the tab "ema", 11-21)
+# the tab "ema" sits in the archive file, where no other tab loads the nemo6 style block: the one rule of it that the two chapters use
+EMA_CSS = '<style>section[data-pane="ema"] .nt-d{color:var(--text-secondary);font-size:12px}</style>'
 
 
 def _down_avg_groups(res, track):
@@ -3390,6 +3401,11 @@ DOWN_DESC = {
            "QWEN38_FLASH_NEXT": "外部 baseline：Qwen 官方 Qwen3.8-Flash-Next（官方 FP8，后训练；Qwen3.8-Flash 没有开源权重，用它代替）",
            "QWEN38_MAX": "外部 baseline：Qwen 官方 Qwen3.8-Max（官方 FP8，后训练）",
            "MIMO_V25_PRO_BASE": "外部参考：59B 的 KD teacher MiMo-V2.5-Pro-Base（Xiaomi 的 base 模型）",
+           "NEMOTRON35_LIGHTNING_30B_BASE": "外部 baseline：Mimi S（base 模型）",
+           "DEEPSEEK_V4_FLASH_BASE": "外部 baseline：DeepSeek 官方 base 模型 DeepSeek-V4-Flash-Base（官方 FP8 权重）",
+           "ERNIE55_FLASH_BASE": "外部 baseline：Baidu 官方 base 模型 ERNIE-5.5-Flash-Base（官方 FP8 权重）",
+           "HY3_PREVIEW_BASE": "外部 baseline：Tencent 官方 base 模型 Hy3-preview-Base",
+           "FLINT": "外部参考：Recursive 的 Flint（40B-A2.5B，从头训练的 coding agent 模型，只发布了后训练版本，只能用 SGLang 跑）。和其他外部模型一样用 base 式 few-shot 提示测；它的 35 层滑动窗口只看 513 个 token，few-shot 提示一长（MMLU、LCB、SuperGPQA 等）纯文本续写就变差，短提示的推理题（AIME、HMMT）反而领先。chat 用法下长上下文正常（另测），所以这里的低分是协议不合适，不是运行出错",
            "h": "实验列表", "all": "全选", "none": "全不选", "fold_open": "▸ 展开第 {s} 步之前的 {n} 个 checkpoint", "fold_close": "▾ 收起", "head": ["显示", "颜色", "模型", "说明", "大小", "已出分"], "pend": "还没出分：{tasks}", "track_row": "生产 run 的 checkpoint：iter {step} / {total}（{pct}）。评测：{src}{run}", "track_run": "；评测还在跑", "track_stop": "；评测中途停了（作业被取消或失败）"},
     "en": {"PROD1_DPSK": "PROD v1 base: SWA 512 (local:global 5:1) + sinks, DSV3 router (sigmoid + expert bias + seq aux 1e-4), dense layer 0, 128 pick 8 + 1 shared, routed scaling 2.5, 32K training + inter-document mask, MuonH, pure CE, 650B data",
            "PROD1_DPSK_CLAMP7": "SwiGLU clamp in the experts (the gpt-oss form): gate branch capped at 7, linear branch clipped to ±7",
@@ -3413,6 +3429,11 @@ DOWN_DESC = {
            "QWEN38_FLASH_NEXT": "external baseline: the official Qwen3.8-Flash-Next (official FP8, post-trained; Qwen3.8-Flash has no open weights, this stands in for it)",
            "QWEN38_MAX": "external baseline: the official Qwen3.8-Max (official FP8, post-trained)",
            "MIMO_V25_PRO_BASE": "external reference: the 59B's KD teacher MiMo-V2.5-Pro-Base (Xiaomi's base model)",
+           "NEMOTRON35_LIGHTNING_30B_BASE": "external baseline: Mimi S (a base model)",
+           "DEEPSEEK_V4_FLASH_BASE": "external baseline: DeepSeek's official base model DeepSeek-V4-Flash-Base (official FP8 weights)",
+           "ERNIE55_FLASH_BASE": "external baseline: Baidu's official base model ERNIE-5.5-Flash-Base (official FP8 weights)",
+           "HY3_PREVIEW_BASE": "external baseline: Tencent's official base model Hy3-preview-Base",
+           "FLINT": "external reference: Recursive's Flint (40B-A2.5B, a coding-agent model trained from scratch, released post-trained only, SGLang only). Tested with the same base-style few-shot prompts as the other external models; its 35 sliding-window layers see 513 tokens, so raw continuation degrades once a few-shot prompt is long (MMLU, LCB, SuperGPQA), while short-prompt reasoning (AIME, HMMT) leads. Its long context is sound in chat use (separate test): the low scores here are the protocol, not a serving error",
            "h": "Experiment list", "all": "all", "none": "none", "fold_open": "▸ show the {n} checkpoints before step {s}", "fold_close": "▾ hide", "head": ["show", "colour", "model", "description", "size", "scored"], "pend": "no score yet: {tasks}", "track_row": "checkpoint of the production run: iter {step} of {total} ({pct}). Evaluated by {src}{run}", "track_run": "; the evaluation is still running", "track_stop": "; the evaluation stopped before the end (job cancelled or failed)"}}
 
 
@@ -3524,8 +3545,10 @@ def downstream_tab(R, lang):
     # (the folded line under the list that named the checkpoints with scores of the earlier protocol only, results_xx/nemo6, was removed
     # 11-17: user "只有旧协议（nemo6）分数的 24 个 checkpoint ... 这个不要了吧"; text key down_old is unused since)
     out += "</div>" + board
-    try:                                                 # 11-17: the 59B checkpoint averages, a chapter of their own against the same baseline
-        out += ce_avg(lang, esc, _down_avg_groups(res, track), "QWEN3_30B_A3B_BASE", "Qwen3-30B-A3B-Base")
+    try:                                                 # 11-17: the 59B checkpoint averages, a chapter of their own against the same baseline;
+        # 11-21 (user: "59B checkpoint 平均 vs Qwen3-30B-A3B-Base / 移动到新的tab，早期研究的另一个文件上，叫EMA实验"): built here (same res / track),
+        # shown in the archive's tab "ema" (build()), no longer in this tab. The averages stay out of "实验列表" (DOWN_AVG_RE above).
+        EMA_DOWN[lang] = ce_avg(lang, esc, _down_avg_groups(res, track), "QWEN3_30B_A3B_BASE", "Qwen3-30B-A3B-Base", where=" · downstream")
     except Exception as e:
         print("downstream averages chapter skipped:", type(e).__name__, e)
     for focus in (True, False):                         # 11-16 review: both chapters are tables only and folded (the scoreboard and the step charts
@@ -3638,9 +3661,26 @@ def build(lang, R, RP):
     # the default tab = the first one with content (59B val loss). Earlier order (user 11-14): doc, prod iso-doc, prod downstream, 外部参考,
     # 老实验, ...; the ladder tabs now sit behind an "早期研究" separator, each still its own pane (pane ids unchanged: --only and the md
     # mirror key on them). A pane that failed to build carries EMPTY: keep_other_panes keeps the page's previous content for it.
-    panes = {"prod": prod[1] if prod else EMPTY, "down": down or EMPTY, "ref": ref, "doc": doc, "docold": docold, "fit": fit, "packed": packed}
+    # tab "EMA实验" (11-21, user: "59B checkpoint 平均 vs Qwen3-30B-A3B-Base / 移动到新的tab，早期研究的另一个文件上，叫EMA实验"): the two chapters
+    # of the 59B checkpoint averages, moved out of 59B downstream (ce_avg, built by downstream_tab) and 59B val loss (prod_tab's third value);
+    # the last tab of the archive, so the archive's default tab does not change. Rebuild it with --only ema when an average's result changes.
+    ema = (EMA_DOWN.get(lang) or "") + (prod[2] if prod and len(prod) > 2 else "")
+    try:                                                 # tab "LC Preliminary" (11-21, user: "放到报告上，加一章LC Preliminary", "你可能要挂在不是prod的
+        from lc_section import lc_tab                    # 哪个页面上"): boxiangw's long-context continuation of the 59B run; our iso-doc + his RULER / downstream
+        lc = lc_tab(lang, esc)
+    except Exception as e:
+        lc = ""
+        print("LC tab skipped:", type(e).__name__, e)
+    try:                                                 # tab "59B v2 val loss" (11-23, user: "59B 5000 测试一次", "放在报告吧"): iso-doc val loss of the 59B twin
+        from v2_section import v2_tab                    # on the 461B schedule, next to the 461B and the first 59B at equal steps; rebuilt by
+        v2 = v2_tab(lang, esc)                           # runs/ladder_doc_eval/sbatch/v2_publish.sh when a new result arrives
+    except Exception as e:
+        v2 = ""
+        print("v2 tab skipped:", type(e).__name__, e)
+    panes = {"prod": prod[1] if prod else EMPTY, "down": down or EMPTY, "ref": ref, "doc": doc, "docold": docold, "fit": fit, "packed": packed,
+             "ema": EMA_CSS + ema if ema else EMPTY, "lc": lc or EMPTY, "v2": v2 or EMPTY}
     labels = {"prod": prod[0] if prod else "59B val loss", "down": t["tab_down"], "ref": t["tab_ref"], "doc": t["tab_doc"], "docold": t["tab_docold"],
-              "fit": t["tab_fit"], "packed": t["tab_packed"]}
+              "fit": t["tab_fit"], "packed": t["tab_packed"], "ema": t["tab_ema"], "lc": "LC Preliminary", "v2": "59B v2 val loss"}
     # 11-16 18:0x (user "网页太大了 很卡"): the archive tabs (10.5 MB of 14) go to their own file; each page shows its own tabs as buttons and
     # the other page's tabs as links (file#tab; the page script opens the tab named in the hash)
     out = {}
@@ -3670,7 +3710,12 @@ def build(lang, R, RP):
 
 PANE_RE = re.compile(r'(<section class="pane" data-pane="(\w+)"[^>]*>)(.*?)(</section>)', re.S)
 EMPTY = '<!--pane-empty--><p class="note">-</p>'          # the content of a tab whose builder failed (keep_other_panes keeps the old one)
-TAB_ORDER = [("prod", "main"), ("down", "main"), ("ref", "ref"), ("doc", "arch"), ("docold", "arch"), ("fit", "arch"), ("packed", "arch")]
+# 11-17 (Runlong "修改网页，默认优先打开 downstream"): downstream first = the first nav button and the default pane (set_default_tab
+# opens the first pane with content); #prod links keep working
+TAB_ORDER = [("down", "main"), ("prod", "main"), ("ref", "ref"), ("doc", "arch"), ("docold", "arch"), ("fit", "arch"), ("packed", "arch"),
+             ("ema", "arch"),                            # 11-21: "EMA实验", the 59B checkpoint averages (user)
+             ("lc", "arch"),                             # 11-21: "LC Preliminary" (user), in the archive file (lc_section.py)
+             ("v2", "arch")]                             # 11-23: "59B v2 val loss" (user), last in the archive file (v2_section.py)
 # two files (11-16 18:0x, user "网页太大了 很卡"): the main page (59B val loss, 59B downstream, 外部参考) and the archive of the ladder research
 PARTS = ["arch", "main"]                                 # write order: the archive first (on its first build it takes its tabs from the one-file page)
 PART_OF = {"main": "main", "ref": "main", "arch": "arch"}

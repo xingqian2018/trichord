@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>cosmos 3p5 nemotron_3p5_sft_all_sources_284b 数据处理方式</title><style>
+:root { --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --head:#f6f8fa; --good:#1a7f37; --bad:#cf222e; --accent:#0969da; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#9198a1; --border:#3d444d; --head:#151b23; --good:#3fb950; --bad:#f85149; --accent:#4493f8; }
+  body { background:#0d1117; }
+}
+body { color:var(--fg); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; margin:0; }
+main { max-width:1200px; margin:0 auto; padding:24px 32px 64px; }
+nav { position:sticky; top:0; background:inherit; border-bottom:1px solid var(--border); padding:8px 32px; font-size:13px;
+      backdrop-filter:blur(6px); z-index:1; }
+nav a { color:var(--accent); text-decoration:none; margin-right:14px; white-space:nowrap; }
+h1 { font-size:26px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+h2 { font-size:20px; margin-top:36px; border-bottom:1px solid var(--border); padding-bottom:4px; }
+code { background:var(--head); padding:1px 5px; border-radius:4px; font-size:12.5px; }
+table { border-collapse:collapse; margin:12px 0; display:block; overflow-x:auto; max-width:100%; }
+th, td { border:1px solid var(--border); padding:5px 10px; white-space:nowrap; }
+th { background:var(--head); font-weight:600; }
+tr:nth-child(even) td { background:color-mix(in srgb, var(--head) 50%, transparent); }
+td { font-variant-numeric:tabular-nums; }
+.neg { color:var(--good); }
+.pos { color:var(--bad); }
+hr { border:0; border-top:1px solid var(--border); margin:28px 0; }
+em { color:var(--muted); }
+
+main { max-width:1080px; }
+nav { background:color-mix(in srgb, Canvas 92%, transparent); }
+p, li { line-height:1.65; }
+h3 { font-size:16px; margin-top:26px; }
+table { display:table; width:100%; }
+th, td { white-space:normal; vertical-align:top; text-align:left; overflow-wrap:anywhere; }
+th { white-space:nowrap; }
+td:first-child { min-width:8em; }
+td code, li code, p code { overflow-wrap:anywhere; }
+pre { background:var(--head); border:1px solid var(--border); border-radius:6px; padding:10px 14px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; font-size:12.5px; white-space:pre; }
+blockquote { margin:14px 0; padding:8px 16px; border-left:4px solid var(--accent); background:var(--head); border-radius:0 6px 6px 0; }
+blockquote p { margin:4px 0; }
+</style></head>
+<body><main>
+<h1>cosmos 3p5 nemotron_3p5_sft_all_sources_284b 数据处理方式</h1>
+<p>2026-11-20 · 状态：处理方式已全部决定（第 7 章）。全量切词已完成并通过验收（2026-11-21 00:54，结果见 5.2 节）；teacher cache 已全部完成（2026-11-23 22:26，结果见 6.2 节）。</p>
+<h2 id="s1">1. 数据是什么</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>路径</td>
+<td><code>/lustre/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/sft/nemotron_3p5_sft_all_sources_284b</code></td>
+</tr>
+<tr>
+<td>来源</td>
+<td>Nemotron Super 3.5 SFT 的全部原始数据集，每个都完整，没有抽样、混合或加对话模板。2026-11-18 由 boxiangw 从 GCS <code>vlm-db-exports/nemotron-3p5-sft/</code> 拷来，大小和 ETag 已逐个文件核对（目录里的 <code>README.md</code>）</td>
+</tr>
+<tr>
+<td>规模</td>
+<td>82 个来源、192 个文件、12,510,919 条记录、1,092.9 GB；Nemotron 表格统计 2.84e11 token；按 B 格式渲染后用 Qwen3 切出 <strong>270,814,904,334 token</strong>（第 5.2 节）</td>
+</tr>
+<tr>
+<td>用途（Boxiang 2026-11-20）</td>
+<td><strong>不做我们的 SFT，并进预训练</strong>；不要 chat template；teacher cache 按预训练的方式打（32K）</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th style="text-align:right">来源数</th>
+<th style="text-align:right">大小</th>
+<th style="text-align:right">记录数</th>
+<th>典型样子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>推理 reasoning</td>
+<td style="text-align:right">28</td>
+<td style="text-align:right">352.1 GB</td>
+<td style="text-align:right">4,945,626</td>
+<td>单轮：问题 + 推理 + 答案</td>
+</tr>
+<tr>
+<td>agent</td>
+<td style="text-align:right">30</td>
+<td style="text-align:right">191.8 GB</td>
+<td style="text-align:right">2,129,859</td>
+<td>多轮：工具列表、几十次工具调用和返回</td>
+</tr>
+<tr>
+<td>通用 general</td>
+<td style="text-align:right">13</td>
+<td style="text-align:right">85.9 GB</td>
+<td style="text-align:right">4,728,906</td>
+<td>多轮聊天、指令遵循，带或不带推理</td>
+</tr>
+<tr>
+<td>长上下文 LC</td>
+<td style="text-align:right">11</td>
+<td style="text-align:right">463.1 GB</td>
+<td style="text-align:right">706,528</td>
+<td>一条几十万到上百万字符的用户消息（长文档 + 问题）+ 短答案</td>
+</tr>
+</tbody>
+</table>
+<p><strong>和两份相近数据的区别：</strong></p>
+<table>
+<thead>
+<tr>
+<th>数据</th>
+<th>内容</th>
+<th>文字里有没有模板</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本数据 <code>sft/nemotron_3p5_sft_all_sources_284b</code></td>
+<td>Super 3.5 SFT 全部来源，结构化对话</td>
+<td>没有</td>
+<td>并进预训练</td>
+</tr>
+<tr>
+<td><code>sft/nemotron_3p5_sft</code></td>
+<td>从本数据抽出来的约 1,000 亿 token 训练 blend（Super 3.5 实际 SFT 用的）</td>
+<td>有，ChatML 写在文字里</td>
+<td>不用</td>
+</tr>
+<tr>
+<td><code>sft/cascade_qwen3_json</code></td>
+<td>Cascade 2 SFT，打包到 262,144 token 一行</td>
+<td>有，Qwen3 模板已渲染进文字</td>
+<td>SFT 阶段（验证 SFT），另行处理</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s2">2. 数据格式</h2>
+<p>JSONL，一行一条记录，按来源分目录：<code>&lt;来源&gt;/part_NN.jsonl</code>。<code>long_context_pdf_translation.version.v1.0/part_00.jsonl</code> 里有 11 个空行，读的时候跳过。每条记录：</p>
+<pre><code class="language-json">{
+  &quot;messages&quot;: [
+    {&quot;role&quot;: &quot;system&quot;,    &quot;content&quot;: &quot;&quot;},
+    {&quot;role&quot;: &quot;user&quot;,      &quot;content&quot;: &quot;What is the live temperature for Tokyo ...?&quot;},
+    {&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: &quot;&quot;,
+                          &quot;reasoning_content&quot;: &quot;We need to get live temperature using get_live_temp ...&quot;,
+                          &quot;tool_calls&quot;: [{&quot;id&quot;: &quot;call_f07d...&quot;, &quot;type&quot;: &quot;function&quot;,
+                                          &quot;function&quot;: {&quot;name&quot;: &quot;get_live_temp&quot;,
+                                                       &quot;arguments&quot;: &quot;{\n  \&quot;latitude\&quot;: 35.6895,\n  \&quot;longitude\&quot;: 139.6917\n}&quot;}}]},
+    {&quot;role&quot;: &quot;tool&quot;,      &quot;content&quot;: &quot;{\&quot;temperature\&quot;: 27.5}&quot;, &quot;tool_call_id&quot;: &quot;call_f07d...&quot;},
+    {&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: &quot;The current temperature in Tokyo is **27.5 °C**.&quot;,
+                          &quot;reasoning_content&quot;: &quot;We have returned a JSON-like text ...&quot;}
+  ],
+  &quot;tools&quot;:    [{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;get_live_temp&quot;, &quot;description&quot;: &quot;...&quot;, &quot;parameters&quot;: {...}}}],
+  &quot;metadata&quot;: {&quot;uuid&quot;: &quot;...&quot;, &quot;turn_token_count&quot;: [...], &quot;all_turns_token_count&quot;: {...}},
+  &quot;processing_info&quot;: {&quot;stages&quot;: [&quot;reasoning_extraction&quot;, &quot;leftover_think_tag_filter&quot;, &quot;...&quot;, &quot;token_counting&quot;]},
+  &quot;filter_reason&quot;: null, &quot;match_contexts&quot;: null, &quot;matched_categories&quot;: null
+}
+</code></pre>
+<ul>
+<li><strong>完全结构化，文字里没有任何模板</strong>：没有 <code>&lt;|im_start|&gt;</code> / <code>&lt;|im_end|&gt;</code>，也没有 <code>&lt;think&gt;</code>。推理在单独的 <code>reasoning_content</code> 字段里，工具调用是结构化的 <code>tool_calls</code>，参数是一段 JSON 字符串。</li>
+<li>角色：system（常常是空字符串）、user、assistant、tool。工具返回是 <code>tool</code> 角色的消息，用 <code>tool_call_id</code> 指向它回答的那次调用。</li>
+<li><code>processing_info.stages</code> 说明 Nemotron 已经做过：把推理从 <code>&lt;think&gt;</code> 里抽出来、过滤残留的 think 标签、去重、校验工具调用、检测复读等。冒烟测试的 4.76 亿 token 里，正文中出现标记字符串（<code>&lt;|im_end|&gt;</code>、<code>&lt;think&gt;</code> 之类的字面量）的只有 24 条消息。</li>
+<li>部分来源的助手消息带训练用的字段（<code>weight</code>、<code>sft_target</code>、<code>reasoning_sft_target</code>），<code>metadata.train_turns_mask</code> 标出 SFT 时哪一轮算 loss。预训练每个 token 都训，这些字段不用。</li>
+</ul>
+<h2 id="s3">3. 在 v3p5 计划里的位置：新品类</h2>
+<p>参照文档：<a href="2026-10-31_dense_pretrain_teacher_cache_v3p5_final2.html">2026-10-31_dense_pretrain_teacher_cache_v3p5_final2</a>（下称&quot;计划 2&quot;）。按计划 2 的路径规则（&quot;路径含 <code>sft</code> 即 H 类&quot;），它会被归进 H 类（SFT / 推理 / 题库）。但它和 H 类已有数据有本质不同，<strong>作为新品类单独处理</strong>：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>计划 2 的 H 类（<code>ultra_v3_phase1_full</code> 的 117 个 SFT prefix）</th>
+<th>本数据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>拿到时的样子</td>
+<td>Nemotron 已经渲染好的纯文本（N4 binidx 解码即得）</td>
+<td>结构化对话，要先渲染成文字</td>
+</tr>
+<tr>
+<td>轮次</td>
+<td>全部单轮：&quot;题目 → （思考）→ 答案&quot;</td>
+<td>大量多轮</td>
+</tr>
+<tr>
+<td>工具调用</td>
+<td>0：全量 4,531 亿 token 里 <code>&lt;tool_call&gt;</code> / <code>&lt;tool_response&gt;</code> 一个都没有，计划 2 里工具 token 的规则是&quot;以防万一&quot;</td>
+<td>agent 类 30 个来源；冒烟测试 4.76 亿 token 里有 58,216 次调用、57,605 次返回</td>
+</tr>
+<tr>
+<td>system / 工具列表</td>
+<td>没有</td>
+<td>有</td>
+</tr>
+<tr>
+<td>长度</td>
+<td>以短文为主</td>
+<td>长上下文类占字节的 42 %，单篇最长约 130 万 token</td>
+</tr>
+<tr>
+<td>结构 token 的处理</td>
+<td><code>Qwen3Encoder(&quot;sft&quot;)</code>：8 个结构 token 在文字里出现在哪里都切成单个 id</td>
+<td>结构由我们渲染时放进去：只有结构位置是单个 id，正文里的字面量一律当文字（第 4 章）</td>
+</tr>
+</tbody>
+</table>
+<p>计划 2 的 H 类形式（1.2 节）里，&quot;完整思考块&quot;（情况 2）和&quot;纯文字版式&quot;（情况 6）正好对应本数据单轮记录渲染出来的样子；多轮、工具调用、system 提示在已有数据里一种都没出现过。</p>
+<h2 id="s4">4. 渲染规则：JSONL → 文本</h2>
+<h3>4.1 原则</h3>
+<ul>
+<li><strong>轻量的角色写法，不用对话模板的特殊 token</strong>：每一轮标出说话人，但不放 <code>&lt;|im_start|&gt;</code> / <code>&lt;|im_end|&gt;</code>。角色名是普通文字，不是特殊 token。</li>
+<li><strong>结构 token 按位置放</strong>（计划 2 第 2 章的原则：&quot;出现在正文里时是数据，按普通文字切；被数据格式用来表示结构时才合并成单个 id&quot;）：</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>token</th>
+<th>放在哪里</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>151667 / 151668</td>
+<td><code>&lt;think&gt;</code> / <code>&lt;/think&gt;</code></td>
+<td>包住助手消息的 <code>reasoning_content</code></td>
+</tr>
+<tr>
+<td>151657 / 151658</td>
+<td><code>&lt;tool_call&gt;</code> / <code>&lt;/tool_call&gt;</code></td>
+<td>包住每一次工具调用</td>
+</tr>
+<tr>
+<td>151665 / 151666</td>
+<td><code>&lt;tool_response&gt;</code> / <code>&lt;/tool_response&gt;</code></td>
+<td>包住 <code>tool</code> 消息的内容</td>
+</tr>
+<tr>
+<td>151643</td>
+<td>EOD</td>
+<td>每篇末尾，由代码追加；不加 BOS</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>从字段里取出的所有文字都按计划 2 的 <code>general</code> 配置切</strong>：26 个 added token 的字符串在正文里一律当普通文字。所以正文里引用的 <code>&lt;|im_end|&gt;</code>、<code>&lt;think&gt;</code>、<code>&lt;|endoftext|&gt;</code> 不会变成控制 id；而 <code>&lt;|im_start|&gt;</code> / <code>&lt;|im_end|&gt;</code> 这两个 id 在本数据里一次也不会出现。</li>
+</ul>
+<h3>4.2 每种消息怎么写</h3>
+<table>
+<thead>
+<tr>
+<th>内容</th>
+<th>写法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>一条记录</td>
+<td>一篇文档。每一轮以角色标签开头，轮与轮之间空一行（<code>⏎⏎</code>），篇尾 EOD</td>
+</tr>
+<tr>
+<td>system</td>
+<td><code>System: 内容</code>；内容为空就不写</td>
+</tr>
+<tr>
+<td>工具列表（记录的 <code>tools</code>）</td>
+<td><code>Tools:⏎</code> + 每个工具一行 JSON；放在 System 之后（没有 System 就放在最前面）</td>
+</tr>
+<tr>
+<td>user</td>
+<td><code>User: 内容</code></td>
+</tr>
+<tr>
+<td>assistant</td>
+<td><code>Assistant: </code> + <code>&lt;think&gt;⏎推理⏎&lt;/think&gt;⏎</code>（有 <code>reasoning_content</code> 才写，推理首尾的空行去掉）+ 回答内容 + 每次工具调用 <code>⏎&lt;tool_call&gt;⏎{&quot;name&quot;: …, &quot;arguments&quot;: {…}}⏎&lt;/tool_call&gt;</code></td>
+</tr>
+<tr>
+<td>tool</td>
+<td><code>Tool: &lt;tool_response&gt;⏎内容⏎&lt;/tool_response&gt;</code></td>
+</tr>
+<tr>
+<td>多轮</td>
+<td>按消息顺序依次写；每一轮的推理都保留（预训练每个 token 都训，不看 <code>train_turns_mask</code>）</td>
+</tr>
+<tr>
+<td>丢掉的字段</td>
+<td>工具调用的 <code>id</code>、<code>tool_call_id</code>（调用和返回的配对靠顺序体现）、<code>metadata</code>、<code>processing_info</code>、训练权重字段</td>
+</tr>
+</tbody>
+</table>
+<h3>4.3 角色写法：B（已定）</h3>
+<p>同一条记录（第 2 章的例子）的两种写法，2026-11-20 定为 <strong>B</strong>。</p>
+<blockquote>
+<p>例子就是解码后的原样。其中 <code>&lt;think&gt;</code> <code>&lt;/think&gt;</code> <code>&lt;tool_call&gt;</code> <code>&lt;/tool_call&gt;</code> <code>&lt;tool_response&gt;</code> <code>&lt;/tool_response&gt;</code> 各是<strong>一个 token</strong>（单个 id），最后的 <code>&lt;|endoftext|&gt;</code> 是代码追加的 EOD（151643）；角色名、<code>User:</code> 这类标签和冒号都是普通文字。</p>
+</blockquote>
+<p><strong>A（未采用）：ChatML 的形状，去掉 <code>&lt;|im_start|&gt;</code> / <code>&lt;|im_end|&gt;</code></strong>（每轮第一行是角色名）：</p>
+<pre><code class="language-text">system
+# Tools
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;get_live_temp&quot;, ...}}
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;get_random_joke&quot;, ...}}
+
+user
+What is the live temperature for Tokyo (using its latitude and longitude) right now?
+
+assistant
+&lt;think&gt;
+We need to get live temperature using get_live_temp function. ...
+&lt;/think&gt;
+&lt;tool_call&gt;
+{&quot;name&quot;: &quot;get_live_temp&quot;, &quot;arguments&quot;: {&quot;latitude&quot;: 35.6895, &quot;longitude&quot;: 139.6917}}
+&lt;/tool_call&gt;
+
+tool
+&lt;tool_response&gt;
+{&quot;temperature&quot;: 27.5}
+&lt;/tool_response&gt;
+
+assistant
+&lt;think&gt;
+We have returned a JSON-like text with temperature 27.5 (presumably Celsius). Provide answer.
+&lt;/think&gt;
+The current temperature in Tokyo is **27.5 °C**.&lt;|endoftext|&gt;
+</code></pre>
+<p><strong>B（采用）：<code>User:</code> / <code>Assistant:</code> 标签</strong>：</p>
+<pre><code class="language-text">Tools:
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;get_live_temp&quot;, ...}}
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;get_random_joke&quot;, ...}}
+
+User: What is the live temperature for Tokyo (using its latitude and longitude) right now?
+
+Assistant: &lt;think&gt;
+We need to get live temperature using get_live_temp function. ...
+&lt;/think&gt;
+&lt;tool_call&gt;
+{&quot;name&quot;: &quot;get_live_temp&quot;, &quot;arguments&quot;: {&quot;latitude&quot;: 35.6895, &quot;longitude&quot;: 139.6917}}
+&lt;/tool_call&gt;
+
+Tool: &lt;tool_response&gt;
+{&quot;temperature&quot;: 27.5}
+&lt;/tool_response&gt;
+
+Assistant: &lt;think&gt;
+We have returned a JSON-like text with temperature 27.5 (presumably Celsius). Provide answer.
+&lt;/think&gt;
+The current temperature in Tokyo is **27.5 °C**.&lt;|endoftext|&gt;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>A（ChatML 形状）</th>
+<th>B（标签）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>说话人分界</td>
+<td>清楚；&quot;user&quot;单独一行在正文里也可能出现</td>
+<td>清楚；<code>User:</code> 开头很少和正文混淆</td>
+</tr>
+<tr>
+<td>和 SFT 阶段的关系</td>
+<td>角色名、换行布局和 ChatML 一一对应，SFT 时只多 <code>&lt;|im_start|&gt;</code> / <code>&lt;|im_end|&gt;</code> 两个标记</td>
+<td>和 ChatML 是两套写法</td>
+</tr>
+<tr>
+<td>常见程度</td>
+<td>少见</td>
+<td>开源数据转预训练时常用</td>
+</tr>
+</tbody>
+</table>
+<p>采用 B：说话人一目了然，也是开源 SFT 数据转成预训练文本时的常见写法。</p>
+<h2 id="s5">5. 切词</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tokenizer</td>
+<td>Qwen3-32B <code>tokenizer.json</code>（sha256 <code>aeb13307…</code>），自带 NFC，int32，一篇一条序列</td>
+</tr>
+<tr>
+<td>特殊 id</td>
+<td>只可能出现第 4.1 节表里的 6 个结构 id（成对）和篇尾 EOD</td>
+</tr>
+<tr>
+<td>编号</td>
+<td>每个源文件一个 prefix（共 192 个），输出第 i 篇 = 该文件第 i 个非空行；<code>data.src_offsets.npy</code> 记每篇在源文件里的字节偏移</td>
+</tr>
+<tr>
+<td>输出</td>
+<td>见下面 5.1 节</td>
+</tr>
+<tr>
+<td>代码</td>
+<td>Dense-Pretraining-LMs <code>tools/data/sft_plain_tokenize/sft_plain_tokenize.py</code>（<code>plan</code> / <code>run</code> / <code>merge</code> / <code>verify</code> / <code>status</code>）和启动脚本 <code>sft_plain_tokenize.sbatch</code>（一个作业跑完全部步骤，CPU 节点）</td>
+</tr>
+<tr>
+<td>资源</td>
+<td>约 326 个 worker 小时：8 个 CPU 节点（每个 56 个进程）约 1 小时，另加扫描、合并、验收</td>
+</tr>
+</tbody>
+</table>
+<h3>5.1 输出位置</h3>
+<p>全量切词：Slurm 作业 89541，2026-11-20 23:31 – 2026-11-21 00:54（1 小时 23 分），8 个 CPU 节点（cpu-short）。完成后所有 prefix 目录和顶层文件已设为只读。</p>
+<table>
+<thead>
+<tr>
+<th>内容</th>
+<th>路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>根目录</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/qwen3_tokenized/nemotron_3p5_sft_284b_plain/</code></td>
+</tr>
+<tr>
+<td>每个 prefix（共 192 个，一个源文件一个）</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/qwen3_tokenized/nemotron_3p5_sft_284b_plain/&lt;来源&gt;/&lt;part_NN&gt;/</code>：<code>data.bin</code> <code>data.idx</code>（Megatron indexed dataset，int32）、<code>data.src_offsets.npy</code>（每篇在源文件里的字节偏移）、<code>manifest.json</code>（来源、计数、各类结构 token 数、长度分布、tokenizer 和代码的 sha256）</td>
+</tr>
+<tr>
+<td>合计</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/qwen3_tokenized/nemotron_3p5_sft_284b_plain/summary.json</code>（全部和每个来源的文档数、token 数）</td>
+</tr>
+<tr>
+<td>prefix 列表</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/qwen3_tokenized/nemotron_3p5_sft_284b_plain/blend.json</code>（给 teacher cache producer 读）</td>
+</tr>
+<tr>
+<td>验收结果</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/qwen3_tokenized/nemotron_3p5_sft_284b_plain/verify.json</code></td>
+</tr>
+<tr>
+<td>切分计划</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/qwen3_tokenized/nemotron_3p5_sft_284b_plain/plan.json</code></td>
+</tr>
+<tr>
+<td>中间文件（验收后可删）</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/qwen3_tokenized/nemotron_3p5_sft_284b_plain/_offsets/</code>、<code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/qwen3_tokenized/nemotron_3p5_sft_284b_plain/_parts/</code></td>
+</tr>
+<tr>
+<td>日志</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx/logs/sft_plain_tok/sft_plain_tok_89541.log</code></td>
+</tr>
+<tr>
+<td>源数据（只读）</td>
+<td><code>/lustre/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/sft/nemotron_3p5_sft_all_sources_284b/</code></td>
+</tr>
+</tbody>
+</table>
+<h3>5.2 全量结果</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th style="text-align:right">数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>prefix</td>
+<td style="text-align:right">192</td>
+</tr>
+<tr>
+<td>文档</td>
+<td style="text-align:right">12,510,919（= 源记录数，0 篇空文档）</td>
+</tr>
+<tr>
+<td>token（含 EOD）</td>
+<td style="text-align:right">270,814,904,334</td>
+</tr>
+<tr>
+<td>带工具列表的记录</td>
+<td style="text-align:right">2,412,049</td>
+</tr>
+<tr>
+<td>思考块 <code>&lt;think&gt;…&lt;/think&gt;</code></td>
+<td style="text-align:right">27,392,141</td>
+</tr>
+<tr>
+<td>工具调用 / 工具返回</td>
+<td style="text-align:right">24,054,195 / 23,583,839</td>
+</tr>
+<tr>
+<td>正文里含标记字符串的消息（按规则当文字切）</td>
+<td style="text-align:right">295,130</td>
+</tr>
+<tr>
+<td>最长一篇</td>
+<td style="text-align:right">1,446,157 token</td>
+</tr>
+<tr>
+<td>验收</td>
+<td style="text-align:right">192 个 prefix 全部通过；抽样从源文件重新渲染、重新切词 8,254 篇，全部一致；解码对比 129,065 篇，0 差异</td>
+</tr>
+<tr>
+<td>中间文件</td>
+<td style="text-align:right"><code>_parts/</code> 1,010 GB、<code>_offsets/</code> 191 MB（可删，删前确认）</td>
+</tr>
+</tbody>
+</table>
+<p>按文档长度（含 EOD）：</p>
+<table>
+<thead>
+<tr>
+<th>长度</th>
+<th style="text-align:right">文档</th>
+<th style="text-align:right">token</th>
+<th style="text-align:right">占 token</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>≤ 8,192</td>
+<td style="text-align:right">8,756,134</td>
+<td style="text-align:right">242 亿</td>
+<td style="text-align:right">8.9 %</td>
+</tr>
+<tr>
+<td>8,193 – 32,768</td>
+<td style="text-align:right">1,899,038</td>
+<td style="text-align:right">307 亿</td>
+<td style="text-align:right">11.3 %</td>
+</tr>
+<tr>
+<td>32,769 – 131,072</td>
+<td style="text-align:right">1,337,387</td>
+<td style="text-align:right">976 亿</td>
+<td style="text-align:right">36.0 %</td>
+</tr>
+<tr>
+<td>131,073 – 262,144</td>
+<td style="text-align:right">384,807</td>
+<td style="text-align:right">686 亿</td>
+<td style="text-align:right">25.3 %</td>
+</tr>
+<tr>
+<td>262,145 – 1,048,576</td>
+<td style="text-align:right">133,371</td>
+<td style="text-align:right">495 亿</td>
+<td style="text-align:right">18.3 %</td>
+</tr>
+<tr>
+<td>&gt; 1,048,576</td>
+<td style="text-align:right">182</td>
+<td style="text-align:right">2 亿</td>
+<td style="text-align:right">0.1 %</td>
+</tr>
+</tbody>
+</table>
+<p>约 80 % 的 token 在长于 32,768 的文档里，按第 6 章会被切成多个 32K 块。</p>
+<p><strong>验收（<code>verify</code>，每个 prefix 全量扫描）：</strong></p>
+<ul>
+<li><code>.idx</code> 与 <code>.bin</code> 自洽，文档数 = 源文件非空行数；</li>
+<li>每篇恰好一个 EOD，且在最后一位；所有 id &lt; 151669；</li>
+<li>≥ 151643 的 id 只能是 6 个结构 id 加 EOD，三对结构 id 在每篇里开闭数相等；</li>
+<li>抽样从源文件重新渲染、重新切词，必须和存储的 id 完全相同；每 97 篇解码一次，必须等于渲染文本的 NFC 形式。</li>
+</ul>
+<p><strong>冒烟测试（2026-11-20，B 格式）</strong>：8 个来源（aceproof、chat、chat_reasoning_off、general-purpose tool-calling、agentic_code、aalcr_32k-256k、pdf_translation、afterquery_gdpval）各取前 60 MB，37 个 prefix、20,751 篇、477,003,317 token，一个 16 核 CPU 节点 185 秒；验收全部通过，解码对比 231 篇 0 差异；66,309 个思考块、58,216 次工具调用、57,605 次工具返回；最长一篇 1,290,939 token。角色标签让 token 数比不带标签时多 0.12 %。产物：<code>users/xingqianx/tmp/sft_plain_smoke_b/</code>。</p>
+<h2 id="s6">6. teacher cache</h2>
+<p>按 Boxiang 说的预训练版本，即计划 2 第 4 章（tc_full 的做法），全部数据（包括长上下文类）一视同仁：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>切块</td>
+<td>每篇从第 0 个 token 起每 32,768 个切一块，块与块完全隔离，每块单独打分；超过 32K 的记录（长上下文类为主）同样照切</td>
+</tr>
+<tr>
+<td>格式</td>
+<td>v2.2：top-64 + 4 个 tail 采样，354 字节 / 行</td>
+</tr>
+<tr>
+<td>teacher</td>
+<td>MiMo-V2.5-Pro-Base，与 tc_full 一致</td>
+</tr>
+<tr>
+<td>producer</td>
+<td><code>tools/distill/dense_teacher_cache_producer_3p5.py</code>，原样使用</td>
+</tr>
+<tr>
+<td>存储</td>
+<td>270,802,393,415 行（每篇 token 数减 1）× 354 字节 ≈ 95.9 TB</td>
+</tr>
+</tbody>
+</table>
+<h3>6.1 运行与输出位置</h3>
+<p>Slurm array 90214：500 个 shard、并发 500 个节点、优先级 p1，2026-11-21 01:09 提交。每个 shard 约 5–6 个 unit（约 5.4 亿 token），单个节点约 8 小时。</p>
+<table>
+<thead>
+<tr>
+<th>内容</th>
+<th>路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cache 根目录</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/tc_n3p5sft_284b/</code>（权限同 tc_full：xingqianx、boxiangw、runlongl 可写，组内只读）</td>
+</tr>
+<tr>
+<td>每个 unit</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/tc_n3p5sft_284b/mimo-v2.5-pro-base/e6d1e677a04fbc764b5e6ac8b860dbcd520dca8a1425d636054cf2f9cefd16f9/data-&lt;sha1 前 8 位&gt;/parts/&lt;起始文档号&gt;-&lt;结束文档号&gt;/</code>：8 个行文件、<code>docs.idx</code>、<code>meta.json</code>、<code>writer.lock</code>（格式同 tc_full）</td>
+</tr>
+<tr>
+<td>计划</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/tc_n3p5sft_284b/n3p5sft_284b_plan.json</code>（2,779 个 unit，每个约 1 亿 token）</td>
+</tr>
+<tr>
+<td><code>data-&lt;哈希&gt;</code> 与 prefix 的对照</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_llm_datasets/pretrain/tc_n3p5sft_284b/prefix_map.json</code>（每个 prefix 的源文件、文档数、token 数、预期行数）</td>
+</tr>
+<tr>
+<td>读的语料</td>
+<td>5.1 节的 <code>blend.json</code>（blend_hash <code>e6d1e677…</code>）</td>
+</tr>
+<tr>
+<td>日志 / 报告</td>
+<td><code>/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx/data/dpl/tc_n3p5sft/logs/tc_n3p5sft_90214_&lt;任务号&gt;.log</code>、<code>…/reports/</code></td>
+</tr>
+<tr>
+<td>启动</td>
+<td>Dense-Pretraining-LMs <code>tools/distill/lc_cache/tc_lc.sbatch</code>，切换到 tc_full 的 producer：<code>PRODUCER=tools/distill/dense_teacher_cache_producer_3p5.py K=64 M=4 BLOCK=32768 PART_TOKENS=100000000 FLUSH_EVERY=64</code></td>
+</tr>
+</tbody>
+</table>
+<h3>6.2 结果</h3>
+<p>2026-11-23 22:26 完成，按计划逐个 unit 核对：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th style="text-align:right">数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>unit</td>
+<td style="text-align:right">2,779 / 2,779 完成</td>
+</tr>
+<tr>
+<td>文档</td>
+<td style="text-align:right">12,510,919 / 12,510,919</td>
+</tr>
+<tr>
+<td>行</td>
+<td style="text-align:right">270,802,393,415（= 预期，每篇 token 数减 1）</td>
+</tr>
+<tr>
+<td>大小</td>
+<td style="text-align:right">95.86 TB</td>
+</tr>
+</tbody>
+</table>
+<p>运行经过：</p>
+<table>
+<thead>
+<tr>
+<th>作业</th>
+<th>时间</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>array 90214（500 个 shard）</td>
+<td>11-21 01:09 – 11-21 18 时</td>
+<td>399 个完成；101 个失败，全部是 <code>OSError: [Errno 30] Read-only file system</code>（11-21 03:19 起 Lustre 的 MDT 9 只读，建新目录失败），发生在 03:27 – 06 时。完成 2,316 个 unit（83.4 %）</td>
+</tr>
+<tr>
+<td>array 102108（上面失败的 101 个 shard，p1）</td>
+<td>11-23 13:13 – 22:26</td>
+<td>101 个全部完成。期间有 57 次被更高优先级的作业抢占后自动重排，续写正常</td>
+</tr>
+</tbody>
+</table>
+<p>两次运行用的 producer、plugin、计划、blend 完全相同（sha256 一致）。写了一半的 unit 由 producer 在重开时从已提交的位置续写。尚未做：<code>--validate</code> 全量校验（逐行对语料、核 sha256）和只读锁定。</p>
+<h2 id="s7">7. 决定事项</h2>
+<p>2026-11-20 决定：</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>问题</th>
+<th>决定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>角色写法</td>
+<td><strong>B</strong>：<code>System:</code> / <code>Tools:</code> / <code>User:</code> / <code>Assistant:</code> / <code>Tool:</code> 标签，不用 <code>&lt;|im_start|&gt;</code> / <code>&lt;|im_end|&gt;</code>（第 4.3 节）</td>
+</tr>
+<tr>
+<td>2</td>
+<td>长上下文 11 个来源（463 GB）和 32K 切块</td>
+<td><strong>按预训练 32K window 照切</strong>，和其他数据一样，不单独处理。已知后果：这类记录多是&quot;长文档 + 末尾问题 + 短答案&quot;，问题和答案所在的最后一块看不到前面的文档</td>
+</tr>
+<tr>
+<td>3</td>
+<td>工具调用参数</td>
+<td><strong>解析后重新写成一行 JSON</strong>：内容不变，所有来源格式统一</td>
+</tr>
+<tr>
+<td>4</td>
+<td>teacher 和 K</td>
+<td><strong>MiMo-V2.5-Pro-Base，top-64 + 4</strong>，与 tc_full 一致</td>
+</tr>
+<tr>
+<td>5</td>
+<td>多轮的推理</td>
+<td>每一轮的推理都保留，不看 <code>train_turns_mask</code>（第 4.2 节）</td>
+</tr>
+<tr>
+<td>6</td>
+<td>工具列表的位置</td>
+<td><code>Tools:</code> 块放在 <code>System:</code> 之后，没有 System 就放在最前面（第 4.2 节）</td>
+</tr>
+<tr>
+<td>7</td>
+<td>rare token 过滤</td>
+<td><strong>现在不做</strong>：计划 2 的 3.5.2 本来就不过滤 SFT。以后如果要过滤，按我们的办法另建一个新 idx（去掉被删文档的 <code>data.idx</code>，<code>data.bin</code> 链接回原数据），切词结果和 teacher cache 都不动</td>
+</tr>
+</tbody>
+</table>
+</main></body></html>

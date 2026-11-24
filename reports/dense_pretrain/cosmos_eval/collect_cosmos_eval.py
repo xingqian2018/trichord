@@ -68,6 +68,16 @@ MODELS = {
     "QWEN38_MAX": ("Qwen3.8-Max (2.4T-A95B, FP8)", True, ["R1114_QWEN38_MAX"]),
     "MIMO_V25_PRO_BASE": ("MiMo-V2.5-Pro-Base", False, ["R1114_MIMO_V25_PRO_BASE"]),
     "MIMO_V26_PRO_RL": ("MiMo-V2.6-Pro-RL", True, ["R1114_MIMO_V26_PRO_RL"]),
+    # 11-17 (user to Downstream测试 "这个，测试"; job 76598, final 14:13): NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base, shown as "Mimi S" (user 13:4x).
+    # The key is the report's code of the model (gen_eval_html.py REF_MODELS, as its iso-doc result); the run directory has "_A3B" in its name.
+    "NEMOTRON35_LIGHTNING_30B_BASE": ("Mimi S", False, ["NEMOTRON35_LIGHTNING_30B_A3B_BASE"]),
+    # 11-21 (user 11-20 to Downstream测试 "ERINE5.5-flash-base ... 帮忙测试下downstream", "hy3-base and deepseek flash base 这两个模型也要测试"):
+    # base models, official FP8 weights, jobs 87457 (DeepSeek) / 87517 (ERNIE; vLLM 0.32.0 + Baidu's plugin, the tokenizer puts <|ERNIE_MASK|> first),
+    # both 66 / 66 with the judge tasks graded in the job. HY3_PREVIEW_BASE (BF16, job 87518): 35 tasks from the job, facts_parametric_25shot
+    # graded again from its cached answers on a CPU node (job 95032, done 11-21 20:19) -> 66 / 66; added by Downstream测试 at 20:2x.
+    "DEEPSEEK_V4_FLASH_BASE": ("DeepSeek-V4-Flash-Base", False, ["DEEPSEEK_V4_FLASH_BASE"]),
+    "ERNIE55_FLASH_BASE": ("ERNIE-5.5-Flash-Base (FP8)", False, ["ERNIE55_FLASH_BASE"]),
+    "HY3_PREVIEW_BASE": ("Hy3-preview-Base", False, ["HY3_PREVIEW_BASE"]),
 }
 # 2026-11-15 (user: "更新报告", after being told of them): the reference models' source is their full re-run of 11-14 (R1114_<name>, all 36
 # tasks at harness 6bf2cd1a, jobs 67142-67148). Before: ["<name>", "MATHFIX_<name>"] (harness 16f7620f, math tasks re-run at cfcd736a) and

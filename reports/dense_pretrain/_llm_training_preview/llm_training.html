@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+<!-- Applies a stored theme preference before the first paint, so a visitor who
+     turned the seasonal theme off never sees it flash before the classic
+     palette replaces it. Absent or unrecognised cookie means seasonal. -->
+<script>try{if(document.cookie.split(";").some(function(c){return c.trim()==="cosmos_platform_theme=classic"}))document.documentElement.setAttribute("data-theme","classic")}catch(e){}</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>LLM Training · Cosmos Lightning</title>
+  <link rel="stylesheet" href="llm_training.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <main class="page-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="eyebrow"><span class="brand-mark">C</span> COSMOS LIGHTNING · TRAINING CONTROL</div>
+        <h1>LLM Training Monitor</h1>
+        <p class="lede">Live progress, loss, and throughput for cosmos_lightning training, with retries grouped by run.</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="cluster-pill"><span class="pulse-dot"></span> <span id="cluster-name">oci-jhb-slurm-1</span></div>
+        <button id="refresh-button" class="refresh-button" type="button" aria-label="Refresh LLM training">
+          <span class="refresh-icon" aria-hidden="true">↻</span>
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <nav class="view-tabs" role="tablist" aria-label="LLM training views">
+      <button class="tab active" type="button" role="tab" aria-selected="true" data-view="runs" onclick="showLLMView('runs')">Live runs</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-view="report" onclick="showLLMView('report')">Production report</button>
+    </nav>
+
+    <!-- Read from the training cluster's report server each time it is opened. Nothing is copied here. -->
+    <section id="view-report" aria-label="Production training report" hidden>
+      <div class="report-toolbar">
+        <span id="report-status" role="status" aria-live="polite"></span>
+        <button class="report-language" type="button" data-language="en" aria-pressed="true">English</button>
+        <button class="report-language" type="button" data-language="zh" aria-pressed="false">中文</button>
+        <a id="report-open" target="_blank" rel="noopener noreferrer" hidden>Open in new tab ↗</a>
+      </div>
+      <div id="report-unreachable" class="notice error" hidden>
+        <div>
+          <strong>Production report unreachable</strong>
+          <p>This report is served from the OCI-JHB training cluster and read from there directly, so this browser needs network access to the cluster. Try the addresses below, or retry.</p>
+          <ul id="report-direct-links"></ul>
+          <button id="report-retry" class="refresh-button" type="button">Retry</button>
+        </div>
+      </div>
+      <iframe id="report-frame" class="report-frame" title="Production training report" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" hidden></iframe>
+    </section>
+
+    <div id="view-runs">
+    <section class="fleet-strip" aria-label="LLM training summary">
+      <div class="fleet-stat">
+        <span class="fleet-label">Live runs</span>
+        <strong id="live-run-count">—</strong>
+        <span class="fleet-detail">verified Slurm allocations</span>
+      </div>
+      <div class="fleet-divider"></div>
+      <div class="fleet-stat">
+        <span class="fleet-label">Nodes training</span>
+        <strong id="live-node-count">—</strong>
+        <span id="gpu-detail" class="fleet-detail">GPU allocations</span>
+      </div>
+      <div class="fleet-divider"></div>
+      <div class="fleet-stat">
+        <span class="fleet-label">Runs tracked</span>
+        <strong id="tracked-run-count">—</strong>
+        <span class="fleet-detail">all training sizes</span>
+      </div>
+      <div class="fleet-divider"></div>
+      <div class="fleet-stat fleet-freshness">
+        <span class="fleet-label">Data freshness</span>
+        <strong id="freshness-label">Connecting</strong>
+        <span id="refresh-detail" class="fleet-detail">Auto-refreshes every minute</span>
+      </div>
+    </section>
+
+    <section id="notice" class="notice" role="status" aria-live="polite">
+      <span class="loading-orbit" aria-hidden="true"></span>
+      <div>
+        <strong>Reading LLM training telemetry</strong>
+        <p>Loading training progress and Slurm attempts…</p>
+      </div>
+    </section>
+
+    <div class="llm-filters"><label>View <select id="view"><option value="active">Active runs</option><option value="all">All runs</option><option value="failed">Failed runs</option></select></label><label>Search <input id="search" type="search" placeholder="Run name, job ID, or owner"></label><span id="filter-count"></span></div>
+
+    <div class="monitor-layout">
+      <section id="run-grid" class="run-grid" aria-label="LLM training runs"></section>
+      <div class="insight-stack">
+        <aside id="loss-comparison" class="loss-comparison" aria-label="Training loss comparison" hidden></aside>
+        <aside id="text-sample-reel" class="eval-showcase" aria-label="Production text samples">
+          <div class="eval-showcase-header"><div><span class="section-kicker">Fixed checkpoint continuations</span><h2>Production text sample reel</h2><p>20 representative inputs, with the model's original text output.</p></div></div>
+          <p id="sample-status" class="sample-status" role="status">Loading sample inputs…</p>
+          <div class="sample-controls">
+            <label>Model / checkpoint<select id="sample-model" aria-label="Sample model and checkpoint" disabled></select></label>
+            <label>Text input<select id="sample-prompt" aria-label="Sample prompt" disabled></select></label>
+          </div>
+          <div class="sample-navigation"><button id="sample-prev" class="eval-next-button" type="button">← Previous</button><span id="sample-count">— / 20</span><button id="sample-next" class="eval-next-button" type="button">Next →</button><label><input id="sample-auto" type="checkbox" checked> Auto · 20s</label></div>
+          <div class="text-sample-block"><span class="section-kicker">Text input</span><pre id="sample-input"></pre></div>
+          <div class="text-sample-block sample-output-block"><span class="section-kicker">Model output</span><pre id="sample-output">Waiting for a completed checkpoint sample suite.</pre></div>
+          <p id="sample-metadata" class="sample-status"></p>
+        </aside>
+        <aside id="validation-comparison" class="loss-comparison" aria-label="Validation loss comparison" hidden></aside>
+      </div>
+    </div>
+
+    <footer class="footer-note">
+      <span>Source: W&amp;B metrics + Slurm scheduler</span>
+      <span>Scope: <code>cosmos_lightning/runs</code> · online and offline W&amp;B runs</span>
+      <span>Targets come from each run’s training configuration. Missing measurements are shown as —.</span>
+    </footer>
+    </div>
+  </main>
+
+  <script src="llm_training_core.js"></script>
+  <script src="llm_training.js"></script>
+  <script src="llm_training_samples.js"></script>
+  <script src="llm_training_report.js"></script>
+</body>
+</html>

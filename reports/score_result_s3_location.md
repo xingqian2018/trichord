@@ -81,11 +81,15 @@ Path: `gcs:nv-00-10206-vfm/debug/xingqianx/evaluation_results/` (public-model ba
 | Run                                                             | Images   | Result JSON             |
 |-----------------------------------------------------------------|----------|-------------------------|
 | qimagebench/c3p5dense_k19_sq/c3p5_ultra_v3p5pre_iter384000      | 1500     | qimagebench_result.json |
-| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p6mid_iter343040      | 1500     | qimagebench_result.json |
-| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032      | 1500     | qimagebench_result.json |
-| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter352000      | 1500     | qimagebench_result.json |
+| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p6mid_iter343040_preasoner | 1500 | qimagebench_result.json (invalid: pretrain reasoner) |
+| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032_preasoner | 1500 | qimagebench_result.json (invalid: pretrain reasoner) |
+| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter352000_preasoner | 1500 | qimagebench_result.json (invalid: pretrain reasoner) |
+| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032_r1029 | 1500 | qimagebench_result.json |
+| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_iter8000 | 1500 | qimagebench_result.json |
+| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000 | 1500 | qimagebench_result.json |
 | qimagebench_baseline/default/gpt_image_2p5_sunburst_quality_low | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/nano_banana_2p1                    | 1500     | qimagebench_result.json |
+| qimagebench_baseline/default/minimax_h3_image_pe                | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/qwen_image_2p1_pe                  | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/flux3_klein_base                   | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/fibo2_dev                          | 1500     | qimagebench_result.json |

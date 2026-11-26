@@ -1,6 +1,6 @@
-# Agentic 海报数据生成：v1 / v1p1 / v1p2 / v1p3 / v1p4 / v1p5 版本说明
+# Agentic 海报数据生成：v1 ~ v3 与 chart 版本说明
 
-更新时间：2026-10-21（产量汇总）
+更新时间：2026-11-25（v3、chart v2 已停止，最终产量；新增各版本最终海报尺寸）
 代码位置：`scripts/model_playground/`
 输出位置：`gcs:nv-00-10206-vfm/debug/xingqianx/agentic_data/`
 
@@ -15,6 +15,34 @@
 | v1p4 | 代码与 v1p3 相同，Kimi K3 服务换成我们自己部署的副本（上下文上限 1048576），输出到新文件夹 |
 | v1p5 | 生图从 Lepton 换成我们自己部署的 Cosmos3 副本（同一个模型），不再调用 Lepton；没有可用副本时等待而不是让样本失败 |
 | v2 | 生图前先由独立的 Kimi K3 upsampler 把简短需求扩写成 Cosmos3 官方结构化 JSON（`upsample_prompt` 工具），再用 exp009c（x9c）权重出图 |
+| v3 | 在 v2 上专攻字体：标题用 Google Fonts 艺术字体、禁止小字；2K 渲染、7 种画幅；生图换回原版 Cosmos3-Super-Text2Image |
+| chart v1 | 新 pipeline（数据海报）：焦点是 inline SVG 图表，严格的图表 critic；工具沿用 v2 |
+| chart v2 | chart v1 改为 2K 渲染、7 种画幅，生图换回原版 Cosmos3-Super-Text2Image |
+
+## 最终海报尺寸（1K / 2K）
+
+最终海报（`derived/poster.png`）的尺寸按版本分两档，各比例面积大致相同（抽样核对过每个文件夹）：
+
+- **1K 档**（约 105 万像素，边长取 16 的倍数）：16:9 为 1360×768，4:3 为 1184×880，1:1 为 1024×1024，3:4 为 880×1184，9:16 为 768×1360。
+- **2K 档**（约 419 万像素，边长取 32 的倍数，正好是 1K 档的两倍）：16:9 为 2720×1536，4:3 为 2368×1760，1:1 为 2048×2048，3:4 为 1760×2368，9:16 为 1536×2720；另有 3:2 为 2496×1664、2:3 为 1664×2496。
+- 代码：`scripts/utils/aspect_ratio.py` 的 `SIZE_1K` / `SIZE_2K`。
+
+| 档位 | 版本 |
+|---|---|
+| 2K | v1、v1p1、v1p2、v3、chart v2、lite v0 |
+| 1K | v0、v1p3、v1p4、v1p5、v2、v2p1、chart v0、chart v1 |
+
+poster chart（数据海报）各版本：
+
+| 版本 | 最终海报 | 比例 | 样本数 |
+|---|---|---|---|
+| chart v0 | 1K | 5 种 | 294 |
+| chart v1 | 1K | 5 种 | 21,422 |
+| chart v2 | 2K | 7 种 | 40,482 |
+
+- v1 ~ v1p2 只有 5 种比例（16:9 4:3 1:1 3:4 9:16），v1p3 起最终渲染改为 1K。
+- v3、chart v2 是 7 种比例（多了 3:2、2:3）。
+- 所有 agent 版本里，海报中嵌的 Cosmos3 生成图都是 1K 档；2K 海报里的文字和图表是原生 2K 渲染，插图是放大上去的。
 
 ## 共同部分
 
@@ -174,24 +202,98 @@
 - **输出：** `poster_generation_v1p5_kimik3_cosmos3_kimik3/`
 - **运行情况（2026-10-13）：** 尚未启动。需要先起 Cosmos3 副本并确认能正常出图；按今天下午的估计，batch 4 小时最早 10-14 00:49 开始。
 
+### poster chart（数据海报）v0 / v1 / v2
+
+和海报 v1 ~ v3 并行的另一条 pipeline：海报的焦点是图表，不是插画。
+
+- **共同流程：** 与 v2 相同的 agent 和工具（Kimi K3 主 agent，`upsample_prompt` + `generate_image` 出图，`render_poster` 渲染，critic 评审），换成数据海报的系统提示词和图表 critic。
+- **系统提示词** `prompt/poster_chart_generation_v1.md`：
+  - 先定一个结论（趋势、对比、占比、排名等），标题直接说出结论，一张主图表加最多三个辅助图表或数字卡片。
+  - 数据为虚构对象编造，内部要自洽（占比加起来 100%、合计对得上），不能把编造的数字安到真实机构或人物上；每个图表都有标题、坐标轴单位、图例和虚构的数据来源。
+  - 图表一律手写 inline SVG，不用 JS 和图表库；几何必须与数字一致（柱长成比例、饼图角度成比例、时间轴按真实间隔）。
+  - 至少生成一张图片，并且必须渲染、评审后才能交付。
+- **critic** `prompt/poster_visual_critic_chart_v1.md`：严格检查画布边缘、每个图表是否出框、几何是否与标注的数字一致、图例是否完整。
+- **补一轮：** 回复里没有调用过 `render_poster`，或最终 HTML 没用上生成的图片，会追加一条提示让它补做（`RENDER_REQUIRED_WARNING` / `IMAGE_REQUIRED_WARNING`）。
+- **单个 agent 的上限：** 输出 32768 tokens，超时 1200 秒。
+
+| 版本 | 代码 | 相对上一版的变化 |
+|---|---|---|
+| chart v0 | 仓库里已没有对应入口 | 早期试跑（10-30 ~ 10-31），配置未记录 |
+| chart v1 | `tool/poster_chart_generation_v1.py`，`script/run_poster_chart_generation_v1.py` | 上述流程；生图用 x9c 权重，渲染为 Cosmos3 的 1 MP 档 |
+| chart v2 | `tool/poster_chart_generation_v2.py`，`script/run_poster_chart_generation_v2.py` | 海报渲染改为 2K（1:1 为 2048×2048，其他比例面积相近）；海报、生图、upsampler 都改用 7 种画幅 16:9 3:2 4:3 1:1 3:4 2:3 9:16；生图从 x9c 换回原版 Cosmos3-Super-Text2Image（`c3_serve`） |
+
+- **输出：**
+  - chart v1：`poster_chart_generation_v1_kimik3_cosmos3x9cupsampled_kimik3/`
+  - chart v2：`poster_chart_generation_v2_kimik3_cosmos3upsampled_kimik3/`
+- **chart v2 运行情况（gb300，11-14 ~ 11-17，已停止）：**
+  - 服务：自建 Kimi K3 共 16 个副本（`k3-xqx` + 15 个 `k3x-xqx`，共享池 `k3_serve`），Cosmos3 2 个副本（`c3-xqx`，共享池 `c3_serve`）。
+  - 客户端：挂在 Cosmos3 作业的节点上，2 节点 × 100 进程，由 `poster_guard_v4.sh` 维持，服务作业到 2 天时限后自动补交并重挂客户端。
+  - 产量：约 550 ~ 600 个/小时，每个样本约 26 ~ 29 分钟。
+  - 11-17 手动停止（guard 和全部服务作业），最终 40,482 个，之后没有再启动。
+
+### v3
+
+- **为什么要新版本：** 之前的海报常有很小的字（chart v2 抽样 200 张，最小字号中位数约 11.5 px），而且字体单一。渲染容器里只装了 DejaVu、Liberation 等 23 个字体族，提示词里写 Georgia、Helvetica 之类都会退回默认字体。
+- **代码：** `tool/poster_generation_v3.py`，`script/run_poster_generation_v3.py`，继承海报 v2，工具组合与 chart v2 相同（2K 渲染、7 种画幅、原版 Cosmos3 出图）。
+- **相对 v2 的变化：**
+  1. **字体（`prompt/poster_generation_v3.md`）：** 只能通过 `<link>` 加载 Google Fonts（系统字体名一律无效）；按风格给出展示字体示例（Abril Fatface、Playfair Display、Anton、Bebas Neue、Pacifico、Lobster、Monoton 等），要求各海报之间变化；配一个易读的正文字体，最多 3 个字体族；手写体、装饰体只用于大字。
+  2. **禁止小字：** 以画布短边 S 为基准，标题 ≥ 7%·S，正文 ≥ 3%·S，任何文字 ≥ 2.2%·S；放不下就删文字，不能缩小。
+  3. **critic（`prompt/poster_visual_critic_v3.md`）：** 小字列为必须修改；标题字体平淡只算建议，除非因此缺少视觉焦点；手写体、装饰体用在小字或长段落上为必须修改。
+  4. **等网页字体加载：** headless Chrome 不等待时约 1/3 的截图会退回默认字体；`render_poster_v3` 加 `--virtual-time-budget=10000`，测试 6/6 正确。为此 `tool/render_poster.py` 新增 `chrome_args` 参数，默认行为不变。
+  5. 补一轮机制、32768 tokens、1200 秒与 chart 相同。
+  - 渲染节点必须能访问 `fonts.googleapis.com` / `fonts.gstatic.com`（gb300 计算节点可以）。
+- **输出：** `poster_generation_v3_kimik3_cosmos3upsampled_kimik3/`
+- **运行情况（gb300，11-15 ~ 11-21，已停止）：**
+  - 服务与 chart v2 完全分开：Kimi K3 8 个副本（`k3v3-xqx` + 7 个 `k3v3x-xqx`，共享池 `k3v3_serve`），Cosmos3 2 个副本（`c3v3-xqx`，共享池 `c3v3_serve`）。
+  - 客户端：挂在 `c3v3-xqx` 的节点上，2 节点 × 100 进程，由 `poster_guard_v6.sh` 维持。
+  - 产量：约 1,200 个/小时，每个样本约 10 分钟（单张海报比数据海报简单）。7 种画幅分布均匀。
+  - 共跑了三轮，最终 109,295 个：
+
+| 轮次 | 时间 | 结束原因 | 样本数 |
+|---|---|---|---|
+| 1 | 11-15 22:06 ~ 11-17 | 手动停止（中途 11-16 修复线程泄漏并重启客户端） | 42,219 |
+| 2 | 11-18 00:06 ~ 11-19 约 08:00 | gb300b 停机 | 37,890 |
+| 3 | 11-20 21:24 ~ 11-21 | 手动停止 | 29,186 |
+
+  - gb300b 停机后，Slurm 把服务作业重新排队，11-20 13:07 自动恢复运行；但 guard 进程已在 11-19 08:34 后消失（原因不明），没人挂客户端，服务空转约 8 小时，直到手动重起 guard。
+- **观察：** 小字基本消失，网页字体都能加载；但模型偏爱"稳妥"的字体（Abril Fatface、Cormorant Garamond、Archivo Black、Marcellus 等），整体仍偏普通。如做 v4，计划：每个样本随机指定一种字体风格（像随机画幅一样）、禁止把常见字体用作标题、critic 把平淡标题升为必须修改。
+
+### 运行基础设施的改动（11-14 ~ 11-17，chart v2 与 v3 共用）
+
+- **Kimi 会话绑定（`scripts/serving/broker.py`）：** 同一个对话（按系统提示词加第一条用户消息算 key）固定发到上次服务它的副本，那个副本不可用或排队超过 10 秒才换；绑定 2 小时过期。前缀缓存命中率从约 30% 升到 71% ~ 80%。`/stats` 里有 `affinity` 计数（new / hit / moved）。
+- **服务池可以分开：** `serve_kimi_k3.sbatch` 读 `K3_STATE`，`serve_cosmos3_super_t2i_nofsdp.sbatch` 读 `C3_STATE`，不设时仍是 `k3_serve` / `c3_serve`。v3 因此有自己的一套服务。
+- **线程泄漏（11-16 修复）：** 每个样本新建的 Agent、critic、upsampler、生图工具各开一个 gateway 事件循环线程，用完从不关闭。v3 进程跑 21 小时攒到约 900 个线程、chart 进程 7 小时约 400 个，节点线程总数撞到约 3.2 万的上限（内存没有问题），进程报 `can't start new thread` 退出：v3 的 200 个进程死了 127 个，产量从约 1,200/小时降到约 550/小时。guard 只看 Slurm 步骤登记的任务数，没有发现。
+  - 修复：`UnifiedGateway.close()` 同时关闭事件循环；`Tool.close()` 关闭自己的 gateway；`Agent.close()` 关闭所有工具；`upsample_prompt` 关闭每次调用新建的子 Agent；主循环每个样本结束后调用 `agent.close()`。
+  - 修复后两边每个进程稳定在约 11 个线程，产量恢复。
+- **已知问题：**
+  - 客户端进程死掉后 guard 不会补，因为它看的是步骤的任务数而不是存活进程数。
+  - guard 是登录节点上的后台脚本，可能无声消失（v3 第二轮后发生过）；集群恢复、服务作业被 Slurm 自动重新排队时，没有 guard 就不会挂客户端。
+
 ## 产量汇总
 
-统计时间：2026-10-21（v2 已于 10-21 01:36 停止）。包括本报告之前的 v0 和 lite v0。
+统计时间：v0 ~ v2 为 2026-10-21（v2 已于 10-21 01:36 停止）；v2p1、chart v0、chart v1 为 2026-11-17；v3、chart v2 为停止后的最终数（2026-11-25 统计）。包括本报告之前的 v0 和 lite v0。
 
-| 版本 | 海报数 | 生成日期 | 生图 | S3 文件夹（`agentic_data/` 下） |
-|---|---|---|---|---|
-| v0 | 31,416 | 10-01 ~ 10-04 | nano-banana-2 | `poster_generation_kimi_nb2_kimi_v0/` |
-| lite v0 | 19,930 | 10-08 ~ 10-09 | gpt-image-2（sunburst），整张海报一次生成，没有 agent 流程 | `poster_generation_lite_v0_gpt2p5sunburst/` |
-| v1 | 68（原 76，移除 8） | 10-08 | Cosmos3（Lepton，安全过滤开） | `poster_generation_v1_kimi_cosmos3_kimi/` |
-| v1p1 | 4,477（原 5,565，移除 1,088） | 10-08 ~ 10-09 | Cosmos3（Lepton，安全过滤开） | `poster_generation_v1p1_kimi_cosmos3_kimi/` |
-| v1p2 | 4,755 | 10-09 ~ 10-10 | Cosmos3（Lepton） | `poster_generation_v1p2_kimi_cosmos3_kimi/` |
-| v1p3 | 7,404 | 10-10 ~ 10-11 | Cosmos3（Lepton） | `poster_generation_v1p3_kimik3_cosmos3_kimik3/` |
-| v1p4 | 10,896 | 10-12 ~ 10-15 | Cosmos3（Lepton） | `poster_generation_v1p4_kimik3_cosmos3_kimik3/` |
-| v1p5 | 19,799 | 10-13 ~ 10-16 | Cosmos3（自建 Slurm 副本） | `poster_generation_v1p5_kimik3_cosmos3_kimik3/` |
-| v2 | 10,810 | 10-20 ~ 10-21 | Cosmos3 exp009c（x9c）权重 + Kimi K3 prompt upsampling | `poster_generation_v2_kimik3_cosmos3x9cupsampled_kimik3/` |
-| **合计** | **109,555** | | | |
+| 版本 | 海报数 | 生成日期 | 生图 | 最终海报 | S3 文件夹（`agentic_data/` 下） |
+|---|---|---|---|---|---|
+| v0 | 31,416 | 10-01 ~ 10-04 | nano-banana-2 | 1K | `poster_generation_kimi_nb2_kimi_v0/` |
+| lite v0 | 19,930 | 10-08 ~ 10-09 | gpt-image-2（sunburst），整张海报一次生成，没有 agent 流程 | 2K | `poster_generation_lite_v0_gpt2p5sunburst/` |
+| v1 | 68（原 76，移除 8） | 10-08 | Cosmos3（Lepton，安全过滤开） | 2K | `poster_generation_v1_kimi_cosmos3_kimi/` |
+| v1p1 | 4,477（原 5,565，移除 1,088） | 10-08 ~ 10-09 | Cosmos3（Lepton，安全过滤开） | 2K | `poster_generation_v1p1_kimi_cosmos3_kimi/` |
+| v1p2 | 4,755 | 10-09 ~ 10-10 | Cosmos3（Lepton） | 2K | `poster_generation_v1p2_kimi_cosmos3_kimi/` |
+| v1p3 | 7,404 | 10-10 ~ 10-11 | Cosmos3（Lepton） | 1K | `poster_generation_v1p3_kimik3_cosmos3_kimik3/` |
+| v1p4 | 10,896 | 10-12 ~ 10-15 | Cosmos3（Lepton） | 1K | `poster_generation_v1p4_kimik3_cosmos3_kimik3/` |
+| v1p5 | 19,799 | 10-13 ~ 10-16 | Cosmos3（自建 Slurm 副本） | 1K | `poster_generation_v1p5_kimik3_cosmos3_kimik3/` |
+| v2 | 10,810 | 10-20 ~ 10-21 | Cosmos3 exp009c（x9c）权重 + Kimi K3 prompt upsampling | 1K | `poster_generation_v2_kimik3_cosmos3x9cupsampled_kimik3/` |
+| v2p1 | 39,907 | 10-29 ~ 11-02 | Cosmos3 x9c + upsampling（仓库里已没有对应入口，配置未记录） | 1K | `poster_generation_v2p1_kimik3_cosmos3x9cupsampled_kimik3/` |
+| v3 | 109,295 | 11-15 ~ 11-21 | 原版 Cosmos3 + upsampling，2K 渲染 | 2K | `poster_generation_v3_kimik3_cosmos3upsampled_kimik3/` |
+| chart v0 | 294 | 10-30 ~ 10-31 | Cosmos3 x9c + upsampling | 1K | `poster_chart_generation_v0_kimik3_cosmos3x9cupsampled_kimik3/` |
+| chart v1 | 21,422 | 10-31 ~ 11-07 | Cosmos3 x9c + upsampling | 1K | `poster_chart_generation_v1_kimik3_cosmos3x9cupsampled_kimik3/` |
+| chart v2 | 40,482 | 11-14 ~ 11-17 | 原版 Cosmos3 + upsampling，2K 渲染 | 2K | `poster_chart_generation_v2_kimik3_cosmos3upsampled_kimik3/` |
+| **合计** | **320,955** | | | | |
 
-其中 agent 流程生成的（v0、v1 ~ v2）共 89,625 个，lite 一次生成的共 19,930 个。
+其中 agent 流程生成的（v0、v1 ~ v3、chart）共 301,025 个（海报 238,827，数据海报 62,198），lite 一次生成的共 19,930 个。
+
+2K 最终海报共 179,007 个：v3 109,295、chart v2 40,482、lite v0 19,930、v1p2 4,755、v1p1 4,477、v1 68；其中 agent 流程生成的 159,077 个。
 
 数量为 S3 上的样本文件夹数：每个文件夹是一个成功保存的样本（失败的样本不保存）。统计时只列一层目录，不展开文件；按文件夹名里的时间分小时并行列，几十秒即可完成。v0 的文件夹名带 `poster_generation_agent_` 前缀，其余版本以时间开头。"生成日期"按文件夹名里的开始时间。v1、v1p1 为 2026-10-14 删除打码样本之后的数量。
 

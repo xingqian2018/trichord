@@ -22,6 +22,7 @@ FRAGMENT_MAP_PATH = Path(__file__).resolve().parent / "midtrain_fragment_map.jso
 MIDTRAIN_TABLE = "Midtrain main table"
 EXTRA_TABLES = {
     "SDG super7m (alezhang)": "gs://nv-00-10206-lancedb/dev/users/alezhang/domain_sdg_super7m_v1.lance",
+    "Midtrain filtered 20261123": "gs://nv-00-10206-vfm/lancedb/image/regular/midtrain_filtered_20261123.lance",
 }
 
 LANCE_STORAGE_OPTIONS = {

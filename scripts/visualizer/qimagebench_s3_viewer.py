@@ -22,7 +22,13 @@ DISPLAY_NAMES = {
     "exp009c_x9c_iter100": "cosmos3_x9c",
     "exp009_sft0_uhq_iter31k_16x9": "cosmos3_super_text2image_16x9",
     "exp009_sft0_uhq_iter31k_mix7": "cosmos3_super_text2image_mixres",
+    "c3p5_ultra_v3p5pre_iter384000": "cosmos3p5 pretrain iter384k",
+    "c3p5_ultra_v1p7mid_iter348032_preasoner": "cosmos3p5 v1p7 iter348k preasoner (wrong reasoner)",
+    "c3p5_ultra_v1p7mid_iter348032_r1029": "cosmos3p5 v1p7 iter348k retest (MidTrain-1029)",
+    "c3p5_ultra_v1p7_348k_poster20_iter8000": "cosmos3p5 poster20 iter8k",
 }
+HIDDEN_RUNS = {"c3p5_ultra_v1p6mid_iter343040_preasoner", "c3p5_ultra_v1p7mid_iter352000_preasoner", "c3p5_ultra_v1p7_348k_poster20_iter10000"}
+OVERALL_SUBSETS = ["cosmos500", "arena1000"]
 PROMPT_ROOT = "s3://nv-00-10206-vfm/debug/xingqianx/evaluation/qimagebench"
 PROMPT_SETS = {"cosmos500": f"{PROMPT_ROOT}/cosmos500.json", "arena1000": f"{PROMPT_ROOT}/arena1000.json"}
 PARTITIONS = ["cosmos", "arena", "arena_noocr", "arena_ocr"]
@@ -94,7 +100,7 @@ def list_runs() -> list[str]:
         bucket, key = split_uri(f"{root}/")
         for child in child_prefixes(bucket, key)[0]:
             grandchildren, has_images = child_prefixes(bucket, child)
-            runs += [f"s3://{bucket}/{p.rstrip('/')}" for p in ([child] if has_images else grandchildren)]
+            runs += [f"s3://{bucket}/{p.rstrip('/')}" for p in ([child] if has_images else grandchildren) if p.rstrip("/").rsplit("/", 1)[-1] not in HIDDEN_RUNS]
     return sorted(runs, key=lambda run: (run_group(run), run_label(run)))
 
 
@@ -166,7 +172,9 @@ def score_table(runs: list[str], loaded: dict[str, dict], ids: list[str], partit
     for run in runs:
         result = loaded[run]["result"]
         stats = (result or {}).get("subsets", {}).get(SUBSETS[partition])
-        column = {"total": stats["total"] if stats else float("nan")}
+        subsets = (result or {}).get("subsets", {})
+        column = {"overall": sum(subsets[name]["total"] for name in OVERALL_SUBSETS) / len(OVERALL_SUBSETS) if all(name in subsets for name in OVERALL_SUBSETS) else float("nan")}
+        column["total"] = stats["total"] if stats else float("nan")
         column |= {name: stats["level1"].get(name, float("nan")) if stats else float("nan") for name in LEVEL1}
         column["scored"] = f"{stats['num_images_with_total']}/{len(ids)}" if stats else "-"
         column["images"] = f"{sum(pid in loaded[run]['images'] for pid in ids)}/{len(ids)}"

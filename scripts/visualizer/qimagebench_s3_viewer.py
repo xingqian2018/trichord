@@ -4,6 +4,7 @@ import ast
 import json
 import os
 import re
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 import boto3
@@ -17,21 +18,45 @@ RUN_ROOTS = [
     "s3://nv-00-10206-vfm/debug/xingqianx/evaluation_results/qimagebench_baseline",
     "s3://nv-00-10206-vfm/debug/xingqianx/evaluation_results/qimagebench",
 ]
-DISPLAY_NAMES = {
-    "exp009_sft0_uhq_iter31k": "cosmos3_super_text2image",
-    "exp009c_x9c_iter100": "cosmos3_x9c",
-    "exp009_sft0_uhq_iter31k_16x9": "cosmos3_super_text2image_16x9",
-    "exp009_sft0_uhq_iter31k_mix7": "cosmos3_super_text2image_mixres",
-    "c3p5_ultra_v3p5pre_iter384000": "cosmos3p5 pretrain iter384k",
-    "c3p5_ultra_v1p7mid_iter348032_preasoner": "cosmos3p5 v1p7 iter348k preasoner (wrong reasoner)",
-    "c3p5_ultra_v1p7mid_iter348032_r1029": "cosmos3p5 v1p7 iter348k retest (MidTrain-1029)",
-    "c3p5_ultra_v1p7_348k_poster20_iter8000": "cosmos3p5 poster20 iter8k",
-}
-HIDDEN_RUNS = {"c3p5_ultra_v1p6mid_iter343040_preasoner", "c3p5_ultra_v1p7mid_iter352000_preasoner", "c3p5_ultra_v1p7_348k_poster20_iter10000"}
-OVERALL_SUBSETS = ["cosmos500", "arena1000"]
+LEADERBOARD = [
+    ("gpt_image_2p5_sunburst_quality_low", "GPT-image-2.5 sunburst, quality low", "gold"),
+    ("nano_banana_2p1", "Nano Banana 2.1", "silver"),
+    ("minimax_h3_image_pe", "MiniMax-H3-Image", "silver"),
+    ("ming_image_0p2_design_pe", "Ming-Image-0.2-Design", "bronze"),
+    ("qwen_image_2p1_pe", "Qwen-Image 2.1", "bronze"),
+    ("ideogram4_nf4", "Ideogram 4 nf4", "bronze"),
+    ("flux3_klein_base", "FLUX.3 klein-base", "bronze"),
+    ("fibo2_dev", "Fibo 2.0 dev", "bronze"),
+    ("exp009_sft0_uhq_iter31k", "cosmos3-super-text2image 1:1", "cosmos3"),
+    ("exp009c_x9c_iter100", "cosmos3-x9c", "cosmos3"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v3p5pre_iter384000", "cosmos3p5-ultra pretrain iter384k", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p6mid_iter343040_preasoner", "cosmos3p5-ultra midtrain iter343k_preasoner", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter352000_preasoner", "cosmos3p5-ultra midtrain v1p7 iter352k_preasoner", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032_preasoner", "cosmos3p5-ultra midtrain v1p7 iter348k_preasoner", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032_r1029", "cosmos3p5-ultra midtrain v1p7 iter348k", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_iter8000", "cosmos3p5-ultra v1p7 348k + poster20 iter8k", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000", "cosmos3p5-ultra v1p7 348k + poster20 iter10k", "cosmos3p5"),
+    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000", "cosmos3p5-ultra v1p7 348k + poster20 iter20k", "cosmos3p5"),
+    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000", "cosmos3p5-ultra poster20 20k + uhq1m75 iter30k", "cosmos3p5"),
+    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_uhq1m40_iter10000", "cosmos3p5-ultra v1p7 348k + poster20_uhq1m40 iter10k", "cosmos3p5"),
+]
+MODEL_SIZES = {"minimax_h3_image_pe": "33.1B", "qwen_image_2p1_pe": "7B", "ming_image_0p2_design_pe": "6B", "ideogram4_nf4": "18.6B", "flux3_klein_base": "5.6B", "fibo2_dev": "8.1B", "exp009_sft0_uhq_iter31k": "64B", "exp009c_x9c_iter100": "64B"}
+SIZE_BY_GROUP = {"c3p5dense_k19_sq": "470B-A29B", "c4dense_qk19_sq": "470B-A29B"}
+API_MODELS = {"gpt_image_2p5_sunburst_quality_low", "nano_banana_2p1"}
+CAPTION_MODES = {"exp009_sft0_uhq_iter31k": "c3json", "exp009c_x9c_iter100": "c3json"} | {key: "–" if key in API_MODELS else "PE" for key, _, tier in LEADERBOARD if tier in ("gold", "silver", "bronze")}
+CAPTION_MODE_BY_GROUP = {"c3p5dense_k19_sq": "k19", "c4dense_qk19_sq": "qk19"}
+LOCAL_IMAGE_ROOT = Path.home() / "cache" / "qimagebench_images"
+DISPLAY_NAMES = {key: label for key, label, _ in LEADERBOARD}
+RUN_ORDER = {key: index for index, (key, _, _) in enumerate(LEADERBOARD)}
+RUN_TIERS = {key: tier for key, _, tier in LEADERBOARD if tier}
+TIER_COLORS = {"gold": "rgba(255, 196, 0, 0.16)", "silver": "rgba(150, 160, 175, 0.16)", "bronze": "rgba(205, 127, 50, 0.13)", "cosmos3": "rgba(120, 210, 120, 0.10)", "cosmos3p5": "rgba(40, 160, 70, 0.16)"}
+MEDAL_TIERS = ["gold", "silver", "bronze"]
+HIDDEN_RUNS = {"ming_image_0p2_design_pe_smoke", "exp009_sft0_uhq_iter31k_16x9", "exp009_sft0_uhq_iter31k_mix7", "exp009_sft0_uhq_iter31k_mix7_resizeto1x1", "c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_r1029", "c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000"}
+HIDDEN_MARKERS = ("_vio", "c4_470b_exp")
+ALL_SUBSETS = ["cosmos500", "arena1000"]
 PROMPT_ROOT = "s3://nv-00-10206-vfm/debug/xingqianx/evaluation/qimagebench"
 PROMPT_SETS = {"cosmos500": f"{PROMPT_ROOT}/cosmos500.json", "arena1000": f"{PROMPT_ROOT}/arena1000.json"}
-PARTITIONS = ["cosmos", "arena", "arena_noocr", "arena_ocr"]
+PARTITIONS = ["all", "cosmos", "arena", "arena_noocr", "arena_ocr"]
 SUBSETS = {"cosmos": "cosmos500", "arena": "arena1000", "arena_noocr": "arena1000_noocr", "arena_ocr": "arena1000_ocr"}
 LEVEL1 = ["Quality", "Aesthetics", "Alignment", "Real-world Fidelity", "Creative Generation"]
 RESULT_FILE = "qimagebench_result.json"
@@ -41,9 +66,26 @@ IMAGES_PER_PAGE = 50
 JUDGE_ITEM = re.compile(r"\*\*(.+?)\*\*:\s*(.*?)\s*→\s*Score:\s*(\S+)")
 RAW_ICONS = {"0": "❌", "1": "✅", "2": "🌟"}
 URL_EXPIRES = 3600
+NAME_SORT = "__leaderboard_order__"
+CURRENT_SET = "current_set"
+HEADER_LABEL = '<div style="text-align:center;font-weight:600;font-size:14px">{}</div>'
 GRID_CSS = """<style>
-[class*="st-key-grid_"] p { margin: 0; line-height: 1.3; }
+""" + "".join(f'[class*="st-key-tier{tier}_"] {{ background: {color}; border-radius: 4px; }}\n' for tier, color in TIER_COLORS.items()) + """[class*="st-key-grid_"] p { margin: 0 !important; line-height: 1.3; }
+[class*="st-key-tier"] p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[class*="st-key-grid_"] [data-testid="stMarkdownContainer"] { margin: 0 !important; }
+[class*="st-key-grid_"] [data-testid="stColumn"] { margin: 0 !important; }
+[class*="st-key-grid_"] [data-testid="stHorizontalBlock"] { align-items: stretch !important; }
+[class*="st-key-grid_"] [data-testid="stColumn"] { display: flex !important; flex-direction: column; justify-content: center; }
+[class*="st-key-grid_"] [data-testid="stColumn"] > [data-testid="stVerticalBlock"] { gap: 0 !important; justify-content: center; }
+[class*="st-key-grid_"] [data-testid="stColumn"]:not(:nth-child(2)) > [data-testid="stVerticalBlock"] { align-items: center; }
+[class*="st-key-grid_"] [data-testid="stColumn"]:not(:nth-child(2)) [data-testid="stElementContainer"],
+[class*="st-key-grid_"] [data-testid="stColumn"]:not(:nth-child(2)) [data-testid="stMarkdown"],
+[class*="st-key-grid_"] [data-testid="stColumn"]:not(:nth-child(2)) [data-testid="stMarkdownContainer"],
+[class*="st-key-grid_"] [data-testid="stColumn"]:not(:nth-child(2)) [data-testid="stButton"] { width: 100% !important; text-align: center !important; display: flex; justify-content: center; }
+[class*="st-key-grid_"] [data-testid="stColumn"]:not(:nth-child(2)) p { text-align: center !important; width: 100%; }
 [class*="st-key-grid_"] button { min-height: 0; padding: 0; line-height: 1.3; }
+[class*="st-key-grid_"] [data-testid="stColumn"]:nth-child(2) button { justify-content: flex-start; text-align: left; }
+[class*="st-key-grid_"] [data-testid="stColumn"]:nth-child(2) button p { text-align: left !important; }
 [class*="st-key-grid_"] [data-testid="stHorizontalBlock"] { border-bottom: 1px solid rgba(128, 128, 128, 0.15); padding: 1px 0; }
 [class*="st-key-head_"] { padding-bottom: 6px; margin-bottom: 4px; border-bottom: 2px solid rgba(128, 128, 128, 0.5); }
 [class*="st-key-head_"] [data-testid="stHorizontalBlock"] { border-bottom: none; }
@@ -76,15 +118,41 @@ def read_json(uri: str):
     return json.loads(gcs().get_object(Bucket=bucket, Key=key)["Body"].read())
 
 
+def run_key(run: str) -> str:
+    parent, name = run.rsplit("/", 2)[-2:]
+    return f"{parent}/{name}" if f"{parent}/{name}" in DISPLAY_NAMES else name
+
+
 def run_label(run: str) -> str:
-    name = run.rsplit("/", 1)[-1]
-    return DISPLAY_NAMES.get(name, name)
+    key = run_key(run)
+    return DISPLAY_NAMES.get(key, key)
+
+
+def tier_rank(run: str, total: float) -> tuple:
+    tier = RUN_TIERS.get(run_key(run))
+    if tier in MEDAL_TIERS:
+        return MEDAL_TIERS.index(tier), -total if pd.notna(total) else float("inf"), run_label(run)
+    return len(MEDAL_TIERS), *run_rank(run)
+
+
+def caption_mode(run: str) -> str:
+    key = run_key(run)
+    return CAPTION_MODES.get(key) or CAPTION_MODE_BY_GROUP.get(run.rsplit("/", 2)[-2], "")
+
+
+def run_rank(run: str) -> tuple[int, str]:
+    return RUN_ORDER.get(run_key(run), len(RUN_ORDER)), run_label(run)
 
 
 def run_group(run: str) -> str:
     root = next(root for root in RUN_ROOTS if run.startswith(f"{root}/"))
     parts = [root.rsplit("/", 1)[-1], *run[len(root) + 1:].split("/")[:-1]]
     return "/".join(parts)
+
+
+def is_hidden(path: str) -> bool:
+    parent, name = path.rsplit("/", 2)[-2:]
+    return name in HIDDEN_RUNS or f"{parent}/{name}" in HIDDEN_RUNS or any(marker in name for marker in HIDDEN_MARKERS)
 
 
 def child_prefixes(bucket: str, key: str) -> tuple[list[str], bool]:
@@ -100,8 +168,8 @@ def list_runs() -> list[str]:
         bucket, key = split_uri(f"{root}/")
         for child in child_prefixes(bucket, key)[0]:
             grandchildren, has_images = child_prefixes(bucket, child)
-            runs += [f"s3://{bucket}/{p.rstrip('/')}" for p in ([child] if has_images else grandchildren) if p.rstrip("/").rsplit("/", 1)[-1] not in HIDDEN_RUNS]
-    return sorted(runs, key=lambda run: (run_group(run), run_label(run)))
+            runs += [f"s3://{bucket}/{p.rstrip('/')}" for p in ([child] if has_images else grandchildren) if not is_hidden(p.rstrip("/"))]
+    return sorted(runs, key=run_rank)
 
 
 def fetch_run(run: str) -> dict:
@@ -153,10 +221,31 @@ def reload_all() -> None:
 def partition_ids(prompts: dict[str, dict]) -> dict[str, list[str]]:
     arena = sorted(pid for pid in prompts if pid.startswith("arena1000"))
     return {
+        "all": sorted(pid for pid in prompts if pid.startswith("cosmos500")) + arena,
         "cosmos": sorted(pid for pid in prompts if pid.startswith("cosmos500")),
         "arena": arena,
         "arena_noocr": [pid for pid in arena if str(prompts[pid].get("ocr")) == "False"],
         "arena_ocr": [pid for pid in arena if str(prompts[pid].get("ocr")) == "True"],
+    }
+
+
+def mean_or_none(values: list) -> float | None:
+    return None if not values or any(v is None for v in values) else sum(values) / len(values)
+
+
+def partition_stats(result: dict | None, partition: str) -> dict | None:
+    subsets = (result or {}).get("subsets", {})
+    if partition != "all":
+        stats = subsets.get(SUBSETS[partition])
+        return stats if stats and stats.get("total") is not None else None
+    parts = [subsets.get(name) for name in ALL_SUBSETS]
+    if any(not part or part.get("total") is None for part in parts):
+        return None
+    return {
+        "total": mean_or_none([part["total"] for part in parts]),
+        "level1": {name: mean_or_none([part["level1"].get(name) for part in parts]) for name in LEVEL1},
+        "level2": {name: {sub: mean_or_none([part["level2"].get(name, {}).get(sub) for part in parts]) for sub in parts[0]["level2"].get(name, {})} for name in LEVEL1},
+        "num_images_with_total": sum(part["num_images_with_total"] for part in parts),
     }
 
 
@@ -171,14 +260,10 @@ def score_table(runs: list[str], loaded: dict[str, dict], ids: list[str], partit
     table = {}
     for run in runs:
         result = loaded[run]["result"]
-        stats = (result or {}).get("subsets", {}).get(SUBSETS[partition])
-        subsets = (result or {}).get("subsets", {})
-        column = {"overall": sum(subsets[name]["total"] for name in OVERALL_SUBSETS) / len(OVERALL_SUBSETS) if all(name in subsets for name in OVERALL_SUBSETS) else float("nan")}
-        column["total"] = stats["total"] if stats else float("nan")
-        column |= {name: stats["level1"].get(name, float("nan")) if stats else float("nan") for name in LEVEL1}
-        column["scored"] = f"{stats['num_images_with_total']}/{len(ids)}" if stats else "-"
-        column["images"] = f"{sum(pid in loaded[run]['images'] for pid in ids)}/{len(ids)}"
-        column["folder"] = run_group(run)
+        stats = partition_stats(result, partition)
+        overall = partition_stats(result, "all")
+        column = {"total": overall["total"] if overall else float("nan"), CURRENT_SET: stats["total"] if stats else float("nan")}
+        column["scored"] = f"{stats['num_images_with_total']}/{sum(pid in result['breakdown'] for pid in ids)}" if stats else "–"
         table[run_label(run)] = column
     return pd.DataFrame.from_dict(table, orient="index")
 
@@ -189,16 +274,35 @@ def image_entry(loaded: dict[str, dict], run: str, prompt_id: str) -> dict | Non
 
 
 def format_value(value) -> str:
-    return value if isinstance(value, str) else "-" if pd.isna(value) else f"{value:.2f}"
+    return value if isinstance(value, str) else "–" if pd.isna(value) else f"{value:.2f}"
+
+
+def level1_table(runs: list[str], loaded: dict[str, dict], partition: str) -> pd.DataFrame:
+    table = {}
+    for run in runs:
+        stats = partition_stats(loaded[run]["result"], partition)
+        if stats:
+            table[run_label(run)] = {"total": stats["total"]} | {name: stats["level1"].get(name) for name in LEVEL1}
+    frame = pd.DataFrame.from_dict(table, orient="index")
+    by_label = {run_label(run): run for run in runs}
+    return frame.loc[sorted(frame.index, key=lambda label: tier_rank(by_label[label], frame.at[label, "total"]))]
 
 
 def level2_table(runs: list[str], loaded: dict[str, dict], partition: str) -> pd.DataFrame:
     table = {}
     for run in runs:
-        stats = ((loaded[run]["result"] or {}).get("subsets", {})).get(SUBSETS[partition])
+        stats = partition_stats(loaded[run]["result"], partition)
         if stats:
             table[run_label(run)] = {"total": stats["total"]} | {f"{name}/{sub}": value for name in LEVEL1 for sub, value in stats["level2"].get(name, {}).items()}
-    return pd.DataFrame.from_dict(table, orient="index").sort_values("total", ascending=False)
+    frame = pd.DataFrame.from_dict(table, orient="index")
+    by_label = {run_label(run): run for run in runs}
+    return frame.loc[sorted(frame.index, key=lambda label: tier_rank(by_label[label], frame.at[label, "total"]))]
+
+
+def tier_styler(frame: pd.DataFrame, runs: list[str]):
+    by_label = {run_label(run): run for run in runs}
+    colors = {label: TIER_COLORS.get(RUN_TIERS.get(run_key(by_label[label])), "") for label in frame.index}
+    return frame.style.apply(lambda row: [f"background-color: {colors[row.name]}" if colors[row.name] else ""] * len(row), axis=1).format(precision=2)
 
 
 def judge_reasons(output: str) -> dict[str, tuple[str, str]]:
@@ -239,22 +343,42 @@ def toggle_run(key: str, run: str) -> None:
 def run_grid(runs: list[str], table: pd.DataFrame, key: str) -> None:
     st.html(GRID_CSS)
     grid = st.container(key=f"grid_{key}", gap=None)
-    widths = [4] + [1] * (len(table.columns) - 1) + [3]
+    widths = [0.35, 4, 1.1, 1] + [1] * len(table.columns)
     header = grid.container(key=f"head_{key}").columns(widths, vertical_alignment="bottom")
+    header[2].html(HEADER_LABEL.format("size"))
+    header[3].html(HEADER_LABEL.format("caption"))
     sort_key = f"sort_{key}"
-    st.session_state.setdefault(sort_key, table.columns[0])
-    for cell, name in zip(header[1:], table.columns):
+    st.session_state.setdefault(sort_key, NAME_SORT)
+    header[1].button(f"**model**{' ▼' if st.session_state[sort_key] == NAME_SORT else ''}", key=f"sortby_{key}_{NAME_SORT}", type="tertiary", on_click=st.session_state.__setitem__, args=(sort_key, NAME_SORT))
+    for cell, name in zip(header[4:], table.columns):
         arrow = " ▼" if st.session_state[sort_key] == name else ""
         cell.button(f"**{name}**{arrow}", key=f"sortby_{key}_{name}", type="tertiary", on_click=st.session_state.__setitem__, args=(sort_key, name))
-    order = pd.to_numeric(table[st.session_state[sort_key]].astype(str).str.split("/").str[0], errors="coerce")
-    ranked = order.sort_values(ascending=False, na_position="last", kind="stable").index
     by_label = {run_label(run): run for run in runs}
-    for run in [by_label[label] for label in ranked]:
-        row = grid.columns(widths, vertical_alignment="center")
+    if st.session_state[sort_key] == NAME_SORT:
+        ranked = sorted(table.index, key=lambda label: tier_rank(by_label[label], table.at[label, CURRENT_SET]))
+    else:
+        order = pd.to_numeric(table[st.session_state[sort_key]].astype(str).str.split("/").str[0], errors="coerce")
+        ranked = order.sort_values(ascending=False, na_position="last", kind="stable").index
+    for index, run in enumerate(by_label[label] for label in ranked):
+        tier = RUN_TIERS.get(run_key(run), "none")
+        row = grid.container(key=f"tier{tier}_{key}_{index}").columns(widths, vertical_alignment="center")
         picked = run in st.session_state[key]
-        row[0].button(f"{'✅ ' if picked else ''}{run_label(run)}", key=f"pick_{key}_{run}", type="tertiary", on_click=toggle_run, args=(key, run))
-        for cell, name in zip(row[1:], table.columns):
+        row[0].checkbox(run_label(run), value=picked, key=f"check_{key}_{run}_{picked}", on_change=toggle_run, args=(key, run), label_visibility="collapsed")
+        row[1].button(run_label(run), key=f"pick_{key}_{run}", type="tertiary", on_click=toggle_run, args=(key, run))
+        row[2].markdown(MODEL_SIZES.get(run_key(run)) or SIZE_BY_GROUP.get(run.rsplit("/", 2)[-2], "–"))
+        row[3].markdown(caption_mode(run))
+        for cell, name in zip(row[4:], table.columns):
             cell.markdown(format_value(table.at[run_label(run), name]))
+
+
+def local_image(uri: str) -> Path:
+    bucket, key = split_uri(uri)
+    return LOCAL_IMAGE_ROOT / bucket / key
+
+
+def image_source(uri: str):
+    path = local_image(uri)
+    return str(path) if path.exists() else image_url(uri)
 
 
 def image_url(uri: str) -> str:
@@ -270,7 +394,7 @@ runs_key = "runs_qimagebench"
 st.session_state.setdefault(runs_key, [])
 
 with st.sidebar:
-    partition = st.segmented_control("Partition", PARTITIONS, default="cosmos", required=True)
+    partition = st.segmented_control("Partition", PARTITIONS, default="all", required=True)
     st.header("Runs")
     selected_runs = st.multiselect("Result folders", all_runs, format_func=lambda run: f"{run_group(run)}/{run_label(run)}", key=runs_key)
 
@@ -297,8 +421,10 @@ st.title(f"🖼️ QImageBench S3 Viewer · {partition}")
 st.caption(f"prompt sets: {PROMPT_ROOT} · image roots: {', '.join(RUN_ROOTS)}")
 
 run_grid(all_runs, score_table(all_runs, loaded, ids, partition), runs_key)
+with st.expander(f"Level-1 breakdown · {partition}"):
+    st.dataframe(tier_styler(level1_table(all_runs, loaded, partition), all_runs), column_config={"_index": st.column_config.TextColumn("run", pinned=True)}, height="content")
 with st.expander(f"Level-2 breakdown · {partition}"):
-    st.dataframe(level2_table(all_runs, loaded, partition), column_config={"_index": st.column_config.TextColumn("run", pinned=True)}, height="content")
+    st.dataframe(tier_styler(level2_table(all_runs, loaded, partition), all_runs), column_config={"_index": st.column_config.TextColumn("run", pinned=True)}, height="content")
 if not selected_runs:
     st.info("Click a run name above (or pick in the sidebar) to compare images.")
     st.stop()
@@ -361,7 +487,7 @@ for prompt_id in batch:
             st.markdown(f"**{run_label(run)}**{score}")
             uri = loaded[run]["images"].get(prompt_id)
             if uri:
-                st.image(image_url(uri), width="stretch")
+                st.image(image_source(uri), width="stretch")
             else:
                 st.info("missing")
             if show_generation_prompt:

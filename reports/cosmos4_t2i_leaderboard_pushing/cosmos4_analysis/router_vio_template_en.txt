@@ -1,0 +1,425 @@
+zh: <html lang="zh-CN">
+en: <html lang="en">
+
+zh:     (META.refresh_port ? `<button class="refresh" id="refresh">刷新数据</button><span class="lbl" id="refresh-status"></span>` : '');
+en:     (META.refresh_port ? `<button class="refresh" id="refresh">refresh data</button><span class="lbl" id="refresh-status"></span>` : '');
+
+zh:   status.textContent = '正在从 GCS 同步新记录并重建页面……';
+en:   status.textContent = 'Syncing new records from GCS and rebuilding the page…';
+
+zh:     status.textContent = `刷新失败：${error.message}`;
+en:     status.textContent = `Refresh failed: ${error.message}`;
+
+zh:   const rangeText = step < 0 ? `${nSteps()}合计` : `${stepText(step)}`;
+en:   const rangeText = step < 0 ? `sum over ${nSteps()}` : `${stepText(step)}`;
+
+zh:   <div class="metricsel" id="load-metric"><button data-metric="over" class="on">过载</button><button data-metric="under">欠载</button></div>
+en:   <div class="metricsel" id="load-metric"><button data-metric="over" class="on">over-loaded</button><button data-metric="under">under-loaded</button></div>
+
+zh:   <button data-tab="zombie">僵尸神经元</button>
+en:   <button data-tab="zombie">zombie neurons</button>
+
+zh:   <div class="subtabs" data-for="zombie"><button data-sub="mean" class="on">均值</button><button data-sub="frac">各层僵尸通道比例</button><button data-sub="half">僵尸通道超过门槛的 expert 数</button></div>
+en:   <div class="subtabs" data-for="zombie"><button data-sub="mean" class="on">mean</button><button data-sub="frac">zombie-channel share per layer</button><button data-sub="half">experts above zombie thresholds</button></div>
+
+zh:       return {name: `> ${Math.round(100 * p)}%（每层平均 ${fmt(avg, 2)} 个）`, shade: (k + 1) / ZOMBIE_THRESHOLDS.length, values};
+en:       return {name: `> ${Math.round(100 * p)}% (mean ${fmt(avg, 2)} per layer)`, shade: (k + 1) / ZOMBIE_THRESHOLDS.length, values};
+
+zh:     setText('zombie-frac-h', `各层 routed expert 的僵尸通道比例（全网络平均 ${pct(mean(layerRouted))}` +
+en:     setText('zombie-frac-h', `Zombie-channel share of routed experts per layer (network mean ${pct(mean(layerRouted))}` +
+
+zh:       (cmp ? `，${compareLabel()} ${pct(mean(cmp.values))}）` : '）'));
+en:       (cmp ? `, ${compareLabel()} ${pct(mean(cmp.values))})` : ')'));
+
+zh:     <h3>每层僵尸通道比例超过 10% / 20% / 30% / 40% / 50% 的 expert 个数（颜色越深门槛越高）</h3>
+en:     <h3>Experts per layer whose zombie-channel share exceeds 10% / 20% / 30% / 40% / 50% (darker = higher threshold)</h3>
+
+zh:   <p class="note">僵尸神经元（数据 key：<code>expert_weight_frobenius_norm</code>，[层, 128 routed + 1 shared, 1536 通道, 3]）：每个 expert 的每个中间通道 j 通过 gate 的第 j 行、up 的第 j 行读入，通过 down 的第 j 列写回，记录这三段权重的 L2 范数。某一段的范数低于同一 expert 同类段中位数的 5% 视为接近 0；一个通道有 ≥ 2 段接近 0 就算僵尸通道 —— 它的输出≈0，三段权重的梯度也都几乎为 0，训练无法让它复活。僵尸通道比例 = 僵尸通道数 ÷ 1536。这是权重本身的统计，与 timestep、cond / uncond 无关。</p>
+en:   <p class="note">Zombie neurons (data key: <code>expert_weight_frobenius_norm</code>, [layer, 128 routed + 1 shared, 1536 channels, 3]): each intermediate channel j of an expert reads its input through row j of gate and row j of up and writes back through column j of down; the L2 norms of these three segments are recorded. A segment is near zero when its norm is below 5% of the median of the same segment type in the same expert; a channel with ≥ 2 near-zero segments is a zombie channel: its output is ≈ 0 and the gradients of all three segments nearly vanish, so training cannot revive it. Zombie-channel share = zombie channels ÷ 1536. This is a statistic of the weights themselves, independent of timestep and cond / uncond.</p>
+
+zh:     drawLine(document.getElementById('zombie-ln'), layerRouted, '僵尸通道比例', null, {
+en:     drawLine(document.getElementById('zombie-ln'), layerRouted, 'zombie-channel share', null, {
+
+zh:       extra: (l) => { const {n, w, we} = worstOf(l); return `有僵尸通道的 expert ${n} / ${E}<br>最多的 expert ${we}：${pct(w / I)}<br>shared expert ${pct(frac(l, E))}`; },
+en:       extra: (l) => { const {n, w, we} = worstOf(l); return `experts with zombie channels ${n} / ${E}<br>worst expert ${we}: ${pct(w / I)}<br>shared expert ${pct(frac(l, E))}`; },
+
+zh:     `<p>routed expert 僵尸通道 <b>${routed.toLocaleString()}</b> / ${(L * E * I).toLocaleString()}（<b>${pct(routed / (L * E * I))}</b>）；shared expert 僵尸通道 <b>${shared}</b> / ${(L * I).toLocaleString()}。</p>` +
+en:     `<p>Routed-expert zombie channels <b>${routed.toLocaleString()}</b> / ${(L * E * I).toLocaleString()} (<b>${pct(routed / (L * E * I))}</b>); shared-expert zombie channels <b>${shared}</b> / ${(L * I).toLocaleString()}.</p>` +
+
+zh:     `<p>有僵尸通道的 expert <b>${any}</b> / ${L * E}；僵尸通道 &gt; 一半的 <b>${overHalf}</b> 个；最多的是 层 ${worstL} · expert ${worstE}：<b>${pct(frac(worstL, worstE))}</b>（${counts[worstL * E1 + worstE]} / ${I}）。</p>` +
+en:     `<p>Experts with zombie channels <b>${any}</b> / ${L * E}; with more than half zombie: <b>${overHalf}</b>; worst is layer ${worstL} · expert ${worstE}: <b>${pct(frac(worstL, worstE))}</b> (${counts[worstL * E1 + worstE]} / ${I}).</p>` +
+
+zh:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> ${nSteps()}合计 0 token 的 expert ${zeroTok} 个，其中有僵尸通道的 ${zeroTokDead} 个；平均僵尸通道比例 0 token 的 ${zeroTok ? pct(zeroFrac / zeroTok) : '—'}，其余 ${pct(otherFrac / (L * E - zeroTok))}。</p>`;
+en:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> Experts with 0 tokens over ${nSteps()}: ${zeroTok}, of which ${zeroTokDead} have zombie channels; mean zombie-channel share ${zeroTok ? pct(zeroFrac / zeroTok) : '—'} for 0-token experts vs ${pct(otherFrac / (L * E - zeroTok))} for the rest.</p>`;
+
+zh:     `<label class="cmp" id="compare-label" hidden><input type="checkbox" id="compare"> 对比 ${compareLabel()}</label>` +
+en:     `<label class="cmp" id="compare-label" hidden><input type="checkbox" id="compare"> compare with ${compareLabel()}</label>` +
+
+zh:   <button data-tab="load">过载 / 欠载</button>
+en:   <button data-tab="load">over / under-loaded</button>
+
+zh:   <button data-tab="agree">冷专家</button>
+en:   <button data-tab="agree">cold experts</button>
+
+zh:   <div class="metricsel first" id="agree-metric"><button data-metric="agree" class="on">bias 硬塞比率</button><button data-metric="cold">冷专家比率</button></div>
+en:   <div class="metricsel first" id="agree-metric"><button data-metric="agree" class="on">bias-forced ratio</button><button data-metric="cold">cold-expert ratio</button></div>
+
+zh:   <button data-tab="grad">路由梯度减弱乘数</button>
+en:   <button data-tab="grad">router gradient damping factor</button>
+
+zh:   <button data-tab="bias">bias 统计</button>
+en:   <button data-tab="bias">bias stats</button>
+
+zh:   <div class="subtabs" data-for="vio"><button data-sub="mean" class="on">均值</button><button data-sub="heat">曲面图</button><button data-sub="line">曲线</button></div>
+en:   <div class="subtabs" data-for="vio"><button data-sub="mean" class="on">mean</button><button data-sub="heat">surface</button><button data-sub="line">lines</button></div>
+
+zh:   return `mean ${fmt(v.reduce((a, b) => a + b, 0) / v.length, digits)}，max ${fmt(Math.max(...v), digits)}`;
+en:   return `mean ${fmt(v.reduce((a, b) => a + b, 0) / v.length, digits)}, max ${fmt(Math.max(...v), digits)}`;
+
+zh:     setText(`${div.id}-h`, `${heading}（${surfaceStat(z, digits)}` + (cmp ? `；${compareLabel()} ${surfaceStat(cmp.z, digits)}）` : '）'));
+en:     setText(`${div.id}-h`, `${heading} (${surfaceStat(z, digits)}` + (cmp ? `; ${compareLabel()} ${surfaceStat(cmp.z, digits)})` : ')'));
+
+zh:         zTitle: 'MaxVio', low: 0, high: 5, plane: 4, heading: 'MaxVio，最忙 expert', tip: tipOf('MaxVio', MAXV)});
+en:         zTitle: 'MaxVio', low: 0, high: 5, plane: 4, heading: 'MaxVio, busiest expert', tip: tipOf('MaxVio', MAXV)});
+
+zh:     <div data-vio-metric="min" hidden><h3>MinVio（最闲 expert）</h3><div class="wrap"><div class="surf" id="vio-cv-min"></div></div></div>
+en:     <div data-vio-metric="min" hidden><h3>MinVio (idlest expert)</h3><div class="wrap"><div class="surf" id="vio-cv-min"></div></div></div>
+
+zh:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="vio" checked> 平均</label>
+en:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="vio" checked> average</label>
+
+zh:   <p class="note">vio = 该 expert 分到的 token ÷ 本层同一 <span class="t-cell"></span> 的平均 − 1。MaxVio / MinVio 是每个（层，<span class="t-cell"></span>）内 128 个 expert 的最大 / 最小 vio。MaxVio 曲面图里 z = 4 的红色半透明平面是警戒线（与过载判据 vio &gt; 4 一致）。<span class="t-axis-note"></span>曲线默认勾选「平均」，显示每层在<span class="t-steps"></span>上的平均，悬停同时给出其中的最差值；取消勾选后用滑块看单个 <span class="t-cell"></span>，此时纵轴固定为全部 <span class="t-cell"></span> 的范围，方便对比。</p>
+en:   <p class="note">vio = tokens routed to the expert ÷ the mean of the same layer and <span class="t-cell"></span> − 1. MaxVio / MinVio are the max / min vio over the 128 experts in each (layer, <span class="t-cell"></span>). The translucent red plane at z = 4 in the MaxVio plot is the warning line (matching the overload criterion vio &gt; 4). <span class="t-axis-note"></span>The line view defaults to "average": each layer's mean over the <span class="t-steps"></span>, with the worst of them on hover; uncheck it to view a single <span class="t-cell"></span> with the slider, where the y-axis is fixed to the range over all of them for comparison.</p>
+
+zh:   <div class="subtabs" data-for="load"><button data-sub="mean" class="on">均值</button><button data-sub="heat">曲面图</button><button data-sub="line">曲线</button></div>
+en:   <div class="subtabs" data-for="load"><button data-sub="mean" class="on">mean</button><button data-sub="heat">surface</button><button data-sub="line">lines</button></div>
+
+zh:       low: 0, high: vmax, heading: `${name} expert 个数，${cond}`,
+en:       low: 0, high: vmax, heading: `${name} experts, ${cond}`,
+
+zh:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="load" checked> 平均</label>
+en:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="load" checked> average</label>
+
+zh:   <p class="note">过载 = vio &gt; 4（超过平均的 5 倍）；欠载 = vio &lt; −0.8（不足平均的 20%）。统计单位是每个（<span class="t-cell"></span>，层）内合计的负载。曲线默认勾选「平均」，显示每层在<span class="t-steps"></span>上的平均个数，悬停同时给出其中的最大个数；取消勾选后用滑块看单个 <span class="t-cell"></span>，此时纵轴固定为全部 <span class="t-cell"></span> 的范围。</p>
+en:   <p class="note">Over-loaded = vio &gt; 4 (more than 5× the mean); under-loaded = vio &lt; −0.8 (less than 20% of the mean). Load is summed within each (<span class="t-cell"></span>, layer). The line view defaults to "average": each layer's mean count over the <span class="t-steps"></span>, with the maximum of them on hover; uncheck it to view a single <span class="t-cell"></span> with the slider, where the y-axis is fixed to the range over all of them.</p>
+
+zh:   <div class="subtabs" data-for="agree"><button data-sub="mean" class="on">均值</button><button data-sub="heat">曲面图</button><button data-sub="line">曲线</button></div>
+en:   <div class="subtabs" data-for="agree"><button data-sub="mean" class="on">mean</button><button data-sub="heat">surface</button><button data-sub="line">lines</button></div>
+
+zh:       low: 0, high: hi, heading: 'bias 硬塞比率', digits: 4,
+en:       low: 0, high: hi, heading: 'bias-forced ratio', digits: 4,
+
+zh:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="agree" checked> 平均</label>
+en:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="agree" checked> average</label>
+
+zh:   <p class="note">bias 硬塞比率 = 1 − top-8 不变率（数据 key：<code>unbiased_topk_agreement</code>）：实际选中的 top-8（按 s + b 排序）里，不在不加 bias 的 top-8（按 s 排序）中的比例，即靠 bias 换进来的选择占比，按真实 token 平均。0 表示选择完全由 logit 决定。overall 按 cond / uncond 的真实 token 数加权；平均是对<span class="t-steps"></span>按 token 数加权。</p>
+en:   <p class="note">bias-forced ratio = 1 − top-8 agreement (data key: <code>unbiased_topk_agreement</code>): the share of the dispatched top-8 (ranked by s + b) that is not in the bias-free top-8 (ranked by s), i.e. selections swapped in by the bias, averaged over real tokens. 0 means the selection is decided entirely by the logits. overall weights cond / uncond by their real token counts; the average over the <span class="t-steps"></span> is token-weighted.</p>
+
+zh:   <div class="subtabs" data-for="grad"><button data-sub="stats" class="on">分位数</button><button data-sub="mean">均值</button><button data-sub="heat">曲面图</button><button data-sub="line">曲线</button></div>
+en:   <div class="subtabs" data-for="grad"><button data-sub="stats" class="on">quantiles</button><button data-sub="mean">mean</button><button data-sub="heat">surface</button><button data-sub="line">lines</button></div>
+
+zh:     <h3>每层各 expert 的 s(1−s) 分布（每个 expert 取<span id="grad-stats-scope"></span>全部选中位置的平均）：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
+en:     <h3>Per-layer distribution of expert s(1−s) (each expert: mean over all its selected slots in <span id="grad-stats-scope"></span>): ±2σ / ±1σ quantile bands (2.28%–97.72% / 15.87%–84.13%), mean, min and max</h3>
+
+
+zh:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="grad" checked> 平均</label>
+en:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="grad" checked> average</label>
+
+zh:   <p class="note">路由梯度减弱乘数（数据 key：<code>sigmoid_grad_ratio</code>）= s(1−s) = ds/dx，即 router 的 sigmoid 把多少梯度从分数 s 传回 logit x，上限 0.25（s = 0.5 时）。只统计 top-8 被选中的 (token, expert) 位置：任务梯度只经过这些位置的组合权重传回 router。每个 expert 的值 = 它被选中时 s(1−s) 的平均（从未被选中记为空）；上图是该层所有选中位置的平均，下图是 128 个 expert 里最低的那个。越小说明 router 在这些位置越学不动（s≈1 饱和或 s≈0 冷专家都会让它变小）。overall 和平均都按选中次数加权。</p>
+en:   <p class="note">Router gradient damping factor (data key: <code>sigmoid_grad_ratio</code>) = s(1−s) = ds/dx, i.e. how much gradient the router's sigmoid passes from the score s back to the logit x, at most 0.25 (at s = 0.5). Only top-8 selected (token, expert) slots are counted: the task gradient reaches the router only through the combine weights of those slots. Each expert's value = the mean s(1−s) over the times it was selected (empty if never selected); the top map is the mean over all selected slots of the layer, the bottom map is the lowest of the 128 experts. Smaller means the router learns less at those slots (both saturation at s≈1 and cold experts at s≈0 shrink it). overall and the averages are weighted by selection counts.</p>
+
+
+zh:     <h3>每层 bias 分布（128 个 expert）：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
+en:     <h3>Per-layer bias distribution (128 experts): ±2σ / ±1σ quantile bands (2.28%–97.72% / 15.87%–84.13%), mean, min and max</h3>
+
+zh:   <p class="note">真正影响选人的是同一层内 bias 的差；所有 expert 一起抬高不改变路由。</p>
+en:   <p class="note">Only bias differences within a layer affect selection; raising every expert together does not change routing.</p>
+
+zh:   <p class="note">冷专家（数据 key：<code>cold_expert</code>）：一个 token 选中的 top-8 里，某个 expert 不在不加 bias 的 top-8 中（被 bias 救回来），而且它的分数 s = sigmoid(x) &lt; 0.01 —— 组合权重≈0，白占一个位置。图中是每层每步被选中的位置里冷专家所占比例（Σ_e cold_expert ÷ Σ_e tokens），颜色和纵轴固定从 0 到 1%，不按最大值拉伸。overall 为 cond + uncond 计数相加。</p>
+en:   <p class="note">Cold expert (data key: <code>cold_expert</code>): an expert in a token's dispatched top-8 that is not in the bias-free top-8 (rescued by the bias) and whose score s = sigmoid(x) &lt; 0.01, so it occupies a slot with a near-zero score. The plot shows the share of cold experts among the selected slots of each layer and step (Σ_e cold_expert ÷ Σ_e tokens), with color and z-axis fixed at 0 to 1% rather than stretched to the maximum. overall adds the cond + uncond counts.</p>
+
+zh:     <label>阈值 <input type="range" id="force-gap" min="0.5" max="1" step="0.02" value="1"> <b id="force-gap-v">1.00</b></label>
+en:     <label>threshold <input type="range" id="force-gap" min="0.5" max="1" step="0.02" value="1"> <b id="force-gap-v">1.00</b></label>
+
+zh:     <div><h3>每层 force_in 个数</h3><div class="wrap"><canvas id="force-cv-in"></canvas></div></div>
+en:     <div><h3>force_in count per layer</h3><div class="wrap"><canvas id="force-cv-in"></canvas></div></div>
+
+zh:     <div><h3>每层 force_out 个数</h3><div class="wrap"><canvas id="force-cv-out"></canvas></div></div>
+en:     <div><h3>force_out count per layer</h3><div class="wrap"><canvas id="force-cv-out"></canvas></div></div>
+
+zh:   <p class="note">分数 s = sigmoid(z) ∈ (0,1)，选人按 s + b 取 top-8。记 b(8)、b(9) 为本层第 8、第 9 大的 bias。
+en:   <p class="note">Score s = sigmoid(z) ∈ (0,1); selection takes the top-8 by s + b. Let b(8), b(9) be the 8th and 9th largest bias of the layer.
+
+zh:     force_in：b_i − b(9) ≥ 1，expert i 对任何 token 都必定入选；force_out：b(8) − b_j ≥ 1，expert j 对任何 token 都进不了 top-8。
+en:     force_in: b_i − b(9) ≥ 1, so expert i is selected for every token; force_out: b(8) − b_j ≥ 1, so expert j never enters the top-8 for any token.
+
+zh:     这是由 bias 推出的充分条件；经验死亡 = <span class="t-steps"></span>合计 0 个 token。
+en:     These are sufficient conditions derived from the bias alone; empirically dead = 0 tokens over the <span class="t-steps"></span>.
+
+zh:     in 余量 = max b − b(9)，out 余量 = b(8) − min b，余量达到 1 才会出现 force。</p>
+en:     in margin = max b − b(9), out margin = b(8) − min b; force appears only when a margin reaches 1.</p>
+
+zh: const BRANCH_LABEL = {overall: 'overall（cond + uncond）', conditional: 'cond', unconditional: 'uncond'};
+en: const BRANCH_LABEL = {overall: 'overall (cond + uncond)', conditional: 'cond', unconditional: 'uncond'};
+
+zh:         setText('vio-ln-max-h', `每层 MaxVio（${nSteps()}平均）`);
+en:         setText('vio-ln-max-h', `MaxVio per layer (mean over ${nSteps()})`);
+
+zh:         setText('vio-ln-min-h', `每层 MinVio（${nSteps()}平均）`);
+en:         setText('vio-ln-min-h', `MinVio per layer (mean over ${nSteps()})`);
+
+zh:         drawLine(document.getElementById('vio-ln-max'), smax.mean, 'MaxVio 均值', null,
+en:         drawLine(document.getElementById('vio-ln-max'), smax.mean, 'mean MaxVio', null,
+
+zh:           {extra: (l) => `${nSteps()}最大 <b>${fmt(smax.max[l])}</b>（${stepText(stepOf(MAXV, l, (a, b) => a > b))}）`});
+en:           {extra: (l) => `max over ${nSteps()} <b>${fmt(smax.max[l])}</b> (${stepText(stepOf(MAXV, l, (a, b) => a > b))})`});
+
+zh:         drawLine(document.getElementById('vio-ln-min'), smin.mean, 'MinVio 均值', null,
+en:         drawLine(document.getElementById('vio-ln-min'), smin.mean, 'mean MinVio', null,
+
+zh:           {extra: (l) => `${nSteps()}最小 <b>${fmt(smin.min[l])}</b>（${stepText(stepOf(MINV, l, (a, b) => a < b))}）`});
+en:           {extra: (l) => `min over ${nSteps()} <b>${fmt(smin.min[l])}</b> (${stepText(stepOf(MINV, l, (a, b) => a < b))})`});
+
+zh:       setText('vio-ln-max-h', `每层 MaxVio（${stepText(step)}）`);
+en:       setText('vio-ln-max-h', `MaxVio per layer (${stepText(step)})`);
+
+zh:       setText('vio-ln-min-h', `每层 MinVio（${stepText(step)}）`);
+en:       setText('vio-ln-min-h', `MinVio per layer (${stepText(step)})`);
+
+zh:         {yRange: [0, Math.max(...smax.max)], extra: (l) => `${nSteps()}平均 ${fmt(smax.mean[l])}`});
+en:         {yRange: [0, Math.max(...smax.max)], extra: (l) => `mean over ${nSteps()} ${fmt(smax.mean[l])}`});
+
+zh:         {yRange: [-1, 0], extra: (l) => `${nSteps()}平均 ${fmt(smin.mean[l])}`});
+en:         {yRange: [-1, 0], extra: (l) => `mean over ${nSteps()} ${fmt(smin.mean[l])}`});
+
+zh:     const tipOf = (name, A) => (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>${name} <b>${fmt(A[r * T + c])}</b>`;
+en:     const tipOf = (name, A) => (r, c) => `layer <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>${name} <b>${fmt(A[r * T + c])}</b>`;
+
+zh:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> MaxVio 在（层，${AXIS.cell}）上的平均 <b>${fmt(meanMax)}</b>；最差一格 层 ${Math.floor(worst / T)} · ${stepText(worst % T)}，MaxVio <b>${fmt(MAXV[worst])}</b>。</p>` +
+en:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> MaxVio averaged over (layer, ${AXIS.cell}) is <b>${fmt(meanMax)}</b>; worst cell layer ${Math.floor(worst / T)} · ${stepText(worst % T)}, MaxVio <b>${fmt(MAXV[worst])}</b>.</p>` +
+
+zh:     `<p>${nSteps()}合计后最忙的 expert：层 ${Math.floor(worstAll / E)} · expert ${worstAll % E}，vio <b>${fmt(VIO_ALL[worstAll])}</b>。` +
+en:     `<p>Busiest expert after summing the ${nSteps()}: layer ${Math.floor(worstAll / E)} · expert ${worstAll % E}, vio <b>${fmt(VIO_ALL[worstAll])}</b>. ` +
+
+zh:     `一个 token 都没分到的（${AXIS.cell}，层，expert）共 <b>${zeroCells}</b> 个，占 ${fmt(100 * zeroCells / VIO.length, 3)}%。</p>`;
+en:     `(${AXIS.cell}, layer, expert) cells with no token at all: <b>${zeroCells}</b>, ${fmt(100 * zeroCells / VIO.length, 3)}%.</p>`;
+
+zh:     drawStepSurface(document.getElementById(cvId), {value: (l, t) => A[l * T + t], zTitle: `${name} expert 个数`,
+en:     drawStepSurface(document.getElementById(cvId), {value: (l, t) => A[l * T + t], zTitle: `${name} experts`,
+
+zh:       tip: (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>${name} <b>${A[r * T + c]}</b> / ${E}`});
+en:       tip: (r, c) => `layer <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>${name} <b>${A[r * T + c]}</b> / ${E}`});
+
+zh:         setText(`${cvId}-h`, `每层${name} expert 个数（${cond}，${nSteps()}平均）`);
+en:         setText(`${cvId}-h`, `${name} experts per layer (${cond}, mean over ${nSteps()})`);
+
+zh:         drawLine(document.getElementById(cvId), s.mean, `${name}个数均值`, null,
+en:         drawLine(document.getElementById(cvId), s.mean, `mean ${name} count`, null,
+
+zh:           {extra: (l) => `${nSteps()}最多 <b>${s.max[l]}</b> / ${E}（${stepText(stepOf(A, l, (a, b) => a > b))}）`});
+en:           {extra: (l) => `max over ${nSteps()} <b>${s.max[l]}</b> / ${E} (${stepText(stepOf(A, l, (a, b) => a > b))})`});
+
+zh:         setText(`${cvId}-h`, `每层${name} expert 个数（${cond}，${stepText(step)}）`);
+en:         setText(`${cvId}-h`, `${name} experts per layer (${cond}, ${stepText(step)})`);
+
+zh:         drawLine(document.getElementById(cvId), atStep(A, step), `${name}个数 @ ${stepText(step)}`, null,
+en:         drawLine(document.getElementById(cvId), atStep(A, step), `${name} count @ ${stepText(step)}`, null,
+
+zh:           {integer: true, yRange: [0, Math.max(1, ...s.max)], extra: (l) => `${nSteps()}平均 ${fmt(s.mean[l], 2)}`});
+en:           {integer: true, yRange: [0, Math.max(1, ...s.max)], extra: (l) => `mean over ${nSteps()} ${fmt(s.mean[l], 2)}`});
+
+zh:     line(overLT, '过载', 'vio &gt; 4', 'load-ln-over');
+en:     line(overLT, 'over-loaded', 'vio &gt; 4', 'load-ln-over');
+
+zh:     line(underLT, '欠载', 'vio &lt; −0.8', 'load-ln-under');
+en:     line(underLT, 'under-loaded', 'vio &lt; −0.8', 'load-ln-under');
+
+zh:     panel(overLT, '过载', 'vio &gt; 4', 'load-cv-over');
+en:     panel(overLT, 'over-loaded', 'vio &gt; 4', 'load-cv-over');
+
+zh:     panel(underLT, '欠载', 'vio &lt; −0.8', 'load-cv-under');
+en:     panel(underLT, 'under-loaded', 'vio &lt; −0.8', 'load-cv-under');
+
+zh:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> 过载（vio &gt; ${over}）的（${AXIS.cell}，层，expert）<b>${nOver}</b> 个，占 ${fmt(100 * nOver / total, 3)}%；欠载（vio &lt; ${under}）<b>${nUnder}</b> 个，占 ${fmt(100 * nUnder / total, 3)}%。</p>` +
+en:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> Over-loaded (vio &gt; ${over}) (${AXIS.cell}, layer, expert) cells: <b>${nOver}</b>, ${fmt(100 * nOver / total, 3)}%; under-loaded (vio &lt; ${under}): <b>${nUnder}</b>, ${fmt(100 * nUnder / total, 3)}%.</p>` +
+
+zh:     `<p>${nSteps()}全部过载的 expert <b>${alwaysOver}</b> 个；全部欠载的 <b>${alwaysUnder}</b> 个；${nSteps()}${META.num_images ? ` × ${META.num_images} 张图` : ''}合计 0 token 的 <b>${dead}</b> 个（共 ${L} × ${E} = ${L * E}）。</p>`;
+en:     `<p>Experts over-loaded at all ${nSteps()}: <b>${alwaysOver}</b>; under-loaded at all of them: <b>${alwaysUnder}</b>; 0 tokens over ${nSteps()}${META.num_images ? ` × ${META.num_images} images` : ''}: <b>${dead}</b> (of ${L} × ${E} = ${L * E}).</p>`;
+
+zh:   ctx.fillText(opts.xLabel || '层', W - mr - 6, H - mb + 18);
+en:   ctx.fillText(opts.xLabel || 'layer', W - mr - 6, H - mb + 18);
+
+zh:       const head = g.opts.xTip ? g.opts.xTip(i) : `层 <b>${i}</b>`;
+en:       const head = g.opts.xTip ? g.opts.xTip(i) : `layer <b>${i}</b>`;
+
+zh:   ctx.fillText('层', W - mr - 6, H - mb + 18);
+en:   ctx.fillText('layer', W - mr - 6, H - mb + 18);
+
+zh:       tip.innerHTML = `层 <b>${i}</b>` + g.series.map((s) => {
+en:       tip.innerHTML = `layer <b>${i}</b>` + g.series.map((s) => {
+
+zh:       tip.innerHTML = `层 <b>${i}</b>` +
+en:       tip.innerHTML = `layer <b>${i}</b>` +
+
+zh:         `<br>±2σ 分位（2.28% ~ 97.72%） <b>${fmtV(g.d.lo2[i])}</b> ~ <b>${fmtV(g.d.hi2[i])}</b>` +
+en:         `<br>±2σ quantiles (2.28% ~ 97.72%) <b>${fmtV(g.d.lo2[i])}</b> ~ <b>${fmtV(g.d.hi2[i])}</b>` +
+
+zh:         `<br>±1σ 分位（15.87% ~ 84.13%） <b>${fmtV(g.d.lo1[i])}</b> ~ <b>${fmtV(g.d.hi1[i])}</b>` +
+en:         `<br>±1σ quantiles (15.87% ~ 84.13%) <b>${fmtV(g.d.lo1[i])}</b> ~ <b>${fmtV(g.d.hi1[i])}</b>` +
+
+zh:     div.innerHTML = `<p class="note">曲面图需要从 cdnjs 加载 plotly（${PLOTLY_URL}），当前网络加载失败。</p>`;
+en:     div.innerHTML = `<p class="note">The surface needs plotly from cdnjs (${PLOTLY_URL}), which failed to load on this network.</p>`;
+
+
+zh:       setText('agree-ln-h', `每层 bias 硬塞比率（${nSteps()}平均）`);
+en:       setText('agree-ln-h', `bias-forced ratio per layer (mean over ${nSteps()})`);
+
+zh:       drawLine(document.getElementById('agree-ln'), layerAvg, 'bias 硬塞比率均值', null,
+en:       drawLine(document.getElementById('agree-ln'), layerAvg, 'mean bias-forced ratio', null,
+
+zh:         {extra: (l) => `${nSteps()}最高 <b>${fmt(layerMax[l][0], 4)}</b>（${stepText(layerMax[l][1])}）`});
+en:         {extra: (l) => `max over ${nSteps()} <b>${fmt(layerMax[l][0], 4)}</b> (${stepText(layerMax[l][1])})`});
+
+zh:       setText('agree-ln-h', `每层 bias 硬塞比率（${stepText(step)}）`);
+en:       setText('agree-ln-h', `bias-forced ratio per layer (${stepText(step)})`);
+
+zh:       drawLine(document.getElementById('agree-ln'), Array.from({length: L}, (_, l) => at(step, l)), `bias 硬塞比率 @ ${stepText(step)}`, null,
+en:       drawLine(document.getElementById('agree-ln'), Array.from({length: L}, (_, l) => at(step, l)), `bias-forced ratio @ ${stepText(step)}`, null,
+
+zh:         {yRange: [0, Math.max(hi, 0)], extra: (l) => `${nSteps()}平均 ${fmt(layerAvg[l], 4)}`});
+en:         {yRange: [0, Math.max(hi, 0)], extra: (l) => `mean over ${nSteps()} ${fmt(layerAvg[l], 4)}`});
+
+zh:     drawStepSurface(document.getElementById('agree-cv'), {value: (l, t) => at(t, l), zTitle: 'bias 硬塞比率',
+en:     drawStepSurface(document.getElementById('agree-cv'), {value: (l, t) => at(t, l), zTitle: 'bias-forced ratio',
+
+zh:       tip: (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>bias 硬塞比率 <b>${fmt(at(c, r), 4)}</b>`});
+en:       tip: (r, c) => `layer <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>bias-forced ratio <b>${fmt(at(c, r), 4)}</b>`});
+
+zh:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> bias 硬塞比率全局 token 加权平均 <b>${fmt(100 * vsum / wsum, 2)}%</b>：实际选中的 top-8 里有这么多是靠 bias 换进来的。</p>` +
+en:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> Global token-weighted bias-forced ratio <b>${fmt(100 * vsum / wsum, 2)}%</b>: this share of the dispatched top-8 was swapped in by the bias.</p>` +
+
+zh:     `<p>（层，${AXIS.cell}）上的范围 ${fmt(lo, 4)} – ${fmt(hi, 4)}；最高一格 层 ${worst % L} · ${stepText(Math.floor(worst / L))}，bias 硬塞比率 <b>${fmt(forced[worst], 4)}</b>。</p>`;
+en:     `<p>Range over (layer, ${AXIS.cell}) ${fmt(lo, 4)} – ${fmt(hi, 4)}; highest cell layer ${worst % L} · ${stepText(Math.floor(worst / L))}, bias-forced ratio <b>${fmt(forced[worst], 4)}</b>.</p>`;
+
+zh:       setText('grad-ln-mean-h', `每层选中位置的平均 s(1−s)（${nSteps()}平均）`);
+en:       setText('grad-ln-mean-h', `Mean s(1−s) over selected slots per layer (mean over ${nSteps()})`);
+
+zh:       setText('grad-ln-min-h', `每层最饱和 expert 的 s(1−s)（${nSteps()}平均）`);
+en:       setText('grad-ln-min-h', `s(1−s) of the most saturated expert per layer (mean over ${nSteps()})`);
+
+zh:       drawLine(document.getElementById('grad-ln-mean'), meanAvg, '平均 s(1−s)', null, {yRange: [0, 0.25]});
+en:       drawLine(document.getElementById('grad-ln-mean'), meanAvg, 'mean s(1−s)', null, {yRange: [0, 0.25]});
+
+zh:       drawLine(document.getElementById('grad-ln-min'), minAvg, '最小 s(1−s)', null, {
+en:       drawLine(document.getElementById('grad-ln-min'), minAvg, 'min s(1−s)', null, {
+
+zh:         yRange: [0, 0.25], extra: (l) => { const [m, t] = lowest(l); return `${nSteps()}最低 <b>${fmtG(m)}</b>（${stepText(t)}，expert ${argTL[t * L + l]}）`; },
+en:         yRange: [0, 0.25], extra: (l) => { const [m, t] = lowest(l); return `min over ${nSteps()} <b>${fmtG(m)}</b> (${stepText(t)}, expert ${argTL[t * L + l]})`; },
+
+zh:       setText('grad-ln-mean-h', `每层选中位置的平均 s(1−s)（${stepText(step)}）`);
+en:       setText('grad-ln-mean-h', `Mean s(1−s) over selected slots per layer (${stepText(step)})`);
+
+zh:       setText('grad-ln-min-h', `每层最饱和 expert 的 s(1−s)（${stepText(step)}）`);
+en:       setText('grad-ln-min-h', `s(1−s) of the most saturated expert per layer (${stepText(step)})`);
+
+zh:       drawLine(document.getElementById('grad-ln-mean'), Array.from({length: L}, (_, l) => at(meanTL, step, l)), `平均 s(1−s) @ ${stepText(step)}`, null,
+en:       drawLine(document.getElementById('grad-ln-mean'), Array.from({length: L}, (_, l) => at(meanTL, step, l)), `mean s(1−s) @ ${stepText(step)}`, null,
+
+zh:         {yRange: [0, 0.25], extra: (l) => `${nSteps()}平均 ${fmtG(meanAvg[l])}`});
+en:         {yRange: [0, 0.25], extra: (l) => `mean over ${nSteps()} ${fmtG(meanAvg[l])}`});
+
+zh:       drawLine(document.getElementById('grad-ln-min'), Array.from({length: L}, (_, l) => at(minTL, step, l)), `最小 s(1−s) @ ${stepText(step)}`, null,
+en:       drawLine(document.getElementById('grad-ln-min'), Array.from({length: L}, (_, l) => at(minTL, step, l)), `min s(1−s) @ ${stepText(step)}`, null,
+
+zh:         {yRange: [0, 0.25], extra: (l) => `expert ${argTL[step * L + l]}<br>${nSteps()}平均 ${fmtG(minAvg[l])}`});
+en:         {yRange: [0, 0.25], extra: (l) => `expert ${argTL[step * L + l]}<br>mean over ${nSteps()} ${fmtG(minAvg[l])}`});
+
+zh:         tip: (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>${name} <b>${fmtG(at(A, c, r))}</b>` + (withArg ? `<br>expert ${argTL[c * L + r]}` : '')});
+en:         tip: (r, c) => `layer <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>${name} <b>${fmtG(at(A, c, r))}</b>` + (withArg ? `<br>expert ${argTL[c * L + r]}` : '')});
+
+zh:     panel(meanTL, 'grad-cv-mean', '平均 s(1−s)', false);
+en:     panel(meanTL, 'grad-cv-mean', 'mean s(1−s)', false);
+
+zh:     panel(minTL, 'grad-cv-min', '最小 s(1−s)', true);
+en:     panel(minTL, 'grad-cv-min', 'min s(1−s)', true);
+
+zh:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> 全部层、全部 step、全部选中位置的平均 s(1−s) = <b>${fmtG(total / wsum)}</b>（上限 0.25）。</p>` +
+en:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> Mean s(1−s) over all layers, steps and selected slots = <b>${fmtG(total / wsum)}</b> (max 0.25).</p>` +
+
+zh:     `<p>最饱和的一格：层 ${worst % L} · ${stepText(Math.floor(worst / L))} · expert ${argTL[worst]}，s(1−s) = <b>${minTL[worst].toExponential(3)}</b>。</p>`;
+en:     `<p>Most saturated cell: layer ${worst % L} · ${stepText(Math.floor(worst / L))} · expert ${argTL[worst]}, s(1−s) = <b>${minTL[worst].toExponential(3)}</b>.</p>`;
+
+
+zh:     setText('cold-heat-left-h', '选中位置里冷专家的比例');
+en:     setText('cold-heat-left-h', 'Share of cold experts among selected slots');
+
+zh:       zTitle: '冷专家比例', low: 0, high: COLD_SCALE_MAX,
+en:       zTitle: 'cold share', low: 0, high: COLD_SCALE_MAX,
+
+zh:   <div class="subtabs" data-for="cold"><button data-sub="mean" class="on">均值</button><button data-sub="heat">曲面图</button></div>
+en:   <div class="subtabs" data-for="cold"><button data-sub="mean" class="on">mean</button><button data-sub="heat">surface</button></div>
+
+zh:     setText(`${id}-h`, `${title}（全程平均 ${show(avg(values))}` + (cmp ? `；${compareLabel()} ${show(avg(cmp.values))}）` : '）'));
+en:     setText(`${id}-h`, `${title} (overall mean ${show(avg(values))}` + (cmp ? `; ${compareLabel()} ${show(avg(cmp.values))})` : ')'));
+
+zh:     drawStepMean('vio-mean', layerMean(isMax ? MAXV : MINV), `${isMax ? 'MaxVio' : 'MinVio'}，全部层平均`);
+en:     drawStepMean('vio-mean', layerMean(isMax ? MAXV : MINV), `${isMax ? 'MaxVio' : 'MinVio'}, mean over layers`);
+
+zh:     drawStepMean('load-mean', layerMean(over_ ? overLT : underLT), `${over_ ? '过载' : '欠载'} expert 个数，每层平均`);
+en:     drawStepMean('load-mean', layerMean(over_ ? overLT : underLT), `${over_ ? 'over-loaded' : 'under-loaded'} experts, mean per layer`);
+
+zh:     }), 'bias 硬塞比率，全部层 token 加权', {percent: true});
+en:     }), 'bias-forced ratio, token-weighted over all layers', {percent: true});
+
+zh:     `<span><span style="${sw}height:12px;border-left:1.2px dashed ${solid}"></span><span style="${sw}width:10px;height:10px;border:1.3px solid ${solid};border-radius:50%"></span>min / max（从 mean 出发）</span>`;
+en:     `<span><span style="${sw}height:12px;border-left:1.2px dashed ${solid}"></span><span style="${sw}width:10px;height:10px;border:1.3px solid ${solid};border-radius:50%"></span>min / max (drawn from the mean)</span>`;
+
+zh:   select.innerHTML = `<option value="avg">${nSteps()}平均</option>` +
+en:   select.innerHTML = `<option value="avg">mean over ${nSteps()}</option>` +
+
+zh:     }), '平均 s(1−s)，全部层按选中次数加权', {digits: 4});
+en:     }), 'mean s(1−s), weighted by selections over all layers', {digits: 4});
+
+
+zh:     }), '冷专家比率，全部层合计', {percent: true});
+en:     }), 'cold-expert ratio, all layers combined', {percent: true});
+
+zh:     }), '僵尸通道比例，全网络 routed expert', {percent: true, xValues: steps});
+en:     }), 'zombie-channel share, all routed experts', {percent: true, xValues: steps});
+
+zh:   const layerTitle = '层';
+en:   const layerTitle = 'layer';
+
+zh:       tip: (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>冷专家比例 <b>${pct(frac(tlCold[c * L + r], tlTok[c * L + r]))}</b><br>${tlCold[c * L + r].toLocaleString()} / ${tlTok[c * L + r].toLocaleString()} 个选中位置`});
+en:       tip: (r, c) => `layer <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>cold share <b>${pct(frac(tlCold[c * L + r], tlTok[c * L + r]))}</b><br>${tlCold[c * L + r].toLocaleString()} / ${tlTok[c * L + r].toLocaleString()} selected slots`});
+
+zh:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b>（${rangeText}）全部选中位置里冷专家占 <b>${pct(frac(allCold, allTok))}</b>（${allCold.toLocaleString()} / ${allTok.toLocaleString()}）；比例最高的层 ${worstL}：<b>${pct(layerFrac[worstL])}</b>。</p>` +
+en:     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> (${rangeText}) Cold experts take <b>${pct(frac(allCold, allTok))}</b> of all selected slots (${allCold.toLocaleString()} / ${allTok.toLocaleString()}); highest layer ${worstL}: <b>${pct(layerFrac[worstL])}</b>.</p>` +
+
+zh:     `<p>被选中 ≥ 100 次的 expert 里，冷专家比例最高的是 层 ${Math.floor(worstE / E)} · expert ${worstE % E}：<b>${pct(worstEV)}</b>，bias ${fmt(BIAS[worstE], 4)}。</p>`;
+en:     `<p>Among experts selected ≥ 100 times, the highest cold share is layer ${Math.floor(worstE / E)} · expert ${worstE % E}: <b>${pct(worstEV)}</b>, bias ${fmt(BIAS[worstE], 4)}.</p>`;
+
+
+zh:     `<span><span style="${sw}width:12px;height:12px;background:rgba(${SERIES_RGB.join(',')},0.22)"></span>±2σ 分位（2.28% ~ 97.72%）</span>` +
+en:     `<span><span style="${sw}width:12px;height:12px;background:rgba(${SERIES_RGB.join(',')},0.22)"></span>±2σ quantiles (2.28% ~ 97.72%)</span>` +
+
+zh:     `<span><span style="${sw}width:12px;height:12px;background:rgba(${SERIES_RGB.join(',')},0.6)"></span>±1σ 分位（15.87% ~ 84.13%）</span>` +
+en:     `<span><span style="${sw}width:12px;height:12px;background:rgba(${SERIES_RGB.join(',')},0.6)"></span>±1σ quantiles (15.87% ~ 84.13%)</span>` +
+
+zh:     `<p>${record ? `${AXIS.word} ${record.step}：` : ''}贴着下界 −${fmt(edge, 4)} 的 expert <b>${atLow}</b> 个，贴着上界 +${fmt(edge, 4)} 的 <b>${atHigh}</b> 个（相差 0.1% 以内，共 ${L} × ${E} = ${L * E}）。</p>`;
+en:     `<p>${record ? `${AXIS.word} ${record.step}: ` : ''}Experts at the lower bound −${fmt(edge, 4)}: <b>${atLow}</b>; at the upper bound +${fmt(edge, 4)}: <b>${atHigh}</b> (within 0.1%, of ${L} × ${E} = ${L * E}).</p>`;
+
+zh:   const tag = gap < 1 ? '（&lt; 1 时是“接近 force”，不保证必定入选 / 落选）' : '（严格 force）';
+en:   const tag = gap < 1 ? ' (below 1 this is "near force"; selection / exclusion is not guaranteed)' : ' (strict force)';
+
+zh:     `<p>阈值 ${gap.toFixed(2)}${tag}：force_out 共 <b>${c.totOut}</b> 个（${c.layersOut} 层有）；force_in 共 <b>${c.totIn}</b> 个（${c.layersIn} 层有）；经验死亡 <b>${dead}</b> 个。</p>` +
+en:     `<p>Threshold ${gap.toFixed(2)}${tag}: force_out <b>${c.totOut}</b> (in ${c.layersOut} layers); force_in <b>${c.totIn}</b> (in ${c.layersIn} layers); empirically dead <b>${dead}</b>.</p>` +
+
+zh:     `<p>最大 out 余量 <b>${fmt(BSTAT[mo].outMargin, 4)}</b>（层 ${mo}）；最大 in 余量 <b>${fmt(BSTAT[mi].inMargin, 4)}</b>（层 ${mi}）。</p>`;
+en:     `<p>Largest out margin <b>${fmt(BSTAT[mo].outMargin, 4)}</b> (layer ${mo}); largest in margin <b>${fmt(BSTAT[mi].inMargin, 4)}</b> (layer ${mi}).</p>`;
+
+zh:       `<div class="box"><p><b>有 checkpoint 的数据里还没有这一项。</b></p>` +
+en:       `<div class="box"><p><b>Some checkpoint's data does not include this metric yet.</b></p>` +
+
+zh:       `<p>需要 vio.pt 里有 <code>${needs[tab]}</code>，由 <code>inference_qimagebench_i4.py --compute_vio</code>（commit 0294ba62d77 及之后）生成。</p></div>`;
+en:       `<p>It needs <code>${needs[tab]}</code> in vio.pt, written by <code>inference_qimagebench_i4.py --compute_vio</code> (commit 0294ba62d77 or later).</p></div>`;

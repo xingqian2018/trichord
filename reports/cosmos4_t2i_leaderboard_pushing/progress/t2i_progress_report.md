@@ -1,6 +1,6 @@
 # Cosmos3.5 T2I Leaderboard 冲刺进展
 
-更新于 2026-11-24
+更新于 2026-12-01
 
 ## 整体 Action 计划
 
@@ -38,7 +38,7 @@
   - [Done] SILA 基础设施建设
   - [Done] 对全部 midtrain 数据做 filter，筛出约 1M 高质量图片
 - [In Progress] SDG 数据研究
-  - [Done] 针对已经生成的 7M Cosmos3 Proxy 数据进行可能的优化和 filter
+  - [In Progress] 收集整理我们已有的 GPT / Gemini 数据（最好的蒸馏数据），尝试探索模型上限
   - [Not Start] 根据已有的 Super Resolution 模型，把图片放大再缩小，看数据质量是否有提升。
 
 ### Modeling & Training
@@ -52,12 +52,24 @@
 - [Done] 排查 midtrain reasoner 切换导致的 QIB 掉分（1029 比原版低约 1 分）。
   - [Done] 两个 reasoner 的权重对比
   - [Done] 两个 reasoner 交换后，结果的对比
-  - [Not Start] 没有进一步结论
+  - [Done] 部分找到原因：MidTrain-1029 的 value 范数小约 10%，text gain 1.106 可补回；怀疑改变了 flow matching 的 velocity scale
+    - 报告：[Report: Cosmos 3.5 Reasoner Swap](https://docs.google.com/document/d/1H2921zNB0TMpAUDdel--LlTDWxWVhdnqxNmwypwHLMI/edit?tab=t.0)
 - [In Progress] 针对 real 数据 filter 等的 ablation 研究。
+  - UHQ40 对照比 T20 只高约 0.2，效果不明显
 - [In Progress] 对 LoRA 设置做 ablation，找到更适合 text-to-image 的配置。
-- [Not Start] 针对模型进行 RL 的研究（可作为最后的提升手段）。
-  - [Not Start] Yuxuan 的 SFT-as-RL（SD-RL）在 image 侧的跟进
-- [In Progress] 用 super resolution 修复小字，初步验证在部分图片上效果明显。
+  - Yogesh 报告：[Report: Cosmos 3.5 Generator LoRA](https://docs.google.com/document/d/1aKw0IY29L6uVjgk9mqysVNg2KoY8jArdIwiIhzjWFh4/edit?tab=t.0)
+  - Yogesh 推荐配置：rank 16 / alpha 32，只加在生成塔 attention 上；lr 5e-4；保持 router 均衡 bias 更新（冻结会让负载均衡明显变差）
+  - Wave2 LoRA 已能达到 full FT 的效果（QIB 55.77，同数据 full FT 55.72）
+- [In Progress] LR 调试等一系列超参数调试，包括 router 相关的。
+- [In Progress] 生成模型 router health 研究。
+  - 报告：[Report: Cosmos4 Generator Tower Inference Time Router Health Inspection on T2I](https://docs.google.com/document/d/1QngoZxRir4qQtuLAqw-jt-oSSBPb0hTtg6MElHyvt1Q/edit?tab=t.0)
+  - 负载不均衡严重；很多 bias 卡在 −0.05 下限
+- [Not Start] 2K SFT。
+- [In Progress] 针对模型进行 RL 的研究（可作为最后的提升手段）。
+  - [In Progress] Yuxuan 的 SFT-as-RL（SD-RL）在 image 侧的跟进
+  - [Not Start] RL with mixture of judges
+- [Done] 探索 super resolution 作为后处理，QIB 提升 +1.5。
+  - 报告：[Effect of super-resolution on image/video benchmarks](https://docs.google.com/document/d/1APJd_4jEX4upPqmFj4SiVpJb8B0OY6f92mD6gbF9abs/edit?tab=t.0)
 
 ### Prompt Upsampling
 
@@ -69,11 +81,17 @@
     - QIB：Qwen-K19 混合版 53.63，原版 Qwen 53.68，原版 K19 52.96；Arena OCR 分别是 59.45、57.92、57.95。
     - 报告：[QIB prompt-upsampling study report](https://docs.google.com/document/d/1MbiLf5GoVTstXn8-nW73KrBooJdyiJNKy5N9a6-yNSk/edit)
   - [In Progress] Finetune Reasoner 作为前沿的 Image Prompt Upsampler，研究提升效果是否能追赶 KIMI / Astra 等前沿模型。
+    - open loop 57.32 已经追平 Kimi K3（57.47）；closed loop 55.95，需要扩大数据
 - [In Progress] Agentic 图像生成：用 agentic harness 和 tool calling 修复 OCR / poster。
   - 设计文档：[Design Doc: Cosmos 4 Agentic Image Generation Taskflow](https://docs.google.com/document/d/1bXn1t-ASF-OYrnxF6I2sFT4p9bzxbM6vxn8VOfWueHE/edit?tab=t.nt1wa0vr8cte)
   - [Done] Kimi-K3.1 加 toolbox 初步验证：QIB SYSTEM 54.34
-  - [In Progress] 探索更多 tools：matplotlib / HTML 渲染文字和图形，image editing 改善人体结构
-  - [In Progress] 失败案例分析
+  - [Done] 探索更多 tools：matplotlib / HTML 渲染文字和图形，image editing 改善人体结构
+    - 加更多 tool calls 后，QIB 在 Kimi-K3.1 + toolbox（54.34）基础上再涨 1.0 以上
+    - 带 bbox 的 inpainting：文字修复约 +0.3，瑕疵修复约 +0.2
+    - 可视化：[Akash tool-use artifact](https://claude.ai/artifact/1EgRsDfoT8Kf9jQNBbHmwV?sk=8nmZem_1Qg4cNU34j5n15A)
+  - [Done] 失败案例分析
+    - 超分对无文字图默认开启；inpainting 文字修复约 +0.3、瑕疵修复约 +0.2；网页搜索 / 参考图无收益，建议移除
+  - [In Progress] 无限次工具调用的 agentic 流程，并且 best of 5 选择，QIB 可以高达 59.5，待验证
 
 ### Leaderboard Tracking
 
@@ -88,6 +106,55 @@
 ## 周汇报流水
 
 周汇报文档：[Design Doc: Cosmos3.5 Text2Image Lora UQ-Midtrain SoTA Plan](https://docs.google.com/document/d/1L6LFDJkRzTjT2koI2FjSvaqi8by18Fb-7uSGFiWAONI/edit?tab=t.0#heading=h.e3rm0z80wmcg)
+
+### 2026-12-01
+
+#### 本周结果
+
+1. @Jiaojiao 不用无限工具时，最好的生成器配各 reasoner 的 QIB。
+   - Opus 5.5：closed loop 58.72，open loop 57.97；Kimi K3：closed loop 57.92，open loop 57.47。
+   - 我们自己的 Ultra reasoner（100% IPU 数据，iter4445）：open loop 57.32，已经追平了 Kimi K3（57.47）；closed loop 55.95，还差一截，需要扩大数据。
+   - generic v1 负向 prompt 在每一组上带来 +0.5 到 +1.0。
+2. **关键结论：**@Ruofan 部分找到了 reasoner 切换后掉分的原因。
+   - 报告：[Report: Cosmos 3.5 Reasoner Swap](https://docs.google.com/document/d/1H2921zNB0TMpAUDdel--LlTDWxWVhdnqxNmwypwHLMI/edit?tab=t.0)
+   - MidTrain-1029 reasoner 的 value 范数比 Ultra 小约 10%，生成器读到的文本信号变弱；text gain 1.106 就能补回差距（+1.3），1.2 能再提 +2.55，但图上会出现 artifact（纯色块上有明显 noise）。
+   - 怀疑改变了 flow matching 的 velocity scale：图上多一点细小 noise，看着更像胶片，VLM judger 偏好这种风格，所以分数高。
+   - midtrain reasoner + poster SFT checkpoint + text gain，QIB 56.96。
+3. @Xingqian @Ruofan 有了 UHQ 相关的结果，但效果不明显。
+   - UHQ40 对照：同一起点，把 T20 的 real 数据换成 40% UHQ，其他不变。QIB：UHQ40 10K 55.75，T20 10K 55.51，T20 20K 55.56，只高约 0.2。
+   - UHQ75（在 poster SFT checkpoint 上续训）同 seed 出图和之前几乎看不出区别。
+4. @Xingqian 对生成模型 router health 进行了研究。
+   - 报告：[Report: Cosmos4 Generator Tower Inference Time Router Health Inspection on T2I](https://docs.google.com/document/d/1QngoZxRir4qQtuLAqw-jt-oSSBPb0hTtg6MElHyvt1Q/edit?tab=t.0)
+   - 负载不均衡严重：midtrain 平均 MaxVio 2.56，T2I SFT 20K 步后降到 1.89（−26%），仍然偏高。
+   - 很多 expert 的 bias 卡在下限 −0.05（midtrain 148 个，SFT 后 286 个，主要在深层），bias 已经帮不上忙，SFT 也救不回来。
+5. @Jiaojiao 汇总了 agentic 各个工具的失败分析。
+   - 超分：建议对不含文字的图默认开启，含文字的跳过。
+   - 带 bbox 的 inpainting（@Akash）：文字修复约 +0.3，瑕疵修复约 +0.2。
+   - 网页搜索和参考图生成：没有看到收益，建议移除。
+6. @Akash 用无限次工具调用的 agentic 流程，并且 best of 5 选择，QIB 可以高达 59.5。
+   - 详情：[Akash QIB agentic report](https://claude.ai/artifact/Y6yRNwq8rTMHZKtfWqVKVK?sk=9HtEnSjM8LUW6tJrpN4ptg)
+   - 生成器：poster20 iter20K（T20 +20K）、旧 Ultra reasoner、不加 text gain；正在换新 reasoner 加 text gain 重跑。
+   - 成本：平均每条 prompt 约 25 次 Kimi 调用、约 6 张生成图（含局部重绘）。
+   - 有待进一步验证。
+7. @Yogesh 发布了 image 侧 LoRA 研究报告和 MR 17319。
+   - 报告：[Report: Cosmos 3.5 Generator LoRA](https://docs.google.com/document/d/1aKw0IY29L6uVjgk9mqysVNg2KoY8jArdIwiIhzjWFh4/edit?tab=t.0)
+   - 推荐配置：rank 16 / alpha 32，只加在生成塔 attention 上；AdamW，lr 5e-4；训练时保持 router 均衡 bias 更新（update_speed 0.0002）；16 节点、CP 8。
+   - router 健康：如果冻结均衡 bias，LoRA 的 loss 和 full FT 接近，但负载均衡明显变差（平均 LIF 2.21 对 1.41）；打开 bias 更新后恢复到 full FT 水平。
+8. @Ruofan 的第二轮 LoRA（Wave2）已经能达到 full FT 的效果。
+   - 设置：从 T20 20K 出发，用 UHQ75 数据续训；LoRA 用 16 节点，full FT 用 32 节点。
+   - QIB Overall：Wave2 r64（扩展模块）lr 5e-5 是 55.77，r16（只加 attention）lr 5e-5 是 55.73；同数据的 full FT +5K 是 55.72，+10K 是 55.79。
+   - 第一轮 LoRA（Wave1，lr 5e-4）只有 55.15（5K）/ 55.25（10K），学习率过大导致 rank 塌缩；降到 5e-5 后追平 full FT。
+9. @Xingqian 交付了 40K 张更高分辨率的 poster 数据，给 @Yogesh 和 @Lanxiang 做 SR 研究。
+
+#### 近期计划
+
+1. 查清 UHQ 没有提升的原因，看 UHQ40 20K 和 UHQ75 的结果。 @Ruofan @Xingqian
+2. 做完 training 和 architecture 的 derisk，来测试数据上限。 @Ruofan
+3. 多做一轮 LR 调试，并开启 router 监控，正在训练，等结果。 @Xingqian
+4. 2K SFT，还没开始，要等 1K SFT 的结果。 @Lanxiang @Xingqian
+5. 把工具（以及 @Akash 用到的可能改进）整合进新版 reasoning trace。 @Jiaojiao
+6. 继续生成 poster 数据，因为已经被证明有效。 @Xingqian
+7. 追踪收集对 SSTK Data Vendor 的要求。 @Xingqian
 
 ### 2026-11-24
 

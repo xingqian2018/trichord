@@ -1,0 +1,1557 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root {
+  --bg: #fcfcfb; --panel: #ffffff; --ink: #1d2027; --ink-2: #4a505c; --ink-3: #7a808c;
+  --rule: #e4e6ea; --track: #f0f1f3; --accent: #3b6fd4; --neutral: #d9dce1; --line-base: #000000;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181d; --panel: #1d2026; --ink: #e8eaee; --ink-2: #b4b9c3; --ink-3: #868c98;
+    --rule: #2c3038; --track: #252830; --accent: #5b87e0; --neutral: #3a3e47; --line-base: #ffffff;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181d; --panel: #1d2026; --ink: #e8eaee; --ink-2: #b4b9c3; --ink-3: #868c98;
+  --rule: #2c3038; --track: #252830; --accent: #5b87e0; --neutral: #3a3e47; --line-base: #ffffff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
+main { max-width: 1800px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h3 { font-size: 15px; margin: 24px 0 6px; }
+.sub { color: var(--ink-2); margin: -8px 0 14px; font-size: 13px; word-break: break-all; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--rule); margin-bottom: 16px; }
+.tabs button { border: 1px solid var(--rule); border-bottom: none; background: var(--track); color: var(--ink-2);
+  padding: 6px 14px; border-radius: 6px 6px 0 0; cursor: pointer; font: inherit; }
+.tabs button.on { background: var(--panel); color: var(--ink); font-weight: 600; border-color: var(--accent); }
+.subtabs, .branchsel, .metricsel { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; margin: 4px 0 8px; vertical-align: middle; }
+.branchsel, .metricsel { margin-left: 16px; }
+.metricsel.first { display: flex; width: fit-content; margin: 0 0 12px; }
+.subtabs button, .branchsel button, .metricsel button { border: none; background: var(--track); color: var(--ink-2); padding: 4px 14px; cursor: pointer; font: inherit; font-size: 13px; }
+.subtabs button + button, .branchsel button + button, .metricsel button + button { border-left: 1px solid var(--rule); }
+.subtabs button.on { background: var(--accent); color: #ffffff; font-weight: 600; }
+.branchsel button.on, .metricsel button.on { background: #6e40c9; color: #ffffff; font-weight: 600; }
+.runsel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 18px; }
+.runsel .lbl { color: var(--ink-2); font-size: 13px; }
+.runsel .cmp { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; color: rgb(230, 120, 20); font-size: 13px; font-weight: 600; cursor: pointer; }
+.runsel .cmp[hidden] { display: none; }
+.runsel button.refresh { margin-left: 12px; background: var(--panel); border-color: var(--accent); color: var(--accent); }
+.runsel button.refresh:disabled { opacity: 0.6; cursor: wait; }
+.runsel button { border: 1px solid var(--rule); background: var(--track); color: var(--ink-2); padding: 5px 14px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13.5px; }
+.runsel button.on { background: #1f6feb; border-color: #1f6feb; color: #ffffff; font-weight: 600; }
+.runsel .metricsel button { border: none; border-radius: 0; padding: 4px 14px; font-size: 13px; }
+.runsel .metricsel button.on { background: #6e40c9; }
+[hidden] { display: none !important; }
+.surf { height: 820px; }
+.pair.stack { grid-template-columns: 1fr; }
+.stepsel { margin-top: 12px; }
+.stepsel input[type=range] { width: min(520px, 60vw); vertical-align: middle; }
+.stepsel .step-label { min-width: 110px; font-variant-numeric: tabular-nums; }
+.stepsel input[type=range]:disabled { opacity: 0.35; filter: grayscale(1); cursor: not-allowed; }
+.stepsel .step-label.off { color: var(--ink-3); font-weight: 400; }
+.stepsel .avgbox { cursor: pointer; user-select: none; }
+section { display: none; }
+section.on { display: block; }
+#force-gap { width: 220px; vertical-align: middle; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 8px 0 12px; color: var(--ink-2); }
+.ctl select, .ctl input { font: inherit; background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; padding: 2px 6px; }
+.ctl input[type=number] { width: 80px; }
+.box { background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 6px; padding: 8px 14px; margin: 10px 0; }
+.box p { margin: 4px 0; }
+.wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 8px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+.pair > div { min-width: 0; }
+canvas { display: block; image-rendering: pixelated; }
+.legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); margin: 6px 0; flex-wrap: wrap; }
+.legend .bar { width: 220px; height: 10px; border-radius: 2px; border: 1px solid var(--rule); }
+.note { color: var(--ink-3); font-size: 12.5px; }
+#tip { position: fixed; pointer-events: none; background: #ffffff; color: #1d2027; border: 1px solid #c9ced6;
+  border-radius: 4px; padding: 6px 10px; font-size: 12.5px; line-height: 1.45; display: none; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  font-variant-numeric: tabular-nums; }
+#hl { position: fixed; pointer-events: none; display: none; z-index: 9; border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.65); }
+code { background: var(--track); padding: 1px 4px; border-radius: 3px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<div class="runsel" id="runsel"></div>
+<div class="tabs" id="tabs">
+  <button data-tab="vio" class="on">vio</button>
+  <button data-tab="load">过载 / 欠载</button>
+  <button data-tab="agree">冷专家</button>
+  <button data-tab="grad">路由梯度减弱乘数</button>
+  <button data-tab="bias">bias 统计</button>
+  <button data-tab="zombie">僵尸神经元</button>
+  <button data-tab="force">force in / out</button>
+</div>
+<p class="sub" id="subtitle"></p>
+
+<section id="tab-vio" class="on">
+  <div class="box" id="vio-sum"></div>
+  <div class="subtabs" data-for="vio"><button data-sub="mean" class="on">均值</button><button data-sub="heat">曲面图</button><button data-sub="line">曲线</button></div>
+  <div class="branchsel" data-for="vio"></div>
+  <div class="metricsel" id="vio-metric"><button data-metric="max" class="on">MaxVio</button><button data-metric="min">MinVio</button></div>
+  <div data-view="vio-mean"><h3 id="vio-mean-h"></h3><div class="wrap"><canvas id="vio-mean"></canvas></div></div>
+  <div class="pair stack" data-view="vio-heat" hidden>
+    <div data-vio-metric="max"><h3 id="vio-cv-max-h"></h3><div class="wrap"><div class="surf" id="vio-cv-max"></div></div></div>
+    <div data-vio-metric="min" hidden><h3>MinVio（最闲 expert）</h3><div class="wrap"><div class="surf" id="vio-cv-min"></div></div></div>
+  </div>
+  <div class="pair stack" data-view="vio-line" hidden>
+    <div data-vio-metric="max"><h3 id="vio-ln-max-h"></h3><div class="wrap"><canvas id="vio-ln-max"></canvas></div></div>
+    <div data-vio-metric="min" hidden><h3 id="vio-ln-min-h"></h3><div class="wrap"><canvas id="vio-ln-min"></canvas></div></div>
+  </div>
+  <div class="ctl stepsel" data-view="vio-line" hidden>
+    <label>step <input type="range" class="step-range" data-for="vio" min="0" value="0"></label>
+    <b class="step-label" data-for="vio"></b>
+    <label class="avgbox"><input type="checkbox" class="step-avg" data-for="vio" checked> 平均</label>
+  </div>
+  <p class="note">vio = 该 expert 分到的 token ÷ 本层同一 <span class="t-cell"></span> 的平均 − 1。MaxVio / MinVio 是每个（层，<span class="t-cell"></span>）内 128 个 expert 的最大 / 最小 vio。MaxVio 曲面图里 z = 4 的红色半透明平面是警戒线（与过载判据 vio &gt; 4 一致）。<span class="t-axis-note"></span>曲线默认勾选「平均」，显示每层在<span class="t-steps"></span>上的平均，悬停同时给出其中的最差值；取消勾选后用滑块看单个 <span class="t-cell"></span>，此时纵轴固定为全部 <span class="t-cell"></span> 的范围，方便对比。</p>
+</section>
+
+<section id="tab-load">
+  <div class="box" id="load-sum"></div>
+  <div class="subtabs" data-for="load"><button data-sub="mean" class="on">均值</button><button data-sub="heat">曲面图</button><button data-sub="line">曲线</button></div>
+  <div class="branchsel" data-for="load"></div>
+  <div class="metricsel" id="load-metric"><button data-metric="over" class="on">过载</button><button data-metric="under">欠载</button></div>
+  <div data-view="load-mean"><h3 id="load-mean-h"></h3><div class="wrap"><canvas id="load-mean"></canvas></div></div>
+  <div class="pair stack" data-view="load-heat" hidden>
+    <div data-load-metric="over"><h3 id="load-cv-over-h"></h3><div class="wrap"><div class="surf" id="load-cv-over"></div></div></div>
+    <div data-load-metric="under" hidden><h3 id="load-cv-under-h"></h3><div class="wrap"><div class="surf" id="load-cv-under"></div></div></div>
+  </div>
+  <div class="pair stack" data-view="load-line" hidden>
+    <div data-load-metric="over"><h3 id="load-ln-over-h"></h3><div class="wrap"><canvas id="load-ln-over"></canvas></div></div>
+    <div data-load-metric="under" hidden><h3 id="load-ln-under-h"></h3><div class="wrap"><canvas id="load-ln-under"></canvas></div></div>
+  </div>
+  <div class="ctl stepsel" data-view="load-line" hidden>
+    <label>step <input type="range" class="step-range" data-for="load" min="0" value="0"></label>
+    <b class="step-label" data-for="load"></b>
+    <label class="avgbox"><input type="checkbox" class="step-avg" data-for="load" checked> 平均</label>
+  </div>
+  <p class="note">过载 = vio &gt; 4（超过平均的 5 倍）；欠载 = vio &lt; −0.8（不足平均的 20%）。统计单位是每个（<span class="t-cell"></span>，层）内合计的负载。曲线默认勾选「平均」，显示每层在<span class="t-steps"></span>上的平均个数，悬停同时给出其中的最大个数；取消勾选后用滑块看单个 <span class="t-cell"></span>，此时纵轴固定为全部 <span class="t-cell"></span> 的范围。</p>
+</section>
+
+<section id="tab-agree">
+  <div class="metricsel first" id="agree-metric"><button data-metric="agree" class="on">bias 硬塞比率</button><button data-metric="cold">冷专家比率</button></div>
+  <div id="agree-body" data-agree-metric="agree">
+  <div class="box" id="agree-sum"></div>
+  <div class="subtabs" data-for="agree"><button data-sub="mean" class="on">均值</button><button data-sub="heat">曲面图</button><button data-sub="line">曲线</button></div>
+  <div class="branchsel" data-for="agree"></div>
+  <div data-view="agree-mean"><h3 id="agree-mean-h"></h3><div class="wrap"><canvas id="agree-mean"></canvas></div></div>
+  <div data-view="agree-heat" hidden>
+    <h3 id="agree-cv-h"></h3>
+    <div class="wrap"><div class="surf" id="agree-cv"></div></div>
+  </div>
+  <div data-view="agree-line" hidden>
+    <h3 id="agree-ln-h"></h3>
+    <div class="wrap"><canvas id="agree-ln"></canvas></div>
+    <div class="ctl stepsel">
+      <label>step <input type="range" class="step-range" data-for="agree" min="0" value="0"></label>
+      <b class="step-label" data-for="agree"></b>
+      <label class="avgbox"><input type="checkbox" class="step-avg" data-for="agree" checked> 平均</label>
+    </div>
+  </div>
+  <p class="note">bias 硬塞比率 = 1 − top-8 不变率（数据 key：<code>unbiased_topk_agreement</code>）：实际选中的 top-8（按 s + b 排序）里，不在不加 bias 的 top-8（按 s 排序）中的比例，即靠 bias 换进来的选择占比，按真实 token 平均。0 表示选择完全由 logit 决定。overall 按 cond / uncond 的真实 token 数加权；平均是对<span class="t-steps"></span>按 token 数加权。</p>
+  </div>
+  <div id="cold-body" data-agree-metric="cold" hidden>
+  <div class="box" id="cold-sum"></div>
+  <div class="subtabs" data-for="cold"><button data-sub="mean" class="on">均值</button><button data-sub="heat">曲面图</button></div>
+  <div class="branchsel" data-for="cold"></div>
+  <div data-view="cold-mean"><h3 id="cold-mean-h"></h3><div class="wrap"><canvas id="cold-mean"></canvas></div></div>
+  <div class="pair stack" data-view="cold-heat" hidden>
+    <div><h3 id="cold-heat-left-h"></h3><div class="wrap"><div class="surf" id="cold-cv-lt"></div></div></div>
+  </div>
+  <p class="note">冷专家（数据 key：<code>cold_expert</code>）：一个 token 选中的 top-8 里，某个 expert 不在不加 bias 的 top-8 中（被 bias 救回来），而且它的分数 s = sigmoid(x) &lt; 0.01 —— 组合权重≈0，白占一个位置。图中是每层每步被选中的位置里冷专家所占比例（Σ_e cold_expert ÷ Σ_e tokens），颜色和纵轴固定从 0 到 1%，不按最大值拉伸。overall 为 cond + uncond 计数相加。</p>
+  </div>
+</section>
+
+<section id="tab-grad">
+  <div class="box" id="grad-sum"></div>
+  <div class="subtabs" data-for="grad"><button data-sub="stats" class="on">分位数</button><button data-sub="mean">均值</button><button data-sub="heat">曲面图</button><button data-sub="line">曲线</button></div>
+  <div class="branchsel" data-for="grad"></div>
+  <div data-view="grad-mean" hidden><h3 id="grad-mean-h"></h3><div class="wrap"><canvas id="grad-mean"></canvas></div></div>
+  <div class="pair stack" data-view="grad-heat" hidden>
+    <div><h3 id="grad-cv-mean-h"></h3><div class="wrap"><div class="surf" id="grad-cv-mean"></div></div></div>
+    <div><h3 id="grad-cv-min-h"></h3><div class="wrap"><div class="surf" id="grad-cv-min"></div></div></div>
+  </div>
+  <div data-view="grad-line" hidden>
+    <div class="pair">
+      <div><h3 id="grad-ln-mean-h"></h3><div class="wrap"><canvas id="grad-ln-mean"></canvas></div></div>
+      <div><h3 id="grad-ln-min-h"></h3><div class="wrap"><canvas id="grad-ln-min"></canvas></div></div>
+    </div>
+    <div class="ctl stepsel">
+      <label>step <input type="range" class="step-range" data-for="grad" min="0" value="0"></label>
+      <b class="step-label" data-for="grad"></b>
+      <label class="avgbox"><input type="checkbox" class="step-avg" data-for="grad" checked> 平均</label>
+    </div>
+  </div>
+  <div data-view="grad-stats">
+    <div class="ctl" id="grad-iter-ctl" hidden><select id="grad-iter"></select></div>
+    <h3>每层各 expert 的 s(1−s) 分布（每个 expert 取<span id="grad-stats-scope"></span>全部选中位置的平均）：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
+    <div class="legend" id="grad-stats-leg"></div>
+    <h3 id="grad-stats-run"></h3>
+    <div class="wrap"><canvas id="grad-stats"></canvas></div>
+    <div id="grad-stats-cmp-wrap" hidden>
+      <h3 id="grad-stats-cmp-run" style="color: rgb(230, 120, 20)"></h3>
+      <div class="wrap"><canvas id="grad-stats-cmp"></canvas></div>
+    </div>
+  </div>
+  <p class="note">路由梯度减弱乘数（数据 key：<code>sigmoid_grad_ratio</code>）= s(1−s) = ds/dx，即 router 的 sigmoid 把多少梯度从分数 s 传回 logit x，上限 0.25（s = 0.5 时）。只统计 top-8 被选中的 (token, expert) 位置：任务梯度只经过这些位置的组合权重传回 router。每个 expert 的值 = 它被选中时 s(1−s) 的平均（从未被选中记为空）；上图是该层所有选中位置的平均，下图是 128 个 expert 里最低的那个。越小说明 router 在这些位置越学不动（s≈1 饱和或 s≈0 冷专家都会让它变小）。overall 和平均都按选中次数加权。</p>
+</section>
+
+<section id="tab-bias">
+  <div class="box" id="bias-sum"></div>
+  <div class="ctl" id="bias-iter-ctl" hidden><select id="bias-iter"></select></div>
+  <div data-view="bias-stats">
+    <h3>每层 bias 分布（128 个 expert）：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
+    <div class="legend" id="bias-stats-leg"></div>
+    <h3 id="bias-stats-run"></h3>
+    <div class="wrap"><canvas id="bias-stats"></canvas></div>
+    <div id="bias-stats-cmp-wrap" hidden>
+      <h3 id="bias-stats-cmp-run" style="color: rgb(230, 120, 20)"></h3>
+      <div class="wrap"><canvas id="bias-stats-cmp"></canvas></div>
+    </div>
+  </div>
+  <p class="note">真正影响选人的是同一层内 bias 的差；所有 expert 一起抬高不改变路由。</p>
+</section>
+
+<section id="tab-zombie">
+  <div class="box" id="zombie-sum"></div>
+  <div class="subtabs" data-for="zombie"><button data-sub="mean" class="on">均值</button><button data-sub="frac">各层僵尸通道比例</button><button data-sub="half">僵尸通道超过门槛的 expert 数</button></div>
+  <div data-view="zombie-mean"><h3 id="zombie-mean-h"></h3><div class="wrap"><canvas id="zombie-mean"></canvas></div></div>
+  <div data-view="zombie-frac" hidden>
+    <h3 id="zombie-frac-h"></h3>
+    <div class="wrap"><canvas id="zombie-ln"></canvas></div>
+  </div>
+  <div data-view="zombie-half" hidden>
+    <h3>每层僵尸通道比例超过 10% / 20% / 30% / 40% / 50% 的 expert 个数（颜色越深门槛越高）</h3>
+    <div class="wrap"><canvas id="zombie-ln-half"></canvas></div>
+  </div>
+  <p class="note">僵尸神经元（数据 key：<code>expert_weight_frobenius_norm</code>，[层, 128 routed + 1 shared, 1536 通道, 3]）：每个 expert 的每个中间通道 j 通过 gate 的第 j 行、up 的第 j 行读入，通过 down 的第 j 列写回，记录这三段权重的 L2 范数。某一段的范数低于同一 expert 同类段中位数的 5% 视为接近 0；一个通道有 ≥ 2 段接近 0 就算僵尸通道 —— 它的输出≈0，三段权重的梯度也都几乎为 0，训练无法让它复活。僵尸通道比例 = 僵尸通道数 ÷ 1536。这是权重本身的统计，与 timestep、cond / uncond 无关。</p>
+</section>
+
+<section id="tab-force">
+  <div class="ctl">
+    <label>阈值 <input type="range" id="force-gap" min="0.5" max="1" step="0.02" value="1"> <b id="force-gap-v">1.00</b></label>
+  </div>
+  <div class="box" id="force-sum"></div>
+  <div class="pair">
+    <div><h3>每层 force_in 个数</h3><div class="wrap"><canvas id="force-cv-in"></canvas></div></div>
+    <div><h3>每层 force_out 个数</h3><div class="wrap"><canvas id="force-cv-out"></canvas></div></div>
+  </div>
+  <p class="note">分数 s = sigmoid(z) ∈ (0,1)，选人按 s + b 取 top-8。记 b(8)、b(9) 为本层第 8、第 9 大的 bias。
+    force_in：b_i − b(9) ≥ 1，expert i 对任何 token 都必定入选；force_out：b(8) − b_j ≥ 1，expert j 对任何 token 都进不了 top-8。
+    这是由 bias 推出的充分条件；经验死亡 = <span class="t-steps"></span>合计 0 个 token。
+    in 余量 = max b − b(9)，out 余量 = b(8) − min b，余量达到 1 才会出现 force。</p>
+</section>
+</main>
+<div id="tip"></div>
+<div id="hl"></div>
+
+<script type="application/json" id="meta">__META__</script>
+__DATA__
+<script>
+const META = JSON.parse(document.getElementById('meta').textContent);
+const L = META.L, E = META.E, AXIS = META.axis;
+let T = 0, STEP_VALUES = [];
+const stepText = (i) => `${AXIS.word} ${STEP_VALUES[i]}`;
+const nSteps = () => `${T}${AXIS.unit}`;
+function fillAxisTerms() {
+  document.querySelectorAll('.t-cell').forEach((el) => { el.textContent = AXIS.cell; });
+  document.querySelectorAll('.t-steps').forEach((el) => { el.textContent = nSteps(); });
+  document.querySelectorAll('.t-axis-note').forEach((el) => { el.textContent = AXIS.note; });
+}
+let BRANCHES = [];
+let RUN = 0;
+const RUN_DATA = [];
+document.getElementById('title').textContent = META.title;
+document.getElementById('subtitle').textContent = META.subtitle;
+
+const SERIES_RGB = [33, 102, 172], COMPARE_RGB = [230, 120, 20];
+let COMPARE = false, CAPTURE = null, COMPARE_DATA = {};
+const compareLabel = () => META.runs[0].label;
+
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function fmt(v, d = 3) { return Number.isFinite(v) ? v.toFixed(d) : String(v); }
+function quantile(arr, q) {
+  const s = Float64Array.from(arr).sort();
+  return s[Math.min(s.length - 1, Math.floor(q * (s.length - 1)))];
+}
+
+const tip = document.getElementById('tip');
+const hl = document.getElementById('hl');
+function drawHeat(canvas, o) {
+  const ml = 46, mt = 4, mb = 22, mr = 6;
+  const mainW = document.querySelector('main').clientWidth - 32;
+  const avail = Math.max(200, Math.min(mainW, canvas.parentElement.parentElement.clientWidth) - 20 - ml - mr);
+  const cw = Math.max(2, Math.min(o.maxCw || 16, Math.floor(avail / o.cols)));
+  const ch = o.ch;
+  const W = ml + o.cols * cw + mr, H = mt + o.rows * ch + mb;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const off = document.createElement('canvas');
+  off.width = o.cols; off.height = o.rows;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(o.cols, o.rows);
+  for (let r = 0; r < o.rows; r++) for (let c = 0; c < o.cols; c++) {
+    const col = o.color(r, c), k = (r * o.cols + c) * 4;
+    img.data[k] = col[0]; img.data[k+1] = col[1]; img.data[k+2] = col[2]; img.data[k+3] = col.length > 3 ? col[3] : 255;
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(off, ml, mt, o.cols * cw, o.rows * ch);
+  ctx.fillStyle = cssVar('--ink-3');
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let r = 0; r < o.rows; r++) { const t = o.yTick(r); if (t !== null) ctx.fillText(t, ml - 4, mt + r * ch + ch / 2); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let c = 0; c < o.cols; c++) { const t = o.xTick(c); if (t !== null) ctx.fillText(t, ml + c * cw + cw / 2, mt + o.rows * ch + 4); }
+  canvas._o = {ml, mt, cw, ch, o};
+  if (!canvas._bound) {
+    canvas._bound = true;
+    const cell = (ev) => {
+      const g = canvas._o, rect = canvas.getBoundingClientRect();
+      const c = Math.floor((ev.clientX - rect.left - g.ml) / g.cw), r = Math.floor((ev.clientY - rect.top - g.mt) / g.ch);
+      return (r >= 0 && r < g.o.rows && c >= 0 && c < g.o.cols) ? [r, c] : null;
+    };
+    canvas.addEventListener('mousemove', (ev) => {
+      const rc = cell(ev);
+      if (!rc) { tip.style.display = 'none'; hl.style.display = 'none'; return; }
+      const g = canvas._o, rect = canvas.getBoundingClientRect();
+      hl.style.left = (rect.left + g.ml + rc[1] * g.cw - 1) + 'px';
+      hl.style.top = (rect.top + g.mt + rc[0] * g.ch - 1) + 'px';
+      hl.style.width = (g.cw + 2) + 'px';
+      hl.style.height = (g.ch + 2) + 'px';
+      hl.style.display = 'block';
+      tip.innerHTML = canvas._o.o.tip(rc[0], rc[1]);
+      tip.style.display = 'block';
+      const x = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+      const y = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8);
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    });
+    canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; hl.style.display = 'none'; });
+  }
+  canvas.style.cursor = 'crosshair';
+}
+const every = (n) => (i) => (i % n === 0 ? String(i) : null);
+
+let TOK, VIO, VIO_ALL, SUM_ALL, MAXV, MINV, BIAS, BSTAT;
+const STATS = {};
+const BRANCH_LABEL = {overall: 'overall（cond + uncond）', conditional: 'cond', unconditional: 'uncond'};
+let BRANCH_OPTIONS = [];
+let BRANCH = null;
+
+function branchStats(tok) {
+  const vio = new Float32Array(T * L * E);
+  const sumAll = new Float64Array(L * E);
+  const maxv = new Float32Array(L * T), minv = new Float32Array(L * T);
+  for (let t = 0; t < T; t++) for (let l = 0; l < L; l++) {
+    const base = (t * L + l) * E;
+    let s = 0;
+    for (let e = 0; e < E; e++) s += tok[base + e];
+    const mean = s / E;
+    let mx = -Infinity, mn = Infinity;
+    for (let e = 0; e < E; e++) {
+      const v = mean > 0 ? tok[base + e] / mean - 1 : NaN;
+      vio[base + e] = v;
+      sumAll[l * E + e] += tok[base + e];
+      if (v > mx) mx = v; if (v < mn) mn = v;
+    }
+    maxv[l * T + t] = mean > 0 ? mx : NaN; minv[l * T + t] = mean > 0 ? mn : NaN;
+  }
+  const vioAll = new Float32Array(L * E);
+  for (let l = 0; l < L; l++) {
+    let s = 0;
+    for (let e = 0; e < E; e++) s += sumAll[l * E + e];
+    const mean = s / E;
+    for (let e = 0; e < E; e++) vioAll[l * E + e] = mean > 0 ? sumAll[l * E + e] / mean - 1 : 0;
+  }
+  return {TOK: tok, VIO: vio, SUM_ALL: sumAll, MAXV: maxv, MINV: minv, VIO_ALL: vioAll};
+}
+
+function setBranch(name) {
+  BRANCH = name;
+  ({TOK, VIO, SUM_ALL, MAXV, MINV, VIO_ALL} = STATS[name]);
+  document.querySelectorAll('.branchsel button').forEach((b) => b.classList.toggle('on', b.dataset.branch === name));
+}
+
+function prepare(all) {
+  const size = T * L * E;
+  const branches = BRANCHES;
+  for (const key of Object.keys(STATS)) delete STATS[key];
+  branches.forEach((name, i) => { STATS[name] = branchStats(all.subarray(i * size, (i + 1) * size)); });
+  if (branches.length > 1) {
+    const sum = new Uint32Array(size);
+    branches.forEach((_, i) => { for (let k = 0; k < size; k++) sum[k] += all[i * size + k]; });
+    STATS.overall = branchStats(sum);
+    BRANCH_OPTIONS = ['overall', ...branches];
+  } else {
+    BRANCH_OPTIONS = [...branches];
+  }
+  document.querySelectorAll('.branchsel').forEach((group) => {
+    group.hidden = BRANCH_OPTIONS.length < 2;
+    group.innerHTML = BRANCH_OPTIONS.map((b) => `<button data-branch="${b}">${BRANCH_LABEL[b] || b}</button>`).join('');
+    group.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', () => {
+      setBranch(btn.dataset.branch);
+      renderTab(current);
+    }));
+  });
+  setBranch(BRANCH_OPTIONS.includes(BRANCH) ? BRANCH : BRANCH_OPTIONS[0]);
+  BSTAT = [];
+  for (let l = 0; l < L; l++) {
+    const row = Array.from(BIAS.subarray(l * E, (l + 1) * E));
+    const idx = row.map((_, i) => i).sort((a, b) => row[b] - row[a]);
+    const mean = row.reduce((a, b) => a + b, 0) / E;
+    const std = Math.sqrt(row.reduce((a, b) => a + (b - mean) ** 2, 0) / E);
+    const mx = row[idx[0]], mn = row[idx[E - 1]], b8 = row[idx[7]], b9 = row[idx[8]];
+    let dead = 0;
+    for (let e = 0; e < E; e++) if (SUM_ALL[l * E + e] === 0) dead++;
+    BSTAT.push({max: mx, min: mn, range: mx - mn, mean, std, b8, b9, outMargin: b8 - mn, inMargin: mx - b9, dead});
+  }
+}
+
+function alphaLegend(el, rgb, leftLabel, rightLabel, label, reverse) {
+  const a = `rgba(${rgb.join(',')},0)`, b = `rgba(${rgb.join(',')},1)`;
+  el.innerHTML = `<span>${label}</span><span>${leftLabel}</span><span class="bar" style="background:linear-gradient(90deg,${reverse ? b : a},${reverse ? a : b})"></span><span>${rightLabel}</span>`;
+}
+const SUB = {vio: 'mean', load: 'mean', agree: 'mean', grad: 'stats', cold: 'mean', zombie: 'mean'};
+const NO_MEAN_SUB = {vio: 'heat', load: 'heat', agree: 'heat', grad: 'stats', cold: 'heat', zombie: 'frac'};
+if (!META.mean_tab) {
+  document.querySelectorAll('.subtabs button[data-sub="mean"]').forEach((b) => b.remove());
+  document.querySelectorAll('[data-view$="-mean"]').forEach((v) => v.remove());
+  for (const [tab, sub] of Object.entries(NO_MEAN_SUB)) {
+    SUB[tab] = sub;
+    document.querySelectorAll(`.subtabs[data-for="${tab}"] button`).forEach((b) => b.classList.toggle('on', b.dataset.sub === sub));
+    document.querySelectorAll(`[data-view^="${tab}-"]`).forEach((v) => { v.hidden = v.dataset.view !== `${tab}-${sub}`; });
+  }
+}
+const STEP = {vio: -1, load: -1, agree: -1, grad: -1, cold: -1};
+const STEP_SLIDER = {vio: 0, load: 0, agree: 0, grad: 0, cold: 0};
+const EXTRA = {};
+function setText(id, html) { document.getElementById(id).innerHTML = html; }
+function atStep(A, step) { return Array.from({length: L}, (_, l) => A[l * T + step]); }
+function layerStats(A) {
+  const mean = [], max = [], min = [];
+  for (let l = 0; l < L; l++) {
+    let s = 0, mx = -Infinity, mn = Infinity;
+    for (let t = 0; t < T; t++) { const v = A[l * T + t]; s += v; if (v > mx) mx = v; if (v < mn) mn = v; }
+    mean.push(s / T); max.push(mx); min.push(mn);
+  }
+  return {mean, max, min};
+}
+function stepOf(A, l, pick) {
+  let best = 0;
+  for (let t = 1; t < T; t++) if (pick(A[l * T + t], A[l * T + best])) best = t;
+  return best;
+}
+let VIO_METRIC = 'max';
+function selectVioMetric(metric) {
+  VIO_METRIC = metric;
+  document.querySelectorAll('#vio-metric button').forEach((b) => b.classList.toggle('on', b.dataset.metric === metric));
+  document.querySelectorAll('#tab-vio [data-vio-metric]').forEach((el) => { el.hidden = el.dataset.vioMetric !== metric; });
+  renderTab('vio');
+}
+document.querySelectorAll('#vio-metric button').forEach((b) => b.addEventListener('click', () => selectVioMetric(b.dataset.metric)));
+function drawStepMean(id, values, title, opts = {}) {
+  const avg = (A) => { const v = Array.from(A).filter(Number.isFinite); return v.reduce((a, b) => a + b, 0) / v.length; };
+  const show = opts.percent ? (v) => `${fmt(100 * v, 3)}%` : (v) => fmt(v, opts.digits || 3);
+  const xValues = opts.xValues || STEP_VALUES;
+  if (!CAPTURE) {
+    const cmp = COMPARE_DATA[id];
+    setText(`${id}-h`, `${title}（全程平均 ${show(avg(values))}` + (cmp ? `；${compareLabel()} ${show(avg(cmp.values))}）` : '）'));
+  }
+  drawLine(document.getElementById(id), values, title, null, {
+    xValues, xLabel: AXIS.word, markers: true, integer: false, xTip: (i) => `${AXIS.word} <b>${xValues[i]}</b>`,
+  });
+}
+const perStep = (fn) => Array.from({length: T}, (_, t) => fn(t));
+const layerMean = (A) => perStep((t) => { let s = 0; for (let l = 0; l < L; l++) s += A[l * T + t]; return s / L; });
+function renderVio() {
+  const isMax = VIO_METRIC === 'max';
+  if (SUB.vio === 'mean') {
+    drawStepMean('vio-mean', layerMean(isMax ? MAXV : MINV), `${isMax ? 'MaxVio' : 'MinVio'}，全部层平均`);
+  } else if (SUB.vio === 'line') {
+    const step = STEP.vio;
+    const smax = layerStats(MAXV), smin = layerStats(MINV);
+    if (step < 0) {
+      if (isMax) {
+        setText('vio-ln-max-h', `每层 MaxVio（${nSteps()}平均）`);
+        drawLine(document.getElementById('vio-ln-max'), smax.mean, 'MaxVio 均值', null,
+          {extra: (l) => `${nSteps()}最大 <b>${fmt(smax.max[l])}</b>（${stepText(stepOf(MAXV, l, (a, b) => a > b))}）`});
+      } else {
+        setText('vio-ln-min-h', `每层 MinVio（${nSteps()}平均）`);
+        drawLine(document.getElementById('vio-ln-min'), smin.mean, 'MinVio 均值', null,
+          {extra: (l) => `${nSteps()}最小 <b>${fmt(smin.min[l])}</b>（${stepText(stepOf(MINV, l, (a, b) => a < b))}）`});
+      }
+    } else if (isMax) {
+      setText('vio-ln-max-h', `每层 MaxVio（${stepText(step)}）`);
+      drawLine(document.getElementById('vio-ln-max'), atStep(MAXV, step), `MaxVio @ ${stepText(step)}`, null,
+        {yRange: [0, Math.max(...smax.max)], extra: (l) => `${nSteps()}平均 ${fmt(smax.mean[l])}`});
+    } else {
+      setText('vio-ln-min-h', `每层 MinVio（${stepText(step)}）`);
+      drawLine(document.getElementById('vio-ln-min'), atStep(MINV, step), `MinVio @ ${stepText(step)}`, null,
+        {yRange: [-1, 0], extra: (l) => `${nSteps()}平均 ${fmt(smin.mean[l])}`});
+    }
+  } else {
+    const tipOf = (name, A) => (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>${name} <b>${fmt(A[r * T + c])}</b>`;
+    if (isMax) {
+      drawStepSurface(document.getElementById('vio-cv-max'), {value: (l, t) => MAXV[l * T + t],
+        zTitle: 'MaxVio', low: 0, high: 5, plane: 4, heading: 'MaxVio，最忙 expert', tip: tipOf('MaxVio', MAXV)});
+    } else {
+      drawStepSurface(document.getElementById('vio-cv-min'), {value: (l, t) => MINV[l * T + t],
+        zTitle: 'MinVio', low: -0.8, high: 0, tip: tipOf('MinVio', MINV)});
+    }
+  }
+  let worst = 0;
+  for (let i = 1; i < L * T; i++) if (MAXV[i] > MAXV[worst]) worst = i;
+  const meanMax = MAXV.reduce((a, b) => a + b, 0) / MAXV.length;
+  let worstAll = 0;
+  for (let i = 1; i < L * E; i++) if (VIO_ALL[i] > VIO_ALL[worstAll]) worstAll = i;
+  let zeroCells = 0;
+  for (let i = 0; i < VIO.length; i++) if (VIO[i] === -1) zeroCells++;
+  document.getElementById('vio-sum').innerHTML =
+    `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> MaxVio 在（层，${AXIS.cell}）上的平均 <b>${fmt(meanMax)}</b>；最差一格 层 ${Math.floor(worst / T)} · ${stepText(worst % T)}，MaxVio <b>${fmt(MAXV[worst])}</b>。</p>` +
+    `<p>${nSteps()}合计后最忙的 expert：层 ${Math.floor(worstAll / E)} · expert ${worstAll % E}，vio <b>${fmt(VIO_ALL[worstAll])}</b>。` +
+    `一个 token 都没分到的（${AXIS.cell}，层，expert）共 <b>${zeroCells}</b> 个，占 ${fmt(100 * zeroCells / VIO.length, 3)}%。</p>`;
+}
+
+let LOAD_METRIC = 'over';
+function selectLoadMetric(metric) {
+  LOAD_METRIC = metric;
+  document.querySelectorAll('#load-metric button').forEach((b) => b.classList.toggle('on', b.dataset.metric === metric));
+  document.querySelectorAll('#tab-load [data-load-metric]').forEach((el) => { el.hidden = el.dataset.loadMetric !== metric; });
+  renderTab('load');
+}
+document.querySelectorAll('#load-metric button').forEach((b) => b.addEventListener('click', () => selectLoadMetric(b.dataset.metric)));
+function renderLoad() {
+  const over = 4, under = -0.8;
+  const isOver = (v) => v > over, isUnder = (v) => v < under;
+  const overLT = new Int32Array(L * T), underLT = new Int32Array(L * T), overLE = new Int32Array(L * E), underLE = new Int32Array(L * E);
+  let nOver = 0, nUnder = 0;
+  for (let t = 0; t < T; t++) for (let l = 0; l < L; l++) for (let e = 0; e < E; e++) {
+    const v = VIO[(t * L + l) * E + e];
+    if (isOver(v)) { overLT[l * T + t]++; overLE[l * E + e]++; nOver++; }
+    if (isUnder(v)) { underLT[l * T + t]++; underLE[l * E + e]++; nUnder++; }
+  }
+  const shown = (cvId) => cvId.endsWith(`-${LOAD_METRIC}`);
+  const panel = (A, name, cond, cvId) => {
+    if (!shown(cvId)) return;
+    let vmax = 1;
+    for (let i = 0; i < A.length; i++) if (A[i] > vmax) vmax = A[i];
+    drawStepSurface(document.getElementById(cvId), {value: (l, t) => A[l * T + t], zTitle: `${name} expert 个数`,
+      low: 0, high: vmax, heading: `${name} expert 个数，${cond}`,
+      tip: (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>${name} <b>${A[r * T + c]}</b> / ${E}`});
+  };
+  if (SUB.load === 'mean') {
+    const over_ = LOAD_METRIC === 'over';
+    drawStepMean('load-mean', layerMean(over_ ? overLT : underLT), `${over_ ? '过载' : '欠载'} expert 个数，每层平均`);
+  } else if (SUB.load === 'line') {
+    const step = STEP.load;
+    const line = (A, name, cond, cvId) => {
+      if (!shown(cvId)) return;
+      const s = layerStats(A);
+      if (step < 0) {
+        setText(`${cvId}-h`, `每层${name} expert 个数（${cond}，${nSteps()}平均）`);
+        drawLine(document.getElementById(cvId), s.mean, `${name}个数均值`, null,
+          {extra: (l) => `${nSteps()}最多 <b>${s.max[l]}</b> / ${E}（${stepText(stepOf(A, l, (a, b) => a > b))}）`});
+      } else {
+        setText(`${cvId}-h`, `每层${name} expert 个数（${cond}，${stepText(step)}）`);
+        drawLine(document.getElementById(cvId), atStep(A, step), `${name}个数 @ ${stepText(step)}`, null,
+          {integer: true, yRange: [0, Math.max(1, ...s.max)], extra: (l) => `${nSteps()}平均 ${fmt(s.mean[l], 2)}`});
+      }
+    };
+    line(overLT, '过载', 'vio &gt; 4', 'load-ln-over');
+    line(underLT, '欠载', 'vio &lt; −0.8', 'load-ln-under');
+  } else {
+    panel(overLT, '过载', 'vio &gt; 4', 'load-cv-over');
+    panel(underLT, '欠载', 'vio &lt; −0.8', 'load-cv-under');
+  }
+  let alwaysUnder = 0, alwaysOver = 0, dead = 0;
+  for (let i = 0; i < L * E; i++) { if (underLE[i] === T) alwaysUnder++; if (overLE[i] === T) alwaysOver++; if (SUM_ALL[i] === 0) dead++; }
+  const total = T * L * E;
+  document.getElementById('load-sum').innerHTML =
+    `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> 过载（vio &gt; ${over}）的（${AXIS.cell}，层，expert）<b>${nOver}</b> 个，占 ${fmt(100 * nOver / total, 3)}%；欠载（vio &lt; ${under}）<b>${nUnder}</b> 个，占 ${fmt(100 * nUnder / total, 3)}%。</p>` +
+    `<p>${nSteps()}全部过载的 expert <b>${alwaysOver}</b> 个；全部欠载的 <b>${alwaysUnder}</b> 个；${nSteps()}${META.num_images ? ` × ${META.num_images} 张图` : ''}合计 0 token 的 <b>${dead}</b> 个（共 ${L} × ${E} = ${L * E}）。</p>`;
+}
+
+function niceTicks(lo, hi, n) {
+  const span = hi - lo || 1, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw);
+  const ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-12; v += step) ticks.push(Math.abs(v) < step * 1e-6 ? 0 : v);
+  return ticks;
+}
+function drawLine(canvas, values, name, hover, opts = {}) {
+  if (CAPTURE) { CAPTURE[canvas.id] = {values, xValues: opts.xValues || null}; return; }
+  const cmpEntry = COMPARE_DATA[canvas.id] || null;
+  const cmp = cmpEntry ? cmpEntry.values : null;
+  const pos = opts.xValues || values.map((_, i) => i);
+  const cmpPos = cmpEntry ? (cmpEntry.xValues || cmp.map((_, i) => i)) : [];
+  const ml = 58, mr = 12, mt = 10, mb = 30, H = 360;
+  const W = Math.max(320, canvas.parentElement.clientWidth - 18);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  let lo = opts.yRange ? opts.yRange[0] : Math.min(0, ...values);
+  let hi = opts.yRange ? opts.yRange[1] : Math.max(opts.integer ? 1 : 0, ...values);
+  const cmpFinite = cmp ? cmp.filter(Number.isFinite) : [];
+  if (cmpFinite.length) { lo = Math.min(lo, ...cmpFinite); hi = Math.max(hi, ...cmpFinite); }
+  const pad = (hi - lo) * 0.06 || 0.01;
+  lo -= pad; hi += pad;
+  const n = values.length;
+  const pMin = Math.min(...pos, ...cmpPos), pMax = Math.max(...pos, ...cmpPos);
+  const xAt = (p) => ml + (W - ml - mr) * (pMax > pMin ? (p - pMin) / (pMax - pMin) : 0.5);
+  const x = (i) => xAt(pos[i]);
+  const xc = (i) => xAt(cmpPos[i]);
+  const y = (v) => mt + (H - mt - mb) * (hi - v) / (hi - lo);
+  ctx.font = '10px sans-serif';
+  ctx.strokeStyle = cssVar('--rule'); ctx.fillStyle = cssVar('--ink-3'); ctx.lineWidth = 1;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const ticks = opts.integer ? niceTicks(lo, hi, 6).filter((t) => Number.isInteger(t)) : niceTicks(lo, hi, 6);
+  const tickStep = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  const decimals = opts.integer ? 0 : Math.min(8, (String(+tickStep.toPrecision(6)).split('.')[1] || '').length);
+  for (const t of ticks) {
+    ctx.beginPath(); ctx.moveTo(ml, y(t)); ctx.lineTo(W - mr, y(t)); ctx.stroke();
+    ctx.fillText(t.toFixed(decimals), ml - 6, y(t));
+  }
+  ctx.strokeStyle = cssVar('--ink-3');
+  ctx.beginPath(); ctx.moveTo(ml, y(0)); ctx.lineTo(W - mr, y(0)); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const xTicks = opts.xValues
+    ? niceTicks(pMin, pMax, 8).map((p) => [xAt(p), String(p)])
+    : (opts.xTicks || Array.from({length: Math.ceil(n / 10)}, (_, k) => [k * 10, String(k * 10)])).map(([i, label]) => [x(i), label]);
+  for (const [px, label] of xTicks) ctx.fillText(label, px, H - mb + 6);
+  ctx.fillText(opts.xLabel || '层', W - mr - 6, H - mb + 18);
+  const series = cmp ? [[cmp, COMPARE_RGB, xc], [values, SERIES_RGB, x]] : [[values, SERIES_RGB, x]];
+  for (const [vals, rgb, px] of series) {
+    ctx.strokeStyle = `rgb(${rgb.join(',')})`; ctx.lineWidth = 1.1; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    vals.forEach((v, i) => (i ? ctx.lineTo(px(i), y(v)) : ctx.moveTo(px(i), y(v))));
+    ctx.stroke();
+    if (opts.markers) {
+      ctx.fillStyle = `rgb(${rgb.join(',')})`;
+      vals.forEach((v, i) => { ctx.beginPath(); ctx.arc(px(i), y(v), 2.5, 0, 2 * Math.PI); ctx.fill(); });
+    }
+  }
+  if (cmp) {
+    ctx.font = '11px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    [[META.runs[RUN].label, SERIES_RGB], [compareLabel(), COMPARE_RGB]].forEach(([label, rgb], k) => {
+      ctx.fillStyle = `rgb(${rgb.join(',')})`;
+      ctx.fillText(`━ ${label}`, W - mr - 4, mt + 2 + 14 * k);
+    });
+  }
+  const nearest = (positions, p) => positions.reduce((best, q, k) => (Math.abs(q - p) < Math.abs(positions[best] - p) ? k : best), 0);
+  const cmpHover = hover !== null && hover !== undefined && cmp ? nearest(cmpPos, pos[hover]) : null;
+  if (hover !== null && hover !== undefined) {
+    ctx.strokeStyle = cssVar('--ink-3'); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(x(hover), mt); ctx.lineTo(x(hover), H - mb); ctx.stroke();
+    ctx.setLineDash([]);
+    for (const [vals, rgb, px] of series) {
+      const k = px === x ? hover : cmpHover;
+      ctx.fillStyle = `rgb(${rgb.join(',')})`; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px(k), y(vals[k]), 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    }
+  }
+  canvas._line = {values, cmpEntry, cmp, pos, pMin, pMax, name, ml, mr, W, n, opts, cmpHover: (i) => nearest(cmpPos, pos[i])};
+  if (!canvas._lineBound) {
+    canvas._lineBound = true;
+    const redraw = (i) => {
+      const g = canvas._line, saved = COMPARE_DATA;
+      COMPARE_DATA = g.cmpEntry ? {[canvas.id]: g.cmpEntry} : {};
+      drawLine(canvas, g.values, g.name, i, g.opts);
+      COMPARE_DATA = saved;
+    };
+    const shown = (v, integer) => (integer ? String(v) : (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : fmt(v, 4)));
+    canvas.addEventListener('mousemove', (ev) => {
+      const g = canvas._line, rect = canvas.getBoundingClientRect();
+      const frac = (ev.clientX - rect.left - g.ml) / (g.W - g.ml - g.mr);
+      if (frac < -0.02 || frac > 1.02) { tip.style.display = 'none'; redraw(null); return; }
+      const i = g.pos.reduce((best, q, k) => (Math.abs(q - (g.pMin + frac * (g.pMax - g.pMin))) < Math.abs(g.pos[best] - (g.pMin + frac * (g.pMax - g.pMin))) ? k : best), 0);
+      redraw(i);
+      const head = g.opts.xTip ? g.opts.xTip(i) : `层 <b>${i}</b>`;
+      const cmpRow = g.cmp ? `<br><span style="color:rgb(${COMPARE_RGB.join(',')})">${compareLabel()}</span> <b>${shown(g.cmp[g.cmpHover(i)], g.opts.integer)}</b>` : '';
+      tip.innerHTML = `${head}<br>${g.name} <b>${shown(g.values[i], g.opts.integer)}</b>${cmpRow}` + (g.opts.extra ? `<br>${g.opts.extra(i)}` : '');
+      tip.style.display = 'block';
+      tip.style.left = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + 'px';
+      tip.style.top = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8) + 'px';
+    });
+    canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; redraw(null); });
+  }
+}
+const tint = (rgb, k) => rgb.map((v) => Math.round(255 - (255 - v) * (0.3 + 0.7 * k)));
+function drawMultiLine(canvas, series, hover) {
+  if (CAPTURE) { CAPTURE[canvas.id] = series; return; }
+  const cmp = COMPARE_DATA[canvas.id] || null;
+  const colored = (list, base, prefix) => list.map((s) => ({...s, rgb: s.rgb || tint(base, s.shade), name: prefix ? `${prefix} · ${s.name}` : s.name}));
+  const composed = colored(series, SERIES_RGB, cmp ? META.runs[RUN].label : '').concat(cmp ? colored(cmp, COMPARE_RGB, compareLabel()) : []);
+  paintMultiLine(canvas, composed, hover);
+}
+function paintMultiLine(canvas, series, hover) {
+  const ml = 58, mr = 12, mt = 10, mb = 30, H = 380;
+  const W = Math.max(320, canvas.parentElement.clientWidth - 18);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const all = series.flatMap((s) => (s.band ? [...s.band[0], ...s.band[1]] : s.values).filter(Number.isFinite));
+  let lo = Math.min(0, ...all), hi = Math.max(0, ...all);
+  const pad = (hi - lo) * 0.06 || 0.01;
+  lo -= pad; hi += pad;
+  const n = (series[0].band ? series[0].band[0] : series[0].values).length;
+  const x = (i) => ml + (W - ml - mr) * i / (n - 1);
+  const y = (v) => mt + (H - mt - mb) * (hi - v) / (hi - lo);
+  ctx.font = '10px sans-serif';
+  ctx.strokeStyle = cssVar('--rule'); ctx.fillStyle = cssVar('--ink-3'); ctx.lineWidth = 1;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const ticks = niceTicks(lo, hi, 6);
+  const tickStep = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  const decimals = Math.min(8, (String(+tickStep.toPrecision(6)).split('.')[1] || '').length);
+  for (const t of ticks) {
+    ctx.beginPath(); ctx.moveTo(ml, y(t)); ctx.lineTo(W - mr, y(t)); ctx.stroke();
+    ctx.fillText(t.toFixed(decimals), ml - 6, y(t));
+  }
+  ctx.strokeStyle = cssVar('--ink-3');
+  ctx.beginPath(); ctx.moveTo(ml, y(0)); ctx.lineTo(W - mr, y(0)); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let i = 0; i < n; i += 10) ctx.fillText(String(i), x(i), H - mb + 6);
+  ctx.fillText('层', W - mr - 6, H - mb + 18);
+  for (const s of series.filter((s) => s.band)) {
+    const [low, high] = s.band;
+    ctx.fillStyle = `rgba(${s.rgb.join(',')},${s.alpha})`;
+    ctx.beginPath();
+    high.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v))));
+    for (let i = n - 1; i >= 0; i--) ctx.lineTo(x(i), y(low[i]));
+    ctx.closePath();
+    ctx.fill();
+  }
+  for (const s of series.filter((s) => !s.band)) {
+    ctx.strokeStyle = `rgb(${s.rgb.join(',')})`; ctx.lineWidth = 1.1; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    s.values.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v))));
+    ctx.stroke();
+  }
+  ctx.font = '11px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  series.forEach((s, k) => {
+    ctx.fillStyle = `rgb(${s.rgb.join(',')})`;
+    ctx.fillText(`━ ${s.name}`, W - mr - 4, mt + 2 + 14 * k);
+  });
+  if (hover !== null && hover !== undefined) {
+    ctx.strokeStyle = cssVar('--ink-3'); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(x(hover), mt); ctx.lineTo(x(hover), H - mb); ctx.stroke();
+    ctx.setLineDash([]);
+    for (const s of series.filter((s) => !s.band)) {
+      ctx.fillStyle = `rgb(${s.rgb.join(',')})`; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x(hover), y(s.values[hover]), 4, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    }
+  }
+  canvas._multi = {series, ml, mr, W, n};
+  if (!canvas._multiBound) {
+    canvas._multiBound = true;
+    const fmtV = (v) => (Number.isInteger(v) ? String(v) : Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : fmt(v, 4));
+    canvas.addEventListener('mousemove', (ev) => {
+      const g = canvas._multi, rect = canvas.getBoundingClientRect();
+      const i = Math.round((ev.clientX - rect.left - g.ml) / (g.W - g.ml - g.mr) * (g.n - 1));
+      if (i < 0 || i >= g.n) { tip.style.display = 'none'; paintMultiLine(canvas, g.series, null); return; }
+      paintMultiLine(canvas, g.series, i);
+      tip.innerHTML = `层 <b>${i}</b>` + g.series.map((s) => {
+        const dot = `<span style="color:rgb(${s.rgb.join(',')})">●</span>`;
+        return s.band
+          ? `<br>${dot} ${s.name} <b>${fmtV(s.band[0][i])}</b> ~ <b>${fmtV(s.band[1][i])}</b>`
+          : `<br>${dot} ${s.name} <b>${fmtV(s.values[i])}</b>`;
+      }).join('');
+      tip.style.display = 'block';
+      tip.style.left = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + 'px';
+      tip.style.top = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8) + 'px';
+    });
+    canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; paintMultiLine(canvas, canvas._multi.series, null); });
+  }
+}
+function drawBiasBars(canvas, d, hover, rgb = SERIES_RGB, extent = []) {
+  const ml = 58, mr = 12, mt = 10, mb = 30, H = 400;
+  const W = Math.max(320, canvas.parentElement.clientWidth - 18);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const n = d.mean.length;
+  const all = [...d.lo2, ...d.hi2, ...d.min, ...d.max, ...d.mean, ...extent];
+  const base = cssVar('--line-base') || '#ffffff', solid = `rgb(${rgb.join(',')})`;
+  let lo = Math.min(0, ...all), hi = Math.max(0, ...all);
+  const pad = (hi - lo) * 0.06 || 0.01;
+  lo -= pad; hi += pad;
+  const slot = (W - ml - mr) / n;
+  const x = (i) => ml + slot * (i + 0.5);
+  const y = (v) => mt + (H - mt - mb) * (hi - v) / (hi - lo);
+  ctx.font = '10px sans-serif';
+  ctx.strokeStyle = cssVar('--rule'); ctx.fillStyle = cssVar('--ink-3'); ctx.lineWidth = 1;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const ticks = niceTicks(lo, hi, 6);
+  const tickStep = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  const decimals = Math.min(8, (String(+tickStep.toPrecision(6)).split('.')[1] || '').length);
+  for (const t of ticks) {
+    ctx.beginPath(); ctx.moveTo(ml, y(t)); ctx.lineTo(W - mr, y(t)); ctx.stroke();
+    ctx.fillText(t.toFixed(decimals), ml - 6, y(t));
+  }
+  ctx.strokeStyle = cssVar('--ink-3');
+  ctx.beginPath(); ctx.moveTo(ml, y(0)); ctx.lineTo(W - mr, y(0)); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let i = 0; i < n; i += 10) ctx.fillText(String(i), x(i), H - mb + 6);
+  ctx.fillText('层', W - mr - 6, H - mb + 18);
+  const barW = Math.max(2, slot * 0.72);
+  for (let i = 0; i < n; i++) {
+    const cx = x(i);
+    if (i === hover) {
+      ctx.fillStyle = 'rgba(0,0,0,0.06)';
+      ctx.fillRect(cx - slot / 2, mt, slot, H - mt - mb);
+    }
+    ctx.fillStyle = `rgba(${rgb.join(',')},0.22)`;
+    ctx.fillRect(cx - barW / 2, y(d.hi2[i]), barW, Math.max(1, y(d.lo2[i]) - y(d.hi2[i])));
+    ctx.fillStyle = `rgba(${rgb.join(',')},0.6)`;
+    ctx.fillRect(cx - barW / 2, y(d.hi1[i]), barW, Math.max(1, y(d.lo1[i]) - y(d.hi1[i])));
+    ctx.strokeStyle = base; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx - barW / 2 - 1, y(d.mean[i])); ctx.lineTo(cx + barW / 2 + 1, y(d.mean[i])); ctx.stroke();
+  }
+  const r = Math.max(2, Math.min(4, slot * 0.3));
+  for (const extreme of [d.min, d.max]) {
+    ctx.strokeStyle = solid; ctx.lineWidth = 1.2; ctx.setLineDash([3, 2]);
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(extreme[i]) || !Number.isFinite(d.mean[i])) continue;
+      ctx.moveTo(x(i), y(d.mean[i])); ctx.lineTo(x(i), y(extreme[i]));
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(extreme[i])) continue;
+      ctx.fillStyle = cssVar('--panel') || '#ffffff'; ctx.strokeStyle = solid; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(x(i), y(extreme[i]), i === hover ? r + 1.5 : r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    }
+  }
+  canvas._bars = {d, ml, mr, W, n, rgb, extent};
+  if (!canvas._barsBound) {
+    canvas._barsBound = true;
+    const fmtV = (v) => (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : fmt(v, 4));
+    canvas.addEventListener('mousemove', (ev) => {
+      const g = canvas._bars, rect = canvas.getBoundingClientRect();
+      const i = Math.floor((ev.clientX - rect.left - g.ml) / ((g.W - g.ml - g.mr) / g.n));
+      if (i < 0 || i >= g.n) { tip.style.display = 'none'; drawBiasBars(canvas, g.d, null, g.rgb, g.extent); return; }
+      drawBiasBars(canvas, g.d, i, g.rgb, g.extent);
+      tip.innerHTML = `层 <b>${i}</b>` +
+        `<br>±2σ 分位（2.28% ~ 97.72%） <b>${fmtV(g.d.lo2[i])}</b> ~ <b>${fmtV(g.d.hi2[i])}</b>` +
+        `<br>±1σ 分位（15.87% ~ 84.13%） <b>${fmtV(g.d.lo1[i])}</b> ~ <b>${fmtV(g.d.hi1[i])}</b>` +
+        `<br>mean <b>${fmtV(g.d.mean[i])}</b><br>min <b>${fmtV(g.d.min[i])}</b><br>max <b>${fmtV(g.d.max[i])}</b>`;
+      tip.style.display = 'block';
+      tip.style.left = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + 'px';
+      tip.style.top = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8) + 'px';
+    });
+    canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; const g = canvas._bars; drawBiasBars(canvas, g.d, null, g.rgb, g.extent); });
+  }
+}
+let BIAS_ITER = null, GRAD_ITER = null;
+function gradRecord() {
+  if (!META.record_select || GRAD_ITER === null) return null;
+  const run = META.runs[RUN], steps = run.steps, data = RUN_DATA[RUN], per = L * E;
+  let k = 0;
+  for (let j = 1; j < steps.length; j++) if (Math.abs(steps[j] - GRAD_ITER) < Math.abs(steps[k] - GRAD_ITER)) k = j;
+  const parts = branchList().map((b) => ({
+    tok: data.tokens.subarray((run.branches.indexOf(b) * steps.length + k) * per),
+    grad: data.extra[`grad_ratio_${b}`].subarray(k * per),
+  }));
+  const rows = Array.from({length: L}, (_, l) => Array.from({length: E}, (_, e) => {
+    let s = 0, w = 0;
+    for (const {tok, grad} of parts) { const i = l * E + e; s += grad[i] * tok[i]; w += tok[i]; }
+    return w > 0 ? s / w : NaN;
+  }));
+  return {step: steps[k], rows};
+}
+function syncGradIterSelect(record) {
+  document.getElementById('grad-iter-ctl').hidden = !META.record_select;
+  if (!META.record_select) return;
+  const select = document.getElementById('grad-iter');
+  select.innerHTML = `<option value="avg">${nSteps()}平均</option>` +
+    [...META.runs[RUN].steps].reverse().map((s) => `<option value="${s}">${AXIS.word} ${s}</option>`).join('');
+  select.value = record ? String(record.step) : 'avg';
+}
+const PLOTLY_URL = 'https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.3/plotly.min.js';
+let plotlyPromise = null;
+function loadPlotly() {
+  if (!plotlyPromise) {
+    plotlyPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = PLOTLY_URL;
+      script.onload = () => resolve(window.Plotly);
+      script.onerror = () => { plotlyPromise = null; reject(new Error('failed to load plotly')); };
+      document.head.appendChild(script);
+    });
+  }
+  return plotlyPromise;
+}
+const STEP_LINE_EVERY = 1;
+function surfaceStat(z, digits) {
+  const v = z.filter((x) => x !== null && Number.isFinite(x));
+  return `mean ${fmt(v.reduce((a, b) => a + b, 0) / v.length, digits)}，max ${fmt(Math.max(...v), digits)}`;
+}
+function drawStepSurface(div, {value, zTitle, low, high, tip, zRange = null, tickformat = '', plane = null, heading = null, digits = 3}) {
+  const x = [], y = [], z = [], c = [], text = [];
+  let zMax = -Infinity;
+  for (let t = 0; t < T; t += STEP_LINE_EVERY) {
+    for (let l = 0; l < L; l++) {
+      const v = value(l, t);
+      const ok = Number.isFinite(v);
+      if (ok) zMax = Math.max(zMax, v);
+      x.push(STEP_VALUES[t]); y.push(l); z.push(ok ? v : null); c.push(ok ? v : 0); text.push(tip(l, t));
+    }
+    x.push(null); y.push(null); z.push(null); c.push(0); text.push('');
+  }
+  if (CAPTURE) { CAPTURE[div.id] = {x, y, z, c, text, zMax}; return; }
+  const cmp = COMPARE_DATA[div.id] || null;
+  if (heading !== null) {
+    setText(`${div.id}-h`, `${heading}（${surfaceStat(z, digits)}` + (cmp ? `；${compareLabel()} ${surfaceStat(cmp.z, digits)}）` : '）'));
+  }
+  const base = cssVar('--line-base') || '#ffffff';
+  const negative = high <= 0;
+  const ink = cssVar('--ink-2'), grid = cssVar('--rule');
+  const axis = (title) => ({title: {text: title}, color: ink, gridcolor: grid, zerolinecolor: grid, backgroundcolor: 'rgba(0,0,0,0)'});
+  const layerTitle = '层';
+  const trace = (d, rgb, label, showscale) => {
+    const color = `rgb(${rgb.join(',')})`;
+    return {
+      type: 'scatter3d', mode: 'lines', x: d.x, y: d.y, z: d.z, connectgaps: false, name: label, showlegend: Boolean(cmp),
+      text: cmp ? d.text.map((s) => (s ? `<b>${label}</b><br>${s}` : s)) : d.text,
+      line: {
+        width: 2, color: d.c,
+        colorscale: negative ? [[0, color], [1, base]] : [[0, base], [1, color]],
+        cmin: negative ? low : 0, cmax: negative ? 0 : (high > 0 ? high : 1),
+        showscale,
+        colorbar: {title: {text: zTitle}, tickfont: {color: ink}, len: 0.7, thickness: 14, tickformat},
+      },
+      hovertemplate: '%{text}<extra></extra>',
+    };
+  };
+  const traces = [trace({x, y, z, c, text}, SERIES_RGB, META.runs[RUN].label, true)];
+  if (cmp) traces.push(trace(cmp, COMPARE_RGB, compareLabel(), false));
+  if (META.line_means) {
+    const label = {x: [], y: [], z: [], text: []};
+    const show = (m) => (tickformat === '.2%' ? `${fmt(100 * m, 3)}%` : fmt(m, digits));
+    for (let t = 0; t < T; t += STEP_LINE_EVERY) {
+      let sum = 0, count = 0, end = null;
+      for (let l = 0; l < L; l++) { const v = value(l, t); if (Number.isFinite(v)) { sum += v; count++; end = v; } }
+      if (!count) continue;
+      label.x.push(STEP_VALUES[t]); label.y.push(L + 2); label.z.push(end); label.text.push(show(sum / count));
+    }
+    traces.push({
+      type: 'scatter3d', mode: 'text', ...label, showlegend: false, hoverinfo: 'skip',
+      textfont: {size: 9, color: cssVar('--ink')},
+    });
+  }
+  if (plane !== null) {
+    traces.push({
+      type: 'surface', x: [STEP_VALUES[0], STEP_VALUES[T - 1]], y: [0, L - 1], z: [[plane, plane], [plane, plane]],
+      colorscale: [[0, 'rgb(220,38,38)'], [1, 'rgb(220,38,38)']], showscale: false, opacity: 0.25,
+      hoverinfo: 'skip', showlegend: false,
+    });
+  }
+  const range = zRange ? [zRange[0], Math.max(zRange[1], cmp ? cmp.zMax : -Infinity)] : null;
+  loadPlotly().then((Plotly) => {
+    Plotly.react(div, traces, {
+      margin: {l: 0, r: 0, t: 10, b: 0},
+      paper_bgcolor: 'rgba(0,0,0,0)', font: {color: ink},
+      legend: {x: 0, y: 1, font: {color: ink}},
+      scene: {
+        xaxis: axis(AXIS.word), yaxis: axis(layerTitle),
+        zaxis: {...axis(zTitle), tickformat, ...(range ? {range, autorange: false} : {})},
+        camera: {eye: {x: 1.7, y: -1.55, z: 0.9}},
+        aspectmode: 'manual', aspectratio: {x: 1.2, y: 1.9, z: 0.65},
+      },
+    }, {responsive: true, displaylogo: false});
+  }).catch(() => {
+    div.innerHTML = `<p class="note">曲面图需要从 cdnjs 加载 plotly（${PLOTLY_URL}），当前网络加载失败。</p>`;
+  });
+}
+function branchList() { return BRANCH === 'overall' ? BRANCHES : [BRANCH]; }
+const ROUTED_CACHE = {};
+function routedTL(branch) {
+  if (!ROUTED_CACHE[branch]) {
+    const tok = STATS[branch].TOK, out = new Float64Array(T * L);
+    for (let i = 0; i < T * L; i++) { let s = 0; for (let e = 0; e < E; e++) s += tok[i * E + e]; out[i] = s; }
+    ROUTED_CACHE[branch] = out;
+  }
+  return ROUTED_CACHE[branch];
+}
+function agreementTL() {
+  const out = new Float64Array(T * L), wsum = new Float64Array(T * L);
+  for (const b of branchList()) {
+    const a = EXTRA[`agreement_${b}`], w = routedTL(b);
+    for (let i = 0; i < T * L; i++) { out[i] += a[i] * w[i]; wsum[i] += w[i]; }
+  }
+  for (let i = 0; i < T * L; i++) out[i] = wsum[i] > 0 ? out[i] / wsum[i] : NaN;
+  return {value: out, weight: wsum};
+}
+function renderAgree() {
+  const {value, weight} = agreementTL();
+  const forced = value.map((v) => 1 - v);
+  const at = (t, l) => forced[t * L + l];
+  let lo = Infinity, hi = -Infinity, wsum = 0, vsum = 0, worst = 0;
+  for (let i = 0; i < T * L; i++) {
+    if (!Number.isFinite(forced[i])) continue;
+    lo = Math.min(lo, forced[i]); hi = Math.max(hi, forced[i]);
+    vsum += forced[i] * weight[i]; wsum += weight[i];
+    if (forced[i] > forced[worst]) worst = i;
+  }
+  if (SUB.agree === 'mean') {
+    drawStepMean('agree-mean', perStep((t) => {
+      let s = 0, w = 0;
+      for (let l = 0; l < L; l++) { const i = t * L + l; if (Number.isFinite(forced[i])) { s += forced[i] * weight[i]; w += weight[i]; } }
+      return w > 0 ? s / w : NaN;
+    }), 'bias 硬塞比率，全部层 token 加权', {percent: true});
+  } else if (SUB.agree === 'line') {
+    const step = STEP.agree;
+    const layerAvg = Array.from({length: L}, (_, l) => {
+      let s = 0, w = 0;
+      for (let t = 0; t < T; t++) { s += at(t, l) * weight[t * L + l]; w += weight[t * L + l]; }
+      return w > 0 ? s / w : NaN;
+    });
+    const layerMax = Array.from({length: L}, (_, l) => { let m = -Infinity, mt = 0; for (let t = 0; t < T; t++) if (at(t, l) > m) { m = at(t, l); mt = t; } return [m, mt]; });
+    if (step < 0) {
+      setText('agree-ln-h', `每层 bias 硬塞比率（${nSteps()}平均）`);
+      drawLine(document.getElementById('agree-ln'), layerAvg, 'bias 硬塞比率均值', null,
+        {extra: (l) => `${nSteps()}最高 <b>${fmt(layerMax[l][0], 4)}</b>（${stepText(layerMax[l][1])}）`});
+    } else {
+      setText('agree-ln-h', `每层 bias 硬塞比率（${stepText(step)}）`);
+      drawLine(document.getElementById('agree-ln'), Array.from({length: L}, (_, l) => at(step, l)), `bias 硬塞比率 @ ${stepText(step)}`, null,
+        {yRange: [0, Math.max(hi, 0)], extra: (l) => `${nSteps()}平均 ${fmt(layerAvg[l], 4)}`});
+    }
+  } else {
+    drawStepSurface(document.getElementById('agree-cv'), {value: (l, t) => at(t, l), zTitle: 'bias 硬塞比率',
+      low: 0, high: hi, heading: 'bias 硬塞比率', digits: 4,
+      tip: (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>bias 硬塞比率 <b>${fmt(at(c, r), 4)}</b>`});
+  }
+  document.getElementById('agree-sum').innerHTML =
+    `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> bias 硬塞比率全局 token 加权平均 <b>${fmt(100 * vsum / wsum, 2)}%</b>：实际选中的 top-8 里有这么多是靠 bias 换进来的。</p>` +
+    `<p>（层，${AXIS.cell}）上的范围 ${fmt(lo, 4)} – ${fmt(hi, 4)}；最高一格 层 ${worst % L} · ${stepText(Math.floor(worst / L))}，bias 硬塞比率 <b>${fmt(forced[worst], 4)}</b>。</p>`;
+}
+
+function gradTLE() {
+  const sum = new Float64Array(T * L * E), sel = new Float64Array(T * L * E);
+  for (const b of branchList()) {
+    const g = EXTRA[`grad_ratio_${b}`], tok = STATS[b].TOK;
+    for (let i = 0; i < T * L * E; i++) { sum[i] += g[i] * tok[i]; sel[i] += tok[i]; }
+  }
+  const value = new Float64Array(T * L * E);
+  for (let i = 0; i < T * L * E; i++) value[i] = sel[i] > 0 ? sum[i] / sel[i] : NaN;
+  return {value, sum, sel};
+}
+function renderGrad() {
+  const {value, sum, sel} = gradTLE();
+  const meanTL = new Float64Array(T * L), minTL = new Float64Array(T * L), argTL = new Int32Array(T * L);
+  const weight = new Float64Array(T * L);
+  for (let i = 0; i < T * L; i++) {
+    let s = 0, w = 0, m = Infinity, a = 0;
+    for (let e = 0; e < E; e++) {
+      const k = i * E + e;
+      s += sum[k]; w += sel[k];
+      if (sel[k] > 0 && value[k] < m) { m = value[k]; a = e; }
+    }
+    meanTL[i] = w > 0 ? s / w : NaN; minTL[i] = Number.isFinite(m) ? m : NaN; argTL[i] = a; weight[i] = w;
+  }
+  const at = (A, t, l) => A[t * L + l];
+  const layerAgg = (A) => Array.from({length: L}, (_, l) => {
+    let s = 0, w = 0;
+    for (let t = 0; t < T; t++) { s += at(A, t, l) * weight[t * L + l]; w += weight[t * L + l]; }
+    return w > 0 ? s / w : NaN;
+  });
+  const fmtG = (v) => fmt(v, 4);
+  if (SUB.grad === 'mean') {
+    drawStepMean('grad-mean', perStep((t) => {
+      let s = 0, w = 0;
+      for (let l = 0; l < L; l++) { const i = t * L + l; if (weight[i] > 0) { s += meanTL[i] * weight[i]; w += weight[i]; } }
+      return w > 0 ? s / w : NaN;
+    }), '平均 s(1−s)，全部层按选中次数加权', {digits: 4});
+  } else if (SUB.grad === 'line') {
+    const step = STEP.grad;
+    const meanAvg = layerAgg(meanTL), minAvg = layerAgg(minTL);
+    const lowest = (l) => { let m = Infinity, mt = 0; for (let t = 0; t < T; t++) if (at(minTL, t, l) < m) { m = at(minTL, t, l); mt = t; } return [m, mt]; };
+    if (step < 0) {
+      setText('grad-ln-mean-h', `每层选中位置的平均 s(1−s)（${nSteps()}平均）`);
+      setText('grad-ln-min-h', `每层最饱和 expert 的 s(1−s)（${nSteps()}平均）`);
+      drawLine(document.getElementById('grad-ln-mean'), meanAvg, '平均 s(1−s)', null, {yRange: [0, 0.25]});
+      drawLine(document.getElementById('grad-ln-min'), minAvg, '最小 s(1−s)', null, {
+        yRange: [0, 0.25], extra: (l) => { const [m, t] = lowest(l); return `${nSteps()}最低 <b>${fmtG(m)}</b>（${stepText(t)}，expert ${argTL[t * L + l]}）`; },
+      });
+    } else {
+      setText('grad-ln-mean-h', `每层选中位置的平均 s(1−s)（${stepText(step)}）`);
+      setText('grad-ln-min-h', `每层最饱和 expert 的 s(1−s)（${stepText(step)}）`);
+      drawLine(document.getElementById('grad-ln-mean'), Array.from({length: L}, (_, l) => at(meanTL, step, l)), `平均 s(1−s) @ ${stepText(step)}`, null,
+        {yRange: [0, 0.25], extra: (l) => `${nSteps()}平均 ${fmtG(meanAvg[l])}`});
+      drawLine(document.getElementById('grad-ln-min'), Array.from({length: L}, (_, l) => at(minTL, step, l)), `最小 s(1−s) @ ${stepText(step)}`, null,
+        {yRange: [0, 0.25], extra: (l) => `expert ${argTL[step * L + l]}<br>${nSteps()}平均 ${fmtG(minAvg[l])}`});
+    }
+  } else if (SUB.grad === 'stats') {
+    const record = gradRecord();
+    drawQuantilePanel('grad-stats', record ? record.rows : Array.from({length: L}, (_, l) => Array.from({length: E}, (_, e) => {
+      let s = 0, w = 0;
+      for (let t = 0; t < T; t++) { const k = (t * L + l) * E + e; s += sum[k]; w += sel[k]; }
+      return w > 0 ? s / w : NaN;
+    })), record ? ` · ${AXIS.word} ${record.step}` : '');
+    if (!CAPTURE) {
+      syncGradIterSelect(record);
+      setText('grad-stats-scope', record ? `${AXIS.word} ${record.step} ` : nSteps());
+    }
+  } else {
+    const panel = (A, cvId, name, withArg) => {
+      let hi = 0;
+      for (let i = 0; i < T * L; i++) if (Number.isFinite(A[i])) hi = Math.max(hi, A[i]);
+      hi = hi || 0.25;
+      drawStepSurface(document.getElementById(cvId), {value: (l, t) => at(A, t, l), zTitle: name,
+        low: 0, high: hi, heading: name, digits: 4,
+        tip: (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>${name} <b>${fmtG(at(A, c, r))}</b>` + (withArg ? `<br>expert ${argTL[c * L + r]}` : '')});
+    };
+    panel(meanTL, 'grad-cv-mean', '平均 s(1−s)', false);
+    panel(minTL, 'grad-cv-min', '最小 s(1−s)', true);
+  }
+  let total = 0, wsum = 0, worst = 0;
+  for (let i = 0; i < T * L; i++) {
+    if (weight[i] > 0) { total += meanTL[i] * weight[i]; wsum += weight[i]; }
+    if (minTL[i] < minTL[worst] || !Number.isFinite(minTL[worst])) worst = i;
+  }
+  document.getElementById('grad-sum').innerHTML =
+    `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> 全部层、全部 step、全部选中位置的平均 s(1−s) = <b>${fmtG(total / wsum)}</b>（上限 0.25）。</p>` +
+    `<p>最饱和的一格：层 ${worst % L} · ${stepText(Math.floor(worst / L))} · expert ${argTL[worst]}，s(1−s) = <b>${minTL[worst].toExponential(3)}</b>。</p>`;
+}
+
+function coldCounts() {
+  const cold = new Float64Array(T * L * E), tok = new Float64Array(T * L * E);
+  for (const b of branchList()) {
+    const c = EXTRA[`cold_expert_${b}`], k = STATS[b].TOK;
+    for (let i = 0; i < T * L * E; i++) { cold[i] += c[i]; tok[i] += k[i]; }
+  }
+  return {cold, tok};
+}
+const COLD_SCALE_MAX = 0.01;
+function renderCold() {
+  const {cold, tok} = coldCounts();
+  const step = STEP.cold;
+  const rangeText = step < 0 ? `${nSteps()}合计` : `${stepText(step)}`;
+  const tlCold = new Float64Array(T * L), tlTok = new Float64Array(T * L);
+  for (let i = 0; i < T * L; i++) for (let e = 0; e < E; e++) { tlCold[i] += cold[i * E + e]; tlTok[i] += tok[i * E + e]; }
+  const leCold = new Float64Array(L * E), leTok = new Float64Array(L * E);
+  for (let t = step < 0 ? 0 : step; t < (step < 0 ? T : step + 1); t++) {
+    for (let l = 0; l < L; l++) for (let e = 0; e < E; e++) {
+      leCold[l * E + e] += cold[(t * L + l) * E + e]; leTok[l * E + e] += tok[(t * L + l) * E + e];
+    }
+  }
+  const frac = (c, k) => (k > 0 ? c / k : NaN);
+  const pct = (v) => (Number.isFinite(v) ? `${fmt(100 * v, 3)}%` : '—');
+  const layerFrac = Array.from({length: L}, (_, l) => {
+    let c = 0, k = 0;
+    for (let e = 0; e < E; e++) { c += leCold[l * E + e]; k += leTok[l * E + e]; }
+    return frac(c, k);
+  });
+  if (SUB.cold === 'mean') {
+    drawStepMean('cold-mean', perStep((t) => {
+      let c = 0, k = 0;
+      for (let l = 0; l < L; l++) { c += tlCold[t * L + l]; k += tlTok[t * L + l]; }
+      return frac(c, k);
+    }), '冷专家比率，全部层合计', {percent: true});
+  } else {
+    setText('cold-heat-left-h', '选中位置里冷专家的比例');
+    let hiTL = 0;
+    for (let i = 0; i < T * L; i++) { const v = frac(tlCold[i], tlTok[i]); if (Number.isFinite(v)) hiTL = Math.max(hiTL, v); }
+    drawStepSurface(document.getElementById('cold-cv-lt'), {value: (l, t) => frac(tlCold[t * L + l], tlTok[t * L + l]),
+      zRange: [0, Math.max(COLD_SCALE_MAX, hiTL)], tickformat: '.2%',
+      zTitle: '冷专家比例', low: 0, high: COLD_SCALE_MAX,
+      tip: (r, c) => `层 <b>${r}</b><br>${AXIS.word} <b>${STEP_VALUES[c]}</b><br>冷专家比例 <b>${pct(frac(tlCold[c * L + r], tlTok[c * L + r]))}</b><br>${tlCold[c * L + r].toLocaleString()} / ${tlTok[c * L + r].toLocaleString()} 个选中位置`});
+  }
+  let allCold = 0, allTok = 0, worstL = 0, worstE = 0, worstEV = -1;
+  for (let i = 0; i < L * E; i++) { allCold += leCold[i]; allTok += leTok[i]; }
+  for (let l = 0; l < L; l++) if ((layerFrac[l] || 0) > (layerFrac[worstL] || 0)) worstL = l;
+  for (let i = 0; i < L * E; i++) { const v = frac(leCold[i], leTok[i]); if (Number.isFinite(v) && v > worstEV && leTok[i] >= 100) { worstEV = v; worstE = i; } }
+  document.getElementById('cold-sum').innerHTML =
+    `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b>（${rangeText}）全部选中位置里冷专家占 <b>${pct(frac(allCold, allTok))}</b>（${allCold.toLocaleString()} / ${allTok.toLocaleString()}）；比例最高的层 ${worstL}：<b>${pct(layerFrac[worstL])}</b>。</p>` +
+    `<p>被选中 ≥ 100 次的 expert 里，冷专家比例最高的是 层 ${Math.floor(worstE / E)} · expert ${worstE % E}：<b>${pct(worstEV)}</b>，bias ${fmt(BIAS[worstE], 4)}。</p>`;
+}
+
+const ZOMBIE_THRESHOLDS = [0.1, 0.2, 0.3, 0.4, 0.5];
+function renderZombie() {
+  const counts = EXTRA.dead_channels, I = META.runs[RUN].channels, E1 = E + 1;
+  const frac = (l, e) => counts[l * E1 + e] / I;
+  const pct = (v) => `${fmt(100 * v, 2)}%`;
+  const worstOf = (l) => { let n = 0, w = 0, we = 0; for (let e = 0; e < E; e++) { const k = counts[l * E1 + e]; if (k > 0) n++; if (k > w) { w = k; we = e; } } return {n, w, we}; };
+  if (SUB.zombie === 'mean') {
+    const series = EXTRA.dead_series, steps = DEAD_STEPS, per = L * E1;
+    drawStepMean('zombie-mean', steps.map((_, k) => {
+      let s = 0;
+      for (let l = 0; l < L; l++) for (let e = 0; e < E; e++) s += series[k * per + l * E1 + e];
+      return s / (L * E * I);
+    }), '僵尸通道比例，全网络 routed expert', {percent: true, xValues: steps});
+  } else if (SUB.zombie === 'half') {
+    const series = ZOMBIE_THRESHOLDS.map((p, k) => {
+      const values = Array.from({length: L}, (_, l) => { let n = 0; for (let e = 0; e < E; e++) if (counts[l * E1 + e] > p * I) n++; return n; });
+      const avg = values.reduce((a, b) => a + b, 0) / L;
+      return {name: `> ${Math.round(100 * p)}%（每层平均 ${fmt(avg, 2)} 个）`, shade: (k + 1) / ZOMBIE_THRESHOLDS.length, values};
+    });
+    drawMultiLine(document.getElementById('zombie-ln-half'), series, null);
+  } else {
+    const layerRouted = Array.from({length: L}, (_, l) => { let s = 0; for (let e = 0; e < E; e++) s += counts[l * E1 + e]; return s / (E * I); });
+    const mean = (A) => A.reduce((a, b) => a + b, 0) / A.length;
+    const cmp = COMPARE_DATA['zombie-ln'];
+    setText('zombie-frac-h', `各层 routed expert 的僵尸通道比例（全网络平均 ${pct(mean(layerRouted))}` +
+      (cmp ? `，${compareLabel()} ${pct(mean(cmp.values))}）` : '）'));
+    drawLine(document.getElementById('zombie-ln'), layerRouted, '僵尸通道比例', null, {
+      yRange: [0, Math.max(0.05, ...layerRouted)],
+      extra: (l) => { const {n, w, we} = worstOf(l); return `有僵尸通道的 expert ${n} / ${E}<br>最多的 expert ${we}：${pct(w / I)}<br>shared expert ${pct(frac(l, E))}`; },
+    });
+  }
+  let routed = 0, shared = 0, any = 0, overHalf = 0, worst = 0;
+  let zeroTok = 0, zeroTokDead = 0, zeroFrac = 0, otherFrac = 0;
+  for (let l = 0; l < L; l++) {
+    shared += counts[l * E1 + E];
+    for (let e = 0; e < E; e++) {
+      const k = counts[l * E1 + e];
+      routed += k;
+      if (k > 0) any++;
+      if (k > I / 2) overHalf++;
+      if (k > counts[Math.floor(worst / E) * E1 + worst % E]) worst = l * E + e;
+      if (SUM_ALL[l * E + e] === 0) { zeroTok++; zeroFrac += k / I; if (k > 0) zeroTokDead++; } else otherFrac += k / I;
+    }
+  }
+  const worstL = Math.floor(worst / E), worstE = worst % E;
+  document.getElementById('zombie-sum').innerHTML =
+    `<p>routed expert 僵尸通道 <b>${routed.toLocaleString()}</b> / ${(L * E * I).toLocaleString()}（<b>${pct(routed / (L * E * I))}</b>）；shared expert 僵尸通道 <b>${shared}</b> / ${(L * I).toLocaleString()}。</p>` +
+    `<p>有僵尸通道的 expert <b>${any}</b> / ${L * E}；僵尸通道 &gt; 一半的 <b>${overHalf}</b> 个；最多的是 层 ${worstL} · expert ${worstE}：<b>${pct(frac(worstL, worstE))}</b>（${counts[worstL * E1 + worstE]} / ${I}）。</p>` +
+    `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> ${nSteps()}合计 0 token 的 expert ${zeroTok} 个，其中有僵尸通道的 ${zeroTokDead} 个；平均僵尸通道比例 0 token 的 ${zeroTok ? pct(zeroFrac / zeroTok) : '—'}，其余 ${pct(otherFrac / (L * E - zeroTok))}。</p>`;
+}
+
+function sortedQuantile(sorted, q) {
+  const pos = q * (sorted.length - 1), lo = Math.floor(pos), hi = Math.ceil(pos);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+function drawQuantilePanel(baseId, rows, suffix = '') {
+  const sortedRows = rows.map((row) => row.filter(Number.isFinite).sort((a, b) => a - b));
+  const q = (p) => sortedRows.map((row) => (row.length ? sortedQuantile(row, p) : NaN));
+  drawQuantileBars(baseId, {
+    lo2: q(0.0228), hi2: q(1 - 0.0228), lo1: q(0.1587), hi1: q(1 - 0.1587),
+    mean: sortedRows.map((row) => (row.length ? row.reduce((a, b) => a + b, 0) / row.length : NaN)),
+    min: sortedRows.map((row) => (row.length ? row[0] : NaN)),
+    max: sortedRows.map((row) => (row.length ? row[row.length - 1] : NaN)),
+  }, suffix);
+}
+function drawQuantileBars(baseId, bars, suffix = '') {
+  if (CAPTURE) { CAPTURE[baseId] = {...bars, suffix}; return; }
+  const cmp = COMPARE_DATA[baseId] || null;
+  const extentOf = (d) => [...d.lo2, ...d.hi2, ...d.min, ...d.max, ...d.mean].filter(Number.isFinite);
+  const sw = 'display:inline-block;vertical-align:middle;margin-right:4px;';
+  const solid = `rgb(${SERIES_RGB.join(',')})`, dark = cssVar('--line-base') || '#ffffff';
+  document.getElementById(`${baseId}-leg`).innerHTML =
+    `<span><span style="${sw}width:12px;height:12px;background:rgba(${SERIES_RGB.join(',')},0.22)"></span>±2σ 分位（2.28% ~ 97.72%）</span>` +
+    `<span><span style="${sw}width:12px;height:12px;background:rgba(${SERIES_RGB.join(',')},0.6)"></span>±1σ 分位（15.87% ~ 84.13%）</span>` +
+    `<span><span style="${sw}width:14px;height:2px;background:${dark}"></span>mean</span>` +
+    `<span><span style="${sw}height:12px;border-left:1.2px dashed ${solid}"></span><span style="${sw}width:10px;height:10px;border:1.3px solid ${solid};border-radius:50%"></span>min / max（从 mean 出发）</span>`;
+  setText(`${baseId}-run`, META.runs[RUN].label + suffix);
+  drawBiasBars(document.getElementById(baseId), bars, null, SERIES_RGB, cmp ? extentOf(cmp) : []);
+  document.getElementById(`${baseId}-cmp-wrap`).hidden = !cmp;
+  if (cmp) {
+    setText(`${baseId}-cmp-run`, compareLabel() + cmp.suffix);
+    drawBiasBars(document.getElementById(`${baseId}-cmp`), cmp, null, COMPARE_RGB, extentOf(bars));
+  }
+}
+function biasRecord() {
+  const steps = META.runs[RUN].bias_steps;
+  if (!steps || !EXTRA.bias_bars) return null;
+  let k = steps.length - 1;
+  if (BIAS_ITER !== null) {
+    k = 0;
+    for (let j = 1; j < steps.length; j++) if (Math.abs(steps[j] - BIAS_ITER) < Math.abs(steps[k] - BIAS_ITER)) k = j;
+  }
+  const per = 7 * L, bars = EXTRA.bias_bars.subarray(k * per, (k + 1) * per), clip = EXTRA.bias_clip.subarray(k * 3, (k + 1) * 3);
+  const row = (j) => Array.from(bars.subarray(j * L, (j + 1) * L));
+  return {
+    step: steps[k], edge: clip[0], atLow: clip[1], atHigh: clip[2],
+    bars: {lo2: row(0), hi2: row(1), lo1: row(2), hi1: row(3), mean: row(4), min: row(5), max: row(6)},
+  };
+}
+function syncBiasIterSelect(record) {
+  const ctl = document.getElementById('bias-iter-ctl'), select = document.getElementById('bias-iter');
+  ctl.hidden = !record;
+  if (!record) return;
+  if (select.dataset.run !== String(RUN)) {
+    select.innerHTML = [...META.runs[RUN].bias_steps].reverse().map((s) => `<option value="${s}">${AXIS.word} ${s}</option>`).join('');
+    select.dataset.run = String(RUN);
+  }
+  select.value = String(record.step);
+}
+function renderBias() {
+  const record = biasRecord();
+  let edge = 0, atLow = 0, atHigh = 0;
+  if (record) {
+    drawQuantileBars('bias-stats', record.bars, ` · ${AXIS.word} ${record.step}`);
+    ({edge, atLow, atHigh} = record);
+  } else {
+    drawQuantilePanel('bias-stats', Array.from({length: L}, (_, l) => Array.from(BIAS.subarray(l * E, (l + 1) * E))));
+    for (let i = 0; i < BIAS.length; i++) edge = Math.max(edge, Math.abs(BIAS[i]));
+    edge = edge || 1;
+    for (let i = 0; i < BIAS.length; i++) {
+      if (BIAS[i] <= -edge * (1 - 1e-3)) atLow++;
+      if (BIAS[i] >= edge * (1 - 1e-3)) atHigh++;
+    }
+  }
+  if (CAPTURE) return;
+  syncBiasIterSelect(record);
+  document.getElementById('bias-sum').innerHTML =
+    `<p>${record ? `${AXIS.word} ${record.step}：` : ''}贴着下界 −${fmt(edge, 4)} 的 expert <b>${atLow}</b> 个，贴着上界 +${fmt(edge, 4)} 的 <b>${atHigh}</b> 个（相差 0.1% 以内，共 ${L} × ${E} = ${L * E}）。</p>`;
+}
+
+function forceCount(gap) {
+  const nOut = new Array(L).fill(0), nIn = new Array(L).fill(0);
+  for (let l = 0; l < L; l++) {
+    const s = BSTAT[l];
+    for (let e = 0; e < E; e++) {
+      const b = BIAS[l * E + e];
+      if (s.b8 - b >= gap) nOut[l]++;
+      else if (b - s.b9 >= gap) nIn[l]++;
+    }
+  }
+  const sum = (a) => a.reduce((x, y) => x + y, 0), nz = (a) => a.filter((v) => v > 0).length;
+  return {nIn, nOut, totIn: sum(nIn), totOut: sum(nOut), layersIn: nz(nIn), layersOut: nz(nOut)};
+}
+function renderForce() {
+  const gap = parseFloat(document.getElementById('force-gap').value);
+  document.getElementById('force-gap-v').textContent = gap.toFixed(2);
+  const c = forceCount(gap);
+  drawLine(document.getElementById('force-cv-in'), c.nIn, 'force_in', null, {integer: true});
+  drawLine(document.getElementById('force-cv-out'), c.nOut, 'force_out', null, {integer: true});
+  const dead = BSTAT.reduce((a, s) => a + s.dead, 0);
+  let mo = 0, mi = 0;
+  for (let l = 0; l < L; l++) { if (BSTAT[l].outMargin > BSTAT[mo].outMargin) mo = l; if (BSTAT[l].inMargin > BSTAT[mi].inMargin) mi = l; }
+  const tag = gap < 1 ? '（&lt; 1 时是“接近 force”，不保证必定入选 / 落选）' : '（严格 force）';
+  document.getElementById('force-sum').innerHTML =
+    `<p>阈值 ${gap.toFixed(2)}${tag}：force_out 共 <b>${c.totOut}</b> 个（${c.layersOut} 层有）；force_in 共 <b>${c.totIn}</b> 个（${c.layersIn} 层有）；经验死亡 <b>${dead}</b> 个。</p>` +
+    `<p>最大 out 余量 <b>${fmt(BSTAT[mo].outMargin, 4)}</b>（层 ${mo}）；最大 in 余量 <b>${fmt(BSTAT[mi].inMargin, 4)}</b>（层 ${mi}）。</p>`;
+}
+
+let AGREE_METRIC = 'agree';
+const AGREE_RENDER = {agree: renderAgree, cold: renderCold};
+function selectAgreeMetric(metric) {
+  AGREE_METRIC = metric;
+  document.querySelectorAll('#agree-metric button').forEach((b) => b.classList.toggle('on', b.dataset.metric === metric));
+  document.querySelectorAll('#tab-agree [data-agree-metric]').forEach((el) => { el.hidden = el.dataset.agreeMetric !== metric; });
+  renderTab('agree');
+}
+document.querySelectorAll('#agree-metric button').forEach((b) => b.addEventListener('click', () => selectAgreeMetric(b.dataset.metric)));
+const RENDER = {vio: renderVio, load: renderLoad, agree: () => AGREE_RENDER[AGREE_METRIC](), grad: renderGrad, bias: renderBias, zombie: renderZombie, force: renderForce};
+let current = 'vio';
+function renderTab(tab) {
+  COMPARE_DATA = {};
+  if (COMPARE && RUN !== 0) {
+    const keep = RUN;
+    CAPTURE = {};
+    try {
+      selectRun(0);
+      RENDER[tab]();
+    } finally {
+      COMPARE_DATA = CAPTURE;
+      CAPTURE = null;
+      selectRun(keep);
+    }
+  }
+  RENDER[tab]();
+}
+function show(tab) {
+  current = tab;
+  history.replaceState(null, '', '#' + tab);
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === 'tab-' + tab));
+  renderTab(tab);
+}
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+document.getElementById('force-gap').addEventListener('input', () => renderTab('force'));
+document.getElementById('bias-iter').addEventListener('change', (ev) => { BIAS_ITER = Number(ev.target.value); renderTab('bias'); });
+document.getElementById('grad-iter').addEventListener('change', (ev) => { GRAD_ITER = ev.target.value === 'avg' ? null : Number(ev.target.value); renderTab('grad'); });
+function syncStepControls(tab) {
+  const avg = document.querySelector(`.step-avg[data-for="${tab}"]`).checked;
+  const slider = document.querySelector(`.step-range[data-for="${tab}"]`);
+  const label = document.querySelector(`.step-label[data-for="${tab}"]`);
+  slider.disabled = avg;
+  slider.value = STEP_SLIDER[tab];
+  label.textContent = `${stepText(STEP_SLIDER[tab])} (${STEP_SLIDER[tab] + 1} / ${T})`;
+  label.classList.toggle('off', avg);
+  STEP[tab] = avg ? -1 : STEP_SLIDER[tab];
+}
+document.querySelectorAll('.step-range').forEach((el) => {
+  const tab = el.dataset.for;
+  el.addEventListener('input', () => { STEP_SLIDER[tab] = parseInt(el.value); syncStepControls(tab); renderTab(tab); });
+});
+document.querySelectorAll('.step-avg').forEach((el) => {
+  const tab = el.dataset.for;
+  el.addEventListener('change', () => { syncStepControls(tab); renderTab(tab); });
+});
+document.querySelectorAll('.subtabs').forEach((group) => {
+  const tab = group.dataset.for;
+  group.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    SUB[tab] = b.dataset.sub;
+    group.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelectorAll(`[data-view^="${tab}-"]`).forEach((v) => { v.hidden = v.dataset.view !== `${tab}-${SUB[tab]}`; });
+    renderTab(RENDER[tab] ? tab : current);
+  }));
+});
+let resizeTimer = null;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => renderTab(current), 150); });
+
+function b64bytes(s) {
+  const bin = atob(s.trim());
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+async function gunzip(bytes) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+const TYPED = {'<u4': Uint32Array, '<f4': Float32Array};
+async function loadRun(i) {
+  const raw = await gunzip(b64bytes(document.getElementById(`tokens-b64-${i}`).textContent));
+  const bb = b64bytes(document.getElementById(`bias-b64-${i}`).textContent);
+  const extra = {};
+  for (const [name, spec] of Object.entries(JSON.parse(document.getElementById(`extra-json-${i}`).textContent))) {
+    const bytes = await gunzip(b64bytes(spec.b64));
+    const Arr = TYPED[spec.dtype];
+    extra[name] = new Arr(bytes.buffer, bytes.byteOffset, bytes.byteLength / Arr.BYTES_PER_ELEMENT);
+  }
+  return {
+    tokens: new Uint32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4),
+    bias: new Float32Array(bb.buffer, bb.byteOffset, bb.byteLength / 4),
+    extra,
+  };
+}
+const STEP_KEYED = ['agreement_', 'grad_ratio_', 'cold_expert_'];
+let WINDOW = META.windows ? META.windows[0] : 'all';
+let DEAD_STEPS = [];
+function windowed(run, data) {
+  const steps = run.steps, full = steps.length;
+  const first = WINDOW === 'all' ? 0 : Math.max(0, steps.findIndex((s) => s > steps[full - 1] - WINDOW));
+  const deadSteps = run.dead_steps || [];
+  const deadFirst = WINDOW === 'all' ? 0 : Math.max(0, deadSteps.findIndex((s) => s > steps[full - 1] - WINDOW));
+  const deadExtra = {};
+  if (data.extra.dead_series && deadFirst > 0) {
+    deadExtra.dead_series = data.extra.dead_series.subarray(deadFirst * (data.extra.dead_series.length / deadSteps.length));
+  }
+  if (first === 0) return {steps, tokens: data.tokens, extra: {...data.extra, ...deadExtra}, deadSteps: deadSteps.slice(deadFirst)};
+  const kept = full - first, per = L * E, tokens = new Uint32Array(run.branches.length * kept * per);
+  run.branches.forEach((_, b) => tokens.set(data.tokens.subarray((b * full + first) * per, (b + 1) * full * per), b * kept * per));
+  const extra = {};
+  for (const [key, arr] of Object.entries(data.extra)) {
+    extra[key] = STEP_KEYED.some((p) => key.startsWith(p)) ? arr.subarray(first * (arr.length / full)) : arr;
+  }
+  return {steps: steps.slice(first), tokens, extra: {...extra, ...deadExtra}, deadSteps: deadSteps.slice(deadFirst)};
+}
+function selectRun(i) {
+  RUN = i;
+  const run = META.runs[i], data = windowed(META.runs[i], RUN_DATA[i]);
+  document.querySelectorAll('#runsel button[data-run]').forEach((b) => b.classList.toggle('on', Number(b.dataset.run) === i));
+  BRANCHES = run.branches;
+  T = data.steps.length;
+  STEP_VALUES = data.steps;
+  DEAD_STEPS = data.deadSteps;
+  BIAS = RUN_DATA[i].bias;
+  for (const key of Object.keys(ROUTED_CACHE)) delete ROUTED_CACHE[key];
+  for (const key of Object.keys(EXTRA)) delete EXTRA[key];
+  Object.assign(EXTRA, data.extra);
+  prepare(data.tokens);
+  if (!CAPTURE) {
+    document.querySelectorAll('.step-range').forEach((el) => {
+      const tab = el.dataset.for;
+      el.max = T - 1;
+      STEP_SLIDER[tab] = Math.min(STEP_SLIDER[tab], T - 1);
+      syncStepControls(tab);
+    });
+    fillAxisTerms();
+  }
+}
+async function refreshData() {
+  const button = document.getElementById('refresh'), status = document.getElementById('refresh-status');
+  button.disabled = true;
+  status.textContent = '正在从 GCS 同步新记录并重建页面……';
+  try {
+    const response = await fetch(`${location.protocol}//${location.hostname}:${META.refresh_port}/refresh`, {method: 'POST'});
+    const body = await response.json();
+    if (!response.ok || !body.ok) throw new Error(body.error || response.statusText);
+    status.textContent = body.message;
+    location.reload();
+  } catch (error) {
+    status.textContent = `刷新失败：${error.message}`;
+    button.disabled = false;
+  }
+}
+function buildRunSelector() {
+  const el = document.getElementById('runsel');
+  el.hidden = META.runs.length < 2;
+  el.innerHTML = '<span class="lbl">checkpoint</span>' +
+    META.runs.map((r, i) => `<button data-run="${i}">${r.label}</button>`).join('') +
+    `<label class="cmp" id="compare-label" hidden><input type="checkbox" id="compare"> 对比 ${compareLabel()}</label>` +
+    (META.windows ? `<span class="metricsel" id="windowsel">${[...META.windows, 'all'].map((w) => `<button data-window="${w}"${w === WINDOW ? ' class="on"' : ''}>${w === 'all' ? 'all' : `last ${w}`}</button>`).join('')}</span>` : '') +
+    (META.refresh_port ? `<button class="refresh" id="refresh">刷新数据</button><span class="lbl" id="refresh-status"></span>` : '');
+  if (META.refresh_port) document.getElementById('refresh').addEventListener('click', refreshData);
+  el.querySelectorAll('button[data-window]').forEach((b) => b.addEventListener('click', () => {
+    WINDOW = b.dataset.window === 'all' ? 'all' : Number(b.dataset.window);
+    el.querySelectorAll('button[data-window]').forEach((x) => x.classList.toggle('on', x === b));
+    selectRun(RUN);
+    renderTab(current);
+  }));
+  el.querySelectorAll('button[data-run]').forEach((b) => b.addEventListener('click', () => {
+    selectRun(Number(b.dataset.run));
+    document.getElementById('compare-label').hidden = RUN === 0;
+    renderTab(current);
+  }));
+  document.getElementById('compare').addEventListener('change', (ev) => { COMPARE = ev.target.checked; renderTab(current); });
+}
+function checkExtra() {
+  const has = (prefix) => RUN_DATA.every((d, i) => META.runs[i].branches.every((b) => `${prefix}_${b}` in d.extra));
+  const available = {
+    agree: has('agreement'),
+    grad: has('grad_ratio'),
+    cold: has('cold_expert'),
+    zombie: RUN_DATA.every((d) => 'dead_channels' in d.extra),
+  };
+  const needs = {
+    agree: 'unbiased_topk_agreement_*',
+    grad: 'sigmoid_grad_ratio_*',
+    cold: 'cold_expert_*',
+    zombie: 'expert_weight_frobenius_norm',
+  };
+  for (const [tab, ok] of Object.entries(available)) {
+    if (ok) continue;
+    const section = document.getElementById(`${tab}-body`) || document.getElementById(`tab-${tab}`);
+    section.innerHTML =
+      `<div class="box"><p><b>有 checkpoint 的数据里还没有这一项。</b></p>` +
+      `<p>需要 vio.pt 里有 <code>${needs[tab]}</code>，由 <code>inference_qimagebench_i4.py --compute_vio</code>（commit 0294ba62d77 及之后）生成。</p></div>`;
+    if (tab in AGREE_RENDER) AGREE_RENDER[tab] = () => {}; else RENDER[tab] = () => {};
+  }
+}
+(async () => {
+  for (let i = 0; i < META.runs.length; i++) RUN_DATA.push(await loadRun(i));
+  buildRunSelector();
+  selectRun(0);
+  checkExtra();
+  const hashTab = location.hash.slice(1);
+  show(RENDER[hashTab] ? hashTab : 'vio');
+})();
+</script>
+</body>
+</html>

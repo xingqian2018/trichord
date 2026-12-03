@@ -48,7 +48,8 @@ from utils.gateway import GATEWAY_CONFIG, UnifiedGatewayVLM  # noqa: E402
 from utils.image_io import read_url_bytes  # noqa: E402
 
 PROMPT_DIR = Path(__file__).resolve().parent / "prompts"
-PROMPTS = {p.stem: p for p in sorted(PROMPT_DIR.glob("*.md"))}
+PROMPT_DIRS = [PROMPT_DIR, Path(__file__).resolve().parents[1] / "t2i_caption" / "prompts"]
+PROMPTS = {p.stem: p for d in PROMPT_DIRS for p in sorted(d.glob("*.md"))}
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
 USER_TEXT = "Caption this image."
 MAX_IMAGE_BYTES = 3_500_000
@@ -147,14 +148,20 @@ def prepare_image(image_bytes: bytes, max_long_side: int) -> bytes:
     fits = max_long_side <= 0 or max(image.size) <= max_long_side
     if fits and len(image_bytes) <= MAX_IMAGE_BYTES:
         return image_bytes
-    image = ImageOps.exif_transpose(image)
+    try:
+        image = ImageOps.exif_transpose(image)
+    except Exception:
+        pass
     scale = 1.0 if fits else max_long_side / max(image.size)
     resized = image.convert("RGB").resize(
         (max(1, round(image.width * scale)), max(1, round(image.height * scale))),
         Image.Resampling.LANCZOS,
     )
-    buf = io.BytesIO()
-    resized.save(buf, format="JPEG", quality=95)
+    for quality in (95, 90, 85, 75, 65):
+        buf = io.BytesIO()
+        resized.save(buf, format="JPEG", quality=quality)
+        if buf.tell() <= MAX_IMAGE_BYTES:
+            break
     return buf.getvalue()
 
 
@@ -167,7 +174,7 @@ def parse_response(content: Optional[str], prompt_name: str) -> tuple[Optional[s
         if match is None:
             return None, None
         breakdown, caption = match.group("breakdown").strip(), match.group("caption").strip()
-    elif prompt_name.startswith("k19") or is_html_prompt(prompt_name):
+    elif prompt_name.startswith(("k19", "caption_")) or is_html_prompt(prompt_name):
         matches = CAPTION_BLOCK.findall(text)
         breakdown, caption = None, matches[-1].strip() if matches else text
     else:
@@ -178,66 +185,122 @@ def parse_response(content: Optional[str], prompt_name: str) -> tuple[Optional[s
     return caption, breakdown
 
 
-def build_requests(
-    gateway: UnifiedGatewayVLM, items: list[dict[str, str]], args: argparse.Namespace, system_prompt: str
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+def build_request(gateway: UnifiedGatewayVLM, item: dict[str, str], args: argparse.Namespace, system_prompt: str) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+    if is_html_prompt(args.prompt) and not item.get("caption_html"):
+        return None, "missing caption_html"
+    try:
+        image_bytes = prepare_image(read_url_bytes(item["image"]), args.max_long_side)
+    except Exception as exc:
+        return None, f"image load failed: {type(exc).__name__}: {exc}"
+    request = gateway.build_request(
+        model_name=args.model,
+        system_prompt=system_prompt,
+        content_prompt=HTML_USER_TEXT.format(html=item["caption_html"]) if is_html_prompt(args.prompt) else USER_TEXT,
+        image_bytes=image_bytes,
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+    )
+    if args.reasoning_effort:
+        request["reasoning_effort"] = args.reasoning_effort
+    return request, None
+
+
+async def call_gateway(gateway: UnifiedGatewayVLM, request: dict[str, Any], args: argparse.Namespace) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+    import asyncio
+
+    client, resolved = gateway.resolve_client(request)
+    last_error = None
+    for attempt in range(args.num_max_retry):
+        try:
+            return await asyncio.wait_for(gateway.query_core(client, resolved), timeout=args.timeout), None
+        except asyncio.TimeoutError:
+            last_error = f"timeout after {args.timeout}s"
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+        if attempt + 1 < args.num_max_retry:
+            await asyncio.sleep(min(30, 2 ** attempt))
+    return None, last_error
+
+
+async def caption_one(gateway: UnifiedGatewayVLM, item: dict[str, str], args: argparse.Namespace, system_prompt: str, io_pool: Any, call_slots: Any) -> dict[str, Any]:
+    import asyncio
+
+    base = {k: v for k, v in item.items() if k != "caption_html"}
+    request, load_error = await asyncio.get_running_loop().run_in_executor(io_pool, build_request, gateway, item, args, system_prompt)
+    if request is None:
+        return {**base, "caption": None, "breakdown": None, "finish_reason": None, "error": load_error, "column": args.prompt}
+    caption, breakdown, finish_reason, error = None, None, None, None
+    for attempt in range(args.parse_attempts):
+        async with call_slots:
+            response, call_error = await call_gateway(gateway, request, args)
+        finish_reason = response.get("finish_reason") if response else None
+        caption, breakdown = parse_response(response.get("content") if response else None, args.prompt)
+        if caption is not None:
+            error = None
+            break
+        error = call_error or f"unparseable response (finish_reason={finish_reason})"
+        if response is None:
+            break
+    return {**base, "caption": caption, "breakdown": breakdown, "finish_reason": finish_reason, "error": error, "column": args.prompt}
+
+
+async def caption_stream(gateway: UnifiedGatewayVLM, todo: list[dict[str, str]], args: argparse.Namespace, system_prompt: str, output_path: Path) -> tuple[int, bool]:
+    import asyncio
+    import time
+    from collections import deque
     from concurrent.futures import ThreadPoolExecutor
 
-    def load(item: dict[str, str]) -> tuple[Optional[bytes], Optional[str]]:
-        if is_html_prompt(args.prompt) and not item.get("caption_html"):
-            return None, "missing caption_html"
+    call_slots = asyncio.Semaphore(args.num_concurrency)
+    in_flight = asyncio.Semaphore(args.num_concurrency * 2)
+    buffer: list[dict[str, Any]] = []
+    counts = {"done": 0, "ok": 0}
+    recent: deque = deque(maxlen=args.error_window)
+    state = {"abort": False}
+    started = time.time()
+
+    def flush() -> None:
+        if not buffer:
+            return
+        with open(output_path, "a") as f:
+            for row in buffer:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        buffer.clear()
+
+    async def run(item: dict[str, str]) -> None:
         try:
-            return prepare_image(read_url_bytes(item["image"]), args.max_long_side), None
+            row = await caption_one(gateway, item, args, system_prompt, io_pool, call_slots)
         except Exception as exc:
-            return None, f"image load failed: {type(exc).__name__}: {exc}"
+            row = {**{k: v for k, v in item.items() if k != "caption_html"}, "caption": None, "breakdown": None, "finish_reason": None, "error": f"{type(exc).__name__}: {exc}", "column": args.prompt}
+        finally:
+            in_flight.release()
+        buffer.append(row)
+        counts["done"] += 1
+        counts["ok"] += row["caption"] is not None
+        recent.append(row["caption"] is None)
+        if not state["abort"] and len(recent) == args.error_window and sum(recent) / len(recent) > args.max_error_rate:
+            state["abort"] = True
+            logger.error(f"error rate {sum(recent) / len(recent):.2%} over the last {len(recent)} rows exceeds {args.max_error_rate:.0%}, stopping")
+        if len(buffer) >= args.chunk_size:
+            flush()
+        if counts["done"] % args.log_every == 0:
+            rate = counts["done"] / max(1e-6, time.time() - started)
+            eta_h = (len(todo) - counts["done"]) / max(1e-6, rate) / 3600
+            logger.info(f"{counts['done']}/{len(todo)} processed, {counts['ok']} captioned, {rate:.2f}/s, eta {eta_h:.1f}h")
 
-    with ThreadPoolExecutor(max_workers=args.num_io_workers) as pool:
-        loaded = list(pool.map(load, items))
-    requests, kept, failed = [], [], []
-    for item, (image_bytes, load_error) in zip(items, loaded):
-        if load_error:
-            failed.append({**item, "error": load_error})
-            continue
-        request = gateway.build_request(
-            model_name=args.model,
-            system_prompt=system_prompt,
-            content_prompt=HTML_USER_TEXT.format(html=item["caption_html"]) if is_html_prompt(args.prompt) else USER_TEXT,
-            image_bytes=image_bytes,
-            temperature=args.temperature,
-            max_tokens=args.max_tokens,
-        )
-        if args.reasoning_effort:
-            request["reasoning_effort"] = args.reasoning_effort
-        requests.append(request)
-        kept.append(item)
-    return requests, kept, failed
-
-
-def run_chunk(
-    gateway: UnifiedGatewayVLM, items: list[dict[str, str]], args: argparse.Namespace, system_prompt: str
-) -> list[dict[str, Any]]:
-    records: dict[str, dict[str, Any]] = {}
-    pending = items
-    for attempt in range(1, args.parse_attempts + 1):
-        requests, kept, failed = build_requests(gateway, pending, args, system_prompt)
-        for row in failed:
-            records[row["id"]] = {**row, "caption": None, "breakdown": None, "finish_reason": None}
-        responses = gateway.query(requests, pbar_desc=f"caption attempt {attempt}") if requests else []
-        retry = []
-        for item, response in zip(kept, responses):
-            content = response.get("content") if response else None
-            finish_reason = response.get("finish_reason") if response else None
-            caption, breakdown = parse_response(content, args.prompt)
-            error = None
-            if caption is None:
-                error = "gateway returned nothing" if response is None else f"unparseable response (finish_reason={finish_reason})"
-                retry.append(item)
-            records[item["id"]] = {**item, "caption": caption, "breakdown": breakdown, "finish_reason": finish_reason, "error": error}
-        if not retry:
-            break
-        pending = retry
-    rows = [{**records[item["id"]], "column": args.prompt} for item in items]
-    return [{k: v for k, v in row.items() if k != "caption_html"} for row in rows]
+    with ThreadPoolExecutor(max_workers=args.num_io_workers) as io_pool:
+        tasks = set()
+        for item in todo:
+            await in_flight.acquire()
+            if state["abort"]:
+                in_flight.release()
+                break
+            task = asyncio.ensure_future(run(item))
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+        while tasks:
+            await asyncio.gather(*list(tasks))
+    flush()
+    return counts["ok"], state["abort"]
 
 
 def main() -> None:
@@ -252,9 +315,12 @@ def main() -> None:
     parser.add_argument("--reasoning_effort", choices=["low", "medium", "high", "max"], default=None)
     parser.add_argument("--num_concurrency", type=int, default=64)
     parser.add_argument("--num_max_retry", type=int, default=3)
-    parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--parse_attempts", type=int, default=2)
-    parser.add_argument("--chunk_size", type=int, default=512)
+    parser.add_argument("--chunk_size", type=int, default=256)
+    parser.add_argument("--log_every", type=int, default=1024)
+    parser.add_argument("--max_error_rate", type=float, default=0.3)
+    parser.add_argument("--error_window", type=int, default=1024)
     parser.add_argument("--num_io_workers", type=int, default=32)
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--sample", type=int, default=0)
@@ -277,17 +343,15 @@ def main() -> None:
 
     system_prompt = PROMPTS[args.prompt].read_text(encoding="utf-8").strip()
     gateway = UnifiedGatewayVLM(GATEWAY_CONFIG, num_concurrency=args.num_concurrency, num_max_retry=args.num_max_retry, timeout=args.timeout)
-    num_ok = 0
+    import asyncio
+
     try:
-        for start in range(0, len(todo), args.chunk_size):
-            rows = run_chunk(gateway, todo[start : start + args.chunk_size], args, system_prompt)
-            with open(output_path, "a") as f:
-                for row in rows:
-                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            num_ok += sum(row["caption"] is not None for row in rows)
-            logger.info(f"{min(start + args.chunk_size, len(todo))}/{len(todo)} processed, {num_ok} captioned")
+        num_ok, aborted = asyncio.run(caption_stream(gateway, todo, args, system_prompt, output_path))
     finally:
         gateway.close()
+    if aborted:
+        logger.error(f"aborted: {num_ok}/{len(todo)} captioned -> {output_path}")
+        sys.exit(3)
     logger.info(f"done: {num_ok}/{len(todo)} captioned -> {output_path}")
 
 

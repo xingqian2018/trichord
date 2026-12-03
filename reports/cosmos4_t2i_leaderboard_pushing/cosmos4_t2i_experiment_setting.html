@@ -1,0 +1,1494 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cosmos4 T2I 实验设定</title><style>
+:root { --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --head:#f6f8fa; --good:#1a7f37; --bad:#cf222e; --accent:#0969da; --warn:#9a6700; --note:#ddf4ff; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#9198a1; --border:#3d444d; --head:#151b23; --good:#3fb950; --bad:#f85149; --accent:#4493f8; --warn:#d29922; --note:#0c2d4a; }
+}
+body { color:var(--fg); background:#fff; font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; margin:0; }
+@media (prefers-color-scheme: dark) { body { background:#0d1117; } }
+main { max-width:1700px; margin:0 auto; padding:24px 32px 64px; }
+nav { position:sticky; top:0; background:inherit; border-bottom:1px solid var(--border); padding:8px 32px; font-size:13px;
+      backdrop-filter:blur(6px); z-index:1; overflow-x:auto; white-space:nowrap; }
+nav a { color:var(--accent); text-decoration:none; margin-right:14px; }
+a { color:var(--accent); }
+h1 { font-size:26px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+h2 { font-size:20px; margin-top:40px; border-bottom:1px solid var(--border); padding-bottom:4px; }
+h3 { font-size:16px; margin-top:28px; }
+code { background:var(--head); padding:1px 5px; border-radius:4px; font-size:12.5px; }
+pre { background:var(--head); border:1px solid var(--border); border-radius:6px; padding:12px 14px; overflow-x:auto; font-size:12.5px; line-height:1.5; }
+pre code { background:none; padding:0; }
+table { border-collapse:collapse; margin:12px 0; display:block; overflow-x:auto; max-width:100%; }
+th, td { border:1px solid var(--border); padding:5px 10px; vertical-align:top; }
+th { background:var(--head); font-weight:600; white-space:nowrap; }
+tr:nth-child(even) td { background:color-mix(in srgb, var(--head) 50%, transparent); }
+td { font-variant-numeric:tabular-nums; }
+td.r { text-align:right; white-space:nowrap; }
+td.n { white-space:nowrap; }
+.box { border:1px solid var(--border); border-left:4px solid var(--accent); background:var(--note); padding:8px 16px; border-radius:6px; margin:12px 0; }
+.box p { margin:6px 0; }
+.hl { border-left-color:#d4a72c; background:color-mix(in srgb, #f2cc0c 30%, transparent); font-size:15px; }
+.ex { border-left-color:var(--muted); background:var(--head); }
+.st { display:inline-block; padding:0 7px; border-radius:10px; font-size:12px; font-weight:600; white-space:nowrap; border:1px solid currentColor; }
+.st.bad { color:var(--bad); } .st.warn { color:var(--warn); } .st.ok { color:var(--good); } .st.na { color:var(--muted); }
+.meta { color:var(--muted); font-size:13px; }
+b.bad { color:var(--bad); }
+@media (max-width:700px) { main { padding:16px 16px 48px; } nav { padding:8px 16px; } }
+.box ul { margin:6px 0; padding-left:22px; }
+.box.ex { font-size:13px; }
+main > table{display:table;width:100%}
+.math{margin:14px 0 14px 18px;font-size:1.15em;overflow:visible;padding:4px 0}.math math{display:block;text-align:left;margin:12px 0;overflow:visible}
+.cols.boxed .col{border:1px solid var(--border);border-radius:8px;padding:4px 18px;background:color-mix(in srgb, var(--head) 45%, transparent)}
+.cols{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start}.cols .col{flex:1 1 380px;min-width:0}
+.tabbar{display:flex;gap:4px;border-bottom:2px solid var(--border);margin:8px 0 18px;position:sticky;top:0;background:#fff;z-index:5;padding-top:6px}@media (prefers-color-scheme: dark){.tabbar{background:#0d1117}}.tab{border:1px solid var(--border);border-bottom:none;background:transparent;color:inherit;font:inherit;padding:6px 16px;border-radius:6px 6px 0 0;cursor:pointer;opacity:.7}.tab.on{background:color-mix(in srgb, var(--head) 70%, transparent);opacity:1;font-weight:600}
+
+main table, .tabpanel table{display:table;width:100%}
+tr.diff td{background:#c62828!important;color:#fff}
+tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
+</style></head>
+<body><main>
+<h1>Cosmos4 T2I 实验设定</h1>
+<p>适用配置：<code>cosmos4_470bm235b_t2ionly_base</code> 及继承它的 <code>cosmos4_470bm235b_t2ionly_exp000_000</code> / <code>_001</code> / <code>_002</code>。更新于 2026-11-29。</p>
+<div class="tabbar"><button class="tab on" data-t="t0">Cosmos4 T2I Exp000</button><button class="tab" data-t="t1">对照：production v1p7 midtrain</button><button class="tab" data-t="t2">Router 健康探针</button></div><section class="tabpanel" id="t0">
+<h2>0. 测试</h2>
+<p>测试变量：base lr。arm exp000 下三个子实验，其余设定完全相同（见下文各节）。</p>
+<table>
+<thead>
+<tr>
+<th>子实验</th>
+<th>base lr</th>
+<th>相对 _000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp000_000</code></td>
+<td class="n">2e-5</td>
+<td class="n">× 1</td>
+</tr>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp000_001</code></td>
+<td class="n">4e-5</td>
+<td class="n">× 2</td>
+</tr>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp000_002</code></td>
+<td class="n">1.4e-5</td>
+<td class="n">× 0.7</td>
+</tr>
+</tbody>
+</table>
+<p>参考：</p>
+<ul>
+<li>之前 Cosmos3.5 470B t2i（<code>exp005_*_ultra_sanity</code>）用 2e-5、常数 lr，但 <code>muon_lr_scale = 0.5</code>；本组是 0.2，所以同为 2e-5 时 Muon 参数的每步更新是当时的 0.4 倍。</li>
+<li>production 在加载点（iter 348,032）的实际 lr 是 7.92e-5；ruofan 的 image SFT 按每步 token 开方缩放后用 1.45e-5（32 节点，每步 1.18M token）。</li>
+</ul>
+<hr />
+<h2>1. 一览</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>Cosmos4 T2I Exp000</th>
+<th>production v1p7 midtrain</th>
+</tr>
+</thead>
+<tbody>
+<tr class="diff">
+<td class="n">模型</td>
+<td>MoT：冻结的 Ultra reasoner（理解塔）+ 可训练的生成塔，94 层，每层都是 MoE；只做 t2i</td>
+<td>同一 MoT 结构；图像、视频、多视角、声音、action、LiDAR、radar、超分</td>
+</tr>
+<tr class="diff">
+<td class="n">初始化</td>
+<td>Ultra v1p7 midtrain，iter 348,032（与 ruofan 的 image SFT 相同），EMA 权重作为常规权重载入，不载入优化器 / scheduler 状态</td>
+<td>接 v1p6（iter 344,064），载入优化器 / scheduler 状态</td>
+</tr>
+<tr class="diff">
+<td class="n">训练参数</td>
+<td>只训练生成塔：<code>moe_gen</code>、<code>time_embedder</code>、<code>vae2llm</code>、<code>llm2vae</code>、<code>sound2llm</code>、<code>llm2sound</code></td>
+<td>同左，另加 action、LiDAR、radar 投影</td>
+</tr>
+<tr>
+<td class="n">优化器</td>
+<td>Dion2WithAuxAdamW：隐层矩阵走 Muon（Dion2），其余走 AdamW</td>
+<td class="n">同左，超参完全一致</td>
+</tr>
+<tr class="diff">
+<td class="n">学习率</td>
+<td>base lr 2e-5 / 4e-5 / 1.4e-5（exp000_000 / _001 / _002），constant，无 warmup，无 decay</td>
+<td>base lr 1e-4，wsfd（iter 348,032 处实际 7.92e-5）</td>
+</tr>
+<tr class="diff">
+<td class="n">训练步数</td>
+<td>10,000 步（每步约 9.2 秒，约 26 小时；共约 256 万张图）</td>
+<td class="n">接续 midtrain，不单独设短跑步数</td>
+</tr>
+<tr>
+<td class="n">Muon 倍率</td>
+<td><code>muon_lr_scale = 0.2</code>，实际 lr = base lr × 0.2 × √max(A, B)</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">负载均衡</td>
+<td>选择 bias（sign 更新，步长 0.0002，每层去均值，<code>max_bias = 0.05</code>）+ LBL（sample，系数 0.04）</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">loss reduction</td>
+<td><code>global_sample_mean</code></td>
+<td class="n">同左</td>
+</tr>
+<tr class="diff">
+<td class="n">并行</td>
+<td>FSDP2 64 + CP 8，无 TP / PP / EP，32 节点（128 卡）</td>
+<td>FSDP2 128 + CP 64，无 TP / PP / EP，1,024 节点</td>
+</tr>
+<tr class="diff">
+<td class="n">全局 batch</td>
+<td>256 张图 / 步（16 个 CP 组 × batch 16）</td>
+<td>64 个 pack / 步，约 35.2M token</td>
+</tr>
+<tr class="diff">
+<td class="n">每个 pack 的 token 上限</td>
+<td class="n">74K</td>
+<td class="n">非多视角 550K，多视角 1.4M</td>
+</tr>
+<tr class="diff">
+<td class="n">联合注意力</td>
+<td><code>two_way</code></td>
+<td><code>multiview</code></td>
+</tr>
+<tr class="diff">
+<td class="n">数据</td>
+<td><code>ds_union_v0</code>：real 55 / SDG 20 / text 25，全部 s1024 档</td>
+<td>多模态混合，图像部分用 Cosmos 3.5 Midtraining image 配方</td>
+</tr>
+<tr>
+<td class="n">EMA</td>
+<td>开，power EMA，rate 0.10；iteration 从 0 计，EMA 从本 run 起点开始平均</td>
+<td>开，rate 0.10（<code>iteration_shift = −344,064</code>，从 v1p7 起点重新计 EMA 年龄）</td>
+</tr>
+<tr class="diff">
+<td class="n">监控</td>
+<td><code>RouterHealthCallback</code>，每 100 步</td>
+<td>MoE stability / specialization / router geometry 等 callback</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>2. 网络结构</h2>
+<h3>2.1 两个塔</h3>
+<table>
+<thead>
+<tr>
+<th>塔</th>
+<th>来源</th>
+<th>训练</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">理解塔（und）</td>
+<td>Cosmos3.5-Ultra-Reasoner-MidTrain-1029</td>
+<td class="n">冻结</td>
+<td>Qwen3-VL-235B-A22B 结构：文本 token、视觉塔、LM head 都在这里</td>
+</tr>
+<tr class="diff">
+<td class="n">生成塔（gen，MoT）</td>
+<td class="n">v1p7 midtrain checkpoint</td>
+<td class="n">训练</td>
+<td>每层一套自己的 attention 投影、归一化和 MoE，和理解塔做联合注意力（two-way）</td>
+</tr>
+</tbody>
+</table>
+<h3>2.2 主干参数</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>理解塔</th>
+<th>生成塔</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">层数</td>
+<td class="n">94</td>
+<td class="n">94（逐层与理解塔配对）</td>
+</tr>
+<tr>
+<td class="n">hidden size</td>
+<td class="n">4,096</td>
+<td class="n">4,096</td>
+</tr>
+<tr>
+<td class="n">Query heads / head dim</td>
+<td class="n">64 / 128</td>
+<td class="n">64 / 128</td>
+</tr>
+<tr>
+<td class="n">KV heads</td>
+<td class="n">4</td>
+<td><strong>64</strong>（<code>gen_num_key_value_heads</code>）</td>
+</tr>
+<tr>
+<td class="n">QK norm</td>
+<td class="n">有</td>
+<td class="n">有</td>
+</tr>
+<tr>
+<td class="n">MoE 层</td>
+<td class="n">全部 94 层</td>
+<td class="n">全部 94 层</td>
+</tr>
+<tr>
+<td class="n">路由 expert 数 / top-k</td>
+<td class="n">128 / 8</td>
+<td>128 / <strong>8</strong>（<code>gen_moe_top_k</code>）</td>
+</tr>
+<tr>
+<td class="n">expert 宽度</td>
+<td class="n">1,536</td>
+<td class="n">1,536</td>
+</tr>
+<tr>
+<td class="n">shared expert</td>
+<td class="n">无</td>
+<td><strong>有</strong>，宽度 1,536</td>
+</tr>
+<tr>
+<td class="n">router 激活</td>
+<td class="n">softmax</td>
+<td><strong>sigmoid</strong>，点积 logit，不做 cosine</td>
+</tr>
+<tr>
+<td class="n">位置编码</td>
+<td class="n">3D mRoPE（theta 5e6）</td>
+<td class="n">unified 3D mRoPE</td>
+</tr>
+<tr>
+<td class="n">词表</td>
+<td class="n">151,936</td>
+<td class="n">—</td>
+</tr>
+</tbody>
+</table>
+<h3>2.3 精度约定</h3>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>dtype</th>
+<th>来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>参数主副本（FSDP 分片存储、优化器读写、checkpoint）</td>
+<td class="n">fp32</td>
+<td><code>fsdp_master_dtype = &quot;float32&quot;</code>（默认值）</td>
+</tr>
+<tr>
+<td>前向 / 反向计算（FSDP all-gather 后的参数）</td>
+<td class="n">bf16</td>
+<td><code>precision = &quot;bfloat16&quot;</code>（默认值）</td>
+</tr>
+<tr>
+<td class="n">梯度 reduce-scatter</td>
+<td class="n">fp32</td>
+<td><code>fsdp_reduce_dtype = None</code>，跟随主副本</td>
+</tr>
+<tr>
+<td class="n">优化器状态（Muon 动量、Adam 一二阶矩）</td>
+<td class="n">fp32</td>
+<td>Dion2WithAuxAdamW 直接在 fp32 主副本上更新</td>
+</tr>
+<tr>
+<td class="n">例外</td>
+<td class="n">fp32</td>
+<td>router 的 sigmoid；<code>time_embedder</code> 在 fp32 autocast 下计算；<code>expert_bias</code> 是 fp32 buffer</td>
+</tr>
+</tbody>
+</table>
+<p>下表&quot;存储&quot;指参数主副本，&quot;计算&quot;指前向 / 反向时的 dtype。</p>
+<h3>2.4 生成塔每层参数（× 94 层）</h3>
+<table>
+<thead>
+<tr>
+<th>所属</th>
+<th>参数</th>
+<th>形状</th>
+<th>数量（单层）</th>
+<th>bias</th>
+<th>存储</th>
+<th>计算</th>
+<th>训练梯度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">归一化</td>
+<td><code>input_layernorm_moe_gen</code></td>
+<td class="n">4,096</td>
+<td class="n">4,096</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">Attention</td>
+<td><code>q_proj_moe_gen</code></td>
+<td class="n">8,192 × 4,096</td>
+<td class="n">33.6M</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">Attention</td>
+<td><code>k_proj_moe_gen</code></td>
+<td class="n">8,192 × 4,096</td>
+<td class="n">33.6M</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">Attention</td>
+<td><code>v_proj_moe_gen</code></td>
+<td class="n">8,192 × 4,096</td>
+<td class="n">33.6M</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">Attention</td>
+<td><code>o_proj_moe_gen</code></td>
+<td class="n">4,096 × 8,192</td>
+<td class="n">33.6M</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">Attention</td>
+<td><code>q_norm_moe_gen</code> / <code>k_norm_moe_gen</code></td>
+<td class="n">128 / 128</td>
+<td class="n">256</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">归一化</td>
+<td><code>post_attention_layernorm_moe_gen</code></td>
+<td class="n">4,096</td>
+<td class="n">4,096</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>router <code>mlp_moe_gen.gate</code></td>
+<td class="n">128 × 4,096</td>
+<td class="n">0.52M</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">logit bf16，sigmoid fp32</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>路由 expert <code>gate_up_proj</code></td>
+<td>128 expert：每个 2 × 1,536 × 4,096</td>
+<td class="n">1.61B</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>路由 expert <code>down_proj</code></td>
+<td>128 expert：每个 4,096 × 1,536</td>
+<td class="n">0.81B</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>shared expert <code>gate_up_proj</code></td>
+<td class="n">3,072 × 4,096</td>
+<td class="n">12.6M</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>shared expert <code>down_proj</code></td>
+<td class="n">4,096 × 1,536</td>
+<td class="n">6.3M</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">是</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td><code>expert_bias</code>（buffer）</td>
+<td class="n">128</td>
+<td class="n">—</td>
+<td class="n">—</td>
+<td class="n">fp32</td>
+<td class="n">fp32</td>
+<td class="n">否</td>
+</tr>
+</tbody>
+</table>
+<h3>2.5 生成塔的输入输出（全局一份）</h3>
+<table>
+<thead>
+<tr>
+<th>所属</th>
+<th>参数</th>
+<th>形状</th>
+<th>bias</th>
+<th>存储</th>
+<th>计算</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">图像输入</td>
+<td><code>vae2llm</code></td>
+<td class="n">4,096 × 192</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td>192 = 2 × 2 patch × 48 通道（Wan2.2 VAE，16× 下采样）</td>
+</tr>
+<tr>
+<td class="n">图像输出</td>
+<td><code>llm2vae</code></td>
+<td class="n">192 × 4,096</td>
+<td><strong>有</strong>（192）</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n"></td>
+</tr>
+<tr>
+<td class="n">声音输入</td>
+<td><code>sound2llm</code></td>
+<td class="n">4,096 × 64</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">t2i 训练里不会被激活</td>
+</tr>
+<tr>
+<td class="n">声音输出</td>
+<td><code>llm2sound</code></td>
+<td class="n">64 × 4,096</td>
+<td><strong>有</strong>（64）</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n">同上</td>
+</tr>
+<tr>
+<td class="n">时间步</td>
+<td><code>time_embedder</code> MLP</td>
+<td>4,096 × 256 → 4,096 × 4,096</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">fp32（autocast）</td>
+<td class="n">256 维正弦频率编码</td>
+</tr>
+<tr>
+<td class="n">最后归一化</td>
+<td><code>norm_moe_gen</code></td>
+<td class="n">4,096</td>
+<td class="n">无</td>
+<td class="n">fp32</td>
+<td class="n">bf16</td>
+<td class="n"></td>
+</tr>
+</tbody>
+</table>
+<p>bias 的来源：生成塔 attention 沿用 Qwen3-VL 的 <code>attention_bias = False</code>；router、expert、shared expert 构造时 <code>bias=False</code>；输入投影和 <code>time_embedder</code> 由 <code>enable_input_bias = False</code> 关掉；输出投影 <code>llm2vae</code> / <code>llm2sound</code> 是默认带 bias 的 <code>nn.Linear</code>。</p>
+<h3>2.6 参数量（来自 ruofan image SFT job 的优化器初始化日志，模型与 production 相同）</h3>
+<table>
+<thead>
+<tr>
+<th>分组</th>
+<th>参数个数</th>
+<th>元素数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Muon，dense 矩阵（attention + shared expert）</td>
+<td class="n">564</td>
+<td class="n">14.4B</td>
+</tr>
+<tr>
+<td class="n">Muon，逐 expert（路由 expert）</td>
+<td class="n">188</td>
+<td class="n">227.1B</td>
+</tr>
+<tr class="diff">
+<td class="n">AdamW</td>
+<td class="n">487</td>
+<td class="n">75.8M</td>
+</tr>
+</tbody>
+</table>
+<p>AdamW 一行包含 production 模型里的 action、LiDAR、radar 投影；本设定没有这些模块，实际 AdamW 参数会少一些。Muon 两行与本设定一致。</p>
+<h3>2.7 路由</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>设定</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">分数</td>
+<td>s = sigmoid(x · W_gate)，logit bf16，sigmoid fp32</td>
+<td>每个 expert 一个独立的 (0, 1) 分数，不像 softmax 那样互相竞争</td>
+</tr>
+<tr>
+<td class="n">选择</td>
+<td class="n">top-8 of (s + bias)</td>
+<td class="n">训练和推理都加 bias；bias 只决定选谁</td>
+</tr>
+<tr>
+<td class="n">组合权重</td>
+<td class="n">只用 s，对选中的 8 个归一化</td>
+<td>不含 bias，所以 bias 不放大被选中 expert 的输出</td>
+</tr>
+<tr>
+<td class="n">bias 更新</td>
+<td>每个 optimizer step：bias += 0.0002 · sign(平均负载 − 该 expert 负载)</td>
+<td>负载低于平均就加、高于平均就减；负载在所有 dp rank 上汇总后再比较</td>
+</tr>
+<tr>
+<td class="n">bias 去均值</td>
+<td>每次更新后减去本层 128 个 expert 的均值</td>
+<td>均值不影响 top-k，只防止整体漂移；所以每层 bias 均值恒为 0</td>
+</tr>
+<tr>
+<td><code>max_bias</code></td>
+<td class="n">0.05</td>
+<td>bias clamp 到 [−0.05, 0.05]，两两差最大 0.1，远小于 1，所以不会出现强制选中 / 淘汰</td>
+</tr>
+<tr>
+<td class="n">LBL</td>
+<td><code>sample</code>，<code>coeff_gen = 0.04</code></td>
+<td>用不加 bias 的自然 top-k 统计负载，按样本算；有梯度，直接训练 router</td>
+</tr>
+<tr>
+<td class="n">QBK3</td>
+<td>代码已就绪（<code>mot_fsdp3</code>、<code>method=&quot;qbk3&quot;</code>）</td>
+<td><strong>本设定未启用</strong>；启用后每步按全局分位数直接设定 bias，替代 sign 更新</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>3. 优化器与学习率</h2>
+<h3>3.1 全局超参（对照 production v1p7 midtrain）</h3>
+<table>
+<thead>
+<tr>
+<th>超参</th>
+<th>Cosmos4 T2I Exp000</th>
+<th>production v1p7</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">优化器</td>
+<td class="n">Dion2WithAuxAdamW</td>
+<td class="n">同左</td>
+</tr>
+<tr class="diff">
+<td class="n">base lr</td>
+<td>2e-5 / 4e-5 / 1.4e-5（exp000_000 / _001 / _002）</td>
+<td>1e-4（wsfd 下 iter 348,032 处实际 7.92e-5）</td>
+</tr>
+<tr class="diff">
+<td class="n">scheduler</td>
+<td class="n">constant，无 warmup</td>
+<td>wsfd：warmup 2k，慢降到 0.549，最后 39,590 步降到 0</td>
+</tr>
+<tr>
+<td><code>muon_lr_scale</code></td>
+<td class="n">0.2</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td>Muon 动量 / Nesterov / NS 步数</td>
+<td class="n">0.95 / 是 / 5</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">Adam betas</td>
+<td class="n">(0.9, 0.99)</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">Adam eps</td>
+<td class="n">1e-11</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">weight decay（二维参数）</td>
+<td class="n">0.05</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">weight decay（一维参数）</td>
+<td class="n">0.05</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">grad clip</td>
+<td class="n">1.0</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td><code>orthogonalize_skip_patterns</code></td>
+<td class="n">production 那一套（12 条）</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td><code>split_expert_gate_up</code></td>
+<td class="n">True：gate、up 分开正交化</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td><code>batch_split_expert_ns</code> / <code>max_moe_expert_ns_matrices</code></td>
+<td class="n">True / 36</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td><code>dion2_allgather_redistribute</code> / intra group</td>
+<td class="n">True / 64</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td><code>max_dion2_megabatch_width</code></td>
+<td class="n">25</td>
+<td class="n">同左</td>
+</tr>
+</tbody>
+</table>
+<p>除 scheduler 外，优化器设定与 production 一致。</p>
+<h3>3.2 各层优化器与 lr 倍率</h3>
+<p>实际 lr = base lr × 倍率。Muon 的倍率 = 0.2 × √max(A, B)，A × B 是矩阵形状。</p>
+<table>
+<thead>
+<tr>
+<th>所属</th>
+<th>参数</th>
+<th>形状（参与倍率计算）</th>
+<th>优化器</th>
+<th>lr 倍率</th>
+<th>weight decay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">Attention</td>
+<td><code>q/k/v_proj_moe_gen</code></td>
+<td class="n">8,192 × 4,096</td>
+<td class="n">Muon（Dion2）</td>
+<td class="n">18.10</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">Attention</td>
+<td><code>o_proj_moe_gen</code></td>
+<td class="n">4,096 × 8,192</td>
+<td class="n">Muon（Dion2）</td>
+<td class="n">18.10</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>路由 expert <code>gate_up_proj</code>（gate、up 分开）</td>
+<td>每个 expert：两个 1,536 × 4,096</td>
+<td class="n">Muon，逐 expert</td>
+<td class="n">12.80</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>路由 expert <code>down_proj</code></td>
+<td class="n">每个 expert：4,096 × 1,536</td>
+<td class="n">Muon，逐 expert</td>
+<td class="n">12.80</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>shared expert <code>gate_up_proj</code>（gate、up 分开）</td>
+<td class="n">两个 1,536 × 4,096</td>
+<td class="n">Muon（Dion2）</td>
+<td class="n">12.80</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>shared expert <code>down_proj</code></td>
+<td class="n">4,096 × 1,536</td>
+<td class="n">Muon（Dion2）</td>
+<td class="n">12.80</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">MoE</td>
+<td>router <code>mlp_moe_gen.gate</code></td>
+<td class="n">128 × 4,096</td>
+<td class="n">AdamW</td>
+<td class="n">1</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">输入输出</td>
+<td><code>vae2llm</code> / <code>llm2vae</code></td>
+<td>4,096 × 192 / 192 × 4,096</td>
+<td class="n">AdamW</td>
+<td class="n">1</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">输入输出</td>
+<td><code>sound2llm</code> / <code>llm2sound</code></td>
+<td class="n">4,096 × 64 / 64 × 4,096</td>
+<td class="n">AdamW</td>
+<td class="n">1</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">时间步</td>
+<td><code>time_embedder</code> MLP</td>
+<td>4,096 × 256、4,096 × 4,096</td>
+<td class="n">AdamW</td>
+<td class="n">1</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">一维参数</td>
+<td>所有归一化增益、<code>llm2vae</code> / <code>llm2sound</code> 的 bias</td>
+<td class="n">—</td>
+<td class="n">AdamW</td>
+<td class="n">1</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">理解塔</td>
+<td class="n">全部</td>
+<td class="n">—</td>
+<td class="n">冻结</td>
+<td class="n">—</td>
+<td class="n">—</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>router 的 lr 可以单独设：<code>optimizer.lr_multipliers = {&quot;mlp_moe_gen.gate.&quot;: 倍率}</code>。本设定未设，倍率为 1。</li>
+<li>Muon 倍率的作用：正交化后的更新每个元素的幅度约为 1/√max(A, B)，乘上 √max(A, B) 再乘 0.2 后，每个元素的更新幅度约为 0.2 × lr，和 AdamW 一致。所以两组参数在同一个 lr 下每步的变化量是同一量级。</li>
+</ul>
+<hr />
+<h2>4. 训练拓扑</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>设定</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">TP</td>
+<td class="n">1</td>
+<td class="n">不切张量</td>
+</tr>
+<tr>
+<td class="n">PP / VPP</td>
+<td class="n">1 / —</td>
+<td class="n">不做流水线</td>
+</tr>
+<tr>
+<td class="n">EP</td>
+<td class="n">无</td>
+<td>expert 权重和其他参数一起由 FSDP 切分，每张卡算全部 expert</td>
+</tr>
+<tr class="diff">
+<td>FSDP（<code>dp_shard</code>）</td>
+<td>base 128，exp000 <strong>64</strong></td>
+<td class="n">FSDP2，参数 master 为 fp32</td>
+</tr>
+<tr class="diff">
+<td class="n">节点 / 卡</td>
+<td class="n">32 / 128</td>
+<td class="n"></td>
+</tr>
+<tr class="diff">
+<td>HSDP（<code>dp_replicate</code>）</td>
+<td class="n">128 / 64 = 2</td>
+<td class="n"></td>
+</tr>
+<tr class="diff">
+<td class="n">CP</td>
+<td class="n">8</td>
+<td>一个 pack 的序列切到 8 张卡，共 16 个 CP 组</td>
+</tr>
+<tr>
+<td class="n">CFG-P</td>
+<td class="n">1</td>
+<td class="n"></td>
+</tr>
+<tr class="diff">
+<td class="n">每个 pack 的 token 上限</td>
+<td class="n">74,000</td>
+<td><code>max_num_tokens_after_packing</code></td>
+</tr>
+<tr class="diff">
+<td class="n">每卡 batch</td>
+<td class="n">16</td>
+<td>每张卡每 8 步取一次 16 张图，CP 组内 8 张卡的 batch 轮流作为整组那一步的输入</td>
+</tr>
+<tr class="diff">
+<td class="n">全局 batch</td>
+<td class="n">16 × 16 = 256 张图 / 步</td>
+<td>s1024 每张约 1K–2.3K 图像 token，每个 pack 约 16K–37K，每步约 0.26–0.6M 图像 token（另加文本）</td>
+</tr>
+<tr>
+<td class="n">Activation checkpoint</td>
+<td class="n">full</td>
+<td class="n"></td>
+</tr>
+<tr class="diff">
+<td class="n">torch.compile</td>
+<td class="n">开</td>
+<td>tokenizer 预热 256 / 480 / 720</td>
+</tr>
+<tr>
+<td class="n">硬件</td>
+<td class="n">GCP GB200，每节点 4 卡</td>
+<td class="n"></td>
+</tr>
+</tbody>
+</table>
+<p>dp 的 mesh 覆盖全部卡（<code>dp_replicate × dp_shard = 卡数</code>），CP 叠在它上面，所以负载均衡的统计在 dp mesh 上 all-reduce 就能覆盖所有 token。</p>
+<hr />
+<h2>5. 训练配置</h2>
+<h3>5.1 目标与时间步</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>设定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">训练目标</td>
+<td class="n">Rectified Flow</td>
+</tr>
+<tr>
+<td class="n">时间步分布</td>
+<td>waver，权重 uniform，<code>timestep_range = 1000</code></td>
+</tr>
+<tr>
+<td class="n">loss scale</td>
+<td class="n">10</td>
+</tr>
+<tr class="diff">
+<td class="n">shift</td>
+<td>按样本分辨率：s1024 为 6.0（= 6 × √面积 / 1024）</td>
+</tr>
+<tr class="diff">
+<td class="n">分辨率</td>
+<td>s1024 档（面积 ≥ 1024²，宽高比 0.5–2.0），reflection pad 到画布</td>
+</tr>
+</tbody>
+</table>
+<h3>5.2 数据（<code>ds_union_v0</code>）</h3>
+<p>每个 batch 只来自一个数据集，ratio 是 batch 份额。所有数据集 batch size 为 16（<code>get_dataloader(..., batch_size=16)</code> 统一覆盖），筛选方式都是 s1024 lower_bdd。</p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>数据集</th>
+<th>ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr class="diff">
+<td class="n">real（55）</td>
+<td class="n">pretrain_real</td>
+<td class="n">32.5</td>
+</tr>
+<tr class="diff">
+<td class="n"></td>
+<td class="n">midtrain_real</td>
+<td class="n">22.5</td>
+</tr>
+<tr class="diff">
+<td class="n">SDG（20）</td>
+<td class="n">pretrain_sdg</td>
+<td class="n">15</td>
+</tr>
+<tr class="diff">
+<td class="n"></td>
+<td class="n">midtrain_sdg</td>
+<td class="n">5</td>
+</tr>
+<tr class="diff">
+<td class="n">text（25）</td>
+<td class="n">pretrain_text_sdg</td>
+<td class="n">15</td>
+</tr>
+<tr class="diff">
+<td class="n"></td>
+<td class="n">midtrain_text_sdg_extra</td>
+<td class="n">5</td>
+</tr>
+<tr class="diff">
+<td class="n"></td>
+<td class="n">midtrain_text_sdg</td>
+<td class="n">4.9</td>
+</tr>
+<tr class="diff">
+<td class="n"></td>
+<td class="n">pretrain_text_real</td>
+<td class="n">0.1</td>
+</tr>
+</tbody>
+</table>
+<p>caption：poster 两个数据集用 <code>caption_sp_for_html_poster_v0</code>，其余用 hamid dense caption（recover 优先）。</p>
+<h3>5.3 Router 监控（<code>RouterHealthCallback</code>，每 100 步）</h3>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr class="diff">
+<td class="n">wandb</td>
+<td><code>max_vio</code>（全局最大）、<code>max_vio_mean</code>（每层最大 vio 的层平均）、<code>experts_overloaded</code>（&gt; 5×）、<code>experts_underloaded</code>（&lt; 0.2×）、<code>unbiased_topk_agreement</code>（均值 / 最小层）、<code>sigmoid_grad_ratio</code>（均值 / 最小 expert）、<code>cold_expert_max</code> / <code>cold_expert_mean</code>（各 expert 冷专家比例的最大 / 平均）、<code>count_multiplier</code>；每 1,000 步另加 <code>experts_mostly_dead_fraction</code>、<code>dead_channel_fraction</code></td>
+</tr>
+<tr class="diff">
+<td class="n">文件</td>
+<td>只存原始数据：<code>tokens</code>、<code>vio</code>、<code>unbiased_topk_agreement</code>、<code>sigmoid_grad_ratio</code>、<code>sigmoid_logit_histogram</code>（100 bin）、<code>cold_expert</code>、<code>bias</code>；每 1,000 步另存 <code>expert_weight_frobenius_norm</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>存储格式与推理端 <code>--compute_vio</code> 对齐（去掉 timestep 和 cond/uncond 两维），全部读训练权重 <code>net</code>，不读 EMA。</li>
+<li>vio = 实际负载 / 均匀负载 − 1。</li>
+<li>各指标的定义和原理见「Router 健康探针」tab。</li>
+</ul>
+</section><section class="tabpanel" id="t1">
+<h2>0. 一览</h2>
+<p>配置：<code>cosmos3p5_ga_470bm235b_v1p7_midtrain</code>（Ultra midtrain v1p7，本设定的初始化 checkpoint 来自这个 run）。</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>production v1p7 midtrain</th>
+<th>Cosmos4 T2I Exp000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">模型</td>
+<td>同一 MoT 结构，多模态：图像、视频、多视角、声音、action、LiDAR、radar、超分</td>
+<td class="n">只做 t2i</td>
+</tr>
+<tr>
+<td class="n">初始化</td>
+<td>接 v1p6（iter 344,064），载入优化器 / scheduler 状态</td>
+<td class="n">v1p7 iter 348,032，只载入权重</td>
+</tr>
+<tr>
+<td class="n">优化器</td>
+<td class="n">Dion2WithAuxAdamW</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">学习率</td>
+<td class="n">base lr 1e-4，wsfd</td>
+<td>2e-5 / 4e-5 / 1.4e-5，constant</td>
+</tr>
+<tr>
+<td class="n">Muon 倍率</td>
+<td><code>muon_lr_scale = 0.2</code></td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">负载均衡</td>
+<td>选择 bias（sign 更新，步长 0.0002，<code>max_bias = 0.05</code>）+ LBL（sample，系数 0.04）</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">并行</td>
+<td>FSDP2 128 + CP <strong>64</strong>，1024 节点</td>
+<td class="n">FSDP 64 + CP 8，32 节点</td>
+</tr>
+<tr>
+<td class="n">全局 batch</td>
+<td>64 个 pack / 步，约 35.2M token</td>
+<td class="n">256 张图 / 步</td>
+</tr>
+<tr>
+<td class="n">EMA</td>
+<td class="n">开，rate 0.10</td>
+<td class="n">同左</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>1. 网络结构</h2>
+<p>生成塔和理解塔的主干（层数、hidden、heads、expert 数、top-k、shared expert、sigmoid router）与本设定<strong>完全相同</strong>，见 Exp000 tab 的 §2。差别只在多模态的输入输出和 attention 形式：</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>production v1p7 midtrain</th>
+<th>Cosmos4 T2I Exp000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">模态</td>
+<td>图像、视频、多视角视频、声音、action、LiDAR、radar</td>
+<td class="n">图像（声音投影存在但不激活）</td>
+</tr>
+<tr>
+<td class="n">联合注意力</td>
+<td><code>multiview</code>（flex_cudnn，跨视角分解 mask）</td>
+<td><code>two_way</code></td>
+</tr>
+<tr>
+<td class="n">额外投影</td>
+<td><code>action2llm</code> / <code>llm2action</code>、<code>lidar2llm</code> / <code>llm2lidar</code>、<code>radar2llm</code> / <code>llm2radar</code></td>
+<td class="n">无</td>
+</tr>
+<tr>
+<td class="n">超分（SR）路径</td>
+<td class="n">有，HR 退化分支</td>
+<td class="n">无</td>
+</tr>
+<tr>
+<td class="n">router 输入中心化</td>
+<td><code>none</code></td>
+<td><code>none</code>（默认值）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>2. 优化器与学习率</h2>
+<h3>2.1 全局超参</h3>
+<table>
+<thead>
+<tr>
+<th>超参</th>
+<th>production v1p7 midtrain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">优化器</td>
+<td class="n">Dion2WithAuxAdamW</td>
+</tr>
+<tr>
+<td class="n">base lr</td>
+<td class="n">1e-4</td>
+</tr>
+<tr>
+<td class="n">scheduler</td>
+<td>wsfd：warmup 2,000 步 → 线性慢降到 0.5487 → 最后 39,590 步线性降到 0，总 791,807 步</td>
+</tr>
+<tr>
+<td class="n">iter 348,032 处的 lr 系数</td>
+<td class="n">0.7918（实际 lr 7.92e-5）</td>
+</tr>
+<tr>
+<td><code>muon_lr_scale</code></td>
+<td class="n">0.2</td>
+</tr>
+<tr>
+<td>Muon 动量 / Nesterov / NS 步数</td>
+<td class="n">0.95 / 是 / 5</td>
+</tr>
+<tr>
+<td class="n">Adam betas / eps</td>
+<td class="n">(0.9, 0.99) / 1e-11</td>
+</tr>
+<tr>
+<td class="n">weight decay（二维 / 一维）</td>
+<td class="n">0.05 / 0.05</td>
+</tr>
+<tr>
+<td class="n">grad clip</td>
+<td class="n">1.0</td>
+</tr>
+<tr>
+<td><code>split_expert_gate_up</code></td>
+<td class="n">True</td>
+</tr>
+<tr>
+<td><code>batch_split_expert_ns</code> / <code>max_moe_expert_ns_matrices</code></td>
+<td class="n">True / 36</td>
+</tr>
+<tr>
+<td><code>dion2_allgather_redistribute</code> / intra group</td>
+<td class="n">True / 64</td>
+</tr>
+<tr>
+<td><code>lr_multipliers</code></td>
+<td class="n">action 投影 × 1.0</td>
+</tr>
+</tbody>
+</table>
+<h3>2.2 各层优化器与 lr 倍率</h3>
+<p>与 Exp000 §3.2 相同（同一套 <code>orthogonalize_skip_patterns</code>）。多出的模态投影：</p>
+<table>
+<thead>
+<tr>
+<th>所属</th>
+<th>参数</th>
+<th>优化器</th>
+<th>lr 倍率</th>
+<th>weight decay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">action</td>
+<td><code>action2llm</code> / <code>llm2action</code></td>
+<td class="n">AdamW</td>
+<td class="n">1.0</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">LiDAR</td>
+<td><code>lidar2llm</code> / <code>llm2lidar</code></td>
+<td class="n">AdamW</td>
+<td class="n">1</td>
+<td class="n">0.05</td>
+</tr>
+<tr>
+<td class="n">radar</td>
+<td><code>radar2llm</code> / <code>llm2radar</code></td>
+<td class="n">AdamW</td>
+<td class="n">1</td>
+<td class="n">0.05</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>3. 训练拓扑</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>production v1p7 midtrain</th>
+<th>Cosmos4 T2I Exp000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">节点 / 卡</td>
+<td class="n">1,024 / 4,096（GB200）</td>
+<td class="n">32 / 128</td>
+</tr>
+<tr>
+<td class="n">TP / PP / VPP / EP</td>
+<td class="n">1 / 1 / — / 无</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td>FSDP（<code>dp_shard</code>）</td>
+<td class="n">128</td>
+<td class="n">64</td>
+</tr>
+<tr>
+<td>HSDP（<code>dp_replicate</code>）</td>
+<td class="n">32</td>
+<td class="n">2</td>
+</tr>
+<tr>
+<td class="n">CP</td>
+<td class="n">64</td>
+<td class="n">8</td>
+</tr>
+<tr>
+<td class="n">每步 pack 数</td>
+<td class="n">4,096 / 64 = 64</td>
+<td class="n">128 / 8 = 16</td>
+</tr>
+<tr>
+<td class="n">每个 pack 的 token 上限</td>
+<td class="n">非多视角 550K，多视角 1.4M</td>
+<td class="n">74K</td>
+</tr>
+<tr>
+<td class="n">每个 pack 的内容</td>
+<td class="n">打包到上限</td>
+<td class="n">16 张 s1024 图</td>
+</tr>
+<tr>
+<td class="n">每步 token（非多视角）</td>
+<td class="n">64 × 550K = 35.2M</td>
+<td>约 0.26–0.6M 图像 token（另加文本）</td>
+</tr>
+<tr>
+<td class="n">Activation checkpoint</td>
+<td class="n">full</td>
+<td class="n">full</td>
+</tr>
+<tr>
+<td class="n">torch.compile</td>
+<td class="n">开</td>
+<td class="n">开</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>4. 训练配置</h2>
+<h3>4.1 目标与时间步</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>production v1p7 midtrain</th>
+<th>Cosmos4 T2I Exp000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">训练目标</td>
+<td class="n">Rectified Flow</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">时间步分布</td>
+<td>waver，权重 uniform，<code>timestep_range = 1000</code></td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">loss scale</td>
+<td class="n">10（图像 10，声音 2，LiDAR 10）</td>
+<td class="n">10</td>
+</tr>
+<tr>
+<td class="n">loss reduction</td>
+<td><code>global_sample_mean</code></td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">shift</td>
+<td>按分辨率：256 → 1.5，480 → 3.5，720 → 6，768 → 6</td>
+<td class="n">按样本：s1024 → 6.0</td>
+</tr>
+</tbody>
+</table>
+<h3>4.2 负载均衡</h3>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>production v1p7 midtrain</th>
+<th>Cosmos4 T2I Exp000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">bias 更新步长</td>
+<td class="n">0.0002</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td><code>max_bias</code></td>
+<td>0.05（bias 差最大 0.1，不会出现强制选中 / 淘汰）</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">LBL 方式</td>
+<td><code>sample</code>（按样本统计）</td>
+<td class="n">同左</td>
+</tr>
+<tr>
+<td class="n">LBL 系数</td>
+<td class="n">0.04</td>
+<td class="n">同左</td>
+</tr>
+</tbody>
+</table>
+<h3>4.3 数据</h3>
+<p>多模态混合（图像只是其中一路，图像部分用 Cosmos 3.5 Midtraining image 配方），与本设定的纯 t2i 数据不可直接对比，不展开。</p>
+<hr />
+<h2>5. 和 Cosmos4 T2I Exp000 的差异汇总</h2>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>项目</th>
+<th>production v1p7 midtrain</th>
+<th>Cosmos4 T2I Exp000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">学习率</td>
+<td class="n">scheduler</td>
+<td class="n">wsfd</td>
+<td class="n">constant</td>
+</tr>
+<tr>
+<td class="n">训练目标</td>
+<td class="n">shift</td>
+<td class="n">按分辨率表</td>
+<td class="n">按样本，s1024 → 6.0</td>
+</tr>
+<tr>
+<td class="n">拓扑</td>
+<td class="n">CP / 每个 pack 的 token 上限</td>
+<td class="n">64 / 550K</td>
+<td class="n">8 / 74K</td>
+</tr>
+<tr>
+<td class="n">结构</td>
+<td class="n">联合注意力</td>
+<td class="n">multiview</td>
+<td class="n">two_way</td>
+</tr>
+</tbody>
+</table>
+</section><section class="tabpanel" id="t2">
+<h2>0. 要回答的问题</h2>
+<p>生成塔每层 128 个 routed expert + 1 个 shared expert，top-8。router 用 sigmoid：s = sigmoid(z)，z 是 router logit；选 expert 时用 s + bias（aux-free 负载均衡），combine 权重用 s 在选中的 8 个里归一化。探针回答四件事：</p>
+<ol>
+<li>负载是否均匀（vio）；</li>
+<li>选择有多少是 bias 决定、而不是 logit 决定的（unbiased_topk_agreement）；</li>
+<li>router 的 sigmoid 饱和了多少，梯度还能不能传回 gate（sigmoid_grad_ratio、sigmoid_logit_histogram）；</li>
+<li>expert 内部有多少通道已经死掉（由 <code>expert_weight_frobenius_norm</code> 判断）。</li>
+</ol>
+<p>存储格式与推理端 <code>--compute_vio</code> 一致（去掉 timestep 和 cond/uncond 两维），训练端全部读训练权重 <code>net</code>，不读 EMA。</p>
+<h2>1. 存储内容（<code>s3://rundir/router_health/iter_*.pt</code>）</h2>
+<p>只存原始数据，key 和推理端一致（推理端多 T 维和 cond/uncond 后缀）：</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>形状 / 类型</th>
+<th>定义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tokens</code></td>
+<td class="n">[L,E] int64</td>
+<td>每个 routed expert 实际分到的真实 token 数（padding 不计）</td>
+</tr>
+<tr>
+<td><code>vio</code></td>
+<td class="n">[L,E] float32</td>
+<td>tokens / (Σ_e tokens / E) − 1；0 = 均匀，−1 = 没有 token；由 <code>tokens</code> 算出，同样不含 padding</td>
+</tr>
+<tr>
+<td><code>unbiased_topk_agreement</code></td>
+<td class="n">[L] float32</td>
+<td>Σ_token |实际派发 top-8 ∩ 不加 bias 的 top-8| / (真实 token 数 × 8)；1 = 完全由 logit 决定，1 − 它 = 被 bias 换掉的比例</td>
+</tr>
+<tr>
+<td><code>sigmoid_grad_ratio</code></td>
+<td class="n">[L,E] float32</td>
+<td>只看选中位置：Σ_{选中 e 的真实 token} s_e(1−s_e) / tokens，即精确的 ds/dz，上限 1/4；tokens = 0 时为 NaN</td>
+</tr>
+<tr>
+<td><code>sigmoid_logit_histogram</code></td>
+<td class="n">[L,E,100] int32</td>
+<td>只看选中位置：s 落在 [0, 0.01), [0.01, 0.02), …, [0.99, 1] 的计数；每行之和 = tokens</td>
+</tr>
+<tr>
+<td><code>cold_expert</code></td>
+<td class="n">[L,E] int32</td>
+<td>冷专家：e 被选中、但不在不加 bias 的 top-8 里（被 bias 救回来），且 s_e &lt; 0.01 的次数；比例 = cold_expert / tokens</td>
+</tr>
+<tr>
+<td><code>bias</code></td>
+<td class="n">[L,E] float32</td>
+<td>记录时刻的 <code>expert_bias</code></td>
+</tr>
+<tr>
+<td><code>expert_weight_frobenius_norm</code></td>
+<td class="n">[L,E+1,1536,3] float32</td>
+<td>每 1,000 步一次；每个中间通道的 gate 行、up 行、down 列的 L2 范数，shared expert 在下标 E</td>
+</tr>
+</tbody>
+</table>
+<p>真实 token 数只在内部用作分母，不单独存；需要时可由 Σ_e tokens / 8 还原。</p>
+<p>记录频率：每 100 步一次，统计窗口是上一次记录以来的全部训练步。</p>
+<h2>2. 为什么看 s(1−s)</h2>
+<p>链式法则：</p>
+<p>∂L/∂z = ∂L/∂s · s(1−s)，其中 s(1−s) ≤ 1/4（s = 0.5 时取到）。</p>
+<p>s(1−s) 就是 sigmoid 把梯度传回 logit 的倍数。s 贴近 0 或 1 时它趋于 0，gate 几乎收不到梯度，router 学不动。<code>sigmoid_grad_ratio</code> 按 expert 存它在被选中位置上的均值：没被选中的位置 s 大多接近 0，若对全部 token 平均会被这些位置主导，看不出被选中时 router 还学不学得动。<code>sigmoid_logit_histogram</code> 同样只统计被选中位置，可以看出被选中时 s 堆在 0 端还是 1 端。<code>cold_expert</code> 统计被 bias 硬塞进 top-8、但 s 不到 0.01 的位置：组合权重约为 0，白占一个名额。</p>
+<p>版本说明：exp000_000 / 001 / 002 提交时用的是旧定义（<code>sigmoid_grad_ratio</code> 和直方图对全部 token 统计，没有 <code>cold_expert</code>），读这三个 run 的 <code>.pt</code> 要按旧定义解读。</p>
+<h2>3. 旧做法为什么不能用</h2>
+<p>旧探针在 logit 和 score 上各插一个恒等的 <code>autograd.Function</code>，在反向里把 ‖grad‖² 原地累加到 buffer。为了不让 compile 追踪这个副作用，函数加了 <code>@torch.compiler.disable</code>。</p>
+<p>问题在于 MoE 前向被包在 activation checkpoint 里。checkpoint 在 compile 下是一个高阶算子，内部要求整段成图、不允许断图；而 <code>compiler.disable</code> 恰恰要求断图跳过，两者冲突，训练第一次前向就报 <code>torch._dynamo.exc.Unsupported</code>。</p>
+<p>现在的统计全部只用前向张量：s 本身前向就有，s(1−s) 也是。不需要反向，就没有这个冲突。</p>
+<h2>4. 统计方式</h2>
+<ul>
+<li>每层 MoE 在训练前向里（<code>no_grad</code>）累加：派发计数、真实 token 数（已有的 buffer）；Σ s(1−s) [E]（fp64）；histogram [E,100]（bin = clamp(floor(s × 100), 0, 99)，s = 1 进最后一档）；agreement 命中数 [1]。</li>
+<li>s 用干净的 fp32 sigmoid 分数。不加 bias 的 top-8 直接对 s 取 topk，不复用带噪声的选择分数，以后打开 noisy gating 口径也不变。</li>
+<li>padding token 按 token mask 权重为 0，不参与任何统计。</li>
+<li>callback 每 100 步读出并清零，在全部数据并行 rank 上求和后再相除。</li>
+<li>只用前向张量和原地累加，和已有的 expert 计数是同一类操作，compile + checkpoint 下整段成图。本地用 <code>fullgraph=True</code> 在 checkpoint 内编译验证过：不断图，各项与直接计算一致，padding 被正确排除。</li>
+</ul>
+<h2>5. 计数倍数（<code>count_multiplier</code>）</h2>
+<p>activation checkpoint 为了省显存，反向时会把前向重跑一遍。eager 模式下重跑的前向会再累加一次，绝对计数变成 2 倍；本地测试里开了 torch.compile 后只累加一次。比例类指标（vio、agreement、sigmoid_grad_ratio、归一化后的 histogram）分子分母同倍数，不受影响。原始计数照常存；wandb 上的 <code>count_multiplier</code> = Σ_e tokens / (真实 token 数 × 8) 记下实测倍数，正常为 1，和推理端比绝对计数时按它还原。</p>
+<h2>6. 死通道（<code>expert_weight_frobenius_norm</code>）</h2>
+<p>每个 expert 的 FFN 是 input → latent（1536 维）→ input。对每个 latent 通道 j，看三段权重的 L2 范数：gate 行、up 行（routed 由 <code>gate_up_proj</code> [E,2I,D] 前后两半拆出，shared 由 [2I,D] 拆出）、down 列（routed <code>down_proj</code> [E,D,I]，shared [D,I]）。</p>
+<ul>
+<li>存的是原始范数，判死放到读数据时做：某段范数 &lt; 同一层全部 E+1 个 expert 同类段范数的中位数（<code>torch.median</code>，偶数个时取较小的中间值）× 5%，算近似为 0；中位数为 0 时退化为严格等于 0。</li>
+<li>近似为 0 的段数 ≥ 2 算死：两段为 0 时三段梯度都消失，永远回不来；只有一段为 0 还能被拉回（比如 shared expert 的 down 初始化为全 0）。</li>
+<li>中位数取整层而不是单个 expert，避免一个 expert 死了一半以上时自己的中位数失效。</li>
+<li>训练时参数是 FSDP 的 DTensor：直接在 DTensor 上求平方和，再用 <code>.full_tensor()</code> 只取回范数（每层约 2.4MB），不 gather 整个权重。</li>
+<li>wandb 上的 <code>experts_mostly_dead_fraction</code>（死通道过半的 expert 占全部 94 × 129 个 expert 的比例）和 <code>dead_channel_fraction</code>（死通道占全部 94 × 129 × 1536 个通道的比例）在记录时按上面的规则现算。</li>
+</ul>
+<h2>7. 局限</h2>
+<ul>
+<li><code>sigmoid_grad_ratio</code> 是 sigmoid 这一段的放大倍数，不是梯度本身：它不包含 ∂L/∂s 的大小，也不反映 gate 权重梯度。</li>
+<li>训练端读 <code>net</code>，推理端读 EMA 权重。<code>bias</code> 是 buffer，不参与 EMA 滑动平均，每步都从 <code>net</code> 原样拷进 <code>net_ema</code>，两边完全一致，可以直接比。权重两边不同，所以 <code>expert_weight_frobenius_norm</code> 不能直接比；router logit 由权重算出，vio、agreement、<code>sigmoid_grad_ratio</code> 两边也会有差别。</li>
+</ul>
+</section><script>(function(){var b=document.querySelectorAll('.tab'),p=document.querySelectorAll('.tabpanel');
+function show(id){p.forEach(function(x){x.style.display=x.id===id?'':'none'});b.forEach(function(x){x.classList.toggle('on',x.dataset.t===id)});}
+b.forEach(function(x){x.addEventListener('click',function(){show(x.dataset.t);history.replaceState(null,'','#'+x.dataset.t);window.scrollTo(0,0);});});
+show(/^#t\d+$/.test(location.hash)&&document.getElementById(location.hash.slice(1))?location.hash.slice(1):'t0');})();</script>
+</main></body></html>

@@ -87,9 +87,13 @@ Path: `gcs:nv-00-10206-vfm/debug/xingqianx/evaluation_results/` (public-model ba
 | qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032_r1029 | 1500 | qimagebench_result.json |
 | qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_iter8000 | 1500 | qimagebench_result.json |
 | qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_uhq1m40_iter10000 | 1500 | qimagebench_result.json |
 | qimagebench_baseline/default/gpt_image_2p5_sunburst_quality_low | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/nano_banana_2p1                    | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/minimax_h3_image_pe                | 1500     | qimagebench_result.json |
+| qimagebench_baseline/default/ming_image_0p2_design_pe           | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/qwen_image_2p1_pe                  | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/flux3_klein_base                   | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/fibo2_dev                          | 1500     | qimagebench_result.json |

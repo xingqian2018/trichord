@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主表 Fragment 映射</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #fcfcfb; --ink: #111418; --ink-2: #4b535d; --muted: #78808a; --rule: #e2e6eb;
+  --c-pre: #2a78d6; --c-mid: #eb6834; --c-no: #aab2bc; --c-legal: #d6457a; --c-un: #c99a10; --focus: #2a78d6;
+  --f-display: "Noto Serif SC", "Songti SC", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30;
+    --c-pre: #3987e5; --c-mid: #e07040; --c-no: #5d636b; --c-legal: #e0628f; --c-un: #e0b232; --focus: #6da7ec; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30;
+  --c-pre: #3987e5; --c-mid: #e07040; --c-no: #5d636b; --c-legal: #e0628f; --c-un: #e0b232; --focus: #6da7ec; color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--f-body); overflow-x: clip; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 32px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+h1 { font: 700 clamp(26px, 4vw, 38px)/1.15 var(--f-display); margin: 0 0 10px; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--f-display); margin: 0; }
+.lede { color: var(--ink-2); margin: 0; max-width: 70ch; }
+.path { font-family: var(--f-mono); font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; margin-top: 8px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; }
+.card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 12px; }
+.note { color: var(--muted); font-size: 13px; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; }
+.kpi .label { color: var(--ink-2); font-size: 13px; display: block; }
+.kpi .value { font: 700 28px/1.2 var(--f-display); display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi .sub { color: var(--muted); font-size: 12.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--ink-2); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.axis { position: relative; height: 56px; border-radius: 6px; overflow: hidden; background: var(--rule); }
+.axis div { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--surface); }
+.ticks { position: relative; height: 18px; font: 11.5px var(--f-mono); color: var(--muted); }
+.ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.ticks span:first-child { transform: none; }
+.ticks span:last-child { transform: translateX(-100%); }
+.zoom { margin-top: 18px; }
+.zoom h3 { font-size: 14px; font-weight: 500; margin: 0 0 8px; color: var(--ink-2); }
+.cats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.cat { border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--ink-2); }
+.cat b { display: block; font: 700 20px/1.3 var(--f-display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.filters button { font: inherit; font-size: 13.5px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.filters input { font: inherit; font-size: 16px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 6px 10px; min-height: 36px; flex: 1 1 200px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 500; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.mono { font-family: var(--f-mono); font-size: 12.5px; }
+.tag { display: inline-flex; align-items: center; white-space: nowrap; font-size: 12.5px; color: var(--ink-2); }
+.badge { font-size: 11.5px; border: 1px solid var(--c-mid); color: var(--c-mid); border-radius: 4px; padding: 0 5px; margin-left: 6px; white-space: nowrap; }
+.warn { color: var(--c-legal); }
+.empty { color: var(--muted); padding: 16px 10px; }
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 12.5px; line-height: 1.5; padding: 6px 9px; border-radius: 6px; max-width: 300px; }
+footer { color: var(--muted); font-size: 12.5px; }
+@media (max-width: 760px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>主表 Fragment ↔ 数据集映射</h1>
+    <p class="lede">image_meta_table_full 全表扫描结果：每个 source_dataset 落在哪些 fragment 上。10-28 统计，相比 10-23 新增 9 个 fragment、8 个数据集，其余数据集的 fragment 范围没有变化。</p>
+    <div class="path">s3://nv-00-10206-lancedb/prod/image/image_meta_table_full.lance</div>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Fragment 轴</h2>
+      <div class="legend" id="legend"></div>
+    </div>
+    <p class="note" style="margin:0 0 10px">横轴是 fragment ID（0 到最新）。datacomp_12b 占了绝大部分，所以下面单独放大 36,952 之后的区间。</p>
+    <div class="axis" id="axisAll" role="img" aria-label="全部 fragment 的数据集分布"></div>
+    <div class="ticks" id="ticksAll"></div>
+    <div class="zoom">
+      <h3>放大：fragment 36,952 – 最新（除 datacomp_12b 末段外的新数据都在这里）</h3>
+      <div class="axis" id="axisZoom" role="img" aria-label="36952 之后的 fragment 分布"></div>
+      <div class="ticks" id="ticksZoom"></div>
+    </div>
+    <div class="cats" id="cats"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>数据集 → fragment 范围</h2><span class="note">按最早的 fragment ID 排序</span></div>
+    <div class="filters" id="filters"></div>
+    <div class="scroll"><table id="tbl"></table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>边界重叠的 fragment</h2><span class="note">一个 fragment 里同时有两个数据集</span></div>
+    <div class="scroll"><table id="ov"></table></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-bottom:8px">说明</h2>
+    <ul class="note" style="margin:0;padding-left:18px;color:var(--ink-2)">
+      <li>生成脚本：pipelines/image/text_rendering/lancedb_source_fragid_mapping.py（imaginaire4_sila），原始输出 fragid_mapping_20261028.json。</li>
+      <li>分类来自 reports/image_data_stats/dataset_categories.json；没有归类的数据集标为「未分类」。</li>
+      <li>fragment ID 不连续：被删除或合并的 fragment 不再出现，所以 fragment 总数小于最大 ID + 1。</li>
+      <li>12-03 查看时主表又多了 52 个 fragment（40998–41049），这份统计没有包含。</li>
+    </ul>
+  </section>
+
+  <footer>来源 lancedb_fragid_mapping_20261028.md / fragid_mapping_20261028.json</footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+{
+const D = {"latest":40997,"numFrags":40667,"rows":[{"name":"MMC4","n":3,"ids":"0-2","lo":0,"hi":2,"contig":true,"cat":"Pretrain","isNew":false},{"name":"coyo_700m","n":542,"ids":"2-543","lo":2,"hi":543,"contig":true,"cat":"Pretrain","isNew":false},{"name":"datacomp_12b","n":37495,"ids":"544-2931, 5233-36951, 37173-40560","lo":544,"hi":40560,"contig":false,"cat":"Pretrain","isNew":false},{"name":"datacomp_12b_test","n":1,"ids":"2932","lo":2932,"hi":2932,"contig":true,"cat":"不使用","isNew":false},{"name":"datacomp_1b","n":599,"ids":"2932-3530","lo":2932,"hi":3530,"contig":true,"cat":"不使用","isNew":false},{"name":"laion_115m","n":86,"ids":"3531-3616","lo":3531,"hi":3616,"contig":true,"cat":"不使用","isNew":false},{"name":"laion_400m","n":225,"ids":"3617-3841","lo":3617,"hi":3841,"contig":true,"cat":"不使用","isNew":false},{"name":"laion_aesthetic","n":40,"ids":"3842-3881","lo":3842,"hi":3881,"contig":true,"cat":"Pretrain","isNew":false},{"name":"midjourney","n":9,"ids":"3882-3890","lo":3882,"hi":3890,"contig":true,"cat":"不使用","isNew":false},{"name":"midjourney_v6_20240703","n":82,"ids":"3891-3972","lo":3891,"hi":3972,"contig":true,"cat":"不使用","isNew":false},{"name":"nvcommercial_700m","n":645,"ids":"3973-4617","lo":3973,"hi":4617,"contig":true,"cat":"Pretrain","isNew":false},{"name":"generations_qwen_image_2512_filtered_photoreal","n":126,"ids":"4735-4860","lo":4735,"hi":4860,"contig":true,"cat":"Pretrain","isNew":false},{"name":"wordnet_captions_20260224","n":83,"ids":"4861-4943","lo":4861,"hi":4943,"contig":true,"cat":"Pretrain","isNew":false},{"name":"synthetic_scene_text_v0","n":30,"ids":"5073-5102","lo":5073,"hi":5102,"contig":true,"cat":"Pretrain","isNew":false},{"name":"red","n":13,"ids":"5103-5115","lo":5103,"hi":5115,"contig":true,"cat":"未获法务批准","isNew":false},{"name":"self_improving_synthetic_2026-02-09","n":78,"ids":"5116-5193","lo":5116,"hi":5193,"contig":true,"cat":"Pretrain","isNew":false},{"name":"self_improving_synthetic_2026-02-14","n":39,"ids":"5194-5232","lo":5194,"hi":5232,"contig":true,"cat":"Pretrain","isNew":false},{"name":"synthetic_chinese_scene_text_v0","n":30,"ids":"36952-36981","lo":36952,"hi":36981,"contig":true,"cat":"Pretrain","isNew":false},{"name":"synthetic_traditional_chinese_scene_text_v0","n":5,"ids":"36982-36986","lo":36982,"hi":36986,"contig":true,"cat":"Pretrain","isNew":false},{"name":"screen2words_rico","n":1,"ids":"36987","lo":36987,"hi":36987,"contig":true,"cat":"Pretrain","isNew":false},{"name":"slide_audit","n":1,"ids":"36988","lo":36988,"hi":36988,"contig":true,"cat":"Pretrain","isNew":false},{"name":"voxel51_rico","n":1,"ids":"36989","lo":36989,"hi":36989,"contig":true,"cat":"Pretrain","isNew":false},{"name":"zennodo10k","n":3,"ids":"36990-36992","lo":36990,"hi":36992,"contig":true,"cat":"Pretrain","isNew":false},{"name":"reddit","n":15,"ids":"36993-37007","lo":36993,"hi":37007,"contig":true,"cat":"不使用","isNew":false},{"name":"megalith-10m","n":37,"ids":"37008-37044","lo":37008,"hi":37044,"contig":true,"cat":"不使用","isNew":false},{"name":"human_sft","n":1,"ids":"37045","lo":37045,"hi":37045,"contig":true,"cat":"Midtrain","isNew":false},{"name":"agent_distilled_20260414_v19_99827_v2","n":3,"ids":"37046, 37049-37050","lo":37046,"hi":37050,"contig":false,"cat":"未获法务批准","isNew":false},{"name":"agent_distilled_20260420_v7m_31806","n":1,"ids":"37047","lo":37047,"hi":37047,"contig":true,"cat":"未获法务批准","isNew":false},{"name":"agent_distilled_20260420_v6a_57230","n":2,"ids":"37048, 37051","lo":37048,"hi":37051,"contig":false,"cat":"未获法务批准","isNew":false},{"name":"gpt_image_2_20260507","n":22,"ids":"37052-37073","lo":37052,"hi":37073,"contig":true,"cat":"未获法务批准","isNew":false},{"name":"pexels_residual_trustedK1_v2","n":1,"ids":"37159","lo":37159,"hi":37159,"contig":true,"cat":"Midtrain","isNew":false},{"name":"laion_tier1_v22_312_7_70m_4k_trustedk1","n":1,"ids":"37160","lo":37160,"hi":37160,"contig":true,"cat":"不使用","isNew":false},{"name":"laion_tier3_v23_312_7_70m_3k_trustedk1","n":1,"ids":"37161","lo":37161,"hi":37161,"contig":true,"cat":"不使用","isNew":false},{"name":"ohv3p5m_sdvr2_upres_all_4k","n":3,"ids":"37162-37164","lo":37162,"hi":37164,"contig":true,"cat":"未获法务批准","isNew":false},{"name":"gpt_image_2_20260515","n":1,"ids":"37165","lo":37165,"hi":37165,"contig":true,"cat":"未获法务批准","isNew":false},{"name":"gemini_3_pro_image_200k","n":2,"ids":"37166-37167","lo":37166,"hi":37167,"contig":true,"cat":"未获法务批准","isNew":false},{"name":"LSDIR","n":1,"ids":"37168","lo":37168,"hi":37168,"contig":true,"cat":"Midtrain","isNew":false},{"name":"Aesthetic-Train-V2","n":2,"ids":"37169-37170","lo":37169,"hi":37170,"contig":true,"cat":"Midtrain","isNew":false},{"name":"unsplash_lite","n":1,"ids":"37171","lo":37171,"hi":37171,"contig":true,"cat":"Midtrain","isNew":false},{"name":"ohv_gen_frames_50k_filtered","n":1,"ids":"37172","lo":37172,"hi":37172,"contig":true,"cat":"未获法务批准","isNew":false},{"name":"photo-concept-bucket","n":6,"ids":"40561-40566","lo":40561,"hi":40566,"contig":true,"cat":"Midtrain","isNew":false},{"name":"multiaspect-4k-1m","n":11,"ids":"40567-40577","lo":40567,"hi":40577,"contig":true,"cat":"Midtrain","isNew":false},{"name":"flickr2k","n":1,"ids":"40578","lo":40578,"hi":40578,"contig":true,"cat":"Midtrain","isNew":false},{"name":"4KLSDB","n":2,"ids":"40579-40580","lo":40579,"hi":40580,"contig":true,"cat":"Midtrain","isNew":false},{"name":"Fine-T2I-curated","n":2,"ids":"40581-40582","lo":40581,"hi":40582,"contig":true,"cat":"Midtrain","isNew":false},{"name":"megascenes","n":88,"ids":"40583-40670","lo":40583,"hi":40670,"contig":true,"cat":"Midtrain","isNew":false},{"name":"hq-50k","n":1,"ids":"40671","lo":40671,"hi":40671,"contig":true,"cat":"Midtrain","isNew":false},{"name":"uhd-iqa","n":1,"ids":"40672","lo":40672,"hi":40672,"contig":true,"cat":"Midtrain","isNew":false},{"name":"commoncatalog-cc-by","n":146,"ids":"40673-40818","lo":40673,"hi":40818,"contig":true,"cat":"Midtrain","isNew":false},{"name":"commoncatalog-cc-by-sa","n":79,"ids":"40819-40897","lo":40819,"hi":40897,"contig":true,"cat":"Midtrain","isNew":false},{"name":"megalith-10m-original","n":88,"ids":"40898-40985","lo":40898,"hi":40985,"contig":true,"cat":"Midtrain","isNew":false},{"name":"sdg_cosmos3_t2i_v0","n":3,"ids":"40986-40988","lo":40986,"hi":40988,"contig":true,"cat":"未分类","isNew":false},{"name":"sdg_cosmos3_agent_distilled_prompt_t2i_v0","n":2,"ids":"40989-40990","lo":40989,"hi":40990,"contig":true,"cat":"未分类","isNew":true},{"name":"poster_generation_v0_kimik3_nb2_kimik3","n":1,"ids":"40991","lo":40991,"hi":40991,"contig":true,"cat":"未分类","isNew":true},{"name":"poster_generation_v1p1_kimik3_cosmos3_kimik3","n":1,"ids":"40992","lo":40992,"hi":40992,"contig":true,"cat":"未分类","isNew":true},{"name":"poster_generation_v1p2_kimik3_cosmos3_kimik3","n":1,"ids":"40993","lo":40993,"hi":40993,"contig":true,"cat":"未分类","isNew":true},{"name":"poster_generation_v1p3_kimik3_cosmos3_kimik3","n":1,"ids":"40994","lo":40994,"hi":40994,"contig":true,"cat":"未分类","isNew":true},{"name":"poster_generation_v1p4_kimik3_cosmos3_kimik3","n":1,"ids":"40995","lo":40995,"hi":40995,"contig":true,"cat":"未分类","isNew":true},{"name":"poster_generation_v1p5_kimik3_cosmos3_kimik3","n":1,"ids":"40996","lo":40996,"hi":40996,"contig":true,"cat":"未分类","isNew":true},{"name":"poster_generation_atomic_v0_gpt2p5sunburst","n":1,"ids":"40997","lo":40997,"hi":40997,"contig":true,"cat":"未分类","isNew":true}],"overlaps":[{"f":2,"ds":["MMC4","coyo_700m"]},{"f":2932,"ds":["datacomp_12b_test","datacomp_1b"]}]};
+const CATS = [["Pretrain", "var(--c-pre)"], ["Midtrain", "var(--c-mid)"], ["未分类", "var(--c-un)"], ["未获法务批准", "var(--c-legal)"], ["不使用", "var(--c-no)"]];
+const COLOR = Object.fromEntries(CATS);
+const nf = new Intl.NumberFormat("en-US");
+const fmt = n => nf.format(n);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const R = D.rows;
+
+const tip = document.getElementById("tip");
+function showTip(ev, html) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+
+const byCat = {};
+R.forEach(r => { byCat[r.cat] = byCat[r.cat] || { ds: 0, fr: 0 }; byCat[r.cat].ds++; byCat[r.cat].fr += r.n; });
+const newRows = R.filter(r => r.isNew);
+
+document.getElementById("kpis").innerHTML = [
+  ["Fragment 数", fmt(D.numFrags), `ID 0 – ${fmt(D.latest)}`],
+  ["数据集数", R.length, `其中 ${newRows.length} 个本次新增`],
+  ["本次新增 fragment", 9, "40,989 – 40,997"],
+  ["不连续的数据集", R.filter(r => !r.contig).length, "fragment 范围分成多段"],
+].map(([l, v, s]) => `<div class="kpi"><span class="label">${l}</span><span class="value">${v}</span><span class="sub">${s}</span></div>`).join("");
+
+document.getElementById("legend").innerHTML = CATS.map(([c, col]) => `<span><i class="sw" style="background:${col}"></i>${c}</span>`).join("");
+document.getElementById("cats").innerHTML = CATS.map(([c, col]) => {
+  const v = byCat[c] || { ds: 0, fr: 0 };
+  return `<div class="cat"><i class="sw" style="background:${col}"></i>${c}<b>${v.ds} 个</b>${fmt(v.fr)} 个 fragment</div>`;
+}).join("");
+
+function segments(r) {
+  return r.ids.split(",").map(p => p.trim()).map(p => p.includes("-") ? p.split("-").map(Number) : [Number(p), Number(p)]);
+}
+function drawAxis(id, tid, lo, hi, ticks) {
+  const box = document.getElementById(id), span = hi - lo + 1;
+  let html = "";
+  R.forEach((r, i) => segments(r).forEach(([a, b]) => {
+    if (b < lo || a > hi) return;
+    const s = Math.max(a, lo), e = Math.min(b, hi);
+    html += `<div data-i="${i}" style="left:${(100 * (s - lo) / span).toFixed(4)}%;width:${Math.max(0.12, 100 * (e - s + 1) / span).toFixed(4)}%;background:${COLOR[r.cat]}"></div>`;
+  }));
+  box.innerHTML = html;
+  box.querySelectorAll("div").forEach(d => {
+    const r = R[+d.dataset.i];
+    d.addEventListener("pointermove", ev => showTip(ev, `<b>${esc(r.name)}</b><br>${esc(r.cat)} · ${fmt(r.n)} 个 fragment<br>${esc(r.ids)}`));
+    d.addEventListener("pointerleave", hideTip);
+  });
+  document.getElementById(tid).innerHTML = ticks.map(t => `<span style="left:${(100 * (t - lo) / span).toFixed(3)}%">${fmt(t)}</span>`).join("");
+}
+drawAxis("axisAll", "ticksAll", 0, D.latest, [0, 10000, 20000, 30000, D.latest]);
+drawAxis("axisZoom", "ticksZoom", 36952, D.latest, [36952, 38000, 39000, 40000, D.latest]);
+
+let cur = "全部", q = "";
+const filters = document.getElementById("filters");
+filters.innerHTML = ["全部", ...CATS.map(c => c[0]), "本次新增"].map(c => `<button type="button" data-c="${c}" aria-pressed="${c === cur}">${c}</button>`).join("") + `<input id="q" type="search" placeholder="搜索数据集名" aria-label="搜索数据集名">`;
+filters.addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-c]"); if (!b) return;
+  cur = b.dataset.c;
+  filters.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  renderTable();
+});
+document.getElementById("q").addEventListener("input", ev => { q = ev.target.value.trim().toLowerCase(); renderTable(); });
+
+function renderTable() {
+  const rows = R.filter(r => (cur === "全部" || (cur === "本次新增" ? r.isNew : r.cat === cur)) && (!q || r.name.toLowerCase().includes(q)));
+  const head = `<thead><tr><th>source_dataset</th><th>分类</th><th class="num">fragment 数</th><th>fragment_ids</th><th>连续</th></tr></thead>`;
+  const body = rows.length ? rows.map(r => `<tr><td class="mono">${esc(r.name)}${r.isNew ? '<span class="badge">新增</span>' : ""}</td>`
+    + `<td><span class="tag"><i class="sw" style="background:${COLOR[r.cat]}"></i>${esc(r.cat)}</span></td>`
+    + `<td class="num">${fmt(r.n)}</td><td class="mono">${esc(r.ids)}</td><td>${r.contig ? "是" : '<span class="warn">否</span>'}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="empty">没有匹配的数据集</td></tr>`;
+  const tot = rows.reduce((a, r) => a + r.n, 0);
+  document.getElementById("tbl").innerHTML = head + `<tbody>${body}</tbody><tfoot><tr><td colspan="2">${rows.length} 个数据集</td><td class="num">${fmt(tot)}</td><td colspan="2"></td></tr></tfoot>`;
+}
+renderTable();
+
+document.getElementById("ov").innerHTML = `<thead><tr><th class="num">fragment_id</th><th>source_dataset</th></tr></thead><tbody>`
+  + D.overlaps.map(o => `<tr><td class="num">${fmt(o.f)}</td><td class="mono">${o.ds.map(esc).join("、")}</td></tr>`).join("") + "</tbody>";
+}
+</script>
+</body>
+</html>

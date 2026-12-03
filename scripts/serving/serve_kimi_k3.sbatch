@@ -27,9 +27,9 @@ source "$HOME/Project/trichord/scripts/serving/pool_lib.sh"
 pool_init "${K3_STATE:-k3_serve}" 2
 
 IMAGE=/lustre/fsw/portfolios/cosmos/projects/cosmos_base_training/containers/kimi-k3-serving-v0.30.0-20260928.sqsh
-MODEL=/lustre/fsw/portfolios/cosmos/projects/cosmos_base_training/users/sdharur/models/moonshotai/Kimi-K3-f831ab66
-test -s "$IMAGE"; test -s "$MODEL/config.json"
-[[ "$(cat "$MODEL/.stage_complete")" == f831ab66814297da540d832a5235f8e904f29d06 ]]
+MODEL=/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/shared/huggingface_cache/hub/models--moonshotai--Kimi-K3/snapshots/f831ab66814297da540d832a5235f8e904f29d06
+test -s "$IMAGE"; test -s "$MODEL/config.json"; test -s "$MODEL/model.safetensors.index.json"
+[[ "$(basename "$MODEL")" == f831ab66814297da540d832a5235f8e904f29d06 ]]
 export VLLM_API_KEY=$(python3 -c 'import json, os; print(json.load(open(os.path.expanduser("~/Project/trichord/credentials/gateway.json")))["SLURM_KIMI_K3_API_KEY"].strip())')
 [[ -n "$VLLM_API_KEY" ]]
 export K3_MODEL=$MODEL K3_MAX_MODEL_LEN=1048576

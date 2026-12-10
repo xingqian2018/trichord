@@ -53,6 +53,7 @@ GATEWAY_CONFIG = {
             "gcp/google/gemini-2.5-pro",
             "us/gcp/google/gemini-2.5-flash",
             "gcp/google/gemini-3.1-flash-image",
+            "gcp/google/gemini-nano-banana-2.1",
             "openai/openai/gpt-image-2",
             "azure/openai/gpt-image-2",
             "nvidia/qwen/qwen-235b",
@@ -60,6 +61,7 @@ GATEWAY_CONFIG = {
             "nvidia/moonshotai/kimi-k3",
             "aws/anthropic/bedrock-claude-opus-4-7",
             "aws/anthropic/bedrock-claude-opus-5-5",
+            "azure/anthropic/claude-opus-5-5",
         ],
     },
     "nvidiak": {
@@ -71,8 +73,10 @@ GATEWAY_CONFIG = {
             "gcp/google/gemini-3.8-flash",
             "aws/anthropic/bedrock-claude-opus-4-7",
             "aws/anthropic/bedrock-claude-opus-5-5",
+            "azure/anthropic/claude-opus-5-5",
             "nvidia/moonshotai/kimi-k3",
             "gcp/google/gemini-3.1-flash-image",
+            "gcp/google/gemini-nano-banana-2.1",
             "openai/openai/gpt-image-2",
         ],
     },
@@ -99,6 +103,8 @@ GATEWAY_CONFIG = {
 }
 
 
+NO_TEMPERATURE_PREFIXES = ("azure/anthropic/",)
+
 MODEL_CHOICE = {
     "gpt-5.1":                   "azure/openai/gpt-5.1",
     "gpt-5.4":                   "openai/openai/gpt-5.4",
@@ -118,6 +124,8 @@ MODEL_CHOICE = {
     "kimi-k3@nvidiak":           "nvidia/moonshotai/kimi-k3",
     "nano-banana-2.0@nvidia":    "gcp/google/gemini-3.1-flash-image",
     "nano-banana-2.0@nvidiak":   "gcp/google/gemini-3.1-flash-image",
+    "nano-banana-2.1@nvidia":    "gcp/google/gemini-nano-banana-2.1",
+    "nano-banana-2.1@nvidiak":   "gcp/google/gemini-nano-banana-2.1",
     "gpt-image-2.0@nvidia":      "openai/openai/gpt-image-2",
     "gpt-image-2.0@nvidiak":     "openai/openai/gpt-image-2",
     "gpt-image-2.0-azure":       "azure/openai/gpt-image-2",
@@ -126,6 +134,8 @@ MODEL_CHOICE = {
     "opus-5.5":                  "aws/anthropic/bedrock-claude-opus-5-5",
     "opus-5.5@nvidia":           "aws/anthropic/bedrock-claude-opus-5-5",
     "opus-5.5@nvidiak":          "aws/anthropic/bedrock-claude-opus-5-5",
+    "opus-5.5-azure@nvidia":     "azure/anthropic/claude-opus-5-5",
+    "opus-5.5-azure@nvidiak":    "azure/anthropic/claude-opus-5-5",
     "gpt-6-astra":               "openai/openai/gpt-6-astra",
     "kimi-k3":                   "nvidia/moonshotai/kimi-k3",
     "hpsv3":                     "hpsv3",
@@ -319,6 +329,8 @@ class UnifiedGatewayLLM(UnifiedGateway):
             "max_tokens": max_tokens,
             "stream": True,
         }
+        if request["model"].split("@")[0].startswith(NO_TEMPERATURE_PREFIXES):
+            request.pop("temperature")
         if output_fmt in ["JSON", "json"]:
             request["response_format"] = {"type": "json_object"}
         if tools:
@@ -359,6 +371,8 @@ class UnifiedGatewayVLM(UnifiedGateway):
             extra.append({"type": "image_url", "image_url": {"url": video_bytes_to_data_url(video_bytes, video_fmt)}})
         if extra:
             request["messages"][-1]["content"].extend(extra)
+        if request["model"].split("@")[0].startswith(NO_TEMPERATURE_PREFIXES):
+            request.pop("temperature")
         if output_fmt in ["JSON", "json"]:
             request["response_format"] = {"type": "json_object"}
         if tools:

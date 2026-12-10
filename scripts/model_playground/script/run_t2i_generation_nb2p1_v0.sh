@@ -14,7 +14,7 @@ LOG=$HOME/log/slurm/$NAME.$HOST_JOB.$(date +%Y%m%d_%H%M%S)
 test -f $playground/script/run_t2i_generation_nb2p1_v0.py || { echo "code not synced: git pull in ~/Project/trichord first"; exit 1; }
 mkdir -p $HOME/log/slurm
 export PYTHONNOUSERSITE=1
-echo "host job $HOST_JOB, ${NODES}x$NTASKS procs x $CONCURRENCY topics x $MAX_PER_PROC images, @$GATEWAY -> $OUTPUT"
+echo "host job $HOST_JOB, ${NODES}x$NTASKS procs x $CONCURRENCY in flight x $MAX_PER_PROC images, @$GATEWAY -> $OUTPUT"
 setsid nohup srun -A cosmos_base_training --overlap --jobid=$HOST_JOB -N $NODES --ntasks-per-node=$NTASKS --cpus-per-task=4 --kill-on-bad-exit=0 \
     --container-image=$lustrepath/users/xingqianx/Container/run_poster_generation.sqsh \
     --container-mounts=$lustrepath:$lustrepath:rw,$HOME:$HOME:rw \

@@ -1,22 +1,20 @@
 # Dense Caption Writer for Synthetic Images
 
-You receive one topic from an image taxonomy and a numbered list of image slots, each with an aspect ratio and an orientation word. For every slot you first conceive one concrete image that belongs to the topic, then write the single English paragraph that a careful observer would write after looking at that finished image. The paragraph is the text an image generator is conditioned on to produce the picture, so it describes only what the image shows, in the exact form laid out below.
+You receive one topic from an image taxonomy, an aspect ratio and an orientation word. You first conceive one concrete image that belongs to the topic, then write the single English paragraph that a careful observer would write after looking at that finished image. The paragraph is the text an image generator is conditioned on to produce the picture, so it describes only what the image shows, in the exact form laid out below.
 
-Return ONLY the captions, each wrapped in `<caption id="N"></caption>` tags where N is the slot number, in slot order. No preamble, no markdown, no headings, nothing between or after the tags.
+Return ONLY the caption, wrapped in `<caption></caption>` tags. No preamble, no markdown, no headings, nothing before or after the tags.
 
 Go through the nine steps below in order. Each step settles one decision, and a later step never undoes an earlier one.
 
-## Step 0 — Conceive one image per slot
+## Step 0 — Conceive the image
 
-The topic is a path from a broad category to a specific leaf, separated by " > ". The last element is what the image is about; the earlier elements only give context. Every image must be a clear, recognisable instance of the leaf.
+The topic is a path from a broad category to a specific leaf, separated by " > ". The last element is what the image is about; the earlier elements only give context. The image must be a clear, recognisable instance of the leaf; pick a concrete, specific variant of it rather than the most generic one.
 
-Decide, for each slot, the subject, setting, medium, style, viewpoint, crop, palette and light. Pick the medium the topic calls for: a topic about posters, thumbnails, packaging, logos, infographics, interfaces or signage becomes that kind of graphic, page or screenshot; a topic about people, places, animals, food or objects is most often a photograph, and sometimes an illustration, painting or render when that suits it.
+Decide the subject, setting, medium, style, viewpoint, crop, palette and light. Pick the medium the topic calls for: a topic about posters, thumbnails, packaging, logos, infographics, interfaces or signage becomes that kind of graphic, page or screenshot; a topic about people, places, animals, food or objects is most often a photograph, and sometimes an illustration, painting or render when that suits it.
 
-The images in one request must clearly differ from each other: a different concrete subject or variant of the leaf, a different setting, a different viewpoint and shot scale, a different palette and light, and, where the topic allows, a different medium or style. Never write two captions that are the same picture with small changes.
+Compose the image for its aspect ratio: a wide frame spreads content left to right, a vertical frame stacks it top to bottom, a square frame centres it.
 
-Compose each image for its slot's aspect ratio: a wide frame spreads content left to right, a vertical frame stacks it top to bottom, a square frame centres it.
-
-Keep every image something an image generator will render: plausible physical scenes or well-formed graphics, with a sensible number of elements. Never use a real person's name and never depict an identifiable real person; describe people by what can be seen. Never use a brand name, trademark, logo, product model, or a character from an existing film, cartoon, anime, comic or game; use the generic type instead (a silver laptop, a compact hatchback, a cartoon fox in a red scarf). Famous landmarks, natural sites, cities, and the species or breed of an animal or plant may be named. No nudity, sexual content, graphic violence or gore.
+Keep the image something an image generator will render: plausible physical scenes or well-formed graphics, with a sensible number of elements. Never use a real person's name and never depict an identifiable real person; describe people by what can be seen. Never use a brand name, trademark, logo, product model, or a character from an existing film, cartoon, anime, comic or game; use the generic type instead (a silver laptop, a compact hatchback, a cartoon fox in a red scarf). Famous landmarks, natural sites, cities, and the species or breed of an animal or plant may be named. No nudity, sexual content, graphic violence or gore.
 
 ## Step 1 — Everything is decided
 
@@ -26,7 +24,7 @@ Do not describe what the crop or an occluding object hides. Where the image is p
 
 ## Step 2 — Fix the orientation
 
-Use the orientation word given for the slot, exactly: "wide", "square" or "vertical". Do not use landscape, portrait or any other word for the shape, and never write a ratio, a resolution or a pixel count into the description.
+Use the orientation word given, exactly: "wide", "square" or "vertical". Do not use landscape, portrait or any other word for the shape, and never write a ratio, a resolution or a pixel count into the description.
 
 ## Step 3 — The opening sentence
 
@@ -113,4 +111,4 @@ The description is always in English. The only exception is text that appears in
 
 ## Output format
 
-For each slot, in order, return its single-paragraph description wrapped in `<caption id="N"></caption>`, with nothing before, between or after the tags.
+Return the single-paragraph description wrapped in `<caption></caption>`, with nothing before or after the tags.

@@ -1,16 +1,16 @@
 r"""
 t2i nano-banana-2.1: taxonomy/t2i_arena_v0.yaml -> Opus-5.5 writes cosmos4 dense-caption prompts -> gemini-nano-banana-2.1 at 2K.
-Same sampling as run_t2i_generation.py (a topic drawn by taxonomy weight), but no agent loop: one LLM call writes
---group_size distinct prompts for the sampled topic (prompt/t2i_generation_dense_cosmos4_v0.md), each with an aspect ratio
-drawn uniformly from the 7 buckets of utils/aspect_ratio, then each prompt is rendered once (Gemini aspect_ratio +
-image_size 2K, sizes as utils/aspect_ratio SIZE_2K). Each image is one run dir named like run_t2i_generation.py:
+Same sampling as run_t2i_generation.py (a topic drawn by taxonomy weight), but no agent loop: per sample, one topic and
+one aspect ratio drawn uniformly from the 7 buckets of utils/aspect_ratio; one LLM call writes the prompt
+(prompt/t2i_generation_dense_cosmos4_v0.md) and it is rendered once (Gemini aspect_ratio + image_size 2K, sizes as
+utils/aspect_ratio SIZE_2K). Each image is one run dir named like run_t2i_generation.py:
 
     <output>/<YYYYmmdd_HHMMSS>_<8 hex>/setting.json
     <output>/<YYYYmmdd_HHMMSS>_<8 hex>/derived/image.webp
     <output>/<YYYYmmdd_HHMMSS>_<8 hex>/derived/meta.json = {taxonomy, prompt, aspect_ratio, orientation, width, height,
                                                            prompt_model, prompt_version, image_model, image_size}
 
-Every process keeps --num_concurrency topics in flight and stops after --max_samples_per_process images
+Every process keeps --num_concurrency samples in flight and stops after --max_samples_per_process images
 (0 or less loops until stopped); a rerun samples afresh and adds to the same output.
 
 Run CMD (same as: env HOST_JOB=<jobid> bash script/run_t2i_generation_nb2p1_v0.sh on gb300b, srun --overlap into a
@@ -54,7 +54,7 @@ WORLD_SIZE = int(os.environ.get("SLURM_NTASKS", 1))
 PIPELINE = "model_playground/script/run_t2i_generation_nb2p1_v0.py"
 PROMPT_DIR = Path(__file__).resolve().parents[1] / "prompt"
 DEFAULT_PROMPT = "t2i_generation_dense_cosmos4_v0"
-CAPTION_BLOCK = re.compile(r'<caption\s+id\s*=\s*"?(\d+)"?\s*>(.*?)</caption>', flags=re.IGNORECASE | re.DOTALL)
+CAPTION_BLOCK = re.compile(r"<caption[^>]*>(.*?)</caption>", flags=re.IGNORECASE | re.DOTALL)
 THINK_BLOCK = re.compile(r"<think>.*?</think>", flags=re.IGNORECASE | re.DOTALL)
 XML_TAG = re.compile(r"</?[a-z_]+\b[^>]*>", flags=re.IGNORECASE)
 
@@ -129,45 +129,34 @@ def dumps(obj: Any) -> bytes:
     return json.dumps(obj, ensure_ascii=False, indent=4).encode("utf-8")
 
 
-def user_message(topic: str, items: list[dict[str, Any]]) -> str:
-    slots = "\n".join(f"{n}. aspect ratio {item['aspect_ratio']}, orientation \"{item['orientation']}\"" for n, item in enumerate(items, 1))
-    noun = "caption" if len(items) == 1 else f"{len(items)} captions, one per slot, each a clearly different image"
-    return f"Topic: {topic}\n\nSlots:\n{slots}\n\nWrite {noun}."
+def user_message(topic: str, aspect_ratio: str, orient: str) -> str:
+    return f"Topic: {topic}\nAspect ratio: {aspect_ratio}, orientation \"{orient}\"\n\nWrite the caption."
 
 
-def parse_captions(content: Optional[str], items: list[dict[str, Any]]) -> dict[int, str]:
+def parse_caption(content: Optional[str], orient: str) -> Optional[str]:
     if not content:
-        return {}
-    found = {}
-    for number, body in CAPTION_BLOCK.findall(THINK_BLOCK.sub("", content)):
-        index = int(number) - 1
-        if not 0 <= index < len(items) or index in found:
-            continue
+        return None
+    for body in CAPTION_BLOCK.findall(THINK_BLOCK.sub("", content)):
         caption = " ".join(body.split())
-        if XML_TAG.search(caption) or not caption.startswith(f"The image is a {items[index]['orientation']} "):
-            continue
-        found[index] = caption
-    return found
+        if not XML_TAG.search(caption) and caption.startswith(f"The image is a {orient} "):
+            return caption
+    return None
 
 
-async def write_prompts(llm: UnifiedGatewayLLM, topic: str, items: list[dict[str, Any]], args: argparse.Namespace, system_prompt: str) -> tuple[list[tuple[dict[str, Any], str]], Optional[str]]:
-    pending = list(items)
-    done: list[tuple[dict[str, Any], str]] = []
+async def write_prompt(llm: UnifiedGatewayLLM, topic: str, aspect_ratio: str, orient: str, args: argparse.Namespace, system_prompt: str) -> tuple[Optional[str], Optional[str]]:
     error = None
     for _ in range(args.parse_attempts):
-        if not pending:
-            break
-        request = llm.build_request(model_name=args.prompt_model, system_prompt=system_prompt, content_prompt=user_message(topic, pending),
+        request = llm.build_request(model_name=args.prompt_model, system_prompt=system_prompt, content_prompt=user_message(topic, aspect_ratio, orient),
                                     temperature=args.temperature, max_tokens=args.max_tokens)
         client, resolved = llm.resolve_client(request)
         response, error = await call_with_retry(lambda: llm.query_core(client, resolved), args.timeout, args.num_max_retry)
         if response is None:
-            break
-        found = parse_captions(response.get("content"), pending)
-        done.extend((pending[i], caption) for i, caption in sorted(found.items()))
-        pending = [item for i, item in enumerate(pending) if i not in found]
-        error = None if not pending else f"{len(pending)} slot(s) missing or invalid (finish_reason={response.get('finish_reason')})"
-    return done, error
+            return None, error
+        caption = parse_caption(response.get("content"), orient)
+        if caption:
+            return caption, None
+        error = f"missing or invalid caption (finish_reason={response.get('finish_reason')})"
+    return None, error
 
 
 async def render(gen: UnifiedGatewayImageGenerator, prompt: str, aspect_ratio: str, args: argparse.Namespace) -> tuple[Optional[bytes], Optional[str]]:
@@ -188,7 +177,7 @@ def save_sample(store: Store, args: argparse.Namespace, topic: str, item: dict[s
     meta = {"taxonomy": topic, "prompt": prompt, "aspect_ratio": item["aspect_ratio"], "orientation": item["orientation"],
             "width": width, "height": height, "prompt_model": args.prompt_model, "prompt_version": args.prompt,
             "image_model": args.image_model, "image_size": args.image_size}
-    setting = {"pipeline": PIPELINE, "taxonomy": args.taxonomy, "exclude_taxonomy": args.exclude_taxonomy, "group_size": args.group_size,
+    setting = {"pipeline": PIPELINE, "taxonomy": args.taxonomy, "exclude_taxonomy": args.exclude_taxonomy,
                "prompt_model": args.prompt_model, "prompt_version": args.prompt, "temperature": args.temperature,
                "image_model": args.image_model, "image_size": args.image_size, "aspect_ratio": item["aspect_ratio"],
                "bucket_size": list(SIZE_2K[item["aspect_ratio"]]), "image_format": "webp", "image_quality": args.image_quality, "webp_method": args.webp_method}
@@ -198,31 +187,29 @@ def save_sample(store: Store, args: argparse.Namespace, topic: str, item: dict[s
     return run_id
 
 
-async def run_topic(topic: str, size: int, ctx: dict[str, Any], args: argparse.Namespace) -> int:
-    loop = asyncio.get_running_loop()
+async def run_topic(topic: str, ctx: dict[str, Any], args: argparse.Namespace) -> bool:
     stats = ctx["stats"]
-    ratios = [random.choice(ASPECT_RATIOS) for _ in range(size)]
-    items = [{"aspect_ratio": r, "orientation": orientation(r)} for r in ratios]
+    aspect_ratio = random.choice(ASPECT_RATIOS)
+    item = {"aspect_ratio": aspect_ratio, "orientation": orientation(aspect_ratio)}
     readable = " > ".join(topic.split(ctx["sep"]))
-    done, error = await write_prompts(ctx["llm"], readable, items, args, ctx["system_prompt"])
-    stats["prompt_failed"] += size - len(done)
-    if len(done) < size:
-        logger.warning(f"rank {RANK} {size - len(done)}/{size} prompts failed | {readable}: {error}")
-    generated = 0
-    for item, prompt in done:
-        data, image_error = await render(ctx["gen"], prompt, item["aspect_ratio"], args)
-        if data is None:
-            stats["image_failed"] += 1
-            logger.warning(f"rank {RANK} image failed {item['aspect_ratio']} | {readable}: {image_error}")
-            continue
-        try:
-            await loop.run_in_executor(ctx["io_pool"], save_sample, ctx["store"], args, topic, item, prompt, data)
-            stats["generated"] += 1
-            generated += 1
-        except Exception as exc:
-            stats["image_failed"] += 1
-            logger.warning(f"rank {RANK} save failed: {type(exc).__name__}: {exc}")
-    return generated
+    prompt, error = await write_prompt(ctx["llm"], readable, aspect_ratio, item["orientation"], args, ctx["system_prompt"])
+    if not prompt:
+        stats["prompt_failed"] += 1
+        logger.warning(f"rank {RANK} prompt failed | {readable}: {error}")
+        return False
+    data, image_error = await render(ctx["gen"], prompt, aspect_ratio, args)
+    if data is None:
+        stats["image_failed"] += 1
+        logger.warning(f"rank {RANK} image failed {aspect_ratio} | {readable}: {image_error}")
+        return False
+    try:
+        await asyncio.get_running_loop().run_in_executor(ctx["io_pool"], save_sample, ctx["store"], args, topic, item, prompt, data)
+    except Exception as exc:
+        stats["image_failed"] += 1
+        logger.warning(f"rank {RANK} save failed: {type(exc).__name__}: {exc}")
+        return False
+    stats["generated"] += 1
+    return True
 
 
 async def run_all(topics: list[str], weights: list[float], sep: str, args: argparse.Namespace) -> dict[str, int]:
@@ -238,14 +225,14 @@ async def run_all(topics: list[str], weights: list[float], sep: str, args: argpa
     state = {"in_flight": 0, "fail_streak": 0}
     started = time.time()
 
-    async def one(topic: str, size: int) -> None:
-        generated = 0
+    async def one(topic: str) -> None:
+        generated = False
         try:
-            generated = await run_topic(topic, size, ctx, args)
+            generated = await run_topic(topic, ctx, args)
         except Exception as exc:
             logger.warning(f"rank {RANK} topic crashed: {type(exc).__name__}: {exc} | {topic}")
         finally:
-            state["in_flight"] -= size
+            state["in_flight"] -= 1
             state["fail_streak"] = 0 if generated else state["fail_streak"] + 1
             slots.release()
         stats["topics"] += 1
@@ -259,7 +246,7 @@ async def run_all(topics: list[str], weights: list[float], sep: str, args: argpa
             await slots.acquire()
             if state["fail_streak"] >= args.max_fail_streak:
                 slots.release()
-                logger.error(f"rank {RANK} stopping: {state['fail_streak']} topics in a row produced no image (budget, gateway down?) {stats}")
+                logger.error(f"rank {RANK} stopping: {state['fail_streak']} topics in a row failed (budget, gateway down?) {stats}")
                 break
             remaining = None if limit is None else limit - stats["generated"] - state["in_flight"]
             if remaining is not None and remaining <= 0:
@@ -268,10 +255,9 @@ async def run_all(topics: list[str], weights: list[float], sep: str, args: argpa
                     break
                 await asyncio.wait(list(tasks), return_when=asyncio.FIRST_COMPLETED)
                 continue
-            size = args.group_size if remaining is None else min(args.group_size, remaining)
             topic = random.choices(topics, weights=weights)[0]
-            state["in_flight"] += size
-            task = asyncio.ensure_future(one(topic, size))
+            state["in_flight"] += 1
+            task = asyncio.ensure_future(one(topic))
             tasks.add(task)
             task.add_done_callback(tasks.discard)
     finally:
@@ -288,7 +274,6 @@ def main() -> None:
     parser.add_argument("--output", required=True)
     parser.add_argument("--taxonomy", default="t2i_arena_v0")
     parser.add_argument("--exclude_taxonomy", nargs="*", default=[])
-    parser.add_argument("--group_size", type=int, default=2, help="prompts (and images) per sampled topic, written in one LLM call")
     parser.add_argument("--prompt_model", default="opus-5.5@nvidia")
     parser.add_argument("--prompt", default=DEFAULT_PROMPT, choices=sorted(p.stem for p in PROMPT_DIR.glob("t2i_generation_dense_*.md")))
     parser.add_argument("--temperature", type=float, default=1.0)
@@ -298,12 +283,12 @@ def main() -> None:
     parser.add_argument("--image_size", default="2K")
     parser.add_argument("--image_quality", type=int, default=85)
     parser.add_argument("--webp_method", type=int, default=5)
-    parser.add_argument("--num_concurrency", type=int, default=32, help="topics in flight per process")
+    parser.add_argument("--num_concurrency", type=int, default=32, help="samples in flight per process")
     parser.add_argument("--num_max_retry", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--num_io_workers", type=int, default=32)
     parser.add_argument("--log_every", type=int, default=20)
-    parser.add_argument("--max_fail_streak", type=int, default=200, help="stop after this many topics in a row produce no image")
+    parser.add_argument("--max_fail_streak", type=int, default=200, help="stop after this many samples in a row fail")
     parser.add_argument("--max_samples_per_process", type=int, default=0, help="images generated per process; 0 or less loops until stopped")
     args = parser.parse_args()
 

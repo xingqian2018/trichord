@@ -191,8 +191,8 @@ def save_sample(store: Store, args: argparse.Namespace, topic: str, item: dict[s
     setting = {"pipeline": PIPELINE, "taxonomy": args.taxonomy, "exclude_taxonomy": args.exclude_taxonomy, "group_size": args.group_size,
                "prompt_model": args.prompt_model, "prompt_version": args.prompt, "temperature": args.temperature,
                "image_model": args.image_model, "image_size": args.image_size, "aspect_ratio": item["aspect_ratio"],
-               "bucket_size": list(SIZE_2K[item["aspect_ratio"]]), "image_format": "webp", "image_quality": args.image_quality}
-    store.put(f"{root}/derived/image.webp", encode_image(data, "webp", args.image_quality))
+               "bucket_size": list(SIZE_2K[item["aspect_ratio"]]), "image_format": "webp", "image_quality": args.image_quality, "webp_method": args.webp_method}
+    store.put(f"{root}/derived/image.webp", encode_image(data, "webp", args.image_quality, args.webp_method))
     store.put(f"{root}/setting.json", dumps(setting))
     store.put(f"{root}/derived/meta.json", dumps(meta))
     return run_id
@@ -296,7 +296,8 @@ def main() -> None:
     parser.add_argument("--parse_attempts", type=int, default=2)
     parser.add_argument("--image_model", default="nano-banana-2.1@nvidia")
     parser.add_argument("--image_size", default="2K")
-    parser.add_argument("--image_quality", type=int, default=95)
+    parser.add_argument("--image_quality", type=int, default=85)
+    parser.add_argument("--webp_method", type=int, default=5)
     parser.add_argument("--num_concurrency", type=int, default=32, help="topics in flight per process")
     parser.add_argument("--num_max_retry", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=300)

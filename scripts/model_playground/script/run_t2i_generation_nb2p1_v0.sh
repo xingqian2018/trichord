@@ -8,7 +8,7 @@ NTASKS=${NTASKS:-4}
 CONCURRENCY=${CONCURRENCY:-32}
 MAX_PER_PROC=${MAX_PER_PROC:-25000}
 GATEWAY=${GATEWAY:-nvidia}
-NAME=${NAME:-t2i_nb2p1_opus55_dense_v0}
+NAME=${NAME:-t2i_nb2p1_dense_v0}
 OUTPUT=${OUTPUT:-s3://nv-00-10206-vfm/debug/xingqianx/t2i_data/$NAME}
 LOG=$HOME/log/slurm/$NAME.$HOST_JOB.$(date +%Y%m%d_%H%M%S)
 test -f $playground/script/run_t2i_generation_nb2p1_v0.py || { echo "code not synced: git pull in ~/Project/trichord first"; exit 1; }

@@ -17,7 +17,7 @@ Run CMD (same as: env HOST_JOB=<jobid> bash script/run_t2i_generation_nb2p1_v0.s
 running job, 1 node x 4 processes x 25000 images = 100k):
 
 python3 script/run_t2i_generation_nb2p1_v0.py \
-    --output s3://nv-00-10206-vfm/debug/xingqianx/t2i_data/t2i_nb2p1_opus55_dense_v0 \
+    --output s3://nv-00-10206-vfm/debug/xingqianx/t2i_data/t2i_nb2p1_dense_v0 \
     --prompt_model opus-5.5@nvidia --image_model nano-banana-2.1@nvidia \
     --num_concurrency 32 --max_samples_per_process 25000
 """

@@ -1,0 +1,103 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>top5_20261206</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;max-width:900px;margin:2em auto}h2{font-size:15pt}h3{font-size:13pt}h4{font-size:11.5pt}</style></head><body>
+<h2>2026-12</h2>
+<p>Xingqian Xu</p>
+<h3>Executive Summary</h3>
+<ul>
+<li>T2I evaluation: tracked the latest model releases and gave timely test feedback on new models and Cosmos4 checkpoints; built QImageBench, now the team's main T2I benchmark, with a gap analysis toward MiniMax-H3 / Nano Banana.</li>
+<li>Midtrain data filtering: new QJudge-equivalent filter on SILA, cutting all midtrain images (~40M) down to ~1M high-quality images for the LoRA / UQ training.</li>
+<li>OCR poster data proved effective: poster SFT lifts QIB 52.31 → 54.25 (+1.94) at iter8k; also delivered 40K higher-resolution poster images for SR research.</li>
+<li>Model analysis: reasoner swap weight comparison, generator router health inspection, and generator weight norm inspection.</li>
+<li>Surveyed image editing / multi-reference data sources for more training data; collected SSTK data vendor requirements.</li>
+</ul>
+<h3>Details</h3>
+<h4>Image Data</h4>
+<ul>
+<li>Designed a new QJudge-equivalent filter (a refined version of QJudge) and built the SILA infra; filtered all midtrain data, ~40M → ~1M high-quality images, handed to Ruofan for LoRA / UQ ablations. [<a href="http://10.110.39.114:9835/qjudge_image_filter_design_en.html">Doc</a>]</li>
+<ul>
+<li>The filter replaces the previous Qwen3-VL filter: 3 judge calls and 17 metrics per image, calibrated on 1,000 real photos.</li>
+</ul>
+<li>UHQ40 ablation with Ruofan: only ~+0.2 QIB over T20 (55.75 vs. 55.51); still investigating why UHQ data does not help more.</li>
+<li>Delivered OCR poster data and captions to Ruofan for SFT, with poster at 20% of the text share.</li>
+<ul>
+<li>QIB 53.57 vs. 52.76 (+0.81) at 5K steps, and 54.25 vs. 52.31 (+1.94) at iter8k, with clearly better text visually; poster data is now going into the midtrain recipe.</li>
+</ul>
+<li>Delivered 40K higher-resolution poster images to Yogesh and Lanxiang for super-resolution research.</li>
+<li>Collected and tracked the requirements for the SSTK data vendor as the acquisition moves forward.</li>
+<li>Surveyed image editing and multi-reference data sources as candidates for more training data.</li>
+<ul>
+<li>Found real source images in our edit pairs that are missing from the main table: tier 1 has 10 sources / 5.06M rows, tier 2 has 7 sources / 3.67M rows.</li>
+</ul>
+</ul>
+<h4>Image Evaluation [<a href="https://docs.google.com/document/d/14rYXYUI6Jpq4WHGXrDpOEZWXdPR8-oGPVnucS2ntxTw/edit?tab=t.0">Doc</a>]</h4>
+<ul>
+<li>Main focus: tracked the latest T2I model releases and gave timely test feedback to the team.</li>
+<ul>
+<li>Benchmarked new closed/open-source models on QIB as they came out: GPT-Image-2.5, Nano Banana 2.1, MiniMax-H3-Image, Qwen-Image 2.1, Ming-Image-0.2-Design, Ideogram 4, FLUX.3 klein, Fibo 2.0, Nemotron-Labs-Image-30B-A3B.</li>
+<li>Scored new Cosmos4 checkpoints (midtrain, poster SFT, UHQ runs) as they landed, so the team could compare against the latest models right away.</li>
+</ul>
+<li>Developed QImageBench (5 dimensions: visual quality, aesthetics, prompt alignment, real-world fidelity, creative generation), prepared Cosmos-relevant baseline prompts and recomputed all baselines; adopted by the team for both data and research.</li>
+<ul>
+<li>1,500 prompts (Arena 1,000 + Cosmos 500, including a 350-prompt OCR subset), scored by Q-Judger served on Lepton.</li>
+</ul>
+<li>Gap analysis on QIB: Nano Banana 2.1 61.0, MiniMax-H3 60.5, Qwen-Image 2.1 59.3, Cosmos3-Super 55.1, best raw Cosmos4-Ultra 54.3; laid out the path Cosmos3 → Qwen 2.1 → MiniMax / Nano Banana → GPT-Image; shared with Ming-Yu.</li>
+<li>Investigated a pairwise win-rate scorer with Q-Judger: the win rate depends heavily on how the comparison is asked (vs. Qwen-Image 2.1: 37.0% from absolute scores, 28.8% itemized pairwise, 49.3% holistic pairwise), so win rates are only comparable within the same question format. [<a href="https://docs.google.com/document/d/1qzVV8IQaakWkbZNYfBpquxihrGLaWPRtrks2vxKUFkc/edit?tab=t.0#heading=h.e3rm0z80wmcg">Doc</a>]</li>
+</ul>
+<h4>Image Model Training and Analysis</h4>
+<ul>
+<li>Reasoner swap: compared the MidTrain-1029 and original Ultra reasoner weights, 12–15% change per layer, ~20% on attn k/v_proj and lm_head, ~1% on the vision encoder, i.e. not a light finetune; supported Ruofan's root-cause report. [<a href="https://docs.google.com/document/d/1H2921zNB0TMpAUDdel--LlTDWxWVhdnqxNmwypwHLMI/edit?tab=t.0">Doc</a>]</li>
+<li>Generator router health inspection: MaxVio 2.56 at midtrain and 1.89 after 20K T2I SFT steps (−26%), still high; experts with bias stuck at the −0.05 lower bound grow from 148 to 286, mostly in deep layers, so bias balancing no longer helps. [<a href="https://docs.google.com/document/d/1QngoZxRir4qQtuLAqw-jt-oSSBPb0hTtg6MElHyvt1Q/edit?tab=t.0">Doc</a>]</li>
+<li>Generator weight norm inspection: per-layer Frobenius norms of the generator tower (attention heads, router, shared expert, 128 routed experts), with per-head / per-expert spread, on the checkpoint and across training steps. [<a href="http://10.110.39.114:9835/forbinean_norm.html">Doc</a>]</li>
+<li>Studied REPA literature against our repo implementation.</li>
+<li>Pushed back on using text gain to boost QIB: it raises the score but adds visible noise artifacts; the team disabled it for now.</li>
+</ul>
+<h4>Language Model</h4>
+<ul>
+<li>Helped babysit the LLM production training: monitoring and restarts, when the main team is unavailable.</li>
+</ul>
+<h4>Image T2I Overall Progress [<a href="https://docs.google.com/document/d/1L6LFDJkRzTjT2koI2FjSvaqi8by18Fb-7uSGFiWAONI/edit?tab=t.0#heading=h.e3rm0z80wmcg">Doc</a>]</h4>
+<ul>
+<li>Team split for the Cosmos4 T2I leaderboard push:</li>
+<ul>
+<li>@Ruofan Liang: training lead. Built image midtrain recipe v2 (adds Super7M SDG at 14%, halves regular HQ), root-caused the QIB drop after the reasoner swap, showed GPT-Image distilled data gives a clear SFT gain, and brought LoRA (Wave2) to full-FT quality (QIB 55.77 vs. 55.72); also running the UHQ / real-data filter ablations, and co-authored the QIB prompt-upsampling study with Jiaojiao and Akash.</li>
+<li>@Jiaojiao Fan: prompt upsampling and reasoning traces. Re-tuned the upsampler for QIB (K19 schema, then a Qwen-K19 hybrid that keeps user constraints and limits invented text), finetuning the reasoner itself as the upsampler (open loop 57.32, on par with Kimi K3 at 57.47), and folding the agentic tools into the new reasoning traces; also did the failure analysis of each agentic tool, and is part of the RL initiative.</li>
+<li>@Xingqian Xu: evaluation (QImageBench, new-model tracking, checkpoint scoring) and image data (filtering, OCR poster, SR / editing data, vendor data); also probing the generator architecture (router health, weight norms).</li>
+<li>@Akash Gokul: agentic image generation. Built the tool-calling loop (matplotlib / HTML text rendering, bbox inpainting for text and artifact repair, +0.3 / +0.2), reaching up to QIB ~59.5 with unlimited tool calls and best-of-5 (still being verified); also building a more reliable A/B pairwise scorer, and started the RL initiative (image reward model and Diffusion RL).</li>
+<li>@Yogesh Balaji: generator LoRA and super-resolution. Published the generator LoRA study and MR 17319 (rank 16 / alpha 32 on generator attention only, lr 5e-4, keep router bias updates), and the super-resolution study showing SR as post-processing adds ~+1.5 QIB and fixes small text.</li>
+<li>@Lanxiang Hu: super-resolution research with Yogesh, using the new 40K high-resolution poster set, and the upcoming 2K SFT once the 1K SFT results are in.</li>
+</ul>
+</ul>
+<h3>Design Doc</h3>
+<h4>Contributed</h4>
+<ul>
+<li><a href="https://docs.google.com/document/d/14rYXYUI6Jpq4WHGXrDpOEZWXdPR8-oGPVnucS2ntxTw/edit?tab=t.0">Design Doc: QImageBench</a></li>
+<li><a href="https://docs.google.com/document/d/1QngoZxRir4qQtuLAqw-jt-oSSBPb0hTtg6MElHyvt1Q/edit?tab=t.0">Report: Cosmos4 Generator Tower Inference Time Router Health Inspection on T2I</a></li>
+<li><a href="http://10.110.39.114:9835/t2i_progress_report_en.html">Report: Cosmos3.5 T2I Leaderboard Push: Progress (live-updated)</a></li>
+<li><a href="https://docs.google.com/document/d/1qzVV8IQaakWkbZNYfBpquxihrGLaWPRtrks2vxKUFkc/edit?tab=t.0#heading=h.e3rm0z80wmcg">Report: Cosmos4 Image Score Preliminary Win Rate Based Scorer Investigation</a></li>
+<li><a href="https://docs.google.com/document/d/1JAzrS2xG-z6-5xtHah5aHdY8aGZJ1jvUhxqnbwhg8gI/edit">Design Doc: Cosmos 4 Ultra LLM Model Architecture</a></li>
+<li><a href="https://docs.google.com/document/d/1ZNn0wXg0c5myMU4VKFZcbVN4A6UgKU686VuyOHQRePM/edit">Design Doc: Cosmos 4 Ultra LLM Two-Phase Pre-training and Data Blend</a></li>
+</ul>
+<h4>Minorly Contributed</h4>
+<ul>
+<li><a href="https://docs.google.com/document/d/1xBNumeY7CuwfyfRvGJ_WaUxGouAIZAh5ij2EToirzhM/edit">Design Doc: Cosmos 4 Ultra LLM Attention (Sliding Window, Full-Attention Layers, Sinks)</a></li>
+<li><a href="https://docs.google.com/document/d/16hLiGCbEwgMUjalVyY7bu2VGbfuMKLyrrWLC7UYxodw/edit">Design Doc: Cosmos 4 Ultra LLM Mixture of Experts (Experts, Router, Load Balancing)</a></li>
+<li><a href="https://docs.google.com/document/d/1ym5A46y16PZrpj09uZeiRBGMLhRtYZ6yfBSvUQNRw8w/edit">Design Doc: Cosmos 4 Ultra LLM Optimizer, Learning Rate and Schedule</a></li>
+<li><a href="https://docs.google.com/document/d/12OalqfnVEUCKesg_ZtEjLl1-iEDGbvEVh9GP_EbbQOc/edit">Design Doc: Teacher Caching Data Making</a></li>
+<li><a href="https://docs.google.com/document/d/16Co5K26_cDtVgZZRYl9T4O54KZTxMEkITwjInRi4tC4/edit">Design Doc: Cosmos 4 Ultra LLM Pre-train Evaluation and Benchmark Selection</a></li>
+</ul>
+<h4>Reviewed</h4>
+<ul>
+<li><a href="https://docs.google.com/document/d/1H2921zNB0TMpAUDdel--LlTDWxWVhdnqxNmwypwHLMI/edit?tab=t.0">Report: Cosmos 3.5 Reasoner Swap</a></li>
+<li><a href="https://docs.google.com/document/d/1aKw0IY29L6uVjgk9mqysVNg2KoY8jArdIwiIhzjWFh4/edit?tab=t.0">Report: Cosmos 3.5 Generator LoRA</a></li>
+<li><a href="https://docs.google.com/document/d/1APJd_4jEX4upPqmFj4SiVpJb8B0OY6f92mD6gbF9abs/edit?tab=t.0">Report: Effect of super-resolution on image/video benchmarks</a></li>
+<li><a href="https://docs.google.com/document/d/1MbiLf5GoVTstXn8-nW73KrBooJdyiJNKy5N9a6-yNSk/edit">Report: QIB prompt-upsampling study</a></li>
+<li><a href="https://docs.google.com/document/d/1WL13lMwbGdVlZRwTgH6oxGwqcqqoNUIHNCTrS4mZHmg/edit?tab=t.nt1wa0vr8cte">Design Doc: Cosmos 3.5 Image Prompt Upsampler Capability</a></li>
+<li><a href="https://docs.google.com/document/d/1bXn1t-ASF-OYrnxF6I2sFT4p9bzxbM6vxn8VOfWueHE/edit?tab=t.nt1wa0vr8cte">Design Doc: Cosmos 4 Agentic Image Generation Taskflow</a></li>
+<li><a href="https://docs.google.com/document/d/1RhxXAm-UBBtmwUXWW7JGPzaOr200v_tISjrkD1xAQRw/edit">Design Doc: QBK3 Exact Readout + Split Cutoff (MR !99)</a></li>
+<li><a href="https://docs.google.com/document/d/1Yg2SlGeRoCJUzZgdJNYR2kR3i0crLw3xqhu6yB1hqZQ/edit">Design Doc: LLM Phase-2 Blend and Distillation Ablation</a></li>
+<li><a href="https://docs.google.com/document/d/1GU6O0MPdDwFAHrMOk9caPnpw1mFnhODGbvlQTepKJaA/edit">Design Doc: Cosmos 4 Ultra LLM MoE Issues and Remedies (Issue Log)</a></li>
+<li><a href="https://docs.google.com/document/d/1AXkuR5LiFxdREmcV5M2EWG1js_g5JADugZabeUMXu3w/edit">Design Doc: Choosing a Distillation Teacher — MiMo versus Kimi</a></li>
+<li><a href="https://docs.google.com/document/d/1WxXpuazWbXJS5T9PRAWOiJq8dISStCItTfaZfmky7O8/edit">Design Doc: Cosmos 4 Ultra LLM Long-Context Extension (32K to 256K / 1M)</a></li>
+<li><a href="https://docs.google.com/document/d/1TGK6SBMed5MqIBGlcGv7kkY2SANWKSGd3hoLgV_VVNw/edit">Design Doc: Cosmos 4 Ultra LLM Training Infra (Layout, Throughput, Checkpoint, Restart)</a></li>
+<li><a href="https://docs.google.com/document/d/1r63FXrlko5oN1zrgOdyOo2ykwogAAhkRdtElGBZi-g4/edit?tab=t.d24wtg1k8xri">Design Doc: Cosmos LLM Evaluation Benchmarks</a></li>
+</ul>
+</body></html>

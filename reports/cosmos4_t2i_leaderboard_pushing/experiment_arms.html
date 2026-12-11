@@ -50,6 +50,7 @@ a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 ul.key { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 ul.key li { max-width: 92ch; }
 .note { color: var(--ink-2); font-size: 13.5px; max-width: 92ch; }
+header .note { max-width: none; }
 .tw { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
 th, td { padding: 6px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
@@ -90,12 +91,72 @@ tr:last-child td { border-bottom: 0; }
 .tabs [role=tab]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .panel { display: grid; gap: 22px; }
 .panel[hidden] { display: none; }
+.cfgpane { display: grid; gap: 22px; }
+.cfgpane[hidden] { display: none; }
+.tabs.sub { margin-bottom: -10px; }
+.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+.fold[open] > summary::before { transform: rotate(90deg); }
+.fold > summary h2 { margin: 0; }
+.fold[open] > summary { margin-bottom: 12px; }
+.lrfit svg { width: 100%; height: auto; display: block; font-family: var(--f-mono); font-size: 11px; }
+.lrfit .ax { stroke: var(--rule); }
+.lrfit .tk { fill: var(--muted); }
+.lrfit .seg { stroke: var(--main); stroke-width: 2; fill: none; }
+.lrfit .fit { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+.lrfit .pt { fill: var(--main); }
+.lrfit .lb { fill: var(--ink); }
+.lrfit .vx { fill: var(--warn); }
+.l1c { border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; width: 100%; max-width: 980px; margin: 0 auto; box-sizing: border-box; }
+.l1c svg { width: 100%; height: auto; display: block; margin: 0 auto; font-family: var(--f-mono); font-size: 11px; }
+.l1c .ax { stroke: var(--rule); }
+.l1c .tk { fill: var(--muted); }
+.l1c .xl { fill: var(--ink-2); font-size: 12px; }
+.l1c .s path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.l1c .s.oracle path { stroke-dasharray: 6 4; }
+.l1c .s text { font-size: 11.5px; }
+.l1c .s { transition: opacity .15s; }
+.l1c svg:hover .s { opacity: .18; }
+.l1c svg:hover .s:hover { opacity: 1; }
+.l1c .s:hover path { stroke-width: 3.5; }
+.sched .ctl { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; font-size: 13.5px; }
+.sched .ctl label { display: inline-flex; align-items: center; gap: 8px; }
+.sched .ctl input[type=range] { width: 180px; accent-color: var(--main); }
+.sched .ctl output { font-family: var(--f-mono); min-width: 3ch; }
+.sched svg { width: 100%; height: auto; display: block; font-family: var(--f-mono); font-size: 11px; }
+.sched .ax { stroke: var(--rule); }
+.sched .tk { fill: var(--muted); }
+.sched .cA { stroke: var(--main); }
+.sched .cB { stroke: var(--warn); }
+.sched .crv { fill: none; stroke-width: 2; }
+.sched .crv.ln { stroke-dasharray: 6 4; }
+.sched .inf { stroke: var(--focus); stroke-width: 1.2; }
+.sched .inf.cA { stroke: var(--main); }
+.sched .inf.cB { stroke: var(--warn); }
+.sched .slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; margin: 12px 0; }
+.sched fieldset.slot { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; margin: 0; }
+.sched fieldset.slot legend { font-weight: 600; padding: 0 6px; }
+.sched #slotA legend { color: var(--main); }
+.sched #slotB legend { color: var(--warn); }
+.sched .ctl select { font: inherit; max-width: 360px; }
+.sched .ctl select option { background: var(--surface); color: var(--ink); }
+.sched .ctl select option.moe, .sched .ctl select.moe { background: #f5d76e; color: #3a2a00; }
+.sched .ctl input[type=number] { width: 5em; font: inherit; }
+.sched .ctl input:disabled { opacity: 0.35; }
+.sched .lg { fill: var(--ink-2); }
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
   <h1>Cosmos4 T2I 实验看板</h1>
+  <p class="note">看图（Streamlit）：<a href="http://10.110.39.114:8502/experiment_arm" target="_blank" rel="noopener">http://10.110.39.114:8502/experiment_arm</a></p>
+  <p class="note">实验设定：<a href="cosmos4_t2i_experiment_setting.html" target="_blank" rel="noopener">cosmos4_t2i_experiment_setting.html</a></p>
+  <p class="note">QImageBench 排行榜：<a href="qimagebench_leaderboard.html" target="_blank" rel="noopener">qimagebench_leaderboard.html</a></p>
+  <p class="note">QImageBench 总分 = 1500 题（arena1000 + cosmos500）合在一起的逐图平均。2026-12-10 起改用此口径，此前为两部分 1:1 平均；全部结果用已存的逐图分数重新聚合，未重新打分，arena1000 / cosmos500 / OCR 分项不变。</p>
+  <p class="note">训练分析：<a href="router_health_train_time.html" target="_blank" rel="noopener">router health（训练中监控）</a> · <a href="forbinean_norm_train_time.html" target="_blank" rel="noopener">Frobenius 范数，训练中评测</a> · <a href="experiment_arms_visual.html" target="_blank" rel="noopener">训练中出图对比</a></p>
+  <p class="note">静态分析：<a href="router_health_qib_inference_time.html" target="_blank" rel="noopener">router health（QImageBench 推理）</a> · <a href="forbinean_norm.html" target="_blank" rel="noopener">Frobenius 范数</a> · <a href="router_perturbation_probe.html" target="_blank" rel="noopener">路由扰动测试</a></p>
 </header>
 
 <div class="tabs" role="tablist" aria-label="实验组" id="tabs"></div>
@@ -104,14 +165,110 @@ tr:last-child td { border-bottom: 0; }
 </div>
 
 <script>
-const UPDATED = "2026-12-02 22:30 PST";
+const UPDATED = "2026-12-11 PST";
+
+const START_SCORES = {
+  v1p7: [
+    { bench: "qk19 960²", ckpt: "iter 348032", value: 53.61, arena: 55.33, ocr: 58.26, noocr: 53.76, c500: 50.16,
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_r1029" },
+    { bench: "qk19 960² cfg=1", ckpt: "iter 348032", value: 50.61, arena: 51.92, ocr: 51.69, noocr: 52.04, c500: 48.00,
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_960_cfg1" }
+  ],
+  v1p8: [
+    { bench: "qk19 960²", ckpt: "iter 382208", value: 54.78, arena: 56.10, ocr: 58.52, noocr: 54.80, c500: 52.15,
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960" },
+    { bench: "qk19 960² cfg=1", ckpt: "iter 382208", value: 52.35, arena: 53.41, ocr: 53.35, noocr: 53.44, c500: 50.22,
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960_cfg1" }
+  ]
+};
+const startRows = (ver, id) => START_SCORES[ver].map(e => ({ id, ...e }));
+
+const L1_NAMES = ["Quality", "Aesthetics", "Alignment", "Real-world Fidelity", "Creative Generation"];
+const L1_SCORES = {
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_r1029": [52.02, 58.69, 54.33, 44.95, 54.60],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_960_cfg1": [51.43, 54.57, 51.25, 43.61, 46.82],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960": [53.53, 58.68, 55.49, 47.47, 55.96],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960_cfg1": [52.51, 57.41, 52.55, 44.21, 49.21],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000": [53.96, 59.51, 55.92, 46.97, 58.35],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000": [53.95, 60.33, 56.34, 47.53, 57.77],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_000_iter10000": [52.76, 58.67, 54.58, 45.17, 55.33],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_000_iter10000_cfg1": [51.68, 54.65, 51.30, 43.54, 46.23],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_001_iter10000": [52.18, 58.06, 54.29, 45.06, 55.50],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_001_iter10000_cfg1": [50.75, 54.69, 51.14, 43.31, 46.71],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_002_iter10000": [52.64, 59.43, 54.35, 45.19, 55.09],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_002_iter10000_cfg1": [50.96, 55.02, 50.65, 43.24, 45.81],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_003_iter10000": [51.91, 57.50, 54.23, 44.92, 54.26],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_003_iter10000_cfg1": [50.33, 53.78, 50.43, 43.18, 45.14],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_004_iter10000": [52.39, 58.28, 54.14, 45.60, 55.05],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_004_iter10000_cfg1": [50.82, 53.63, 50.31, 43.38, 45.08],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000": [52.09, 57.71, 54.43, 44.96, 54.00],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg1": [50.44, 54.18, 49.98, 43.07, 45.21],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp001_002_iter10000": [51.00, 56.80, 53.52, 44.14, 50.83],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp001_002_iter10000_cfg1": [50.42, 53.87, 50.14, 43.17, 44.54],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp001_004_iter10000": [52.01, 58.50, 54.20, 45.02, 54.98],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp001_004_iter10000_cfg1": [51.11, 54.05, 50.39, 43.48, 45.25],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp001_005_iter10000": [52.18, 57.74, 54.38, 44.76, 53.98],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp001_005_iter10000_cfg1": [50.56, 53.14, 50.34, 42.91, 44.32],
+  "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp001_006_iter10000": [50.10, 53.81, 50.74, 42.69, 47.56],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp001_006_iter10000_cfg1": [48.60, 51.79, 47.18, 40.42, 41.62],
+  "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_000_iter10000": [50.37, 53.69, 50.47, 43.34, 44.10],
+  "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_001_iter10000": [47.04, 50.04, 47.36, 41.59, 38.10],
+  "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_002_iter10000": [46.82, 50.79, 47.88, 41.55, 38.70],
+  "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_003_iter10000": [48.09, 52.32, 48.22, 41.74, 40.86],
+  "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_004_iter10000": [48.30, 51.79, 48.58, 41.95, 40.59],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp002_005_iter10000_cfg1": [47.98, 51.63, 48.63, 42.08, 40.52],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp002_006_iter10000_cfg1": [46.87, 50.28, 46.88, 41.16, 38.74],
+  "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp003_001_iter10000": [47.13, 49.31, 47.91, 41.31, 37.20],
+  "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp003_002_iter10000": [47.99, 51.00, 48.10, 42.07, 39.16],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp004_000_iter10000": [52.62, 58.49, 54.53, 45.17, 54.96],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp004_000_iter10000_cfg1": [51.38, 55.44, 51.58, 44.26, 46.69],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp004_001_iter10000": [52.76, 59.46, 54.73, 45.74, 55.27],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp004_001_iter10000_cfg1": [50.86, 55.06, 51.13, 43.75, 47.53],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp004_002_iter10000": [52.62, 58.67, 54.87, 45.61, 54.08],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp004_002_iter10000_cfg1": [51.11, 54.57, 51.04, 43.14, 45.30],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024": [56.60, 62.61, 57.98, 50.28, 61.53],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024_cfg3": [57.07, 63.70, 58.28, 50.69, 61.91],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024_cfg2": [57.09, 63.15, 57.99, 50.79, 61.52],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024_cfg1p5": [56.71, 62.03, 57.37, 50.47, 59.72],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024_cfg1": [54.97, 58.70, 54.02, 47.46, 51.13],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000": [54.42, 60.25, 56.32, 47.01, 59.31],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000_cfg3": [54.59, 59.92, 55.82, 47.80, 58.40],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000_cfg2": [54.60, 60.24, 56.19, 47.91, 58.28],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000_cfg1p5": [53.91, 58.71, 54.99, 46.97, 55.91],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000_cfg1": [52.22, 56.19, 51.96, 44.68, 49.08]
+};
 
 const GROUPS = [
   {
     id: "exp000", desc: "base lr",
+    start: startRows("v1p7", "v1p7 348k（起点）")
+  },
+  {
+    id: "exp001", desc: "一维 WD × DION2H 半径 ramp（lr 2.42e-5，10k 步）；006 在 002 上加大 lr",
+    start: [...startRows("v1p7", "v1p7 348k（005 起点）"), ...startRows("v1p8", "v1p8 382k（000~004、006 起点）")]
+  },
+  {
+    id: "exp002", desc: "从 exp001_006 继承：DION2H 相对 lr · 路由 bias cap 0.5 · 生成塔 router logit fp32",
+    skip: { "4": "不做 cfg 4 全量测评：cfg 1 分数明显低于起点和 exp000，不再继续测（12-10 决定）" },
+    start: startRows("v1p8", "v1p8 382k（起点）")
+  },
+  {
+    id: "exp003", desc: "从 exp002_001 继承，只改训练 σ 分布：shift 6 → 3，σ 落在 [0.02, 0.98] 外重采样；exp003_000 不单独训练，就是 exp002_001（shift 6、不截断），这里复制一份作对照",
+    skip: { "4": "不做 cfg 4 全量测评：cfg 1 分数明显低于起点和 exp000，不再继续测（12-10 决定）" },
+    start: startRows("v1p8", "v1p8 382k（起点）")
+  },
+  {
+    id: "exp004", desc: "从 exp000_000 继承、起点改 v1p8 382k：全部可训参数改走 AdamW（不再 DION2、不 pin），lr 2e-5，1D 参数不做 weight decay；001 / 002 只改 router（gate.weight）lr",
+    start: startRows("v1p8", "v1p8 382k（起点）")
+  },
+  {
+    id: "oracle", desc: "参照（ruofanl 的 v1p7 348k 图像 SFT）：GPT oracle = T20 10k 后 100% GPT-image 数据再训 10k，noGPT oracle = T20 20k 后 75% UHQ1M 再训 10k；cfg 扫 1 / 1.5 / 2 / 3 / 4",
+    cfgs: ["4", "3", "2", "1.5", "1"],
     start: [
-      { id: "v1p7 348k（起点）", bench: "k19 960²", ckpt: "iter 348032", value: 52.31, arena: 54.97, ocr: 56.83, noocr: 53.97, c500: 49.64,
-        out: "qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032_r1029" }
+      { id: "T20 10k（GPT oracle 起点）", bench: "qk19 960²", ckpt: "iter 10000", value: 55.47, arena: 56.86, ocr: 59.70, noocr: 55.34, c500: 52.67,
+        out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000" },
+      { id: "T20 20k（noGPT oracle 起点）", bench: "qk19 960²", ckpt: "iter 20000", value: 55.75, arena: 57.03, ocr: 59.95, noocr: 55.46, c500: 53.17,
+        out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000" }
     ]
   }
 ];
@@ -130,8 +287,10 @@ const ARMS = [
       permanent: "iter_000010000 + router_health + job_runs + wandb_id"
     },
     evals: [
-      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3651574", score: "3651576", value: 53.10, arena: 55.69, ocr: 58.45, noocr: 54.20, c500: 50.51,
-        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_000_iter10000" }
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3651574", score: "3651576", value: 53.96, arena: 55.69, ocr: 58.45, noocr: 54.20, c500: 50.51,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_000_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3696630", score: "3704072", value: 50.67, arena: 51.84, ocr: 51.93, noocr: 51.79, c500: 48.33,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_000_iter10000_cfg1" }
     ]
   },
   {
@@ -147,8 +306,10 @@ const ARMS = [
       permanent: "iter_000010000（517 文件，字节数已核对）+ router_health + job_runs + wandb_id"
     },
     evals: [
-      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3657406", score: "3657407", value: 52.85, arena: 54.97, ocr: 57.37, noocr: 53.67, c500: 50.72,
-        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_001_iter10000" }
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3657406", score: "3657407", value: 53.55, arena: 54.97, ocr: 57.37, noocr: 53.67, c500: 50.72,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_001_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3696631", score: "3704073", value: 50.45, arena: 51.71, ocr: 51.66, noocr: 51.74, c500: 47.94,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_001_iter10000_cfg1" }
     ]
   },
   {
@@ -164,11 +325,278 @@ const ARMS = [
       permanent: "iter_000010000（517 文件，字节数已核对）+ router_health + job_runs + wandb_id"
     },
     evals: [
-      { bench: "qk19 1024²", ckpt: "iter 10000", state: "run", label: "出图中", gen: "3669392", score: "3669394", value: null,
-        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_002_iter10000" }
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3669392", score: "3694958", value: 54.04, arena: 55.64, ocr: 58.76, noocr: 53.96, c500: 50.84,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_002_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3696632", score: "3704074", value: 50.33, arena: 51.45, ocr: 51.22, noocr: 51.57, c500: 48.08,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_002_iter10000_cfg1" }
     ]
-  }
+  },
+  {
+    id: "exp000_003",
+    group: "exp000",
+    job: "cosmos4_470bm235b_t2ionly_exp000_003",
+    lr: "2e-5", lrRel: "同 exp000_000（v1p7 348k 起点、不 pin、训练 shift 6），图像训练 σ 由 logitnormal 改为 uniform 再 shift、不截断：与 shift 6 推理 50 步的落笔分布一致",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-07 14:00 提交（Slurm 3848448，P1）；12-09 训练结束，结束时 cfg=1 全量出图被 4h 时限截断（1492/1500），12-09 单独重出 cfg=4 / cfg=1" },
+    wandb: "—",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3926944", score: "3926945", value: 53.22, arena: 54.79, ocr: 57.95, noocr: 53.09, c500: 50.06,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_003_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3926946", score: "3926947", value: 49.71, arena: 50.67, ocr: 50.52, noocr: 50.75, c500: 47.78,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_003_iter10000_cfg1" }
+    ]
+  },
+  {
+    id: "exp000_004",
+    group: "exp000",
+    job: "cosmos4_470bm235b_t2ionly_exp000_004",
+    lr: "2e-5", lrRel: "同 exp000_003（uniform 再 shift、不截断），训练 shift 6 → 3：与 shift 3 推理 50 步（QImageBench eval 默认）的落笔分布一致",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-07 14:01 提交（Slurm 3848453，P1）；训练结束，结束时 cfg=1 全量出图被 4h 时限截断（288/1500），12-09 单独重出 cfg=4 / cfg=1" },
+    wandb: "—",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3926948", score: "3926949", value: 53.66, arena: 55.29, ocr: 58.36, noocr: 53.63, c500: 50.41,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_004_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3926950", score: "3926951", value: 49.81, arena: 51.23, ocr: 51.82, noocr: 50.91, c500: 46.96,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_004_iter10000_cfg1" }
+    ]
+  },
+  {
+    id: "exp000_005",
+    group: "exp000",
+    job: "cosmos4_470bm235b_t2ionly_exp000_005",
+    lr: "2e-5", lrRel: "同 exp000_004（uniform 再 shift 3、不截断），每个样本以 0.1 的概率换成不加 shift 的 U(0,1)：0.9 × shift₃(U) + 0.1 × U",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-07 14:01 提交（Slurm 3848466，P1）；训练结束，结束时 cfg=1 全量出图被 4h 时限截断（424/1500），12-09 单独重出 cfg=4 / cfg=1" },
+    wandb: "—",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3926952", score: "3926953", value: 53.38, arena: 54.86, ocr: 57.83, noocr: 53.26, c500: 50.43,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3926954", score: "3926955", value: 49.74, arena: 50.66, ocr: 50.63, noocr: 50.67, c500: 47.91,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg1" }
+    ]
+  },
+  ...[
+    ["000", "2.42e-5", "1D WD 0.05 · 不 pin · v1p8 382k · 已停于 iter 3000", "8g7gug8u", "3738666", { state: "off", label: "已停止", step: 3585, note: "2026-12-05 08:2x 停止" }],
+    ["001", "2.42e-5", "1D WD 0 · 不 pin · v1p8 382k · 已停于 iter 4000", "9i7uvtva", "3738682", { state: "off", label: "已停止", step: 4411, note: "2026-12-05 08:2x 停止" }],
+    ["002", "2.42e-5", "1D WD 0 · pin ramp 10k · v1p8 382k", "j86dk3js", "3738700", { state: "ok", label: "已完成", step: 10000, note: "2026-12-05 训练结束；结束时全量出图为 cfg=4（提交早于 cfg=1 改动）" }, [
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3738700（训练结束时出图）", score: "3778913", value: 52.20, arena: 53.53, ocr: 54.50, noocr: 53.01, c500: 49.54,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp001_002_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3778914", score: "3782206", value: 49.66, arena: 50.72, ocr: 50.34, noocr: 50.93, c500: 47.54,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp001_002_iter10000_cfg1" }
+    ]],
+    ["003", "2.42e-5", "1D WD 0.05 · pin ramp 10k · v1p8 382k", "hjyun85m", "3738705", { state: "off", label: "已取消", step: 970, note: "2026-12-05 取消 3744485，不再跑" }],
+    ["004", "2.42e-5", "1D WD 0 · pin ramp 20k · v1p8 382k", "wqjwdfg2", "3738723", { state: "ok", label: "已完成", step: 10000, note: "2026-12-05 训练结束；结束时 cfg=4 全量出图在 12-06 00:29 被抢占，续训任务 3744484 直接结束，没有补出图" }, [
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3798295（训练结束时出图 3744396 被抢占，单独重出）", score: "3808768", value: 53.61, arena: 55.22, ocr: 57.98, noocr: 53.73, c500: 50.39,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp001_004_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3798296", score: "3808769", value: 50.06, arena: 51.27, ocr: 51.08, noocr: 51.37, c500: 47.65,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp001_004_iter10000_cfg1" }
+    ]],
+    ["005", "2.42e-5", "1D WD 0.05 · pin ramp 20k · v1p7 348k", "p14we4xg", "3735279", { state: "ok", label: "已完成", step: 10000, note: "2026-12-05 训练结束；结束时 cfg=4 全量出图在 12-06 00:29 被抢占，续训任务 3744562 直接结束，没有补出图" }, [
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3798297（训练结束时出图 3744399 被抢占，单独重出）", score: "3808770", value: 53.34, arena: 54.87, ocr: 57.48, noocr: 53.46, c500: 50.28,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp001_005_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3782281", score: "3785136", value: 49.47, arena: 50.48, ocr: 50.25, noocr: 50.60, c500: 47.44,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp001_005_iter10000_cfg1" }
+    ]],
+    ["006", "1e-4", "同 002，lr × 4.1 · v1p8 382k", "2krg1ud4", "3784448",
+      { state: "ok", label: "已完成", step: 10000, note: "12-06 04:26 到 10k（Slurm 3784448），11:12 训练结束时 cfg=4 全量出图完成" }, [
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3784448（训练结束时出图）", score: "3808772", value: 49.93, arena: 51.51, ocr: 52.28, noocr: 51.09, c500: 46.78,
+        out: "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp001_006_iter10000" },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3826126", score: "3841749", value: 47.21, arena: 48.30, ocr: 48.73, noocr: 48.06, c500: 45.03,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp001_006_iter10000_cfg1" }
+    ]]
+  ].map(([n, lr, setting, wandb, jobid, train, evals]) => ({
+    id: `exp001_${n}`,
+    group: "exp001",
+    job: `cosmos4_470bm235b_t2ionly_exp001_${n}`,
+    lr, lrRel: setting,
+    train: train ?? (jobid ? { state: "run", label: "训练中", step: null, note: `Slurm ${jobid}` } : { state: "wait", label: "已提交，未进队列", step: null, note: "—" }),
+    wandb,
+    ckpt: { experiments: "—", lustre: "—", permanent: "—" },
+    evals: evals ?? []
+  })),
+  {
+    id: "exp002_000",
+    group: "exp002",
+    job: "cosmos4_470bm235b_t2ionly_exp002_000",
+    lr: "1e-4",
+    lrRel: "同 exp001_006，DION2H 相对 lr（每步 1e-4）· bias cap 0.5 · router logit fp32 · v1p8 382k",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-05 12:24 起训；12-06 06:06 到 10k（Slurm 3769107），09:50 训练结束时 cfg=1 全量出图完成" },
+    wandb: "qazhz6s1",
+    ckpt: { experiments: "—", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3769107（训练结束时出图）", score: "3808771", value: 49.65, arena: 50.67, ocr: 49.79, noocr: 51.15, c500: 47.61,
+        out: "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_000_iter10000" }
+    ]
+  },
+  {
+    id: "exp002_001",
+    group: "exp002",
+    job: "cosmos4_470bm235b_t2ionly_exp002_001",
+    lr: "1e-4",
+    lrRel: "同 exp002_000，router gate.weight 也进 DION2H 半径退火（10k 步几何 ramp 到 √(128/3) ≈ 6.5）· v1p8 382k",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-05 23:07 起训；12-06 11:55 被抢占，12:06 续训（Slurm 3805217）；12-07 09:46 训练结束，结束时 cfg=1 全量出图完成（1500 张）" },
+    wandb: "ixxin16b",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3805217（训练结束时出图）", score: "3841767", value: 46.26, arena: 46.79, ocr: 45.08, noocr: 47.71, c500: 45.20,
+        out: "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_001_iter10000" }
+    ]
+  },
+  {
+    id: "exp002_002",
+    group: "exp002",
+    job: "cosmos4_470bm235b_t2ionly_exp002_002",
+    lr: "1e-4",
+    lrRel: "同 exp002_001，生成塔路由 bias 改用 QB（QBK3 分位数平衡，每步按全局 batch 直接算 bias，不再 sign 更新、不受 0.5 cap）· 模型类 omni_mot_model_v3 · v1p8 382k",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-06 01:15 起训；12:02 被抢占，12:04 续训（Slurm 3788659）；12-07 训练结束，结束时 cfg=1 全量出图完成（1500 张）；config 已确认 v3 + qbk3" },
+    wandb: "c2ku7n3s",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3788659（训练结束时出图）", score: "3844821", value: 46.61, arena: 47.15, ocr: 45.24, noocr: 48.17, c500: 45.53,
+        out: "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_002_iter10000" }
+    ]
+  },
+  {
+    id: "exp002_003",
+    group: "exp002",
+    job: "cosmos4_470bm235b_t2ionly_exp002_003",
+    lr: "1e-4",
+    lrRel: "同 exp002_001（sign 平衡），半径 ramp 目标改成 Megatron HyperP 初始化：o_proj、down 乘 1/√(2L)（o 2.69，不再是 36.95），router 用 0.02·√(E·H) = 14.48（不再是 6.53）· v1p8 382k",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-06 07:59 起训；11:49 被抢占，续训几次都很快又被抢占，12:09 续上（Slurm 3805387）；12-07 训练结束，结束时 cfg=1 全量出图完成（1500 张）" },
+    wandb: "1axird5l",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "训练结束时出图", score: "3926942", value: 47.72, arena: 48.48, ocr: 46.66, noocr: 49.46, c500: 46.19,
+        out: "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_003_iter10000" }
+    ]
+  },
+  {
+    id: "exp002_004",
+    group: "exp002",
+    job: "cosmos4_470bm235b_t2ionly_exp002_004",
+    lr: "1e-4",
+    lrRel: "同 exp002_002（QB），半径 ramp 目标同 exp002_003，按 Megatron HyperP 初始化 · v1p8 382k",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-06 08:00 起训；11:52 被抢占，12:06 续训（Slurm 3805046）；12-07 训练结束，结束时 cfg=1 全量出图完成（1500 张）" },
+    wandb: "2fybmfiu",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "训练结束时出图", score: "3926943", value: 47.68, arena: 48.35, ocr: 46.58, noocr: 49.30, c500: 46.36,
+        out: "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp002_004_iter10000" }
+    ]
+  },
+  {
+    id: "exp002_005",
+    group: "exp002",
+    job: "cosmos4_470bm235b_t2ionly_exp002_005",
+    lr: "1e-4",
+    lrRel: "同 exp002_004（QB + Megatron HyperP 半径目标），关掉生成塔 LBL（lbl.coeff_gen 0.04 → None）· v1p8 382k",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-07 10:34 起训（Slurm 3842780）；12-09 训练结束，结束时 cfg=1 全量出图被 4h 时限截断（1248/1500），12-09 单独重出 cfg=1" },
+    wandb: "8r64xbkv",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3927026", score: "3927027", value: 47.57, arena: 48.12, ocr: 46.21, noocr: 49.14, c500: 46.48,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp002_005_iter10000_cfg1" }
+    ]
+  },
+  {
+    id: "exp002_006",
+    group: "exp002",
+    job: "cosmos4_470bm235b_t2ionly_exp002_006",
+    lr: "1e-4",
+    lrRel: "从 exp002_000 继承：router 不进半径 ramp（gate.weight 仍走 AdamW），生成塔路由 bias 改用 QB（qbk3，模型类 omni_mot_model_v3），关掉生成塔 LBL（lbl.coeff_gen → None）· v1p8 382k",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-07 10:36 起训（Slurm 3842787）；12-09 训练结束，结束时 cfg=1 全量出图被 4h 时限截断（1080/1500），12-09 单独重出 cfg=1" },
+    wandb: "o0yp0cie",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3927028", score: "3927029", value: 46.21, arena: 46.82, ocr: 44.28, noocr: 48.19, c500: 45.00,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp002_006_iter10000_cfg1" }
+    ]
+  },
+  {
+    id: "exp003_001",
+    group: "exp003",
+    job: "cosmos4_470bm235b_t2ionly_exp003_001",
+    lr: "1e-4",
+    lrRel: "同 exp002_001，训练 σ：logitnormal(0,1) + shift 3（每 1024²，原为 6），σ ∉ [0.02, 0.98] 重采样 · v1p8 382k",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-06 00:29 起训（Slurm 3787240）；12-07 07:17 训练结束，结束时 cfg=1 全量出图完成（1500 张）" },
+    wandb: "jb6uio3w",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3787240（训练结束时出图）", score: "3841768", value: 46.11, arena: 46.59, ocr: 45.01, noocr: 47.44, c500: 45.15,
+        out: "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp003_001_iter10000" }
+    ]
+  },
+  {
+    id: "exp003_002",
+    group: "exp003",
+    job: "cosmos4_470bm235b_t2ionly_exp003_002",
+    lr: "1e-4",
+    lrRel: "同 exp003_001，再按 0.1 的概率逐样本换成 U(0,1)（不加 shift），同样 [0.02, 0.98] 重采样 · v1p8 382k",
+    train: { state: "ok", label: "已完成", step: 10000, note: "2026-12-06 00:35 起训（Slurm 3787259）；12-07 10:0x 训练结束，结束时 cfg=1 全量出图完成（1500 张）" },
+    wandb: "7vi68jfo",
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3787259（训练结束时出图）", score: "3842086", value: 47.14, arena: 47.76, ocr: 46.03, noocr: 48.70, c500: 45.88,
+        out: "qimagebench/c4dense_qk19_sq/cosmos4_470bm235b_t2ionly_exp003_002_iter10000" }
+    ]
+  },
+  ...[
+    ["000", "router lr × 1", "kkxjm923", "3940147", "3940149", "3940150", "3940151", { value: 53.85, arena: 55.39, ocr: 57.61, noocr: 54.20, c500: 50.78 }, { value: 51.06, arena: 52.07, ocr: 51.93, noocr: 52.14, c500: 49.04 }],
+    ["001", "router lr × 0.2", "0nyhqb5u", "3940152", "3940153", "3940154", "3940155", { value: 54.29, arena: 55.72, ocr: 58.56, noocr: 54.19, c500: 51.44 }, { value: 50.74, arena: 51.93, ocr: 52.24, noocr: 51.77, c500: 48.37 }],
+    ["002", "router lr = 0（router 冻结，路由 bias 仍按 aux-loss-free 更新）", "yf7hojyp", "3940156", "3940157", "3940158", "3940159", { value: 53.89, arena: 55.46, ocr: 57.69, noocr: 54.26, c500: 50.77 }, { value: 50.31, arena: 51.49, ocr: 51.49, noocr: 51.49, c500: 47.95 }],
+  ].map(([n, router, wandb, gen4, score4, gen1, score1, s4, s1]) => ({
+    id: `exp004_${n}`,
+    group: "exp004",
+    job: `cosmos4_470bm235b_t2ionly_exp004_${n}`,
+    lr: "2e-5",
+    lrRel: `AdamW only（同 exp000_000 的 lr、betas、eps、矩阵 WD 0.05；1D WD 0）· ${router} · v1p8 382k`,
+    train: { state: "ok", label: "已完成", step: 10000, note: "训练到 10,000 步；训练结束时的全量出图没跑完，cfg=1 / cfg=4 全量改为单独 8 节点出图（12-10）" },
+    wandb,
+    ckpt: { experiments: "iter_000010000", lustre: "—", permanent: "—" },
+    evals: [
+      { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: gen4, score: score4, ...s4,
+        out: `qimagebench/c4dense_qk19_sq/c4_470b_exp004_${n}_iter10000` },
+      { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: gen1, score: score1, ...s1,
+        out: `qimagebench/c4dense_qk19_sq/c4_470b_exp004_${n}_iter10000_cfg1` }
+    ]
+  })),
+  ...[
+    ["gpt_oracle", "1.37e-5（峰值）", "470bm235b_v1p7_348k_image_v2_poster20_10k_gptimg100_seed42 · wandb p7kksewm · 1024²", "iter 20000",
+      "c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024", "qk19 1024²", [
+        ["4", "", { value: 58.14, arena: 59.38, ocr: 62.82, noocr: 57.53, c500: 55.65 }],
+        ["3", "_cfg3", { value: 58.71, arena: 60.01, ocr: 63.19, noocr: 58.30, c500: 56.12 }],
+        ["2", "_cfg2", { value: 58.52, arena: 59.66, ocr: 62.56, noocr: 58.10, c500: 56.24 }],
+        ["1.5", "_cfg1p5", { value: 57.75, arena: 59.08, ocr: 61.38, noocr: 57.84, c500: 55.11 }],
+        ["1", "_cfg1", { value: 54.35, arena: 55.13, ocr: 55.05, noocr: 55.17, c500: 52.79 }]
+      ]],
+    ["nogpt_oracle", "9.72e-6（峰值）", "470bm235b_v1p7_348k_image_v2_poster20_20k_uhq1m75_seed42 · wandb w1ceg8ts · 960²", "iter 30000",
+      "c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000", "qk19 960²", [
+        ["4", "", { value: 55.92, arena: 57.33, ocr: 60.56, noocr: 55.59, c500: 53.09 }],
+        ["3", "_cfg3", { value: 55.75, arena: 57.28, ocr: 60.16, noocr: 55.73, c500: 52.69 }],
+        ["2", "_cfg2", { value: 55.98, arena: 57.17, ocr: 59.90, noocr: 55.71, c500: 53.58 }],
+        ["1.5", "_cfg1p5", { value: 54.69, arena: 55.87, ocr: 57.58, noocr: 54.95, c500: 52.32 }],
+        ["1", "_cfg1", { value: 51.87, arena: 52.82, ocr: 52.98, noocr: 52.73, c500: 49.99 }]
+      ]]
+  ].map(([id, lr, lrRel, ckpt, run, bench, scores]) => ({
+    id,
+    group: "oracle",
+    lr,
+    lrRel,
+    wandb: null,
+    evals: scores.map(([cfg, suffix, s]) => ({
+      bench: cfg === "4" ? bench : `${bench} cfg=${cfg}`, ckpt, state: "ok", label: "已打分", ...s,
+      out: `qimagebench/c4dense_qk19_sq/${run}${suffix}`
+    }))
+  }))
 ];
+
+ARMS.splice(ARMS.findIndex(a => a.id === "exp003_001"), 0, {
+  ...ARMS.find(a => a.id === "exp002_001"),
+  id: "exp003_000",
+  group: "exp003",
+  lrRel: "= exp002_001（同一个任务，在 exp003 里作对照）：shift 6，σ 不截断 · v1p8 382k"
+});
 
 const EVENTS = [
   ["2026-11-30", "全部", "lbl_config TypeError 修在 omni_mot_model_v2.py；旧 router 反向探针与 torch.compile 冲突，改成只在前向统计"],
@@ -184,9 +612,63 @@ const EVENTS = [
   ["2026-12-02 16:22", "001", "第 10,000 步上传到永久桶完成，文件数和字节数与 Lustre 一致"],
   ["2026-12-02", "000", "删除 5000、10000 以外的 16 个中间 checkpoint；第 10,000 步及 router_health 等复制到永久桶"],
   ["2026-12-02 17:16", "002", "第 10,000 步写到 Lustre，训练结束"],
-  ["2026-12-02 17:50", "000", "QImageBench qk19 1024² 打分完成：总分 53.10"],
-  ["2026-12-02 20:08", "001", "QImageBench qk19 1024² 打分完成：总分 52.85"],
-  ["2026-12-02 22:20", "002", "补交永久桶上传（3669390）和评测（出图 3669392，打分 3669394）；原定的自动提交因监视进程中断没有执行"]
+  ["2026-12-02 17:50", "000", "QImageBench qk19 1024² 打分完成：总分 53.96"],
+  ["2026-12-02 20:08", "001", "QImageBench qk19 1024² 打分完成：总分 53.55"],
+  ["2026-12-02 22:20", "002", "补交永久桶上传（3669390）和评测（出图 3669392，打分 3669394）；原定的自动提交因监视进程中断没有执行"],
+  ["2026-12-03 上午", "002", "打分 3669394 因 Lepton gateway 返回 530（Cloudflare 1016）全部失败，0/1500"],
+  ["2026-12-03 14:51", "002", "改用同节点启动的本地 Q-Judger 服务重新打分（3694958）：总分 54.04，1500/1500"],
+  ["2026-12-03 21:15", "全部", "cfg=1（guidance 1.0）出图（3696630~2）并行打分（3704072~4）：000 50.67、001 50.45、002 50.33，比 cfg=4 低 3.1 到 3.7 分"],
+  ["2026-12-04 02:52", "起点", "起点 v1p7 348k 补 cfg=1 qk19 1024²（出图 3710058，打分 3710059）：总分 49.39，1500/1500；三个 arm 比起点高 0.9 到 1.3 分"],
+  ["2026-12-04 16:16", "exp001_005", "从 v1p7 348k 起训（3735279），DION2H 半径 ramp 20k 步、一维 WD 0.05"],
+  ["2026-12-04 18:07", "exp001_000 ~ 004", "从 v1p8 382k 起训（3738666 / 3738682 / 3738700 / 3738705 / 3738723）；起点与 005 不同"],
+  ["2026-12-04 21:38", "exp001_003", "续训任务 3744485 被集群的 job chain 监控 hold（连续 5 个任务运行不到 10 分钟），需要手动 scontrol release"],
+  ["2026-12-04 23:56 / 12-05 00:03", "exp001_006 / 007", "新增：002 的复制，全局 lr 分别 1e-4、1e-3；先后提交，00:05 时还没进 Slurm 队列"],
+  ["2026-12-05 07:54", "exp001_006", "重新提交后起训（3762452）"],
+  ["2026-12-05 08:2x", "exp001_000 / 001", "停止（3750411 / 3744486）；最后完整 checkpoint iter 3000 / 4000 与 router_health、weight_norm 已存到永久桶"],
+  ["2026-12-05", "exp001_007", "改为 DION2H 相对 lr（dion2_hyperball_exact_lr_conversion=False，每步相对步长 1e-4），AdamW 部分 lr 1e-4，路由 bias cap 0.05 → 0.5；未提交"],
+  ["2026-12-05 08:53", "exp001_007 → exp002_000", "007 改动太多，移出 exp001，改为新系列 exp002_000：在 007 的基础上，生成塔 router logit 改为 fp32（与 LLM 侧 --moe-router-dtype fp32 一致）；训练中第 0 步和每 1,000 步画 8 张 QImageBench 图（cfg = 1），结束时全量 QImageBench 也用 cfg = 1；待提交"],
+  ["2026-12-05 12:24", "exp002_000", "起训"],
+  ["2026-12-05", "exp001_002", "训练跑满 10,000 步；结束时全量 QImageBench 为 cfg=4（12-04 提交，早于 cfg=1 改动），1500/1500 已出图未打分；cfg=1 单独评测待提交"],
+  ["2026-12-05 18:5x", "exp001_003", "不再跑：取消被 hold 的续训任务 3744485，停在 iter 970"],
+  ["2026-12-05 19:4x", "exp001_002", "cfg=4 qk19 1024² 打分完成（3778913）：总分 52.20，1500/1500；比 exp000 三个 arm（53.55 到 54.04）低 1.4 到 1.8 分；cfg=1 出图 3778914 进行中"],
+  ["2026-12-05 19:30", "起点", "v1p7 348k cfg=4 qk19 1024²（c3p5_ultra_v1p7mid_iter348032_r1029）的结果文件为 0/1500 空结果，重打时被当作已有结果跳过；改用 --force_rescore 重新提交（3781093）"],
+  ["2026-12-05 21:0x", "起点", "v1p7 348k cfg=4 qk19 打分完成（3781093）：总分 53.61，1500/1500；该目录出图分辨率为 960²（不是 1024²），不能直接和 1024² 的 arm 比较"],
+  ["2026-12-05 21:1x", "exp001_002", "cfg=1 出图完成（3778914，1500/1500），打分提交 3782206"],
+  ["2026-12-05 21:24", "exp001_002", "cfg=1 qk19 1024² 打分完成（3782206）：总分 49.66，1500/1500；比 exp000 三个 arm（50.33 到 50.67）低 0.7 到 1.0 分，比 v1p7 起点（49.39）高 0.3 分；起点不同（v1p8 382k）"],
+  ["2026-12-05 23:07", "exp002_001", "起训（3784246，wandb ixxin16b）；集群上的 config.yaml 已确认 orthogonalize_skip_patterns 不含 gate.weight、hyperball_radius_ramp_steps 10000；23:36 到第 66 步，约 10 秒/步"],
+  ["2026-12-05 23:xx", "exp001_005", "cfg=1 qk19 1024² 打分完成（3785136）：总分 49.47，1500/1500；与同起点 v1p7 348k（49.39）基本持平（+0.08），比 exp000 三个 arm（50.33 到 50.67）低 0.9 到 1.2 分"],
+  ["2026-12-05 22:xx", "exp002_001", "新 arm：在 exp002_000 上把 router（gate.weight，[128, 4096]）从 orthogonalize_skip_patterns 去掉，改走 DION2H，随 10k 步半径退火（router 范数 14~33 → 约 6.5；exp002_000 里 router 只到 ×0.98，experts_gate 到 ×0.60）；未提交"],
+  ["2026-12-05 21:5x", "起点", "exp001 补起点对照：v1p8 382k cfg=1 qk19 1024² 出图提交 3783057；v1p7 348k cfg=1（49.39）作为 005 的起点放入 exp001"],
+  ["2026-12-05 21:3x", "exp001_005", "训练跑满 10,000 步（最近 500 步 loss 1.673）；结束时全量出图为 cfg=4，进行中；cfg=1 单独出图提交 3782281"],
+  ["2026-12-06 00:03", "起点", "v1p8 382k cfg=1 qk19 1024² 出图完成（3783057，1500 张），打分提交 3786792"],
+  ["2026-12-06 00:5x", "exp002_002", "新 arm：在 exp002_001 上把生成塔路由 bias 从 sign 控制器换成 QB（QBK3，method=\"qbk3\"），模型类换成 omni_mot_model_v3；待提交"],
+  ["2026-12-06 00:4x", "起点", "v1p8 382k cfg=1 qk19 1024² 打分完成（3786792）：总分 49.75，1500/1500；比 v1p7 348k（49.39）高 0.36；exp001_002（49.66，从 v1p8 起训）与起点持平"],
+  ["2026-12-06 00:2x", "exp003_001 / 002", "新系列 exp003，从 exp002_001 继承，改训练 σ 分布：001 为 shift 3 + [0.02, 0.98] 重采样，002 再混 0.1 均匀；采样器新增 train_time_image_sigma_range / train_time_image_uniform_prob（默认关闭，老 arm 采样逐位不变）；提交 3787240 / 3787259"],
+  ["2026-12-06 00:29", "001_004 / 005", "训练结束时 cfg=4 全量出图（3744396 / 3744399）被抢占，续训任务载入 10k 后直接结束，没有补出图"],
+  ["2026-12-06 07:59", "exp002_003 / 004", "新 arm：DION2H 半径 ramp 目标改成 Megatron HyperP 初始化（o_proj、down 乘 1/√(2L) → 2.69；router 0.02·√(E·H) → 14.48），003 为 sign、004 为 QB；起训 3798256 / 3798282"],
+  ["2026-12-06 11:50 ~ 12:09", "002_001 ~ 004", "一波抢占，四个 arm 全部自动续训"],
+  ["2026-12-06 14:22", "001_004 / 005 / 006、002_000", "QImageBench qk19 1024² 打分完成（3808768~72），全部 1500/1500：004 cfg=4 53.61、cfg=1 50.06；005 cfg=4 53.34；006 cfg=4 49.93；002_000 cfg=1 49.65（与起点 v1p8 cfg=1 持平）"],
+  ["2026-12-07 00:1x", "exp001_006", "补 cfg=1 qk19 1024² 出图（3826126），完成后自动提交打分"],
+  ["2026-12-07 07:17", "exp003_001", "训练结束（3787240），结束时 cfg=1 全量出图 1500/1500"],
+  ["2026-12-07 09:46", "exp002_001", "训练结束（3805217），结束时 cfg=1 全量出图 1500/1500"],
+  ["2026-12-07 10:0x", "001_006、002_001、003_001", "cfg=1 qk19 1024² 打分提交：006 → 3841749（出图 3826126 于 02:09 完成，因会话中断晚提交），002_001 → 3841767，003_001 → 3841768；002_002 / 003_002 结束出图中"],
+  ["2026-12-07 10:11", "001_006、002_001、003_001", "cfg=1 qk19 1024² 打分完成，全部 1500/1500：006 47.21、002_001 46.26、003_001 46.11；均明显低于起点 v1p8 cfg=1（49.75）和 002_000（49.65），002_001 比 002_000 低 3.39（差别只在 router 也进半径 ramp）"],
+  ["2026-12-07 10:22", "exp003_002", "cfg=1 qk19 1024² 打分完成（3842086）：总分 47.14，1500/1500；比 003_001（46.11）高 1.03，仍比起点 v1p8（49.75）低 2.61"],
+  ["2026-12-07 10:4x", "exp002_005 / 006", "新建：005 = 004 关 LBL（QB + Megatron 目标，router 进 ramp）；006 = 000 + QB + 关 LBL（router 不进 ramp）；发现 002/003 系列 LBL（sample，coeff_gen 0.04）一直开着，QB arm 也是"],
+  ["2026-12-07 11:5x", "exp002_002", "cfg=1 qk19 1024² 打分完成（3844821）：总分 46.61，1500/1500；比 002_001（46.26）高 0.35，比 002_000（49.65）低 3.04，比起点 v1p8（49.75）低 3.14"],
+  ["2026-12-07 12:12", "exp002_003～006", "005 / 006 已起训（3842780 / 3842787，10:34 / 10:36），在 iter 438 / 421；003 在 9957、004 在 9644，即将结束并做 cfg=1 全量出图"],
+  ["2026-12-07 13:5x", "exp000_003 / 004 / 005", "新建：logitnormal 训练 σ 与推理（shift 3、50 步均匀落笔）分布不一致——σ>0.98 推理占 6%，logitnormal 0.26%（exp003_001/002 截断后为 0）；σ<0.3 推理 12%，训练约 2.6%。exp000_003 = exp000_000（不 pin）+ uniform 再 shift、不截断，训练 shift 6；exp000_004 同 003 但训练 shift 3；exp000_005 = 004 再以 0.1 概率换成不加 shift 的 U(0,1)。shift 相同时 uniform 各段与推理偏差 ≤1.2 个百分点（对照 Qwen-Image / DiffSynth：训练在推理同一 σ 网格上均匀采样）"],
+  ["2026-12-07 14:01", "exp000_003 / 004 / 005", "已提交，32 节点、P1：003 → 3848448，004 → 3848453，005 → 3848466，均在排队（Priority）"],
+  ["2026-12-07 14:1x", "exp004_000 / 001 / 002", "新建 AdamW-only 系列：从 exp000_000 继承、起点改 v1p8 382k，所有可训参数（含 MoE expert、router）走 AdamW，lr 2e-5，1D 参数 WD 0；001 router lr × 0.2，002 router lr = 0；待提交"],
+  ["2026-12-07 14:2x", "训练中出图（eval_qib_periodic）", "升级：每 1000 步那 8 个 prompt 改为 cfg 1 / 1.5 / 2 / 3 / 4 各出一份（同 seed），同一 iter_X/ 下文件名带后缀 {pid}_0_cfg1p5.png 等；训练结束时 1500 张全量 eval 仍只 cfg=1、文件名不变。只对此后提交的 job 生效（exp004 起），exp000_003～005 及之前的 arm 仍只有 cfg=1"],
+  ["2026-12-07 14:2x", "cosmos4 出图 CFG 区间", "cosmos4 改为全程 CFG（guidance_interval=None，同 cosmos3p5；只有 cosmos3 保留 400–1000）：QImageBench / CVTG / BizGenEval / UGB 出图脚本里 cosmos4 实验名走 Cosmos3p5Generator，训练中出图同步改。此前 cosmos4 的 cfg>1 分数（400–1000 区间）不重测，与之后的分数视为可比"],
+  ["2026-12-07 14:3x", "训练中出图（eval_qib_periodic）", "再升级：EMA 与非 EMA 权重各出一份，非 EMA 文件名再加 _noema（如 {pid}_0_cfg1p5_noema.png），EMA 文件名不变；任务先展开成 prompt×cfg，再按 cfg=1 / cfg>1 分两桶在全部 CP 组间均分（同一轮所有组前向次数一致），32 节点 CP=8 下每种权重 3 轮，EMA+非 EMA 总耗时≈原来只出 EMA。训练结束的 1500 张仍只出 EMA、cfg=1。exp004 起生效"],
+  ["2026-12-10 10:4x", "exp004_000 / 001 / 002", "cfg=4 qk19 1024² 打分完成（3940149 / 3940153 / 3940157），全部 1500/1500：000 53.85、001 54.29、002 53.89；cfg=1（3940151 / 3940155 / 3940159）：000 51.06、001 50.74、002 50.31"],
+  ["2026-12-10 11:0x", "起点", "起点只看 960²（v1p7 / v1p8 是 960 模型）：每组起点改为 960² cfg 4 / cfg 1 两行，原 1024² cfg 1 行（49.39 / 49.75）撤下；v1p8 960² cfg 4 / cfg 1 与 v1p7 960² cfg 1 待测"],
+  ["2026-12-10 11:0x", "exp002 / exp003", "不做 cfg 4 全量测评：cfg 1 分数明显低于起点和 exp000，不再继续测"],
+  ["2026-12-10 15:04", "全部", "QImageBench 总分改为 1500 题合集的逐图平均（此前为 arena1000 / cosmos500 两部分 1:1 平均）：打分代码已改；65 个已有结果（含起点和 baseline）用已存的逐图分数重新聚合并写回 qimagebench_result.json，未重新打分；本页所有总分和日志中的差值已按新口径更新，arena1000 / cosmos500 / OCR 分项不变"],
+  ["2026-12-10 23:2x", "起点", "960² 起点补测完成（均 1500/1500，旧代码打分后按 1500 题合集重新聚合）：v1p7 348k cfg=1 50.61；v1p8 382k cfg=4 54.78、cfg=1 52.35。v1p8 起点高于 exp004 三个 arm（1024²，cfg=4 53.85~54.29、cfg=1 50.31~51.06），但分辨率不同"],
+  ["2026-12-11", "oracle", "新增 oracle 参照组：GPT oracle（1024²）cfg 4 / 3 / 2 / 1.5 / 1 = 58.14 / 58.71 / 58.52 / 57.75 / 54.35，最佳 cfg 3；noGPT oracle（960²）= 55.92 / 55.75 / 55.98 / 54.69 / 51.87，cfg 2~4 基本持平"]
 ];
 
 const pill = (s, t) => `<span class="pill ${s}">${t}</span>`;
@@ -195,39 +677,326 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 
 const num = v => v == null ? "—" : v.toFixed(2);
 
+const quadFit = pts => {
+  const S = k => pts.reduce((s, [x]) => s + x ** k, 0);
+  const T = k => pts.reduce((s, [x, y]) => s + y * x ** k, 0);
+  const M = [[S(4), S(3), S(2), T(2)], [S(3), S(2), S(1), T(1)], [S(2), S(1), S(0), T(0)]];
+  for (let i = 0; i < 3; i++) {
+    const p = M.slice(i).reduce((b, r, j) => Math.abs(r[i]) > Math.abs(M[b][i]) ? i + j : b, i);
+    [M[i], M[p]] = [M[p], M[i]];
+    for (let r = 0; r < 3; r++) if (r !== i) {
+      const f = M[r][i] / M[i][i];
+      for (let c = i; c < 4; c++) M[r][c] -= f * M[i][c];
+    }
+  }
+  return M.map((r, i) => r[3] / r[i]);
+};
+
+const cfgOf = e => e.bench.match(/cfg=(\S+)/)?.[1] ?? "4";
+const DEFAULT_CFG = "4";
+
+const lrFitChart = (arms, cfg, remark) => {
+  const pts = arms.map(a => ({ id: a.id, lr: parseFloat(a.lr), y: a.evals.find(e => e.value != null && cfgOf(e) === cfg)?.value }))
+    .filter(p => p.y != null).sort((a, b) => a.lr - b.lr);
+  if (new Set(pts.map(p => p.lr)).size < 3) return "";
+  const [a, b, c] = quadFit(pts.map(p => [Math.log10(p.lr), p.y]));
+  const f = x => a * x * x + b * x + c;
+  const vx = -b / (2 * a);
+  const x0 = Math.log10(5e-6), x1 = Math.log10(6e-5);
+  const xs = Array.from({ length: 81 }, (_, i) => x0 + (x1 - x0) * i / 80);
+  const ys = [...xs.map(f), ...pts.map(p => p.y)];
+  const y0 = Math.floor(Math.min(...ys) * 5) / 5 - 0.1, y1 = Math.ceil(Math.max(...ys) * 5) / 5 + 0.1;
+  const W = 640, H = 280, L = 52, R = 16, T = 16, B = 40;
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R);
+  const Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
+  const xt = [5e-6, 1e-5, 1.4e-5, 2e-5, 4e-5].map(v => `<line class="ax" x1="${X(Math.log10(v))}" x2="${X(Math.log10(v))}" y1="${T}" y2="${H - B}"/><text class="tk" x="${X(Math.log10(v))}" y="${H - B + 16}" text-anchor="middle">${v.toExponential(1).replace(".0e", "e")}</text>`).join("");
+  const step = (y1 - y0) > 1.2 ? 0.5 : 0.2;
+  const yt = Array.from({ length: Math.floor((y1 - y0) / step) + 1 }, (_, i) => Math.ceil(y0 / step) * step + i * step).filter(v => v <= y1)
+    .map(v => `<line class="ax" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tk" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`).join("");
+  const fitPath = xs.map((x, i) => `${i ? "L" : "M"}${X(x).toFixed(1)},${Y(f(x)).toFixed(1)}`).join("");
+  const segPath = pts.map((p, i) => `${i ? "L" : "M"}${X(Math.log10(p.lr)).toFixed(1)},${Y(p.y).toFixed(1)}`).join("");
+  const dots = pts.map(p => `<circle class="pt" cx="${X(Math.log10(p.lr))}" cy="${Y(p.y)}" r="4.5"/><text class="lb" x="${X(Math.log10(p.lr)) + 7}" y="${Y(p.y) - 8}">${p.y.toFixed(2)}</text>`).join("");
+  const inside = vx >= x0 && vx <= x1;
+  const vmark = inside ? `<circle class="vx" cx="${X(vx)}" cy="${Y(f(vx))}" r="4"/>` : "";
+  const kind = a > 0 ? "开口向上，顶点是最低点" : "开口向下，顶点是最高点";
+  const vtxt = `${kind}：lr ≈ ${(10 ** vx).toExponential(2)}，拟合分 ${f(vx).toFixed(2)}${inside ? "" : "（在图示范围外）"}`;
+  const ext = [5e-6, 1e-5].map(v => `${v.toExponential(0)} → ${f(Math.log10(v)).toFixed(2)}`).join("，");
+  return `<section class="card lrfit">
+    <h2>lr–总分二次拟合（cfg ${cfg}）</h2>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="lr 与 QImageBench 总分，实测折线和二次拟合">
+      ${yt}${xt}<path class="fit" d="${fitPath}"/><path class="seg" d="${segPath}"/>${dots}${vmark}
+      <text class="tk" x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">lr（对数坐标）</text>
+    </svg>
+    <p class="note">实线是实测点直接连线，虚线是在 log10(lr) 上的二次拟合：y = ${a.toFixed(4)}x² + ${b.toFixed(4)}x + ${c.toFixed(2)}。${vtxt}。外推：${ext}。</p>
+    <p class="note">${remark}</p>
+  </section>`;
+};
+
+const LRFIT_REMARK = {
+  "4": "只有 3 个点，二次曲线正好穿过全部点，没有剩余自由度，看不出噪声大小；三个 arm 的分差都在 0.5 以内。在 1.4e-5 到 4e-5 之间分数随 lr 减小而单调上升，拟合给不出这个范围内的最优 lr，只说明最优值可能在 1.4e-5 或更低。",
+  "1": "cfg 1 去掉了 CFG 的放大作用，更直接反映模型本身。同样只有 3 个点、没有剩余自由度；三个 arm 分差只有 0.34，比 cfg 4 还小。排序变成 2e-5 最高，曲线开口向下，顶点落在 2e-5 和 4e-5 之间，与 cfg 4 指向更小 lr 的结论不一致，说明这个区间内 lr 对分数的影响已经小于评测噪声。"
+};
+
+const L1_PALETTE = ["#2f7fd8", "#2bb39b", "#c4572c", "#8a5cc7", "#d1a020", "#d0457e", "#4f9a3a", "#3aa6c4", "#a2683a", "#6e7bd6"];
+const L1_ORACLE_COLORS = { gpt_oracle: "#e8812a", nogpt_oracle: "#b3762e" };
+const L1_START_COLOR = "#8e8d87";
+
+const smoothPath = P => {
+  const n = P.length, d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]));
+  for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : (d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2));
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  let out = `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const dx = (P[i + 1][0] - P[i][0]) / 3;
+    out += `C${(P[i][0] + dx).toFixed(1)},${(P[i][1] + m[i] * dx).toFixed(1)} ${(P[i + 1][0] - dx).toFixed(1)},${(P[i + 1][1] - m[i + 1] * dx).toFixed(1)} ${P[i + 1][0].toFixed(1)},${P[i + 1][1].toFixed(1)}`;
+  }
+  return out;
+};
+
+const TOTAL_AXES = [["cosmos500", "c500"], ["arena1000", "arena"], ["arena OCR", "ocr"], ["arena no OCR", "noocr"], ["总分", "value"]];
+
+const normChart = (rows, names, valuesOf, aria) => {
+  const series = rows.map(({ id, e }) => ({ id, v: valuesOf(e) })).filter(s => s.v && s.v.every(x => x != null))
+    .map(s => ({ ...s, oracle: s.id in L1_ORACLE_COLORS, start: !ARMS.some(a => a.id === s.id) }));
+  if (series.length < 2) return "";
+  let k = 0;
+  series.forEach(s => { s.c = s.oracle ? L1_ORACLE_COLORS[s.id] : s.start ? L1_START_COLOR : L1_PALETTE[k++ % L1_PALETTE.length]; });
+  const L1_NAMES = names;
+  const W = 860, H = 360, L = 40, R = 200, T = 14, B = 44;
+  const mn = L1_NAMES.map((_, i) => Math.min(...series.map(s => s.v[i])));
+  const mx = L1_NAMES.map((_, i) => Math.max(...series.map(s => s.v[i])));
+  const nv = (v, i) => mx[i] > mn[i] ? (v - mn[i]) / (mx[i] - mn[i]) : 0.5;
+  const X = i => L + (W - L - R) * (i + 0.5) / L1_NAMES.length;
+  const Y = v => T + (H - T - B) * (1.05 - v) / 1.1;
+  const grid = [0, 0.2, 0.4, 0.6, 0.8, 1].map(v => `<line class="ax" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tk" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`).join("");
+  const xl = L1_NAMES.map((n, i) => {
+    const w = n.split(" ");
+    const lines = w.length > 1 ? [w.slice(0, Math.ceil(w.length / 2)).join(" "), w.slice(Math.ceil(w.length / 2)).join(" ")] : [n];
+    return lines.map((s, j) => `<text class="xl" x="${X(i)}" y="${H - (lines.length === 2 ? 25 - j * 15 : 18)}" text-anchor="middle">${esc(s)}</text>`).join("");
+  }).join("");
+  const last = L1_NAMES.length - 1, gap = 14;
+  const tags = series.map((s, j) => ({ j, y0: Y(nv(s.v[last], last)) })).sort((a, b) => a.y0 - b.y0);
+  tags.forEach((t, j) => { t.y = Math.max(t.y0, j ? tags[j - 1].y + gap : T); });
+  const over = tags.length ? tags[tags.length - 1].y - (H - B) : 0;
+  if (over > 0) { tags.forEach(t => { t.y -= over; }); for (let j = tags.length - 2; j >= 0; j--) tags[j].y = Math.min(tags[j].y, tags[j + 1].y - gap); }
+  const tagY = Object.fromEntries(tags.map(t => [t.j, t]));
+  const body = series.map((s, j) => {
+    const pts = s.v.map((v, i) => [X(i), Y(nv(v, i))]);
+    const d = smoothPath(pts);
+    const dots = pts.map(([x, y], i) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${s.c}"><title>${esc(s.id)} · ${esc(L1_NAMES[i])}: ${s.v[i].toFixed(2)}</title></circle>`).join("");
+    const t = tagY[j], x0 = X(last);
+    const tag = `<path d="M${x0 + 7},${t.y0.toFixed(1)}L${x0 + 18},${t.y.toFixed(1)}L${x0 + 24},${t.y.toFixed(1)}" stroke="${s.c}" fill="none" style="stroke-width:1.2;stroke-dasharray:none"/><text x="${x0 + 28}" y="${(t.y + 4).toFixed(1)}" fill="${s.c}">${esc(s.id)}</text>`;
+    return `<g class="s${s.oracle ? " oracle" : ""}"><title>${esc(s.id)}\n${L1_NAMES.map((n, i) => `${n}: ${s.v[i].toFixed(2)}`).join("\n")}</title><path d="${d}" stroke="${s.c}"/>${dots}${tag}</g>`;
+  }).join("");
+  return `<div class="l1c"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grid}${xl}${body}</svg></div>`;
+};
+
+
 const renderGroup = g => {
   const arms = ARMS.filter(a => a.group === g.id);
   const cards = arms.map(a => `<article class="arm">
     <h3>${esc(a.id)}</h3>
     <div class="lr">${esc(a.lr)}<small>${esc(a.lrRel)}</small></div>
     <dl class="kv">
-      <dt>wandb</dt><dd><a href="https://wandb.ai/cosmos-lab/cosmos3_generator/runs/${esc(a.wandb)}" target="_blank" rel="noopener"><code>${esc(a.wandb)}</code></a></dd>
+      <dt>wandb</dt><dd>${a.wandb ? `<a href="https://wandb.ai/cosmos-lab/cosmos3_generator/runs/${esc(a.wandb)}" target="_blank" rel="noopener"><code>${esc(a.wandb)}</code></a>` : "—"}</dd>
     </dl>
   </article>`).join("");
   const rows = [
+    ...(g.id === "oracle" ? [] : ARMS.filter(a => a.group === "oracle").flatMap(a => a.evals.map(e => ({ id: a.id, e })))),
     ...(g.start || []).map(e => ({ id: e.id, e })),
     ...arms.flatMap(a => a.evals.map(e => ({ id: a.id, e })))
   ];
-  const scoreRows = rows.map(({ id, e }) => `<tr>
-    <td class="nw"><code>${esc(id)}</code></td><td class="nw">${esc(e.bench)}</td><td class="nw">${esc(e.ckpt)}</td>
-    <td class="n">${num(e.value)}</td><td class="n">${num(e.arena)}</td><td class="n">${num(e.ocr)}</td><td class="n">${num(e.noocr)}</td><td class="n">${num(e.c500)}</td></tr>`).join("");
+  const baseBench = e => e.bench.replace(/ cfg=\S+/, "");
+  const rowKey = ({ id, e }) => `${id}|${baseBench(e)}|${e.ckpt}`;
+  const slots = [...new Map(rows.map(r => [rowKey(r), r])).values()];
+  const alignedRows = cfg => slots.map(s => rows.find(r => rowKey(r) === rowKey(s) && cfgOf(r.e) === cfg)
+    ?? { id: s.id, e: { bench: baseBench(s.e), ckpt: s.e.ckpt } });
+  const l1Table = cfg => `<div class="tw"><table><thead><tr><th>实验</th><th>评测</th><th>checkpoint</th>${L1_NAMES.map(n => `<th class="n">${esc(n)}</th>`).join("")}</tr></thead><tbody>${alignedRows(cfg).map(({ id, e }) => {
+    const l1 = L1_SCORES[e.out] || [];
+    return `<tr><td class="nw"><code>${esc(id)}</code></td><td class="nw">${esc(baseBench(e))}</td><td class="nw">${esc(e.ckpt)}</td>${L1_NAMES.map((_, i) => `<td class="n">${num(l1[i])}</td>`).join("")}</tr>`;
+  }).join("")}</tbody></table></div>`;
+  const scoreTable = cfg => `<div class="tw"><table><thead><tr><th>实验</th><th>评测</th><th>checkpoint</th><th class="n">总分</th><th class="n">arena1000</th><th class="n">arena OCR</th><th class="n">arena no OCR</th><th class="n">cosmos500</th></tr></thead><tbody>${alignedRows(cfg).map(({ id, e }) => `<tr>
+    <td class="nw"><code>${esc(id)}</code></td><td class="nw">${esc(baseBench(e))}</td><td class="nw">${esc(e.ckpt)}</td>
+    <td class="n">${num(e.value)}</td><td class="n">${num(e.arena)}</td><td class="n">${num(e.ocr)}</td><td class="n">${num(e.noocr)}</td><td class="n">${num(e.c500)}</td></tr>`).join("")}</tbody></table></div>`;
   const outRows = rows.map(({ id, e }) => `<tr><td class="nw"><code>${esc(id)}</code></td><td class="path">${esc(e.out)}</td></tr>`).join("");
+  const cfgs = g.cfgs || ["4", "1"];
+  const subTabs = cfgs.map(c => `<button type="button" role="tab" data-cfg="${c}" aria-selected="${c === DEFAULT_CFG}" tabindex="${c === DEFAULT_CFG ? 0 : -1}">cfg ${c}</button>`).join("");
+  const panes = cfgs.map(c => `<div class="cfgpane" data-cfg="${c}"${c === DEFAULT_CFG ? "" : " hidden"}>
+    <section class="card">
+      <h2>QIB（cfg ${c}）</h2>
+      ${g.skip?.[c] ? `<p class="note"><span class="pill off">不测</span> ${esc(g.skip[c])}</p>` : ""}
+      ${scoreTable(c)}
+      ${normChart(alignedRows(c), TOTAL_AXES.map(([n]) => n), e => TOTAL_AXES.map(([, f]) => e[f]), "各实验在 4 个子集和总分上的分数，每列内按 min–max 归一化")}
+    </section>
+    <details class="card fold">
+      <summary><h2>QIB L1 维度（cfg ${c}）</h2></summary>
+      ${l1Table(c)}
+      <p class="note">1500 张图合在一起的 L1 平均（只计有这一项分数的图），口径同 QImageBench leaderboard 的 L1 表。</p>
+      ${normChart(alignedRows(c), L1_NAMES, e => L1_SCORES[e.out], "各实验在 5 个 L1 维度上的分数，每列内按 min–max 归一化")}
+    </details>
+    ${lrFitChart(arms.slice(0, 3), c, LRFIT_REMARK[c])}
+  </div>`).join("");
   return `<div class="panel" role="tabpanel" id="panel-${esc(g.id)}" aria-labelledby="tab-${esc(g.id)}">
   <section class="card">
     <h2>${esc(g.desc)}</h2>
     <div class="arms">${cards}</div>
   </section>
-  <section class="card">
-    <h2>QIB</h2>
-    <div class="tw"><table><thead><tr><th>实验</th><th>评测</th><th>checkpoint</th><th class="n">总分</th><th class="n">arena1000</th><th class="n">arena OCR</th><th class="n">arena no OCR</th><th class="n">cosmos500</th></tr></thead><tbody>${scoreRows}</tbody></table></div>
+  <div class="tabs sub" role="tablist" aria-label="cfg">${subTabs}</div>
+  ${panes}
+  <details class="card fold">
+    <summary><h2>结果目录</h2></summary>
     <div class="tw"><table><thead><tr><th>实验</th><th>结果目录（evaluation_results/ 下）</th></tr></thead><tbody>${outRows}</tbody></table></div>
-  </section>
+  </details>
 </div>`;
 };
 
-document.getElementById("tabs").innerHTML = GROUPS.map(g =>
-  `<button type="button" role="tab" id="tab-${esc(g.id)}" aria-controls="panel-${esc(g.id)}" data-g="${esc(g.id)}">${esc(g.id)}</button>`).join("");
-document.getElementById("panels").innerHTML = GROUPS.map(renderGroup).join("");
+const shiftSigma = (t, S) => S * t / (1 + (S - 1) * t);
+const dShift = (t, S) => S / (1 + (S - 1) * t) ** 2;
+const GRID_N = 1000;
+
+const SCHED_PRESETS = {
+  ours_img: { label: "我们 t2i（MoE；logitnormal(0,1) + shift 6）", moe: true, dist: "logitnormal", m: 0, sd: 1, s: 1.29, S: 6, p: 0, infS: 3, infN: 50 },
+  ours_vid: { label: "我们视频（MoE；waver = mode(1.29) + shift）", moe: true, dist: "mode", m: 0, sd: 1, s: 1.29, S: 6, p: 0, infS: 3, infN: 50 },
+  qwen21: { label: "Qwen-Image 2.1（推断：logitnormal(0,1)，1024² shift ≈ 2）", dist: "logitnormal", m: 0, sd: 1, s: 1.29, S: 2, p: 0, infS: 2, infN: 40 },
+  fibo2: { label: "FIBO 2（微调脚本：0.9·logitnormal(1.15,1) + 0.1·U）", dist: "logitnormal", m: 1.15, sd: 1, s: 1.29, S: 1, p: 0.1, infS: 3.16, infN: 50 },
+  sd3: { label: "SD3（logitnormal(0,1) + shift 3）", dist: "logitnormal", m: 0, sd: 1, s: 1.29, S: 3, p: 0, infS: 3, infN: 28 },
+  waver_t2i: { label: "Waver 1.0 t2i（logitnormal(0.5,1) + shift 3）", dist: "logitnormal", m: 0.5, sd: 1, s: 1.29, S: 3, p: 0, infS: 3, infN: 50 },
+  flux3_rel: { label: "FLUX.3（训练未公开；推理 α 6.93，按 logitnormal 猜）", dist: "logitnormal", m: 0, sd: 1, s: 1.29, S: 6.93, p: 0, infS: 6.93, infN: 50 },
+  flux3_now: { label: "FLUX.3（训练未公开；推理 α 16，按 logitnormal 猜）", dist: "logitnormal", m: 0, sd: 1, s: 1.29, S: 16, p: 0, infS: 16, infN: 50 },
+  hunyuan3: { label: "HunyuanImage 3.0（MoE；训练未公开，按 NeMo 微调配置 logitnormal(0,1) + shift 3）", moe: true, dist: "logitnormal", m: 0, sd: 1, s: 1.29, S: 3, p: 0, infS: 3, infN: 50 }
+};
+
+const schedDensity = ({ dist, m, sd, s, S, p }) => {
+  const grid = new Float64Array(GRID_N);
+  const sig = i => (i + 0.5) / GRID_N;
+  if (dist === "uniform") {
+    for (let i = 0; i < GRID_N; i++) { const x = sig(i); grid[i] = 1 / dShift(x / (S - (S - 1) * x), S); }
+  } else if (dist === "logitnormal") {
+    const mu = m + Math.log(S);
+    for (let i = 0; i < GRID_N; i++) {
+      const x = sig(i), z = (Math.log(x / (1 - x)) - mu) / sd;
+      grid[i] = Math.exp(-z * z / 2) / (Math.sqrt(2 * Math.PI) * sd * x * (1 - x));
+    }
+  } else {
+    const N = 400000;
+    for (let k = 0; k < N; k++) {
+      const u = (k + 0.5) / N;
+      const t = 1 - u - s * (Math.cos(Math.PI / 2 * u) ** 2 - 1 + u);
+      const x = shiftSigma(Math.min(1, Math.max(0, t)), S);
+      grid[Math.min(GRID_N - 1, Math.floor(x * GRID_N))] += GRID_N / N;
+    }
+  }
+  let Z = 0;
+  for (let i = 0; i < GRID_N; i++) Z += grid[i] / GRID_N;
+  for (let i = 0; i < GRID_N; i++) grid[i] = (1 - p) * grid[i] / Z + p;
+  const at = q => { let acc = 0; for (let i = 0; i < GRID_N; i++) { acc += grid[i] / GRID_N; if (acc >= q) return sig(i); } return 1; };
+  const mass = (a, b) => { let acc = 0; for (let i = 0; i < GRID_N; i++) { const x = sig(i); if (x >= a && x < b) acc += grid[i] / GRID_N; } return acc; };
+  let mean = 0;
+  for (let i = 0; i < GRID_N; i++) mean += sig(i) * grid[i] / GRID_N;
+  return { grid, mean, median: at(0.5), q25: at(0.25), q75: at(0.75), hi: mass(0.9, 1.01), lo: mass(0, 0.1), half: mass(0, 0.5) };
+};
+
+const infSigmas = (S, N) => Array.from({ length: N }, (_, i) => shiftSigma(1 - i / N, S));
+
+const schedSlot = (k, preset) => `<fieldset class="ctl slot" id="slot${k}">
+      <legend>曲线 ${k}</legend>
+      <label>预设 <select id="pre${k}">${Object.entries(SCHED_PRESETS).map(([id, v]) => `<option value="${id}"${v.moe ? ' class="moe"' : ""}${id === preset ? " selected" : ""}>${esc(v.label)}</option>`).join("")}</select></label>
+      <label>分布 <select id="dist${k}"><option value="logitnormal">logitnormal</option><option value="mode">mode（waver）</option><option value="uniform">uniform</option></select></label>
+      <label>均值 m <input type="range" id="m${k}" min="-2" max="3" step="0.05"><output id="m${k}v"></output></label>
+      <label>标准差 <input type="range" id="sd${k}" min="0.3" max="2" step="0.05"><output id="sd${k}v"></output></label>
+      <label>mode s <input type="range" id="s${k}" min="-1" max="1.75" step="0.01"><output id="s${k}v"></output></label>
+      <label>shift <input type="range" id="S${k}" min="1" max="16" step="0.01"><output id="S${k}v"></output></label>
+      <label>均匀混入 <input type="range" id="p${k}" min="0" max="0.5" step="0.01"><output id="p${k}v"></output></label>
+      <label>推理 shift <input type="range" id="infS${k}" min="1" max="16" step="0.01"><output id="infS${k}v"></output></label>
+      <label>推理步数 <input type="number" id="infN${k}" min="4" max="100" step="1"></label>
+      <label><input type="checkbox" id="on${k}" checked> 显示</label>
+    </fieldset>`;
+
+const renderSchedule = () => `<div class="panel" role="tabpanel" id="panel-schedule" aria-labelledby="tab-schedule">
+  <section class="card sched">
+    <h2>噪声分布 σ（σ = 1 是纯噪声）</h2>
+    <ul class="key">
+      <li>训练时图片：<code>train_time_image_distribution = logitnormal</code>（exp000 的 config.yaml）；每个样本的 shift = 6 × √面积 / 1024，1024² 档位是 6（<code>cosmos4_data_utils.py</code>）。</li>
+      <li>waver 只用在视频上（<code>train_time_video_distribution = waver</code>），t2i 训练的图片不走 waver。</li>
+      <li>我们的推理：UniPC 50 步，shift 3（<code>inference_fid.py</code> 的 <code>Cosmos3Generator</code> 里写死）。</li>
+      <li>shift 变换：σ = S·t / (1 + (S − 1)·t)。logitnormal：t = sigmoid(z)，z ~ N(m, 标准差²)；加 shift S 等价于均值变成 m + ln S。mode（waver）：t = 1 − u − s·(cos²(πu/2) − 1 + u)，u ~ U(0, 1)，s = 0 就是 uniform，s 不能超过 2/(π − 2) ≈ 1.75。均匀混入 p：最终 σ 以概率 p 直接取 U(0, 1)（FIBO 2 用 p = 0.1）。</li>
+      <li>预设里只有我们和 FIBO 2 的训练分布来自代码；Qwen 是从推理 shift 反推，FLUX.3 的训练分布未公开，按推理 α 套 logitnormal 只是猜测；HunyuanImage 3.0 的训练分布也未公开，预设取的是 NVIDIA NeMo AutoModel 微调配置，推理是固定 shift 3、50 步，与分辨率无关。金色底的预设是 MoE 模型。各家推理都是 linspace 网格加同一个 shift 公式，竖线标出推理各步的 σ。</li>
+    </ul>
+    <div class="slots">${schedSlot("A", "ours_img")}${schedSlot("B", "fibo2")}</div>
+    <div id="schedChart"></div>
+    <div class="tw" id="schedStats"></div>
+  </section>
+</div>`;
+
+const SLOT_FIELDS = ["dist", "m", "sd", "s", "S", "p", "infS", "infN"];
+
+const applyPreset = k => {
+  const select = document.getElementById(`pre${k}`);
+  const v = SCHED_PRESETS[select.value];
+  select.classList.toggle("moe", !!v.moe);
+  for (const f of SLOT_FIELDS) document.getElementById(`${f}${k}`).value = v[f];
+};
+
+const readSlot = k => {
+  const o = { k, on: document.getElementById(`on${k}`).checked, dist: document.getElementById(`dist${k}`).value };
+  for (const f of SLOT_FIELDS.slice(1)) o[f] = +document.getElementById(`${f}${k}`).value;
+  const fmt = { m: 2, sd: 2, s: 2, S: 2, p: 2, infS: 2 };
+  for (const [f, d] of Object.entries(fmt)) document.getElementById(`${f}${k}v`).textContent = o[f].toFixed(d);
+  for (const f of ["m", "sd"]) document.getElementById(`${f}${k}`).disabled = o.dist !== "logitnormal";
+  document.getElementById(`s${k}`).disabled = o.dist !== "mode";
+  return o;
+};
+
+const describeSlot = c => {
+  const base = c.dist === "logitnormal" ? `logitnormal(${c.m.toFixed(2)}, ${c.sd.toFixed(2)})` : c.dist === "mode" ? `mode(${c.s.toFixed(2)})` : "uniform";
+  return `${base} · shift ${c.S.toFixed(2)}${c.p > 0 ? ` · 均匀 ${(c.p * 100).toFixed(0)}%` : ""}`;
+};
+
+const drawSchedule = () => {
+  const curves = ["A", "B"].map(readSlot).filter(c => c.on).map(c => ({ ...c, cls: `c${c.k}`, dash: "", ...schedDensity(c) }));
+  const W = 720, H = 340, L = 46, R = 16, T = 14, B = 52;
+  const yMax = Math.min(12, Math.max(1, ...curves.flatMap(c => Array.from(c.grid)))) * 1.05;
+  const X = s => L + s * (W - L - R);
+  const Y = d => T + (1 - Math.min(d, yMax) / yMax) * (H - T - B);
+  const xt = [0, 0.2, 0.4, 0.6, 0.8, 1].map(v => `<line class="ax" x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}"/><text class="tk" x="${X(v)}" y="${H - B + 15}" text-anchor="middle">${v.toFixed(1)}</text>`).join("");
+  const yStep = yMax > 6 ? 2 : yMax > 3 ? 1 : 0.5;
+  const yt = Array.from({ length: Math.floor(yMax / yStep) + 1 }, (_, i) => i * yStep)
+    .map(v => `<line class="ax" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tk" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("");
+  const paths = curves.map(c => {
+    const d = Array.from(c.grid).map((v, i) => `${i ? "L" : "M"}${X((i + 0.5) / GRID_N).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+    return `<path class="crv ${c.cls}" d="${d}"/>`;
+  }).join("");
+  const inf = curves.map((c, j) => infSigmas(c.infS, Math.max(1, Math.round(c.infN))).map(s =>
+    `<line class="inf ${c.cls}" x1="${X(s).toFixed(1)}" x2="${X(s).toFixed(1)}" y1="${H - B + 22 + j * 8}" y2="${H - B + 28 + j * 8}"/>`).join("")).join("");
+  document.getElementById("schedChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="训练噪声 σ 的概率密度，shift A 与 shift B">
+    ${yt}${xt}${paths}${inf}
+    <text class="tk" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">σ（0 = 干净图，1 = 纯噪声）</text>
+    <text class="tk" x="12" y="${(T + H - B) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(T + H - B) / 2})">概率密度</text>
+  </svg>`;
+  const pct = v => (v * 100).toFixed(1) + "%";
+  document.getElementById("schedStats").innerHTML = `<table class="nosort"><thead><tr><th>曲线</th><th>训练分布</th><th class="n">等效 logit 均值</th><th class="n">σ 均值</th><th class="n">σ 中位数</th><th class="n">25%~75%</th><th class="n">P(σ &gt; 0.9)</th><th class="n">P(σ &lt; 0.5)</th><th class="n">P(σ &lt; 0.1)</th><th>推理</th></tr></thead><tbody>${
+    curves.map(c => `<tr><td class="nw">${c.k}</td><td class="nw">${describeSlot(c)}</td><td class="n">${c.dist === "logitnormal" ? (c.m + Math.log(c.S)).toFixed(2) : "—"}</td><td class="n">${c.mean.toFixed(3)}</td><td class="n">${c.median.toFixed(3)}</td><td class="n">${c.q25.toFixed(2)}~${c.q75.toFixed(2)}</td><td class="n">${pct(c.hi)}</td><td class="n">${pct(c.half)}</td><td class="n">${pct(c.lo)}</td><td class="nw">${Math.round(c.infN)} 步 · shift ${c.infS.toFixed(2)}</td></tr>`).join("")
+  }</tbody></table>`;
+};
+
+const EXTRA_TABS = [{ id: "schedule", label: "noise schedule", render: renderSchedule, init: () => {
+  for (const k of ["A", "B"]) {
+    applyPreset(k);
+    document.getElementById(`pre${k}`).addEventListener("change", () => { applyPreset(k); drawSchedule(); });
+    for (const f of [...SLOT_FIELDS, "on"]) document.getElementById(`${f}${k}`).addEventListener("input", drawSchedule);
+  }
+  drawSchedule();
+} }];
+
+document.getElementById("tabs").innerHTML = [...GROUPS.map(g => ({ id: g.id, label: g.id })), ...EXTRA_TABS].map(t =>
+  `<button type="button" role="tab" id="tab-${esc(t.id)}" aria-controls="panel-${esc(t.id)}" data-g="${esc(t.id)}">${esc(t.label)}</button>`).join("");
+document.getElementById("panels").innerHTML = GROUPS.map(renderGroup).join("") + EXTRA_TABS.map(t => t.render()).join("");
+EXTRA_TABS.forEach(t => t.init());
 
 const selectTab = id => {
   document.querySelectorAll("#tabs [role=tab]").forEach(b => {
@@ -250,10 +1019,21 @@ document.getElementById("tabs").addEventListener("keydown", ev => {
   selectTab(next.dataset.g);
   next.focus();
 });
+document.getElementById("panels").addEventListener("click", ev => {
+  const b = ev.target.closest(".tabs.sub [role=tab]");
+  if (!b) return;
+  const panel = b.closest(".panel");
+  panel.querySelectorAll(".tabs.sub [role=tab]").forEach(t => {
+    const on = t === b;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+  });
+  panel.querySelectorAll(".cfgpane").forEach(p => { p.hidden = p.dataset.cfg !== b.dataset.cfg; });
+});
 const initial = location.hash.slice(1);
-selectTab(GROUPS.some(g => g.id === initial) ? initial : GROUPS[0].id);
+selectTab([...GROUPS, ...EXTRA_TABS].some(g => g.id === initial) ? initial : GROUPS[0].id);
 
-document.querySelectorAll("table").forEach(table => {
+document.querySelectorAll("table:not(.nosort)").forEach(table => {
   table.querySelectorAll("thead th").forEach((th, col) => {
     th.classList.add("sortable");
     th.tabIndex = 0;

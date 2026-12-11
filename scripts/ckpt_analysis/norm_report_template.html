@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.3/plotly.min.js"></script>
+<style>
+:root {
+  --bg: #fcfcfb; --panel: #ffffff; --ink: #1d2027; --ink-2: #4a505c; --ink-3: #7a808c;
+  --rule: #e4e6ea; --track: #f0f1f3; --accent: #3b6fd4; --hi: #c0392b; --lo: #2563c9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181d; --panel: #1d2026; --ink: #e8eaee; --ink-2: #b4b9c3; --ink-3: #868c98;
+    --rule: #2c3038; --track: #252830; --accent: #5b87e0; --hi: #e5675a; --lo: #6b9cf0;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
+main { max-width: 1400px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 0 0 8px; }
+h3 { font-size: 15px; margin: 22px 0 6px; }
+.sub { color: var(--ink-2); margin: 0 0 16px; font-size: 13px; word-break: break-all; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--rule); margin: 16px 0; }
+.tabs button { border: 1px solid var(--rule); border-bottom: none; background: var(--track); color: var(--ink-2);
+  padding: 6px 14px; border-radius: 6px 6px 0 0; cursor: pointer; font: inherit; }
+.tabs button.on { background: var(--panel); color: var(--ink); font-weight: 600; border-color: var(--accent); }
+.tabs.top button { font-size: 15px; padding: 8px 20px; }
+.tabs.minor { margin: 0 0 14px; }
+.tabs.minor button { padding: 4px 16px; font-size: 13px; }
+.panel[hidden] { display: none; }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; margin: 0 0 16px; }
+.note { color: var(--ink-2); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--rule); padding: 5px 8px; text-align: left; white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 600; background: var(--track); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.tw { overflow-x: auto; }
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 6px 0 10px; font-size: 13px; }
+.ctl select { font: inherit; font-size: 13px; padding: 3px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--ink); }
+.chart { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; font-size: 11px; }
+.chart .legend svg { display: inline-block; width: 20px; height: 8px; vertical-align: middle; }
+.chart .ax { stroke: var(--rule); }
+.chart .tk { fill: var(--ink-3); }
+.chart .hv { stroke: var(--ink-3); stroke-dasharray: 3 3; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 5; }
+.tip b { font-weight: 600; }
+.surf { width: 100%; min-height: 640px; border: 1px solid var(--rule); border-radius: 6px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.legend .bar { width: 220px; height: 10px; border-radius: 3px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+ul.find li { margin: 4px 0; }
+.branchnote { font-size: 13px; color: var(--ink-2); margin: -8px 0 12px; }
+.basechk { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--accent); margin: 0 0 14px; padding: 7px 14px;
+  border: 1.5px solid var(--accent); border-radius: 8px; background: var(--panel); cursor: pointer; user-select: none; }
+.basechk:has(input:checked) { background: var(--accent); color: #fff; }
+.basechk input { margin: 0; cursor: pointer; width: 16px; height: 16px; accent-color: #fff; }
+.basewrap { display: flex; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+<main>
+<h1>__TITLE__</h1>
+<p class="sub">__SUBTITLE__</p>
+
+<div class="tabs top" id="ckptTabs"></div>
+<p class="branchnote" id="ckptNote"></p>
+<div class="basewrap" id="baseWrap"></div>
+<div class="tabs top" id="branchTabs"></div>
+<div class="tabs" id="modTabs"></div>
+
+<section class="panel" id="p-attn">
+  <div class="tabs minor" id="attnViewTabs"></div>
+  <div class="card" id="attnView-layer">
+    <h2 id="attnLayerTitle"></h2>
+    <div class="chart" id="attnLayerChart"></div>
+    <p class="note">整层范数 = sqrt(Σ<sub>h</sub> ‖W<sub>h</sub>‖²)。<span class="llmref"></span></p>
+  </div>
+  <div class="card" id="attnView-mean" hidden>
+    <h2 id="attnMeanTitle"></h2>
+    <div class="chart" id="attnMeanChart"></div>
+    <p class="note">head 平均 = 本层 64 个 head 范数 ‖W<sub>h</sub>‖<sub>F</sub> 的算术平均。<span class="llmref"></span></p>
+  </div>
+  <div class="card" id="attnView-dist" hidden>
+    <h2 id="attnHeatTitle"></h2>
+    <p class="note" id="attnHeadNote"></p>
+    <h3>每层 64 个 head 范数的分布：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
+    <div class="chart" id="attnDistChart"></div>
+    <div id="attnDistChartBaseWrap" hidden>
+      <h3 id="attnDistChartBaseTitle"></h3>
+      <div class="chart" id="attnDistChartBase"></div>
+    </div>
+    <h3>每层 head 范数的离散程度（CV = 标准差 / 均值）</h3>
+    <div class="chart" id="attnSpreadChart"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-router" hidden>
+  <div class="card">
+    <h2>router 权重</h2>
+    <p class="note">router 的行范数统计（行长度偏离 1、行长度离散度、公共方向份额、有效秩/专家数、余弦 &gt; 0.5 的行对比例）需要读完整的 [128, 4096] 矩阵，正在补算，下一版加上。</p>
+    <div class="chart" id="routerLayerChart"></div>
+    <p class="note">上图暂时只有整层 ‖W<sub>router</sub>‖<sub>F</sub>。虚线是 Megatron LLM 的 router 初始化：正态分布 std 0.02，整块 [专家数, hidden] 是一个 AdamH 球面，半径 0.02·√(专家数·hidden)，训练全程不变；单个专家那一行的范数可以变。</p>
+  </div>
+</section>
+
+<section class="panel" id="p-expert" hidden>
+  <div class="card" id="expView-shared">
+    <h2>shared expert：逐层 Frobenius 范数</h2>
+    <div class="chart" id="sharedChart"></div>
+    <p class="note"><span class="llmref"></span></p>
+  </div>
+  <div id="expView-routed" hidden>
+  <div class="tabs minor" id="expModTabs"></div>
+  <div class="card">
+    <h2 id="routedTitle"></h2>
+    <div class="ctl"><span>expert</span><select id="expPick"></select></div>
+    <div class="chart" id="routedChart"></div>
+    <p class="note" id="routedNote"></p>
+  </div>
+  <div class="card">
+    <h2 id="routedEachTitle"></h2>
+    <div class="surf" id="expSurf"></div>
+    <p class="note">拖动旋转，滚轮缩放。</p>
+    <h3>每层 128 个 expert 范数的分布：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
+    <div class="chart" id="expDistChart"></div>
+    <div id="expDistChartBaseWrap" hidden>
+      <h3 id="expDistChartBaseTitle"></h3>
+      <div class="chart" id="expDistChartBase"></div>
+    </div>
+    <h3>每层 expert 范数的离散程度（CV = 标准差 / 均值）</h3>
+    <div class="chart" id="expSpreadChart"></div>
+  </div>
+  </div>
+</section>
+
+<section class="panel" id="p-norm" hidden>
+  <div class="tabs minor" id="normTabs"></div>
+  <div class="card">
+    <h2 id="normTitle"></h2>
+    <div class="chart" id="normChart"></div>
+    <p class="note" id="normNote"></p>
+  </div>
+</section>
+</main>
+
+<script>
+const D = __DATA__;
+const NL = D.ckpts[D.order[0]].layers.length;
+const COLORS = ["#3b6fd4", "#e07b39", "#2f9e6e", "#c0392b", "#8e44ad", "#16a3b8", "#b8860b", "#d6336c", "#5c7cfa", "#6c757d"];
+const fmt = (v, d = 4) => v == null || !isFinite(v) ? "—" : (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : v.toPrecision(d));
+const fmtInt = v => v.toLocaleString("en-US");
+const logLabel = v => v >= 1e4 || v < 1e-3 ? v.toExponential(0) : String(+v.toPrecision(3));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const median = a => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const BRANCH_NAME = { net: "参数", ema: "EMA参数" };
+const PROJ = [["q", "Q"], ["k", "K"], ["v", "V"], ["o", "O"]];
+
+const state = { ckpt: D.order[0], branch: "net", mod: "q", view: "layer", expMod: "experts_gate", norm: "input_ln", base: null };
+const C = () => D.ckpts[state.ckpt];
+const BASES = D.baselines;
+const allowedBases = () => BASES.filter(b => b.for.includes(state.ckpt));
+const activeBase = () => allowedBases().find(b => b.key === state.base) || null;
+const BC = () => activeBase() ? D.ckpts[activeBase().key] : null;
+const BASE_COLOR = "#e07b39";
+const baseLine = (name, color, ys) => ({ name: `${activeBase().label} ${name}`, color, ys, dash: "2 3", width: 1.6 });
+
+const RES_SCALE = 1 / Math.sqrt(2 * NL);
+const ROUTER_INIT_STD = 0.02;
+const kaimingNorm = (rows, cols, fanIn, residual) => Math.sqrt(rows * cols / (3 * fanIn)) * (residual ? RES_SCALE : 1);
+const llmInit = () => {
+  const R0 = D.ckpts[D.order[0]], S = R0.shapes, nh = R0.heads ? R0.heads.num_heads : 64, hd = S.q_proj[0] / nh;
+  const [, I2, Hd] = S.experts_gate_up, I = I2 / 2, [, , Ie] = S.experts_down, nE = S.experts_gate_up[0];
+  const qkv = p => ({ whole: kaimingNorm(S[p][0], S[p][1], S[p][1], false), head: kaimingNorm(hd, S[p][1], S[p][1], false) });
+  const [oOut, oIn] = S.o_proj;
+  const gate = kaimingNorm(I, Hd, Hd, false), down = kaimingNorm(S.experts_down[1], Ie, Ie, true);
+  return {
+    q: qkv("q_proj"), k: qkv("k_proj"), v: qkv("v_proj"),
+    o: { whole: kaimingNorm(oOut, oIn, oIn, true), head: kaimingNorm(oOut, hd, oIn, true) },
+    expert: { experts_gate: gate, experts_up: gate, experts_down: down },
+    layer: { experts_gate: gate * Math.sqrt(nE), experts_up: gate * Math.sqrt(nE), experts_down: down * Math.sqrt(nE) },
+    shared: { shared_gate: kaimingNorm(S.shared_gate_up[0] / 2, S.shared_gate_up[1], S.shared_gate_up[1], false),
+      shared_up: kaimingNorm(S.shared_gate_up[0] / 2, S.shared_gate_up[1], S.shared_gate_up[1], false),
+      shared_down: kaimingNorm(S.shared_down[0], S.shared_down[1], S.shared_down[1], true) },
+    router: ROUTER_INIT_STD * Math.sqrt(nE * Hd),
+    norm: { input_ln: Math.sqrt(Hd), post_attn_ln: Math.sqrt(Hd), q_norm: Math.sqrt(hd), k_norm: Math.sqrt(hd) },
+  };
+};
+document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".llmref").forEach(el => {
+  el.textContent = `虚线是同形状矩阵按 Megatron LLM pin2sphere（hyperball）默认初始化的范数：kaiming uniform U(−1/√fan_in, 1/√fan_in)，即 ‖W‖_F = sqrt(rows·cols / (3·fan_in))；残差输出矩阵（o_proj、down）再乘 1/√(2L)，L = ${NL}。hyperball 训练全程把每个矩阵的范数固定在初始化值，所以 LLM 的这条线从头到尾不变。`;
+}));
+const refLine = (name, color, v) => ({ name: `LLM 初始化 ${name}：${fmt(v, 3)}`, color, ys: Array(NL).fill(v), dash: "7 5", width: 1.3, opacity: 0.85 });
+const mergedRefs = items => {
+  const groups = [];
+  items.forEach(([name, color, v]) => {
+    const g = groups.find(x => Math.abs(x.v - v) <= 1e-9 * Math.abs(v));
+    if (g) g.names.push(name); else groups.push({ names: [name], color, v });
+  });
+  return groups.map(g => refLine(g.names.join(" / "), g.color, g.v));
+};
+const redraw = {};
+
+function tabBar(el, items, get, set) {
+  const box = document.getElementById(el);
+  box.innerHTML = items.map(([id, label]) => `<button data-t="${id}">${label}</button>`).join("");
+  const sync = () => box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === get()));
+  box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { set(b.dataset.t); sync(); } });
+  sync();
+}
+
+
+function lineChart(el, series, opt = {}) {
+  const box = document.getElementById(el);
+  const W = 1200, H = opt.height || 340, L = 70, R = 16, T = 14, B = 34;
+  const logY = !!opt.logY;
+  const vals = series.flatMap(s => s.ys).filter(v => v != null && isFinite(v) && (!logY || v > 0));
+  if (!vals.length) { box.innerHTML = `<p class="note">无数据</p>`; return; }
+  let y0 = Math.min(...vals), y1 = Math.max(...vals);
+  if (opt.zeroBase && !logY) y0 = Math.min(0, y0);
+  if (logY) { y0 = Math.log10(y0); y1 = Math.log10(y1); }
+  if (y1 === y0) { y1 += 1; y0 -= 1; }
+  const pad = (y1 - y0) * 0.05; y0 -= pad; y1 += pad;
+  const X = x => L + x / (NL - 1) * (W - L - R);
+  const Y = v => { const t = logY ? Math.log10(v) : v; return T + (y1 - t) / (y1 - y0) * (H - T - B); };
+  const gridAt = (y, label, minor) => `<line class="ax" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"${minor ? ` stroke-dasharray="2 3" opacity="0.6"` : ""}/>` +
+    (label == null ? "" : `<text class="tk" x="${L - 6}" y="${y + 4}" text-anchor="end">${label}</text>`);
+  let yt = "";
+  if (logY) {
+    const k0 = Math.floor(y0), k1 = Math.ceil(y1), labelAll = y1 - y0 < 1.2, labelMinor = k1 - k0 <= 3;
+    for (let k = k0; k <= k1; k++) {
+      for (let m = 1; m <= 9; m++) {
+        const t = k + Math.log10(m);
+        if (t < y0 || t > y1) continue;
+        const v = m * 10 ** k;
+        yt += gridAt(Y(v), m === 1 || labelAll || (labelMinor && (m === 2 || m === 5)) ? logLabel(v) : null, m !== 1);
+      }
+    }
+  } else {
+    const nt = 6;
+    for (let i = 0; i <= nt; i++) { const t = y0 + (y1 - y0) * i / nt; yt += gridAt(Y(t), fmt(t, 3), false); }
+  }
+  const xt = [...Array(NL).keys()].filter(x => x % 10 === 0 || x === NL - 1).map(x => `<line class="ax" x1="${X(x)}" x2="${X(x)}" y1="${T}" y2="${H - B}"/><text class="tk" x="${X(x)}" y="${H - B + 16}" text-anchor="middle">${x}</text>`).join("");
+  const paths = series.map(s => {
+    let d = "", pen = false;
+    s.ys.forEach((v, i) => { if (v == null || !isFinite(v) || (logY && v <= 0)) { pen = false; return; } d += `${pen ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; });
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.8}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}${s.opacity ? ` opacity="${s.opacity}"` : ""}/>`;
+  }).join("");
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${yt}${xt}${paths}<line class="hv" id="${el}-hv" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
+    <text class="tk" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">层</text>
+    <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="${el}-hit"/></svg><div class="tip" id="${el}-tip"></div>` +
+    (opt.legend ? `<div class="legend">${series.map(s => `<span><svg width="20" height="8" style="vertical-align:middle"><line x1="0" x2="20" y1="4" y2="4" stroke="${s.color}" stroke-width="2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}/></svg> ${esc(s.name)}</span>`).join("")}</div>` : "");
+  const svg = box.querySelector("svg"), hit = document.getElementById(`${el}-hit`), hv = document.getElementById(`${el}-hv`), tip = document.getElementById(`${el}-tip`);
+  hit.addEventListener("mousemove", ev => {
+    const r = svg.getBoundingClientRect();
+    const sx = (ev.clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(NL - 1, Math.round((sx - L) / (W - L - R) * (NL - 1))));
+    hv.setAttribute("x1", X(i)); hv.setAttribute("x2", X(i)); hv.style.display = "";
+    tip.innerHTML = `<b>第 ${i} 层</b><br>` + series.map(s => `<span style="color:${s.color}">●</span> ${esc(s.name)}：${fmt(s.ys[i])}`).join("<br>");
+    tip.style.display = "block";
+    const bx = box.getBoundingClientRect();
+    const left = ev.clientX - bx.left + 14;
+    tip.style.left = (left + tip.offsetWidth > bx.width ? left - tip.offsetWidth - 28 : left) + "px";
+    tip.style.top = (ev.clientY - bx.top + 10) + "px";
+  });
+  hit.addEventListener("mouseleave", () => { hv.style.display = "none"; tip.style.display = "none"; });
+}
+
+const SEQUENTIAL = [[0, "#f7fbff"], [0.5, "#6baed6"], [1, "#08306b"]];
+const cameras = {};
+
+function surface3d(el, grid, xName, tipFn) {
+  const box = document.getElementById(el);
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--ink-2").trim(), rule = css.getPropertyValue("--rule").trim();
+  const NC = grid[0].length;
+  const s = grid.flat().filter(v => v != null && isFinite(v)).sort((a, b) => a - b);
+  const axis = title => ({ title: { text: title }, color: ink, gridcolor: rule, zerolinecolor: rule, backgroundcolor: "rgba(0,0,0,0)" });
+  const trace = {
+    type: "surface",
+    x: [...Array(NC).keys()],
+    y: [...Array(NL).keys()],
+    z: grid,
+    cmin: s[Math.floor(s.length * 0.01)],
+    cmax: s[Math.floor(s.length * 0.99)],
+    colorscale: SEQUENTIAL,
+    colorbar: { title: { text: "范数", side: "right" }, thickness: 14, len: 0.7 },
+    text: grid.map((row, l) => row.map((_, c) => tipFn(l, c))),
+    hovertemplate: "%{text}<extra></extra>",
+  };
+  const layout = {
+    height: 640,
+    margin: { l: 0, r: 0, t: 10, b: 0 },
+    paper_bgcolor: "rgba(0,0,0,0)",
+    font: { color: ink, size: 11 },
+    scene: {
+      xaxis: axis(xName),
+      yaxis: { ...axis("层"), autorange: "reversed" },
+      zaxis: axis("范数"),
+      aspectmode: "manual",
+      aspectratio: { x: 1.4, y: 1.4, z: 0.7 },
+      camera: cameras[el] || { eye: { x: 1.5, y: -1.5, z: 1.0 } },
+    },
+  };
+  Plotly.react(box, [trace], layout, { displaylogo: false, responsive: true });
+  if (!box.dataset.bound) {
+    box.on("plotly_relayout", ev => { if (ev["scene.camera"]) cameras[el] = ev["scene.camera"]; });
+    box.dataset.bound = "1";
+  }
+}
+
+function spreadStats(grid) {
+  return grid.map(row => {
+    const v = row.filter(x => x != null);
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
+    return { cv: sd / mean, mx: Math.max(...v), mn: Math.min(...v), md: median(v) };
+  });
+}
+
+const BAND_RGB = "33,102,172";
+const REF_COLOR = "#d6336c";
+
+function sortedQuantile(s, q) {
+  const pos = q * (s.length - 1), lo = Math.floor(pos), hi = Math.ceil(pos);
+  return s[lo] + (s[hi] - s[lo]) * (pos - lo);
+}
+
+function quantileBars(grid) {
+  return grid.map(row => {
+    const s = row.filter(v => v != null && isFinite(v)).sort((a, b) => a - b);
+    const q = p => sortedQuantile(s, p);
+    return { lo2: q(0.0228), hi2: q(1 - 0.0228), lo1: q(0.1587), hi1: q(1 - 0.1587),
+      mean: s.reduce((a, b) => a + b, 0) / s.length, min: s[0], max: s[s.length - 1] };
+  });
+}
+
+function quantileChart(el, grid, itemWord, ref, base, domain = []) {
+  const box = document.getElementById(el);
+  const d = quantileBars(grid), n = d.length;
+  const W = 1200, H = 400, L = 70, R = 16, T = 10, B = 34;
+  const vals = d.flatMap(r => [r.min, r.max]).concat(ref ? [ref.value] : [], base ? base.mean : []);
+  let y0 = Math.min(0, ...vals), y1 = Math.max(...vals);
+  domain.forEach(v => { if (v < y0) y0 = v; if (v > y1) y1 = v; });
+  const pad = (y1 - y0) * 0.06 || 0.01; y0 -= pad; y1 += pad;
+  const slot = (W - L - R) / n, X = i => L + slot * (i + 0.5), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
+  const ticks = [...Array(7).keys()].map(i => y0 + (y1 - y0) * i / 6);
+  const yt = ticks.map(t => `<line class="ax" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="tk" x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${fmt(t, 3)}</text>`).join("");
+  const xt = [...Array(n).keys()].filter(i => i % 10 === 0).map(i => `<text class="tk" x="${X(i)}" y="${H - B + 16}" text-anchor="middle">${i}</text>`).join("");
+  const bw = Math.max(2, slot * 0.72), r = Math.max(2, Math.min(4, slot * 0.3)), solid = `rgb(${BAND_RGB})`;
+  const bars = d.map((s, i) => {
+    const x = X(i);
+    return `<rect x="${x - bw / 2}" y="${Y(s.hi2)}" width="${bw}" height="${Math.max(1, Y(s.lo2) - Y(s.hi2))}" fill="rgba(${BAND_RGB},0.22)"/>` +
+      `<rect x="${x - bw / 2}" y="${Y(s.hi1)}" width="${bw}" height="${Math.max(1, Y(s.lo1) - Y(s.hi1))}" fill="rgba(${BAND_RGB},0.6)"/>` +
+      `<line x1="${x - bw / 2 - 1}" x2="${x + bw / 2 + 1}" y1="${Y(s.mean)}" y2="${Y(s.mean)}" stroke="#ffffff" stroke-width="1.6"/>` +
+      [s.min, s.max].map(v => `<line x1="${x}" x2="${x}" y1="${Y(s.mean)}" y2="${Y(v)}" stroke="${solid}" stroke-width="1.2" stroke-dasharray="3 2"/>` +
+        `<circle cx="${x}" cy="${Y(v)}" r="${r}" fill="var(--panel)" stroke="${solid}" stroke-width="1.3"/>`).join("");
+  }).join("");
+  const sw = "display:inline-block;vertical-align:middle;margin-right:4px;";
+  const refSvg = ref ? `<line x1="${L}" x2="${W - R}" y1="${Y(ref.value)}" y2="${Y(ref.value)}" stroke="${REF_COLOR}" stroke-width="1.6" stroke-dasharray="7 5"/>` : "";
+  const baseSvg = base ? `<path d="${base.mean.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}" fill="none" stroke="${BASE_COLOR}" stroke-width="1.8" stroke-dasharray="2 3"/>` : "";
+  box.innerHTML = `<div class="legend">` +
+    (ref ? `<span><span style="${sw}width:16px;border-top:1.6px dashed ${REF_COLOR}"></span>${esc(ref.label)}：${fmt(ref.value, 3)}</span>` : "") +
+    (base ? `<span><span style="${sw}width:16px;border-top:1.8px dotted ${BASE_COLOR}"></span>${esc(base.label)} mean</span>` : "") +
+    `<span><span style="${sw}width:12px;height:12px;background:rgba(${BAND_RGB},0.22)"></span>±2σ 分位（2.28% ~ 97.72%）</span>` +
+    `<span><span style="${sw}width:12px;height:12px;background:rgba(${BAND_RGB},0.6)"></span>±1σ 分位（15.87% ~ 84.13%）</span>` +
+    `<span><span style="${sw}width:14px;height:2px;background:#ffffff;outline:1px solid var(--rule)"></span>mean</span>` +
+    `<span><span style="${sw}height:12px;border-left:1.2px dashed ${solid}"></span><span style="${sw}width:10px;height:10px;border:1.3px solid ${solid};border-radius:50%"></span>min / max（从 mean 出发）</span></div>` +
+    `<svg viewBox="0 0 ${W} ${H}">${yt}${xt}${bars}${refSvg}${baseSvg}<rect class="hvb" id="${el}-hv" y="${T}" height="${H - T - B}" width="${slot}" fill="rgba(0,0,0,0.06)" style="display:none"/>` +
+    `<text class="tk" x="${W - R - 6}" y="${H - 4}" text-anchor="end">层</text>` +
+    `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="${el}-hit"/></svg><div class="tip" id="${el}-tip"></div>`;
+  const svg = box.querySelector("svg"), hit = document.getElementById(`${el}-hit`), hv = document.getElementById(`${el}-hv`), tip = document.getElementById(`${el}-tip`);
+  hit.addEventListener("mousemove", ev => {
+    const rc = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(n - 1, Math.floor(((ev.clientX - rc.left) / rc.width * W - L) / slot)));
+    const s = d[i], bx = box.getBoundingClientRect();
+    hv.setAttribute("x", X(i) - slot / 2); hv.style.display = "";
+    tip.innerHTML = `<b>第 ${i} 层</b>（${grid[i].length} 个 ${itemWord}）` +
+      `<br>±2σ 分位（2.28% ~ 97.72%）<b>${fmt(s.lo2)}</b> ~ <b>${fmt(s.hi2)}</b>` +
+      `<br>±1σ 分位（15.87% ~ 84.13%）<b>${fmt(s.lo1)}</b> ~ <b>${fmt(s.hi1)}</b>` +
+      `<br>mean <b>${fmt(s.mean)}</b><br>min <b>${fmt(s.min)}</b><br>max <b>${fmt(s.max)}</b>` +
+      (ref ? `<br>${esc(ref.label)} <b>${fmt(ref.value)}</b>（mean 是它的 ${fmt(s.mean / ref.value, 3)} 倍）` : "") +
+      (base ? `<br>${esc(base.label)} mean <b>${fmt(base.mean[i])}</b>（mean 是它的 ${fmt(s.mean / base.mean[i], 3)} 倍）` : "");
+    tip.style.display = "block";
+    const left = ev.clientX - bx.left + 14;
+    tip.style.left = (left + tip.offsetWidth > bx.width ? left - tip.offsetWidth - 28 : left) + "px";
+    tip.style.top = (ev.clientY - bx.top + 10) + "px";
+  });
+  hit.addEventListener("mouseleave", () => { hv.style.display = "none"; tip.style.display = "none"; });
+}
+
+function distCharts(distEl, spreadEl, grid, itemWord, ref, baseGrid) {
+  const st = spreadStats(grid);
+  const base = baseGrid ? { label: activeBase().label, mean: quantileBars(baseGrid).map(s => s.mean) } : null;
+  const finite = g => g.flat().filter(v => v != null && isFinite(v));
+  const domain = baseGrid ? [...finite(grid), ...finite(baseGrid)] : [];
+  quantileChart(distEl, grid, itemWord, ref, base, domain);
+  document.getElementById(distEl + "BaseWrap").hidden = !baseGrid;
+  if (baseGrid) {
+    document.getElementById(distEl + "BaseTitle").textContent = `对比：${BC().label} 的同一分布（纵轴与上图相同）`;
+    quantileChart(distEl + "Base", baseGrid, itemWord, ref, null, domain);
+  }
+  lineChart(spreadEl, [
+    { name: "CV", color: COLORS[0], ys: st.map(s => s.cv) },
+    ...(baseGrid ? [baseLine("CV", BASE_COLOR, spreadStats(baseGrid).map(s => s.cv))] : []),
+  ], { height: 240, legend: !!baseGrid });
+}
+
+const ATTN_VIEWS = [["layer", "逐层"], ["mean", "head 平均"], ["dist", "分位数统计"]];
+const EXP_VIEWS = [["shared", "shared expert"], ["routed", "routed expert"]];
+const EXP_MODS = [["experts_gate", "gate"], ["experts_up", "up"], ["experts_down", "down"]];
+const NORM_ITEMS = [["input_ln", "input_layernorm [4096]"], ["post_attn_ln", "post_attention_layernorm [4096]"], ["q_norm", "q_norm [128]"], ["k_norm", "k_norm [128]"]];
+
+(function attnTab() {
+  const pending = `<p class="note">计算中</p>`;
+  const draw = () => {
+    const H = C().heads ? C().heads.proj : null;
+    const layerNorm = (src, p, b) => src[p][b].map(row => Math.sqrt(row.reduce((a, v) => a + v * v, 0)));
+    const headMean = (src, p, b) => src[p][b].map(row => row.reduce((a, v) => a + v, 0) / row.length);
+    const p = state.mod, b = state.branch, P = p.toUpperCase(), B = BRANCH_NAME[b];
+    const color = COLORS[PROJ.findIndex(([k]) => k === p)];
+    ATTN_VIEWS.forEach(([v]) => { document.getElementById("attnView-" + v).hidden = v !== state.view; });
+    document.getElementById("attnLayerTitle").textContent = `${P}（${B}）：逐层 Frobenius 范数`;
+    document.getElementById("attnMeanTitle").textContent = `${P}（${B}）：逐层 head 平均 Frobenius 范数`;
+    document.getElementById("attnHeatTitle").textContent = `${P}（${B}）：每个 head 的 Frobenius 范数`;
+    document.getElementById("attnHeadNote").textContent = p === "o" ? "o 的第 h 个 head 是第 128h–128h+127 列。" : `${p} 的第 h 个 head 是第 128h–128h+127 行。`;
+    if (!H) {
+      ["attnLayerChart", "attnMeanChart", "attnDistChart", "attnSpreadChart"].forEach(id => { document.getElementById(id).innerHTML = pending; });
+      return;
+    }
+    const ref = llmInit();
+    const BH = BC() && BC().heads ? BC().heads.proj : null;
+    const one = (fn, suffix, unit) => [
+      { name: `${P} ${suffix}`, color, ys: fn(H, p, b) },
+      ...(BH ? [baseLine(`${P} ${suffix}`, color, fn(BH, p, b))] : []),
+      refLine(P, color, ref[p][unit]),
+    ];
+    lineChart("attnLayerChart", one(layerNorm, "整层", "whole"), { legend: true, zeroBase: true });
+    lineChart("attnMeanChart", one(headMean, "head 平均", "head"), { legend: true, zeroBase: true });
+    distCharts("attnDistChart", "attnSpreadChart", H[p][b], "head", { label: `LLM 初始化 ${P}`, value: ref[p].head }, BH ? BH[p][b] : null);
+  };
+  PROJ.forEach(([k]) => { redraw[k] = draw; });
+})();
+
+(function routerTab() {
+  redraw.router = () => lineChart("routerLayerChart", [
+    { name: `‖W_router‖（${BRANCH_NAME[state.branch]}）`, color: COLORS[4], ys: C().layers.map(L => L.router[state.branch]) },
+    ...(BC() ? [baseLine("‖W_router‖", COLORS[4], BC().layers.map(L => L.router[state.branch]))] : []),
+    refLine("router", COLORS[4], llmInit().router),
+  ], { height: 280, legend: true, zeroBase: true });
+})();
+
+(function expertTab() {
+  const pick = document.getElementById("expPick");
+  pick.innerHTML = `<option value="all">全部（整层）</option>` + [...Array(128).keys()].map(e => `<option value="${e}">expert ${e}</option>`).join("");
+  pick.addEventListener("change", () => draw());
+  const draw = () => {
+    const b = state.branch, B = BRANCH_NAME[b];
+    const ref = llmInit();
+    EXP_VIEWS.forEach(([v]) => { document.getElementById("expView-" + v).hidden = v !== state.mod; });
+    if (state.mod === "shared") {
+      const sharedOpts = [["shared_gate", "gate"], ["shared_up", "up"], ["shared_down", "down"]];
+      lineChart("sharedChart", [
+        ...sharedOpts.map(([k, l], i) => ({ name: `shared ${l}`, color: COLORS[i], ys: C().layers.map(L => L[k][b]) })),
+        ...mergedRefs(sharedOpts.map(([k, l], i) => [l, COLORS[i], ref.shared[k]])),
+      ], { height: 300, legend: true, zeroBase: true });
+      return;
+    }
+    const k = state.expMod, i = EXP_MODS.findIndex(([x]) => x === k), l = EXP_MODS[i][1], color = COLORS[i];
+    const e = pick.value, unit = e === "all" ? ref.layer : ref.expert;
+    const routedYs = src => e === "all" ? src.layers.map(L => L[k][b]) : src.experts[k][b].map(row => row[+e]);
+    const routedName = e === "all" ? `experts ${l}` : `expert ${e} ${l}`;
+    document.getElementById("routedTitle").textContent = `routed experts ${l}（每层 128 个，${B}）：逐层 Frobenius 范数`;
+    document.getElementById("routedEachTitle").textContent = `每个 routed expert 的 ${l} 范数`;
+    lineChart("routedChart", [
+      { name: routedName, color, ys: routedYs(C()) },
+      ...(BC() ? [baseLine(routedName, color, routedYs(BC()))] : []),
+      refLine(l, color, unit[k]),
+    ], { height: 300, legend: true, zeroBase: true });
+    document.getElementById("routedNote").textContent = e === "all" ? "整层范数 = 本层 128 个 expert 的平方和开方。" : `expert ${e} 在每一层的 ${l} 范数（每层的 expert ${e} 是不同的参数，编号相同而已）。`;
+    const grid = C().experts[k][b];
+    surface3d("expSurf", grid, "expert", (ly, ex) => `<b>第 ${ly} 层 · expert ${ex}</b><br>${B} ${l} 范数：${fmt(grid[ly][ex])}`);
+    distCharts("expDistChart", "expSpreadChart", grid, "expert", { label: `LLM 初始化 ${l}`, value: ref.expert[k] }, BC() ? BC().experts[k][b] : null);
+  };
+  EXP_VIEWS.forEach(([v]) => { redraw[v] = draw; });
+})();
+
+(function normTab() {
+  const draw = () => {
+    const b = state.branch, k = state.norm, i = NORM_ITEMS.findIndex(([x]) => x === k), l = NORM_ITEMS[i][1];
+    document.getElementById("normTitle").textContent = `${l}（${BRANCH_NAME[b]}）：逐层 Frobenius 范数`;
+    lineChart("normChart", [
+      { name: l, color: COLORS[i], ys: C().layers.map(L => L[k][b]) },
+      ...(BC() ? [baseLine(l, COLORS[i], BC().layers.map(L => L[k][b]))] : []),
+      refLine(l.split(" ")[0], COLORS[i], llmInit().norm[k]),
+    ], { height: 380, logY: true, legend: true });
+    document.getElementById("normNote").innerHTML = `纵轴为对数。RMSNorm 的计算是 <code>weight * x̂</code>。虚线是 Megatron LLM 的初始化：weight 全 1，所以 [4096] 的范数是 64，[128] 的范数约 11.3。注意 LLM 的 RMSNorm 增益是一维参数，走普通 Adam，不在 hyperball 球面上，所以这条线只是起点，训练中会变。最终 norm（<code>norm_moe_gen</code>，[4096]）：${BRANCH_NAME[b]} 范数 ${fmt(C().final_norm[b])}` +
+      (BC() ? `；${esc(activeBase().label)} ${fmt(BC().final_norm[b])}。` : "。");
+  };
+  redraw.norm = draw;
+})();
+
+const MODS = [...PROJ, ["router", "router"], ...EXP_VIEWS, ["norm", "rmsnorm"]];
+const isProj = m => PROJ.some(([p]) => p === m);
+const panelOf = m => isProj(m) ? "attn" : EXP_VIEWS.some(([v]) => v === m) ? "expert" : m;
+const show = () => {
+  ["attn", "router", "expert", "norm"].forEach(p => { document.getElementById("p-" + p).hidden = p !== panelOf(state.mod); });
+  document.getElementById("ckptNote").innerHTML = `<code>${esc(C().checkpoint)}</code>` + (C().note ? `<br>${esc(C().note)}` : "");
+  const wrap = document.getElementById("baseWrap");
+  wrap.innerHTML = allowedBases().map(b =>
+    `<label class="basechk"><input type="checkbox" data-base="${esc(b.key)}"${activeBase() === b ? " checked" : ""}><span>叠加 ${esc(D.ckpts[b.key].label)}（点线）</span></label>`).join("");
+  wrap.querySelectorAll("input").forEach(input => input.addEventListener("change", ev => {
+    state.base = ev.target.checked ? ev.target.dataset.base : null;
+    show();
+  }));
+  const sub = isProj(state.mod) ? "/" + state.view : state.mod === "norm" ? "/" + state.norm : state.mod === "routed" ? "/" + EXP_MODS.find(([k]) => k === state.expMod)[1] : "";
+  history.replaceState(null, "", `#${state.ckpt}/${state.branch}/${state.mod}${sub}${activeBase() ? "/base=" + activeBase().key : ""}`);
+  redraw[state.mod]();
+};
+const hashParts = location.hash.slice(1).split("/");
+const [hc, hb, hm, hv, hp] = hashParts;
+const hashBase = hashParts.find(p => p === "base" || p.startsWith("base="));
+if (hashBase) state.base = hashBase === "base" ? BASES[0]?.key ?? null : hashBase.slice(5);
+if (ATTN_VIEWS.some(([v]) => v === hv)) state.view = hv;
+if (NORM_ITEMS.some(([k]) => k === hv)) state.norm = hv;
+const hashExpMod = EXP_MODS.find(([, l]) => l === hv);
+if (hashExpMod) state.expMod = hashExpMod[0];
+tabBar("expModTabs", EXP_MODS, () => state.expMod, k => { state.expMod = k; show(); });
+tabBar("normTabs", NORM_ITEMS.map(([k, l]) => [k, l.split(" ")[0]]), () => state.norm, k => { state.norm = k; show(); });
+tabBar("attnViewTabs", ATTN_VIEWS, () => state.view, v => { state.view = v; show(); });
+if (hc in D.ckpts) state.ckpt = hc;
+if (hb in BRANCH_NAME) state.branch = hb;
+tabBar("ckptTabs", D.order.map(k => [k, D.ckpts[k].label]), () => state.ckpt, c => { state.ckpt = c; show(); });
+if (MODS.some(([m]) => m === hm)) state.mod = hm;
+else if (hm === "attn") state.mod = isProj(hp) ? hp : "q";
+else if (hm === "expert") state.mod = hv === "routed" ? "routed" : "shared";
+tabBar("branchTabs", [["net", "参数"], ["ema", "EMA参数"]], () => state.branch, b => { state.branch = b; show(); });
+tabBar("modTabs", MODS, () => state.mod, m => { state.mod = m; show(); });
+show();
+</script>
+</body>
+</html>

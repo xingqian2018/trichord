@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QImageBench: absolute scoring vs pairwise A-B win rates</title>
+<style>
+:root {
+  --bg: #fcfcfb; --panel: #ffffff; --ink: #1d2027; --ink-2: #4a505c; --ink-3: #7a808c;
+  --rule: #e4e6ea; --track: #f0f1f3; --accent: #3b6fd4;
+  --c-abs: #3b6fd4; --c-item: #d9622b; --c-holi: #1f9e74; --ref: #9aa0aa;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181d; --panel: #1d2026; --ink: #e8eaee; --ink-2: #b4b9c3; --ink-3: #868c98;
+    --rule: #2c3038; --track: #252830; --accent: #5b87e0;
+    --c-abs: #6b96ea; --c-item: #f08a55; --c-holi: #3cc495; --ref: #6c727d;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181d; --panel: #1d2026; --ink: #e8eaee; --ink-2: #b4b9c3; --ink-3: #868c98;
+  --rule: #2c3038; --track: #252830; --accent: #5b87e0;
+  --c-abs: #6b96ea; --c-item: #f08a55; --c-holi: #3cc495; --ref: #6c727d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 18px 64px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+h3 { font-size: 15px; margin: 20px 0 6px; }
+.sub { color: var(--ink-2); margin: 0 0 18px; font-size: 13px; }
+.box { background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px 16px; margin: 12px 0; }
+.box p, .box li { margin: 4px 0; }
+.wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink-2); font-weight: 600; font-size: 13px; }
+tr:last-child td { border-bottom: none; }
+td.strong { font-weight: 700; }
+.note { color: var(--ink-3); font-size: 12.5px; }
+code { background: var(--track); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); margin: 6px 0 2px; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--sw); }
+svg text { fill: var(--ink-2); font-size: 12px; }
+svg .val { fill: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+svg .lab { fill: var(--ink); font-size: 13px; }
+.themebtn { float: right; border: 1px solid var(--rule); background: var(--track); color: var(--ink-2); border-radius: 6px; padding: 3px 10px; cursor: pointer; font: inherit; font-size: 12.5px; }
+.lang { float: right; margin-right: 8px; font-size: 12.5px; padding: 4px 0; }
+.lang a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+<button class="themebtn" id="themebtn">Dark / light</button>
+<span class="lang"><a href="qimagebench_pairwise_ab.html">中文</a></span>
+<h1>QImageBench: same judge, same rubric — how far apart are absolute-score and A-B win rates?</h1>
+<p class="sub">2026-12-06 · poster20 iter20k (qk19) vs Qwen-Image 2.1 (pe) · Q-Judger (<code>Qwen/Qwen-Image-Bench</code>) · 300 prompts</p>
+
+<div class="box">
+<p><b>Question:</b> we score each image on its own with Q-Judger and compare per-prompt totals to get a win rate. If the rubric stays the same but Q-Judger instead sees both images and picks A or B, how different is the win rate?</p>
+<p><b>Answer:</b> very different, and it depends on how the question is asked.</p>
+<ul>
+<li><b>Itemized pairwise</b> (A / B / tie for every checklist item): <b>28.8%</b>, 8 points below absolute scoring (<b>37.0%</b>). Same direction, larger gap.</li>
+<li><b>Holistic pairwise</b> (checklists given only as considerations, pick one image): <b>49.3%</b>, essentially a coin flip. It agrees with absolute scoring on only 53% of prompts, close to chance.</li>
+<li>The same rubric asked two ways moves the win rate by 20 points. <b>A pairwise win rate is comparable only to another pairwise win rate from the same question format</b>; it cannot be converted to or from an absolute-score win rate.</li>
+</ul>
+</div>
+
+<h2>1. Setup</h2>
+<ul>
+<li><b>Images compared:</b>
+  <ul>
+  <li>Ours: cosmos4-ultra v1p7 348k + poster20 iter20k (qk19), 960².</li>
+  <li>Qwen-Image 2.1, pe: 2048², downscaled to 1024² before judging with the same function used in absolute scoring.</li>
+  </ul></li>
+<li><b>Prompts:</b> every 5th of the 1500 QImageBench prompts, 300 in total (200 arena1000 + 100 cosmos500). The L1 dimensions judged per prompt follow the manifest's <code>dims</code>.</li>
+<li><b>Judge:</b> Q-Judger (based on Qwen3.6-27B) on vLLM, with exactly the official sampling settings (temperature 0, top_k 1, repetition_penalty 1.05, seed 42, thinking on). The only changes: two images per request, and max_tokens raised from 4096 to 8192.</li>
+<li><b>Three methods:</b>
+  <ul>
+  <li><b>Absolute scoring:</b> the existing results. Each image gets 0 / 1 / 2 per L3 checklist item, averaged up to a total; per-prompt totals are compared.</li>
+  <li><b>Itemized pairwise:</b> one request per L1 dimension with the official system prompt and checklists. Instead of scoring one image 0/1/2, the judge picks A / B / tie / N/A for each item. A = +1, B = −1, tie = 0, averaged exactly like the absolute score (L3 → L2 → L1 → total); the sign decides the outcome.</li>
+  <li><b>Holistic pairwise:</b> one request per pair. The checklists of the prompt's dimensions are included as considerations, with an explicit instruction not to score item by item; the judge returns only <code>{"winner": "A"|"B"|"tie"}</code>.</li>
+  </ul></li>
+<li><b>Position bias:</b> every pair is judged twice with the order swapped (ours as A once, as B once) and the two results are averaged. If the two orders disagree, the pair is a tie.</li>
+<li><b>Win rate:</b> (wins + 0.5 × ties) / n, always from our side.</li>
+</ul>
+
+<h2>2. Main result</h2>
+<div class="wrap"><table>
+<thead><tr><th>Method</th><th>Our win rate</th><th>Win / Tie / Loss</th><th>n</th><th>Sign-test p</th><th>Per-prompt agreement with absolute</th></tr></thead>
+<tbody>
+<tr><td>Absolute scoring → compare totals</td><td class="strong">37.0%</td><td>107 / 3 / 183</td><td>293</td><td>8.1e-6</td><td>—</td></tr>
+<tr><td>Pairwise, itemized</td><td class="strong">28.8%</td><td>84 / 1 / 208</td><td>293</td><td>4.0e-13</td><td>72.0%</td></tr>
+<tr><td>Pairwise, holistic</td><td class="strong">49.3%</td><td>106 / 82 / 110</td><td>298</td><td>0.79</td><td>53.4%</td></tr>
+</tbody></table></div>
+<p class="note">On the holistic method's 298 prompts, absolute scoring gives 37.1% (109 / 3 / 186). On all 1500 prompts, the absolute-score win rate for this pair is 35.2%. Itemized drops 7 prompts and holistic 2 because one of the outputs did not parse.</p>
+
+<h3>By subset</h3>
+<div class="wrap"><table>
+<thead><tr><th>Subset</th><th>Absolute</th><th>Pairwise, itemized</th><th>Pairwise, holistic</th></tr></thead>
+<tbody>
+<tr><td>All (300)</td><td>37.0%</td><td>28.8%</td><td>49.3%</td></tr>
+<tr><td>arena1000 (200)</td><td>38.7%</td><td>28.5%</td><td>49.2%</td></tr>
+<tr><td>cosmos500 (100)</td><td>33.7%</td><td>29.6%</td><td>49.5%</td></tr>
+</tbody></table></div>
+<p class="note">The absolute column uses the itemized prompt set (195 / 98 prompts); on the holistic prompt set it is 38.1% and 35.0%.</p>
+
+<h2>3. By dimension: absolute vs itemized pairwise</h2>
+<div class="legend"><span style="--sw: var(--c-abs)">Absolute scoring</span><span style="--sw: var(--c-item)">Pairwise, itemized</span><span style="--sw: var(--c-holi)">Pairwise, holistic (total only)</span><span style="--sw: var(--ref)">50% (even)</span></div>
+<div class="wrap"><svg id="chart" width="100%" role="img" aria-label="Our win rate by dimension: absolute, itemized pairwise, holistic pairwise"></svg></div>
+<div class="wrap"><table>
+<thead><tr><th>Dimension</th><th>n</th><th>Absolute win rate</th><th>Win / Tie / Loss</th><th>Itemized win rate</th><th>Win / Tie / Loss</th><th>Per-prompt agreement</th><th>Order consistency</th></tr></thead>
+<tbody>
+<tr><td>Quality</td><td>284</td><td>38.6%</td><td>78 / 63 / 143</td><td class="strong">19.5%</td><td>48 / 15 / 221</td><td>48.6%</td><td>73.2%</td></tr>
+<tr><td>Aesthetics</td><td>299</td><td>40.6%</td><td>66 / 111 / 122</td><td class="strong">28.4%</td><td>71 / 28 / 200</td><td>45.8%</td><td>64.5%</td></tr>
+<tr><td>Alignment</td><td>299</td><td>49.5%</td><td>128 / 40 / 131</td><td class="strong">57.0%</td><td>163 / 15 / 121</td><td>51.8%</td><td>60.9%</td></tr>
+<tr><td>Real-world Fidelity</td><td>173</td><td>38.2%</td><td>26 / 80 / 67</td><td class="strong">26.9%</td><td>32 / 29 / 112</td><td>46.8%</td><td>69.9%</td></tr>
+<tr><td>Creative Generation</td><td>163</td><td>37.7%</td><td>51 / 21 / 91</td><td class="strong">35.9%</td><td>52 / 13 / 98</td><td>60.7%</td><td>62.6%</td></tr>
+</tbody></table></div>
+<p class="note">Per-prompt agreement: share of prompts where both methods give the same win / tie / loss on that dimension (a tie counts as an outcome). Order consistency: share of pairs where the two swapped-order calls point the same way.</p>
+<ul>
+<li><b>Pairwise breaks the ties of absolute scoring, mostly in Qwen's favor.</b> Absolute scoring has only three levels per item (0 / 60 / 100), so single dimensions tie often (111 prompts on Aesthetics, 80 on Real-world Fidelity). Among prompts tied under absolute scoring, pairwise gives ours vs Qwen 13 vs 46 on Quality, 29 vs 68 on Aesthetics and 23 vs 41 on Real-world Fidelity. These three dimensions drop by 11 to 19 points. Alignment ties split evenly (18 vs 19).</li>
+<li><b>Alignment flips:</b> roughly even under absolute scoring (49.5%), a small win for us under pairwise (57.0%, p = 0.013).</li>
+<li><b>On single dimensions the two methods barely agree per prompt</b> (46% to 61%). Only at the total does agreement recover to 72%.</li>
+</ul>
+
+<h2>4. Why holistic pairwise lands at 50/50</h2>
+<p>First, ruling out a bug. Raw holistic choices:</p>
+<div class="wrap"><table>
+<thead><tr><th>Order</th><th>Picked ours</th><th>Picked Qwen</th><th>Picked tie</th></tr></thead>
+<tbody>
+<tr><td>Ours as A, Qwen as B</td><td>152</td><td>146</td><td>0</td></tr>
+<tr><td>Qwen as A, ours as B</td><td>143</td><td>157</td><td>0</td></tr>
+</tbody></table></div>
+<ul>
+<li>Both orders are close to even; the first-shown image wins only slightly more often (51.7%). The judge never answers tie; all 82 ties come from the two orders disagreeing.</li>
+<li>It is not random either: the two orders agree on 72.5% of pairs, as stable as itemized pairwise (71.7%).</li>
+<li>Agreement between the holistic outcome and each itemized dimension (prompts where both are decided):</li>
+</ul>
+<div class="wrap"><table>
+<thead><tr><th>Itemized dimension</th><th>n</th><th>Agreement with holistic</th></tr></thead>
+<tbody>
+<tr><td>Total</td><td>215</td><td>78.1%</td></tr>
+<tr><td>Quality</td><td>191</td><td>66.0%</td></tr>
+<tr><td>Aesthetics</td><td>198</td><td>67.7%</td></tr>
+<tr><td>Alignment</td><td>205</td><td>81.5%</td></tr>
+<tr><td>Real-world Fidelity</td><td>106</td><td>79.2%</td></tr>
+<tr><td>Creative Generation</td><td>112</td><td>84.8%</td></tr>
+</tbody></table></div>
+<ul>
+<li>Holistic judgments track the "did the image do what the prompt asked" dimensions (Alignment, Creative Generation, Real-world Fidelity) and track Quality and Aesthetics least. When judging holistically, the judge mostly checks prompt following and gives little weight to image quality and aesthetics. That is exactly where our gap to Qwen lies, so the holistic result comes out even.</li>
+<li>The reasoning shows the same pattern: most of it counts objects and checks text and details from the prompt, with texture mentioned briefly at the end. Example (<code>arena1000_0010</code>, an embroidered patch); both orders picked Qwen:</li>
+</ul>
+<pre>(ours as A) … Image A has 6, Image B has 5. The prompt asks for "exactly four". Both failed.
+However, Image B is closer to 4 than Image A (5 vs 6). Also, Image B's texture is better …
+Final decision: Image B.
+
+(Qwen as A) … Both fail that constraint equally. Both fail the eye constraint equally.
+Image A is better because: 1. Texture/Material … 2. Lighting … 3. Text …
+Final decision: Image A.</pre>
+<p class="note">The judge counted 6 pepperoni on our image the first time and 5 the second. Counting itself is unstable, which is one reason the two orders sometimes disagree.</p>
+
+<h2>5. Can Q-Judger do pairwise?</h2>
+<ul>
+<li><b>Technically yes.</b> Its base model, Qwen3.6-27B, accepts multiple images; the existing scoring service only limits vLLM to one image per request. This experiment runs its own vLLM with the limit set to 2.</li>
+<li><b>It was not trained for comparison.</b> Per the model card, it is fine-tuned for "one prompt + one image, score against checklists". Pairwise use is outside its training.</li>
+<li><b>In practice it holds up:</b>
+  <ul>
+  <li>Few parse failures: 8 / 2492 itemized and 2 / 600 holistic; only 3 and 2 outputs hit max_tokens.</li>
+  <li>Swapped orders agree on 72% of totals and 61% to 73% of single dimensions.</li>
+  <li>Small position bias: across all 300 prompts the first-shown image wins 47% to 59% of decided calls per dimension, which averaging both orders cancels.</li>
+  </ul></li>
+</ul>
+
+<h2>6. Conclusions</h2>
+<ol>
+<li><b>Win rates do not transfer across question formats.</b> Same judge and checklists: 37.0% absolute, 28.8% itemized pairwise, 49.3% holistic pairwise.</li>
+<li><b>Itemized pairwise keeps the direction of absolute scoring but widens the gap.</b> Absolute scoring is coarse and ties often; pairwise resolves those ties. Itemized pairwise is more sensitive to how big the difference is, but it agrees with absolute scoring on only 72% of prompts at the total and barely at all on single dimensions.</li>
+<li><b>Holistic pairwise amounts to a different weighting.</b> It leans on prompt alignment and mostly ignores image quality and aesthetics. It measures something else and cannot stand in for the absolute total.</li>
+<li>When reporting a pairwise win rate, state the question format and always judge both orders.</li>
+</ol>
+
+<h2>7. Limitations</h2>
+<ul>
+<li>One model pair and 300 prompts. The 95% interval on a win rate is roughly ±5 points. The main gaps above are well beyond that; per-dimension findings are less certain.</li>
+<li>Resolutions differ: ours is 960², Qwen's is downscaled to 1024² before judging. Absolute scoring had the same setup, so the three methods are comparable to each other.</li>
+<li>Q-Judger was not trained for comparison; a judge trained for pairwise evaluation could behave differently.</li>
+<li>The pairwise prompts are ours, not official (checklists unchanged; level descriptions and output format rewritten for comparison). The full prompts are in the script below.</li>
+</ul>
+
+<h2>8. Reproduction</h2>
+<ul>
+<li>Script: <code>imaginaire4_alt/projects/cosmos3/cosmos3/evaluation/text_to_image/compute_qimage_winrate.py</code> (the version used here is also saved under <code>assets/pairwise_ab_20261206/</code>). It imports the official checklists, sampling settings and JSON parser and does not modify the existing scoring scripts.
+<pre>python compute_qimage_winrate.py judge  --mode {itemized,holistic} --manifest arena1000.json cosmos500.json --stride 5 \
+    --image_dir_a &lt;ours&gt; --image_dir_b &lt;qwen&gt; --model Qwen/Qwen-Image-Bench \
+    --output_dir &lt;out&gt; --shard_index i --num_shards 4
+python compute_qimage_winrate.py report --mode {itemized,holistic} ... --abs_result_a &lt;our qimagebench_result.json&gt; --abs_result_b &lt;qwen's&gt;</pre></li>
+<li>Raw judge outputs (with reasoning) and both report texts: <code>assets/pairwise_ab_20261206/</code>.</li>
+<li>Absolute results: <code>qimagebench_result.json</code> under <code>evaluation_results/qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000/</code> and <code>evaluation_results/qimagebench_baseline/default/qwen_image_2p1_pe/</code>.</li>
+<li>Run: one node with 4 GPUs, one vLLM process per GPU on a shard; both methods took about 18 minutes in total.</li>
+</ul>
+</main>
+<script>
+const ROWS = [
+  {k: "Total", abs: 37.0, item: 28.8, holi: 49.3},
+  {k: "Quality", abs: 38.6, item: 19.5},
+  {k: "Aesthetics", abs: 40.6, item: 28.4},
+  {k: "Alignment", abs: 49.5, item: 57.0},
+  {k: "Real-world Fidelity", abs: 38.2, item: 26.9},
+  {k: "Creative Generation", abs: 37.7, item: 35.9},
+];
+const SERIES = [["abs", "--c-abs", "Absolute"], ["item", "--c-item", "Pairwise, itemized"], ["holi", "--c-holi", "Pairwise, holistic"]];
+function draw() {
+  const svg = document.getElementById("chart");
+  const W = svg.clientWidth || 900, labelW = 170, right = 60, barH = 13, gap = 3, groupGap = 16;
+  const plotW = W - labelW - right;
+  let y = 24, parts = [];
+  const x = v => labelW + plotW * v / 70;
+  for (const t of [0, 10, 20, 30, 40, 50, 60, 70]) {
+    parts.push(`<text x="${x(t)}" y="14" text-anchor="middle">${t}%</text>`);
+  }
+  for (const r of ROWS) {
+    const ser = SERIES.filter(s => r[s[0]] !== undefined);
+    const h = ser.length * (barH + gap) - gap;
+    parts.push(`<text class="lab" x="${labelW - 10}" y="${y + h / 2 + 4}" text-anchor="end">${r.k}</text>`);
+    ser.forEach((s, i) => {
+      const yy = y + i * (barH + gap), v = r[s[0]];
+      parts.push(`<rect x="${labelW}" y="${yy}" width="${Math.max(0, x(v) - labelW)}" height="${barH}" rx="3" fill="var(${s[1]})"><title>${r.k} · ${s[2]}: ${v}%</title></rect>`);
+      parts.push(`<text class="val" x="${x(v) + 6}" y="${yy + barH - 2}">${v.toFixed(1)}%</text>`);
+    });
+    y += h + groupGap;
+  }
+  parts.unshift(`<line x1="${x(50)}" x2="${x(50)}" y1="20" y2="${y - groupGap + 4}" stroke="var(--ref)" stroke-dasharray="4 3"/>`);
+  svg.setAttribute("height", y);
+  svg.innerHTML = parts.join("");
+}
+draw();
+addEventListener("resize", draw);
+document.getElementById("themebtn").onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+};
+</script>
+</body>
+</html>

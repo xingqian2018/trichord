@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>模型与数据法务状态</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8;
+  --surface: #fcfcfb;
+  --ink: #111418;
+  --ink-2: #4b535d;
+  --muted: #78808a;
+  --rule: #e2e6eb;
+  --main: #1f9e89;
+  --on-main: #ffffff;
+  --neg: #d1242f;
+  --warn: #b7791f;
+  --focus: #2a78d6;
+  --f-display: "Noto Serif SC", "Songti SC", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30; --main: #2bb39b; --on-main: #121315; --neg: #f0605a; --warn: #e0b25f; --focus: #6da7ec; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30; --main: #2bb39b; --on-main: #121315; --neg: #f0605a; --warn: #e0b25f; --focus: #6da7ec; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 36px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+header.top { display: grid; gap: 8px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(26px, 4vw, 36px); line-height: 1.2; margin: 0; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 21px; margin: 0; }
+h2 small { font-family: var(--f-mono); font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 8px; }
+.lede { color: var(--ink-2); max-width: 88ch; margin: 0; }
+p { margin: 0; }
+a { color: var(--focus); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; display: grid; gap: 12px; min-width: 0; }
+.note { color: var(--ink-2); font-size: 13.5px; }
+.muted { color: var(--muted); }
+code { font-family: var(--f-mono); font-size: .86em; background: var(--rule); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+
+.tt { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); }
+.tt button { font: inherit; font-size: 17px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 16px 10px; cursor: pointer; margin-bottom: -1px; }
+.tt button:hover { color: var(--ink); }
+.tt button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--main); }
+.tt .cnt { font-family: var(--f-mono); font-size: 12px; color: var(--muted); margin-left: 6px; }
+.view { display: grid; gap: 22px; min-width: 0; }
+
+.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; }
+@media (max-width: 860px) { .legend { grid-template-columns: minmax(0, 1fr); } }
+.legend h3 { margin: 0 0 6px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.defs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13.5px; align-items: center; }
+.defs dt { font-weight: 500; }
+.defs dd { margin: 0; color: var(--ink-2); }
+
+.bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.bar input[type=search] { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); flex: 1 1 220px; max-width: 340px; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 13px; color: var(--ink-2); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 12px; background: var(--surface); cursor: pointer; }
+.chip:hover { border-color: var(--main); color: var(--ink); }
+.chip[aria-pressed="true"] { color: var(--on-main); background: var(--main); border-color: var(--main); }
+.sw { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+
+.grp { display: grid; gap: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+@media (max-width: 420px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.mc { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px 14px; display: grid; gap: 10px; min-width: 0; }
+.mc-h { display: grid; gap: 1px; }
+.mc h3 { margin: 0; font-family: var(--f-mono); font-size: 15.5px; font-weight: 500; overflow-wrap: anywhere; }
+.mc-al { font-size: 12.5px; color: var(--ink-2); }
+.mc-s { font-size: 12.5px; color: var(--muted); }
+.ft { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; background: color-mix(in oklab, var(--rule) 55%, var(--surface)); padding: 3px; border-radius: 9px; }
+.ftb { font: inherit; font-size: 13px; color: var(--ink-2); background: transparent; border: 0; border-radius: 7px; padding: 4px 6px 5px; cursor: pointer; display: grid; justify-items: center; gap: 2px; }
+.ftb:hover:not(:disabled) { color: var(--ink); }
+.ftb[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .10); font-weight: 500; }
+.ftb:disabled { cursor: not-allowed; color: var(--muted); opacity: .42; }
+.ftb:disabled span:first-child { text-decoration: line-through; }
+.ftb .na { font-size: 10.5px; line-height: 12px; }
+.dots { display: inline-flex; gap: 3px; height: 12px; align-items: center; }
+.dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.dot.ok { background: var(--main); }
+.dot.imp { background: var(--main); }
+.dot.pend { background: var(--warn); }
+.dot.no, .dot.impno { background: var(--neg); }
+.dot.none { background: var(--rule); }
+.fp { display: grid; }
+.mr { display: grid; grid-template-columns: 96px auto minmax(0, 1fr); gap: 3px 10px; align-items: center; padding: 7px 0; border-bottom: 1px dashed var(--rule); }
+.mr:last-of-type { border-bottom: 0; }
+.ml { font-size: 12.5px; color: var(--ink-2); font-weight: 500; }
+.tks { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.tk { font-family: var(--f-mono); font-size: 11.5px; color: var(--focus); text-decoration: none; border: 1px solid color-mix(in oklab, var(--focus) 35%, transparent); border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+.tk:hover { background: color-mix(in oklab, var(--focus) 12%, transparent); }
+.tk.rule { color: var(--warn); border-color: color-mix(in oklab, var(--warn) 45%, transparent); }
+.tk.rule:hover { background: color-mix(in oklab, var(--warn) 12%, transparent); }
+.tk.keep { color: var(--main); border-color: color-mix(in oklab, var(--main) 45%, transparent); }
+.tk.keep:hover { background: color-mix(in oklab, var(--main) 12%, transparent); }
+.mn { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-2); line-height: 1.55; }
+.mx { margin: 4px 0 0; padding: 8px 10px; list-style: none; display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-2); line-height: 1.55; background: color-mix(in oklab, var(--rule) 35%, var(--surface)); border-radius: 8px; }
+.mx .tk { margin-right: 6px; }
+.empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
+
+.pill { display: inline-block; font-size: 12px; line-height: 1.55; padding: 0 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.ok { color: var(--on-main); background: var(--main); border-color: var(--main); }
+.pill.imp { color: var(--on-main); background: var(--main); border-color: var(--main); }
+.pill.pend { color: var(--warn); }
+.pill.no, .pill.impno { color: #ffffff; background: var(--neg); border-color: var(--neg); }
+.pill.none { color: var(--muted); border-style: dashed; }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; display: grid; gap: 2px; }
+.stat .v { font-family: var(--f-display); font-size: 28px; font-weight: 700; line-height: 1.15; }
+.stat .k { font-size: 13px; color: var(--muted); }
+.stat.ok .v { color: var(--main); }
+.stat.no .v { color: var(--neg); }
+.stat.none .v { color: var(--warn); }
+.tw { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 6px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+th { font-weight: 500; color: var(--ink-2); background: color-mix(in oklab, var(--rule) 40%, var(--surface)); white-space: nowrap; }
+td.ds { font-family: var(--f-mono); font-size: 12.5px; overflow-wrap: anywhere; min-width: 200px; }
+td.nw { white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+footer { color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--rule); padding-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">LEGAL STATUS · 更新于 2026-12-09 · 来源：Image Dataset 表格 + DGPTT Jira 工单评论</div>
+    <h1>模型与数据法务状态</h1>
+    <p class="lede">每个模型版本一张卡。卡里有 Image / Editing / Caption 三个功能 tab，每个功能下列出 Direct / Indirect / Train Reward / Filter 四种用法的法务状态和 Jira 工单。模型没有的功能，tab 置灰不可点。数据集的状态在“数据”tab。</p>
+    <p class="note">源表：<a href="https://docs.google.com/spreadsheets/d/1b4sR7i6OPxarK5HxrIx6wxZdNCmD4bcMMzuIBC8vOIs/edit?gid=1296045413" target="_blank" rel="noopener">Image Dataset · Legal Status for Model Usage</a> · <a href="model_data_legal_status_en.html" lang="en">English</a></p>
+  </header>
+
+  <div class="tt" role="tablist" aria-label="视图">
+    <button type="button" role="tab" id="tab-models" aria-controls="view-models" aria-selected="true">模型<span class="cnt" id="cnt-models"></span></button>
+    <button type="button" role="tab" id="tab-data" aria-controls="view-data" aria-selected="false" tabindex="-1">数据<span class="cnt" id="cnt-data"></span></button>
+  </div>
+
+  <section class="view" id="view-models" role="tabpanel" aria-labelledby="tab-models">
+    <div class="card legend">
+      <div>
+        <h3>四种用法</h3>
+        <dl class="defs">
+          <dt>Direct</dt><dd>模型输出直接进 Cosmos 训练数据（图像、编辑对、caption 文本）</dd>
+          <dt>Indirect</dt><dd>输出先训练 NVIDIA 内部 proxy，再用 proxy 的输出训练 Cosmos</dd>
+          <dt>Train Reward</dt><dd>训练时作为 reward、judge 或偏好信号（RL、DPO 打分等）</dd>
+          <dt>Filter</dt><dd>只给数据打分、过滤，不产生训练内容</dd>
+        </dl>
+        <p class="note" style="margin-top:8px">对 LLM 来说，Caption tab 指文本生成：caption、prompt 改写、推理数据。tab 上的四个小方块依次对应这四种用法的状态。</p>
+      </div>
+      <div>
+        <h3>状态</h3>
+        <dl class="defs">
+          <dt><span class="pill ok">Approved</span></dt><dd>工单明确批准（看附加条件）</dd>
+          <dt><span class="pill imp">Implied</span></dt><dd>没有专门工单，但按 direct &gt; indirect &gt; RM / filter 层级，上一级已批即覆盖（少数由 10/26 指引覆盖）；附上一级的工单</dd>
+          <dt><span class="pill impno">Implied</span></dt><dd>没有专门工单，但下一级已经不批，上一级自然也不批（例如 Indirect 不批 → Direct 也不批）；附下一级的工单</dd>
+          <dt><span class="pill pend">Pending</span></dt><dd>审核中或协商中，目前不能用</dd>
+          <dt><span class="pill no">Not Approved</span></dt><dd>不批，或没批就关闭 / 撤回</dd>
+          <dt><span class="pill none">No ticket</span></dt><dd>没有申请过</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="bar">
+      <input type="search" id="mq" placeholder="搜索模型、license 或工单号" aria-label="搜索模型">
+      <div class="chips" id="gchips" role="group" aria-label="按类别筛选"></div>
+      <div class="sw" role="group" aria-label="切换所有卡片的功能 tab">所有卡片切到
+        <button type="button" class="chip" data-fn="image">Image</button>
+        <button type="button" class="chip" data-fn="edit">Editing</button>
+        <button type="button" class="chip" data-fn="caption">Caption</button>
+      </div>
+    </div>
+    <div id="groups" class="view"></div>
+    <p class="empty" id="mempty" hidden>没有匹配的模型。</p>
+  </section>
+
+  <section class="view" id="view-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+    <div class="stats" id="dstats"></div>
+    <div class="card">
+      <h2>需要注意</h2>
+      <ul class="key">
+        <li><b>SDG-UHQ</b> 的 6 个数据集都没有工单和法务状态。其中 <code>gpt_image_2_*</code> 和 <code>gemini_3_pro_image_200k</code> 是闭源前沿模型的原始输出，受 <a class="tk rule" href="https://nvidia.slack.com/archives/C0AQFL327FH/p1793059160008769" target="_blank" rel="noopener">10/26 规则</a> 约束（10/26 前生成的数据有一次性例外，适用范围以该线程为准）。</li>
+        <li><b>Real</b> 里 multiaspect-4k-1m、photo-concept-bucket、flickr2k 的工单号是 ???，reddit 整行没填。</li>
+        <li>ohv3p5m_sdvr2_upres_all_4k、ohv_gen_frames_50k_filtered 只批了非商用（<a class="tk" href="https://nvidia.atlassian.net/browse/DGPTT-4064" target="_blank" rel="noopener">DGPTT-4064</a>），表里记为 Not Approved。</li>
+        <li>其他参考来源：<a href="https://docs.google.com/spreadsheets/d/1enX2OAc_YQyhHcqkD1zz6TQYqauQCHv6hqi_qQF4kZ4" target="_blank" rel="noopener">Cosmos3-Generator-Capability-Tracker</a>；Cosmos3 training dataset list（Yue Tang 维护）。</li>
+      </ul>
+    </div>
+    <div class="bar">
+      <input type="search" id="dq" placeholder="搜索数据集、PIC 或工单号" aria-label="搜索数据集">
+      <div class="chips" id="dchips" role="group" aria-label="按状态筛选"></div>
+    </div>
+    <div id="dgroups" class="view"></div>
+    <p class="empty" id="dempty" hidden>没有匹配的数据集。</p>
+  </section>
+
+  <footer>状态以 Jira 工单里法务的评论为准，和表格 “Legal Status for Model Usage” 同步维护。工单号都可以点开到 Jira。</footer>
+</div>
+
+<script>
+const J = "https://nvidia.atlassian.net/browse/DGPTT-";
+const RULE = "https://nvidia.slack.com/archives/C0AQFL327FH/p1793059160008769";
+const ST = { ok: "Approved", imp: "Implied", impno: "Implied", pend: "Pending", no: "Not Approved", none: "No ticket" };
+const MODES = [["d", "Direct"], ["i", "Indirect"], ["r", "Train Reward"], ["f", "Filter"]];
+const FNS = [["image", "Image"], ["edit", "Editing"], ["caption", "Caption"]];
+const GROUPS = [["oimg", "开源图像 / 编辑模型"], ["cimg", "闭源图像 API"], ["ollm", "开源 LLM / VLM"], ["cllm", "闭源 LLM / VLM"]];
+const m = (s, r, t) => [s, r || [], t || ""];
+const NONE = m("none");
+const RM_NOTE = m("none", [], "FAQ 另注：闭源模型给 Cosmos 输出打分作 RL reward 是另一种用途，FAQ 本身不构成批准");
+
+const IMP_D = m("imp", [], "按 direct > indirect > RM / filter 层级，Direct 已批即覆盖");
+const TIER = { d: 0, i: 1, r: 2, f: 2 };
+const MNAME = { d: "Direct", i: "Indirect", r: "Train Reward", f: "Filter" };
+const NC21 = m("imp", ["6210"], "按层级随 Indirect；6210 只审了 direct（不批，非商用限制）和 proxy（批），没涉及 reward / filter。模型带非商用限制，直接放进商用训练流程作 reward / filter 前建议跟法务确认");
+const NCPE = m("none", ["6213"], "但 6213 条件 1 只允许 PE 本身做非商用；作 reward / filter 进商用训练前建议跟法务确认（7965 法务 12/04：任何商用都需单独商业 license）");
+const FLUX_D = m("none", [], "没有单独工单；6736 引用的 §1(c) 已把商用训练、微调、蒸馏排除在非商用之外");
+const FLUX_I = m("no", ["6736"], "10/22：proxy 可能算 §1(a) 的 Derivative；§4(b) 禁止用输出改进同类模型，不管是不是 Derivative");
+const RM8073 = m("pend", ["8073"], "审核中（12/09 提交，主要申请）：用 GPT-Image 2.5 / Nano Banana 2.1 / Nano Banana 3 的输出直接训练内部 reward model，用它的分数引导 Cosmos 4 RL。工单引用 6882：之前批的打分过滤明确排除了 reward model 开发。注意这是用闭源模型输出训内部模型，接近 10/26 禁止的 proxy 路线");
+const F8073 = m("pend", ["8073"], "审核中（12/09 提交）：用这些模型筛掉候选数据，Cosmos 4 只用留下的数据训练");
+const X8073 = [["8073"], "同单第 3 项：只做 benchmark 打分，分数不进训练（审核中）"];
+const DPO = [["7859"], "审核中：7859 DPO 路径，Cosmos 和 GPT-Image 各编辑一次，judge 选优后两张图都进训练；12/09 Seungjun 确认 GPT-Image 的图属于直接训练数据，所以实为 Direct 用法（工单没写 GPT-Image 版本）"];
+const GEM_IMG_I = m("no", ["5944", "10/26"], "生成编辑三元组再训内部 proxy：9/12 法务不建议 → 9/14 未批 → 10/05 以公开披露为条件批准（Ming-Yu 当时同意）→ 10/26 收回 → 协商未果，Ming-Yu 不愿披露 → 12/09 Hweimi 确认不允许；10/26 前已有的数据算一次性例外。Jira 上 5944 仍显示 Approved，但已失效");
+const CAP_D = m("ok", ["10/26+", "8037"], "不受 10/26 限制：10/26 指引的 Still approved 明确包括给已有数据加标注 / Q&A（不需公开披露），闭源模型当 captioner 给已批数据打 caption 属于这一类。12/09 8037（泛指闭源前沿模型，不点名型号）进一步批准这些 caption 直接用于 Cosmos Generator 图像 / 视频训练，作条件输入；条件是 caption 描述的是已单独批准的媒体、caption 不加 loss、闭源模型生成或编辑的媒体不作 target。10/26 禁止的是拿原始输出当训练 target 或经 proxy 训练（例如用这些 caption 训自己的 captioner / upsampler），见 Indirect");
+const CLAUDE_D = CAP_D;
+const CLAUDE_I = m("no", ["10/26"], "10/26 指引：闭源模型原始输出直接训练或经 proxy 训练都不批（Hweimi 10/28：新指引针对 GPT / Claude / Gemini），10/27 法务确认此前批准只算一次性；12/09 Hweimi 再次确认闭源 proxy 不允许");
+const OAI_CAP_I = m("no", ["5943", "10/26"], "为编辑三元组生成 source text 再训 proxy：5943 9/12 不批（9/18 Iain 建议避免，关单）→ 10/26 规则：原始输出直接或经 proxy 训练都不批 → 12/09 Hweimi 确认闭源 proxy 不允许（之前的批准只算一次性）");
+const GEM_CAP_I = m("no", ["5944", "10/26"], "为编辑三元组生成 source text 再训 proxy：9/12 法务不建议 → 10/05 以公开披露为条件批准 → 10/26 规则不批 → 12/09 Hweimi 确认：Ming-Yu 不愿披露，不放开；10/26 前已有的数据算一次性例外。6907（10/28）也写明不覆盖用 Gemini 原始输出训内部 proxy");
+const OAI_F = m("ok", ["6041"], "6041 #3（9/16 批）：用 OpenAI 模型按阈值过滤数据");
+const GEM_F = m("imp", ["6625"], "没有点名这个型号的工单；FAQ 把数据过滤、剔除低质量数据列为允许的辅助用途；11/05 Hweimi：Gemini 仅作 judge 的过滤由 6625 批准（同类：6041 #3、6882）");
+const X8037 = [["8037"], "12/09 批：闭源前沿模型生成的 caption 可直接用于 Cosmos Generator 图像 / 视频训练，作条件输入；条件是 caption 描述的是已单独批准的媒体、caption 不加 loss、闭源模型生成或编辑的媒体不得作 target（参照 6991）"];
+const X6991 = [["6991"], "11/10 批：Claude / GPT / Gemini 生成的题目可作 Reasoner 输入，前提是不加 loss，且 Kimi 生成的答案不大段复述题目（工单没写型号）"];
+const XC = [X8037, X6991];
+
+const MODELS = [
+  { n: "Qwen-Image (2508)", al: "原版 Qwen-Image，不是 2512 / 2.0 / 2.1", g: "oimg", lic: "Apache-2.0 · 本地部署", f: { image: {
+    d: m("ok", ["7759"], "11/25 批（模型级审核，Nemotron 团队提交，未提 Cosmos，无附加条件）：generation（commercial）；是否覆盖 Cosmos 建议找 Hweimi 确认（2512 当时另开了 Cosmos 专用工单 5908）"),
+    i: IMP_D,
+    f: m("ok", ["7759"], "11/25 批（同上，模型级审核）：filtering（commercial）"),
+    x: [[["5855", "5640"], "非 Cosmos 先例：5855（9/04，Nemotron 本地生成图）、5640（8/14，Apache，无商用和分发限制）"]] } } },
+  { n: "Qwen-Image-2512", g: "oimg", lic: "Apache-2.0 · 本地部署", f: { image: {
+    d: m("ok", ["5908"], "9/11 批：生成数据要过 CSAM 扫描；seed 数据（prompt）须已有批准；模型和数据集各建 nSpect，并在 Connex 关联到所训的 Cosmos 模型"),
+    i: IMP_D } } },
+  { n: "Qwen-Image-2.1", g: "oimg", lic: "Qwen 非商用 license", f: { image: {
+    d: m("no", ["6210"], "9/28：license 仅限非商用，不能直接进商用训练"),
+    i: m("ok", ["6210"], "9/28 批：proxy 只在内部用（要发布只能按非商用发布）；喂给模型的 seed 数据（prompt、源图）要另开 DGPTT 工单单独审批"),
+    r: NC21, f: NC21 } } },
+  { n: "Qwen-Image 2.0", g: "oimg", lic: "license 不明确", f: { image: {
+    d: m("none", ["6209"], "9/29 撤回（Cancelled）：license 不明确，法务没做决定；可随时重开"),
+    i: m("none", ["6209"], "6209 没涉及 proxy，且已撤回") } } },
+  { n: "Qwen-Image-Edit-2511", g: "oimg", lic: "Apache-2.0", f: { edit: {
+    d: m("ok", ["6211"], "9/28 批，Direct 和 proxy 都申请了，无附加条件"),
+    i: m("ok", ["6211"], "9/28 批，无附加条件"),
+    x: [[["6632"], "Data Factory 团队微调成 SMT Sim2Real 模型，计划在 HuggingFace 公开发布（Cosmos Data Factory 1.2），Astra 只生成 config、不进训练；10/16–10/17 法务无异议"]] } } },
+  { n: "Ming-Image-0.2-Design", g: "oimg", lic: "MIT · 本地部署", f: { image: {
+    d: m("ok", ["7849"], "12/03 批：本地生成，MIT 不限制用输出训练或蒸馏"),
+    i: m("ok", ["7849"], "12/03 整单批准：工单申请了先训内部中间模型、再用它的新图训练 Cosmos 4 这条路径（批准评论原文只点名 direct 训练）") } } },
+  { n: "MOSS-Image-SFT", g: "oimg", lic: "含 FLUX 组件", f: { image: {
+    d: m("ok", ["7301"], "11/10 批（附指南）：确认不与 FLUX 竞争；记录所含 FLUX 组件的 license / 条款判定；记录 checkpoint 和组件版本；过 CSAM 扫描；数据集 nSpect 关联 NSPECT-8LWX-NB9E；检查真人肖像和第三方内容；商用发布前再找法务；含个人数据时另有 4 条限制（不做生物特征识别 / 识别个人、不加敏感属性标签、不外传、不生成数据中个人的肖像）"),
+    i: IMP_D } } },
+  { n: "FLUX 3 Image Klein", g: "oimg", lic: "FLUX Kommunity License（非商用）", f: { image: { d: FLUX_D, i: FLUX_I } } },
+  { n: "FLUX 3 Image Klein Base", g: "oimg", lic: "FLUX Kommunity License（非商用）· 没有单独工单", f: { image: { d: FLUX_D, i: m("no", ["6736"], "按 6736 类推：6736 原文只写了 Klein（16 步蒸馏版），没写 Base；表格把两者合为一行，同一 license，§1(a) / §4(b) 理由应同样适用，但没经法务单独确认") } } },
+  { n: "Fibo 2.0 Dev", g: "oimg", lic: "BRIA 条款 · 商用需另签协议", f: {
+    image: {
+      d: m("none", [], "没有单独工单；6971 引用的 BRIA 条款至少两条限制用输出训练 AI / ML 模型（法务注明自部署是否适用有争议）；商用需另签 BRIA 协议"),
+      i: m("no", ["6971"], "10/31：BRIA 条款至少两条禁止用输出训练模型，proxy 可能被视为绕开限制的技术手段（法务另注：若只是 CC NC，有 proxy 保持内部即可批的先例）") },
+    edit: {
+      d: m("none", [], "没有单独工单；6971 引用的 BRIA 条款至少两条限制用输出训练 AI / ML 模型（法务注明自部署是否适用有争议）；商用需另签 BRIA 协议"),
+      i: m("no", ["6971"], "6971 写的是 indirect image distillation，没区分生成 / 编辑；法务理由不分功能，按同理不批") } } },
+  { n: "Ideogram 4", g: "oimg", lic: "开放权重 · 非商用 license", f: { image: {
+    d: m("none", [], "没有单独工单；非商用定义明确排除为商用模型训练或蒸馏"),
+    i: m("no", ["6738"], "10/24：给商用模型造数据的 proxy 有合理理由认定为商用用途"),
+    x: [] } } },
+  { n: "Krea 2 Turbo", g: "oimg", lic: "Krea Community License", f: { image: {
+    d: m("no", ["5649"], "8/18：NVIDIA 超过 license 的商用收入门槛，需先取得 Krea 明确的商用许可；拿到后可请法务重开"),
+    i: m("no", ["6739"], "10/24：给商用模型造数据的 proxy 可能被视为间接商用") } } },
+  { n: "MiniMax-H3-Image", g: "oimg", lic: "MiniMax license · 有地域限制", f: { image: {
+    d: m("none", [], "没有单独工单；地域限制同时覆盖模型和输出"),
+    i: m("no", ["7527"], "11/20：地域限制覆盖输出，换其他地区的同事来生成也不行"),
+    x: [[["5758"], "同家 MiniMax H3 视频模型：条款禁止用输出改进其他 AI 模型（9/02，工单已取消，原用途是评测 + RM）"], [["5997"], "H3 视频模型 API 只批了评测（9/18，6 个月）：只能输入已批 benchmark，输出不得用于训练、后训练、筛选、标注或 RM"], [["7527"], "想要更宽松条款需找 Howard Wang"]] } } },
+
+  { n: "GPT-Image 2", g: "cimg", lic: "OpenAI · NVIDIA Inference Hub", f: {
+    image: {
+      d: m("no", ["5694", "10/26"], "8/26 法务强烈不建议（用例 A / C）；9/18 Iain：不违反条款但需公开披露、建议避免，关单未批；10/26 后明确不允许"),
+      i: m("no", ["5943", "10/26"], "生成编辑三元组再训内部 proxy：9/12 不批 → 9/16 撤回 → 9/18 Iain：不违反条款但需公开披露，建议避免（关单）→ 10/26 规则不批 → 10/29 起协商 → 12/09 Hweimi 确认：Ming-Yu 不愿披露，不放开") },
+    edit: {
+      d: m("no", ["5694", "10/26"], "用例 A（A1 编辑结果作 target；A2 反向指令，真实图作 target、GPT 编辑图作输入）8/26 均强烈不建议；10/26 后明确不允许"),
+      i: m("no", ["5943", "5694", "10/26"], "编辑三元组训内部 proxy：同 Image（12/09 确认不放开）；5694 用例 C（用 GPT-Image 样本微调开源编辑模型再造数据）8/26 也强烈不建议"),
+      x: [DPO, [["5694"], "用例 B（把真实图拆成独立元素作多参考输入，真实图作 target）：8/26 Saori 称可批但需 VP 确认，VP 确认始终没补，9/18 关单未批；10/26 后不适用（FAQ），目前没有工单覆盖"], [["5650"], "GPT Image 2 + Gemini 图像的合并申请，8/18 撤回，按模型分开重提"]] } } },
+  { n: "GPT-Image 2.5", al: "Sunburst / Flare", g: "cimg", lic: "OpenAI · NVIDIA Inference Hub", f: {
+    image: {
+      d: m("no", ["10/26"], "原始输出不得直接训练"),
+      i: m("no", ["10/26"], "也不得经 proxy 训练"),
+      r: RM8073, f: F8073, x: [X8073] },
+    edit: {
+      d: m("no", ["10/26"], "原始输出不得直接训练"),
+      i: m("no", ["6236", "10/26"], "9/29 批 GPT-Image-2.5（Flare / Sunburst）→ FireRed-Image-Edit LoRA → Cosmos（源图和指令需已批；proxy 不近似 OpenAI 能力；以接受公开披露为前提）；10/26 规则后不再允许，12/09 确认不放开；10/26 前已训练的数据算一次性例外，已生成未训练的数据是否适用没有定论"),
+      r: RM8073, f: F8073,
+      x: [DPO, X8073] } } },
+  { n: "Gemini 3.1 Flash Image", al: "Nano Banana 2（别名来自 OpenRouter 频道，非工单）", g: "cimg", lic: "Google · NVIDIA Inference Hub", f: {
+    image: {
+      d: m("no", ["5694", "10/26"], "8/26 法务同样不建议用 Gemini 直接生成训练数据；10/26 后明确不允许"),
+      i: GEM_IMG_I,
+      x: [[["5650"], "GPT Image 2 + Gemini 3.1 Flash Image + Gemini 3 Pro Image 的合并申请（生成 + 编辑），8/18 Cancelled，法务要求按模型分开重提"], [["5694"], "用例 B（用 Gemini 把真实图拆成参考输入）8/26 称有 VP 批准即可做，VP 批准始终没确认；FAQ：5694 这类旧单不能授权用原始输出训练"], [["7642"], "11/23 法务要求从 Sim-∞ 公开评测集剔除全部 473 个 Nano Banana 2 样本：输出不能公开分发"]] },
+    edit: { d: m("no", ["5694", "10/26"], "原始输出不得直接训练；5694 的 8/26 意见也覆盖 Gemini 编辑用法（用例 A / C）"), i: GEM_IMG_I } } },
+  { n: "Gemini 3 Pro Image", al: "Nano Banana Pro", g: "cimg", lic: "Google · NVIDIA Inference Hub", f: {
+    image: {
+      d: m("no", ["5694", "10/26"], "8/26 法务同样不建议用 Gemini 直接生成训练数据；10/26 后明确不允许"),
+      i: GEM_IMG_I,
+      x: [[["5650"], "GPT Image 2 + Gemini 3.1 Flash Image + Gemini 3 Pro Image 的合并申请（生成 + 编辑），8/18 Cancelled，法务要求按模型分开重提"], [["5694"], "用例 B（用 Gemini 把真实图拆成参考输入）8/26 称有 VP 批准即可做，VP 批准始终没确认；FAQ：5694 这类旧单不能授权用原始输出训练"], [["7277", "7278", "7279"], "含 Nano Banana / Pro 输出的第三方数据集不能用于 Cosmos 训练：MACRO、MICo-150K 11/09 未批，OmniRef 12/09 取消"]] },
+    edit: { d: m("no", ["5694", "10/26"], "原始输出不得直接训练；5694 的 8/26 意见也覆盖 Gemini 编辑用法（用例 A / C）"), i: GEM_IMG_I } } },
+  { n: "Nano Banana 2.1", g: "cimg", lic: "Google · NVIDIA Inference Hub（gemini-nano-banana-2.1）", f: {
+    image: {
+      d: m("no", ["6982", "10/26"], "6982 明确：不能生成底图，也不能替换原图"),
+      i: m("no", ["10/26"], "不得经 proxy 训练"),
+      r: RM8073, f: F8073, x: [X8073] },
+    edit: {
+      d: m("ok", ["6982"], "11/02 批，只限 Cosmos 3.5 Reasoner 训练和内部评测：遮挡物的位置、几何、mask 由内部工具决定，Nano Banana 只改遮挡物外观，只保留 mask 内的像素；标签来自已批流程；底图须另行获批且不能是 frontier 输出；开源不等于获批"),
+      i: m("no", ["10/26"], "不得经 proxy 训练"),
+      r: RM8073, f: F8073,
+      x: [[["6982"], "Direct 只批了 Reasoner 里改遮挡物外观这一个很窄的用法，按层级推出的 reward / filter 也只限这个范围；更大范围的 reward / filter 见 8073（审核中）；Indirect 仍受 10/26 规则限制"], X8073] } } },
+  { n: "Nano Banana 3", g: "cimg", lic: "Google（调用渠道未在工单写明）", f: {
+    image: {
+      d: m("no", ["10/26"], "原始输出不得直接训练"),
+      i: m("no", ["10/26"], "也不得经 proxy 训练"),
+      r: RM8073, f: F8073, x: [X8073] },
+    edit: {
+      d: m("no", ["10/26"], "原始输出不得直接训练"),
+      i: m("no", ["10/26"], "也不得经 proxy 训练"),
+      r: RM8073, f: F8073, x: [X8073] } } },
+  { n: "Reve", g: "cimg", lic: "Reve 服务条款 · 没接入 NVIDIA Inference", f: { image: {
+    d: m("no", ["5941"], "11/04 无回复关闭：要先经 Howard 拿到企业 license 条款；Reve 条款禁止训练竞品模型，还要业务确认 Cosmos 不算竞品"),
+    x: [[["5897"], "5941 的前身，已取消"]] } } },
+  { n: "MAI-Image-2.5", g: "cimg", lic: "Microsoft · 没接入 NVIDIA Inference", f: { image: {
+    d: m("no", ["5941"], "11/04 无回复关闭：公开条款只允许个人非商用，要先经 Howard 拿到企业 license 条款"),
+    x: [[["5897"], "5941 的前身，已取消"]] } } },
+
+  { n: "Qwen-Image-2.1-PE", al: "Prompt enhancer", g: "ollm", lic: "Qwen Research License · 非商用", f: { caption: {
+    d: m("pend", ["7965", "6213"], "6213（9/28）直接商用不批；7965（12/03）申请用 PE-T2I 当 teacher、扩写后的 prompt 作 Cosmos reasoner 训练目标，法务 12/04：任何商用都需单独商业 license，按 4.b 要披露 Built / Improved with Qwen；12/07 法务扩大征求意见，审核中"),
+    i: m("ok", ["6213"], "10/01 批：PE 本身只做非商用用途（给 proxy 造 prompt）；proxy 严格内部、不发布；seed 文本另批。proxy 指 T2I / I2I 出图模型，覆盖 PE-T2I 和 PE-I2I；从 PE 蒸馏文本 upsampler 不在范围内（见 7965）。10/26 规则只针对闭源模型，不影响这里"),
+    r: NCPE, f: NCPE,
+    x: [[["7934"], "12/09 不批：把 Qwen PE 公开的 T2I 系统提示改编成 Cosmos upsampling taskflow、生成商用 reasoner 训练 trace 不可以（流程只批非商用，条款还有美国出口限制提示）；qwen_k19 系列 taskflow 和 open-loop trace 就是从这份指令派生的"], [["7965"], "另问三种用法：直接拿 PE 当 upsampler / 微调后当 upsampler / 在线策略蒸馏出 Cosmos upsampler；前两种用到 Qwen 权重，已问是否需要单独模型 license 审核"]] } } },
+  { n: "Kimi K3", g: "ollm", lic: "Kimi K3 License · 内部部署", f: { caption: {
+    d: m("ok", ["6202"], "9/28 批：Kimi K3 生成的 token 可作商用 / 公开发布 Cosmos 的训练数据（工单 scope 写 Reasoner；对已有图像生成文字，法务在 6886 确认与 6202 一致）"),
+    i: IMP_D,
+    r: m("imp", ["7859"], "Direct 已批（按层级）；7859（审核中）的 DPO 路径举例用 Astra 或 Kimi 当 judge 选优，没写 Kimi 版本；diffusionNFT 路径没点名模型"),
+    f: IMP_D,
+    x: [[["6887"], "Logits 蒸馏 10/29 批：只限内部使用，Cosmos 不得复现 Kimi 的能力；不含 tokenizer，不授权分发 Kimi 模型及衍生物"], [["6887"], "Tokenizer 采用 / 再分发不走 DGPTT，走产品发布流程（10/28 法务评论）"], [["6886"], "经 Inference Hub 调用 K3 的申请 11/15 取消；10/28 法务评论确认对已有图像生成文字与 6202 一致"]] } } },
+  { n: "Kimi K3.1 Pro", g: "ollm", lic: "Kimi K3.1 Pro License · 内部部署官方 checkpoint", f: { caption: {
+    d: m("ok", ["7185"], "11/07 批：合成数据和 agentic 轨迹可用于商用训练和蒸馏，Cosmos 权重可公开；生成数据保持内部。只覆盖内部运行的官方 checkpoint，前提是不签第三方平台条款；外部服务条款、分发 Kimi 权重或生成数据集都要另审"),
+    i: IMP_D,
+    r: m("imp", ["7859"], "同 Kimi K3：Direct 已批（按层级）；7859（审核中）DPO 路径举例用 Kimi 当 judge，没写版本"),
+    f: IMP_D,
+    x: [[["7237"], "11/07 批：NVIDIA 自托管 K3.1 Pro 的 logits 蒸馏，Cosmos 权重可发布；不分发 Kimi 权重和原始 logits（工单申请范围）"]] } } },
+  { n: "DeepSeek V4.1", g: "ollm", lic: "license 未在工单写明", f: { caption: {
+    d: m("ok", ["6913"], "10/30 批：问题、答案、推理、agentic 轨迹；必须公开披露训练数据含 DeepSeek 输出；法务已知会政府合同 PIC；上游数据集、任务环境另需审批"),
+    i: IMP_D, f: IMP_D } } },
+  { n: "MiMo V2.5", g: "ollm", lic: "宽松 license", f: { caption: {
+    d: m("ok", ["6892"], "10/28 批：生成文本可作训练目标（宽松 license，无顾虑）"),
+    i: IMP_D, f: IMP_D,
+    x: [[["6892"], "Logits 蒸馏同时批准"]] } } },
+  { n: "MiMo V2.6 Pro RL", g: "ollm", lic: "宽松 license", f: { caption: {
+    d: m("ok", ["6203", "6892"], "9/28 批（6203）：MiMo V2.6 模型输出可作商用 / 公开发布 Cosmos 训练数据（11/23 法务确认覆盖 Pro-RL）；10/28（6892）：宽松 license，无顾虑"),
+    i: IMP_D, f: IMP_D,
+    x: [[["6892"], "Logits 蒸馏 10/28 批"], [["6203"], "10/29 另批 RL-oss 训练任务和环境，不得再分发"]] } } },
+  { n: "Inkling 2 Small", g: "ollm", lic: "Apache-2.0 · 内部部署官方权重", f: { caption: {
+    d: m("ok", ["7501"], "11/20 批：视觉推理答案作商用 Cosmos 训练数据；生成数据保持内部，Cosmos 权重可公开"),
+    i: IMP_D, f: IMP_D } } },
+
+  { n: "GPT-6 Astra", g: "cllm", lic: "OpenAI · NVIDIA Inference Hub", f: { caption: {
+    d: m("ok", ["10/26+", "6026", "5910", "8037"], "不受 10/26 限制（Still approved 包括给已有数据加标注 / Q&A）。9/18 Iain（6026）：用 Astra 整理、标注已有数据集允许，不需披露；10/28 Saori（5910，10/26 之后）：Astra 过滤、标注、修正已单独批准的数据可以；12/09（8037）：caption 可直接用于 Generator 训练，作条件输入（描述已批媒体、不加 loss、闭源媒体不作 target）；不能当带 loss 的 target"),
+    i: OAI_CAP_I,
+    r: m("imp", ["7859"], "按层级随 Direct；7859（审核中）的 DPO 路径举例用 Astra 或 Kimi 当 judge 选优，diffusionNFT 路径 judge 给 Cosmos 自己的编辑打分作 reward，两条路径分开审，没写型号"),
+    f: m("ok", ["6041", "5910", "5939"], "6041 #3（9/16 Iain 批）：按阈值过滤数据；5910（10/28）：过滤已批数据；5939 作 VLM judge 做评测和筛选、结果不直接训练（标签 noncommercial/evaluation，商用筛选以 6041 #3 / 5910 为准）"),
+    x: [[["6041"], "Iain 9/16：不得训练近似 OpenAI 核心能力的模型；用 Astra 输出训练可能要公开披露，建议避免。已被 10/26 规则取代：原始输出直接训或经 proxy 训一律不批"],
+        [["6027"], "批：Astra 整理、标注 3D 手物交互数据（已有数据增强）"],
+        [["5940"], "审核中：Astra 视频训内部 LoRA propagator（间接路线），按 10/26 规则新用途不批"],
+        [["6670"], "批：GPT-6.1 Sol / GPT-6 Astra 只用于评测和 benchmark 质检"],
+        X8037, X6991] } } },
+  { n: "GPT-5.6 Sol", g: "cllm", lic: "OpenAI · NVIDIA Inference Hub", f: { caption: { d: CAP_D, i: OAI_CAP_I, r: RM_NOTE, f: OAI_F, x: XC } } },
+  { n: "GPT-5.6 Terra", g: "cllm", lic: "OpenAI · NVIDIA Inference Hub", f: { caption: { d: CAP_D, i: OAI_CAP_I, r: RM_NOTE, f: OAI_F, x: XC } } },
+  { n: "GPT-5.6 Luna", g: "cllm", lic: "OpenAI · NVIDIA Inference Hub", f: { caption: { d: CAP_D, i: OAI_CAP_I, r: RM_NOTE, f: OAI_F, x: XC } } },
+  { n: "Gemini 3.8 Flash", g: "cllm", lic: "Google · NVIDIA Inference Hub", f: { caption: {
+    d: m("ok", ["10/26+", "6907", "8037"], "不受 10/26 限制（Still approved 包括给已有数据加标注 / Q&A）。10/28（6907）：给已有、已批数据出 caption / 种子标注，第二阶段须实质改写，不覆盖训内部 proxy；12/09（8037）：caption 可作 Generator 条件输入（描述已批媒体、不加 loss、闭源媒体不作 target）"),
+    i: GEM_CAP_I, r: RM_NOTE, f: GEM_F, x: XC } } },
+  { n: "Gemini 3.1 Pro", g: "cllm", lic: "Google · NVIDIA Inference Hub", f: { caption: { d: CAP_D, i: GEM_CAP_I, r: RM_NOTE, f: GEM_F, x: XC } } },
+  { n: "Gemini 4 Argon", g: "cllm", lic: "Google · NVIDIA Inference Hub", f: { caption: {
+    d: m("ok", ["10/26+", "6625", "8037"], "不受 10/26 限制（Still approved 包括给已有数据加标注 / Q&A）。10/28（6625，标题写 Gemini 4）：基于已有、已批素材的修正、转写、标注、Q&A 可以；Gemini 生成再交给开源 LLM 改写不批（改写不算显著变换）；12/09（8037）：caption 可作 Generator 条件输入"),
+    i: m("no", ["6700", "10/26"], "Gemini 生成数据再训内部模型（6700 #7）没有单独批复，按 10/26 规则不批；10/23 Ming-Yu 不接受会触发公开披露的用法（Saori 10/25 转述）；6700 已于 12/09 关闭"),
+    r: m("none", [], "6700 #3 本身没申请 reward"),
+    f: m("ok", ["6625"], "10/28 批：校验已有答案、剔除错误样本"),
+    x: XC } } },
+  { n: "Claude Haiku 5.5", g: "cllm", lic: "Anthropic · NVIDIA Inference Hub", f: { caption: {
+    d: CLAUDE_D,
+    i: CLAUDE_I,
+    r: m("none", [], "6882 是过滤单，描述里排除了 reward-model 开发"),
+    f: m("ok", ["6882"], "10/26 批：只做打分过滤，Claude 输出不得作训练数据"),
+    x: XC } } },
+  { n: "Claude Opus 5.5", al: "Cosmos 没有 Opus 专属工单；不限型号的有 8037（闭源前沿模型 caption）、6991；Haiku 专属的是 6882（过滤）", g: "cllm", lic: "Anthropic · NVIDIA Inference Hub", f: { caption: {
+    d: CLAUDE_D,
+    i: CLAUDE_I,
+    r: RM_NOTE,
+    f: m("imp", ["6882"], "Cosmos 没有 Opus 过滤工单，按层级随 Direct；6882 只批了 Haiku 5.5 打分过滤（11/05 Hweimi 称 Claude 仅作 judge 的过滤由 6882 批准，没区分型号）"),
+    x: [[["8037"], "QIB 评测用的 frozen Opus restrained caption 是生成评测图时的推理 prompt，不是训练数据；评测用法在 Cosmos 没有单独工单。拿 Opus caption 作训练条件输入按 8037（12/09 批：描述已批媒体、不加 loss）"],
+        [["5945", "6402"], "其他团队（Nemotron）参考：Opus 5 写脚本 / 构造 RL prompt 和 verifier 已批，前提是 Opus 输出不直接进训练"],
+        [["7718", "6779"], "Nemotron 参考：Opus 5.5 过滤 11/23 批（7718）；Opus 5.5 生成游戏环境作 RL 11/02 批（6779）。都不覆盖 Cosmos"],
+        X6991] } } },
+  { n: "Claude（其他型号）", al: "按 8037（泛指闭源前沿模型，不点名型号）", g: "cllm", lic: "Anthropic · NVIDIA Inference Hub", f: { caption: {
+    d: CLAUDE_D,
+    i: CLAUDE_I,
+    r: RM_NOTE,
+    f: m("imp", ["6882"], "Haiku 5.5 已批（6882）；同样只打分、不产生训练内容"),
+    x: XC } } },
+  { n: "Seed 2.0", g: "cllm", lic: "Seed API（适用协议未在工单中确认）", f: { caption: {
+    d: m("none", [], "没有 Cosmos 3.5 / 4 的工单；8037 只写 closed frontier models，是否覆盖 Seed 没有定论"),
+    i: m("no", ["6375", "10/26"], "10/17 6375 法务认定 Doubao §2.4 禁止用输出训练内部标注模型（Seed 2.1 Pro）；10/26 后闭源 proxy 训练不再允许，12/09 Hweimi 对含 Seed 的提问再次确认"),
+    r: RM_NOTE,
+    x: [[["6375"], "注意：10/17 法务依 China Legal 审查认定 Doubao 服务协议 §2.4 禁止用输出训练其他模型，新用途先复核"]] } } },
+  { n: "Seed 2.1 Pro", g: "cllm", lic: "ByteDance · Doubao Model Service Agreement", f: { caption: {
+    d: m("none", [], "没有单独工单；Doubao 协议 §2.4 同样禁止用输出训练其他模型"),
+    i: m("no", ["6375"], "10/17：§2.4 禁止用输出训练其他模型（含内部标注模型）；§1.2 license 仅限中国大陆") } } }
+];
+
+const DATA = [
+  ["Real", "真实图像", [
+    ["datacomp_12b", "Stella Shi US", "", "DGPTT-1108", "Approved", "Real", "Pretraining", "Normal"],
+    ["nvcommercial_700m", "Stella Shi US", "", "DGPTT-1298", "Approved", "Real", "Pretraining", "Normal"],
+    ["datacomp_1b", "Stella Shi US", "", "DGPTT-1108", "Approved", "Real", "No", "Abandom"],
+    ["coyo_700m", "Stella Shi US", "", "DGPTT-570", "Approved", "Real", "Pretraining", "Normal"],
+    ["laion_400m", "Stella Shi US", "", "DGPTT-4405", "Approved", "Real", "No", "Normal"],
+    ["laion_115m", "Stella Shi US", "", "DGPTT-4405", "Approved", "Real", "No", "Normal"],
+    ["laion_aesthetic", "Stella Shi US", "", "DGPTT-4405", "Approved", "Real", "Pretraining", "Normal"],
+    ["megalith-10m", "Seungjun Nah US", "", "DGPTT-5046", "Approved", "Real", "Midtraining", "Normal"],
+    ["reddit", "", "", "", "", "Real", "No", ""],
+    ["red", "Xingqian Xu US", "", "DGPTT-5601", "Not Approved", "Real", "No", "Normal"],
+    ["MMC4", "Seungjun Nah US", "", "DGPTT-3514", "Approved", "Real", "Pretraining", "Normal"],
+    ["Aesthetic-Train-V2", "Seungjun Nah US", "", "DGPTT-5046", "Approved", "Real", "Midtraining", "Normal"],
+    ["LSDIR", "Seungjun Nah US", "", "DGPTT-5046", "Approved", "", "Midtraining", "Normal"],
+    ["ohv3p5m_sdvr2_upres_all_4k", "Morteza Ramezanali", "non-commercial approval only", "DGPTT-4064", "Not Approved", "Real+Retouch", "No", "Normal"],
+    ["ohv_gen_frames_50k_filtered", "Morteza Ramezanali", "non-commercial approval only", "DGPTT-4064", "Not Approved", "Real+Retouch", "No", "Normal"],
+    ["laion_tier1_v22_312_7_70m_4k_trustedk1", "Cyrus Hogg US", "", "DGPTT-4814", "Approved", "Real+Retouch", "No", ""],
+    ["laion_tier3_v23_312_7_70m_3k_trustedk1", "Cyrus Hogg US", "", "DGPTT-4814", "Approved", "Real+Retouch", "No", ""],
+    ["human_sft", "Cyrus Hogg US", "", "DGPTT-2108", "Approved", "Real+Retouch", "Midtraining", "Normal"],
+    ["pexels_residual_trustedK1_v2", "Cyrus Hogg US", "", "DGPTT-2108", "Approved", "Real+Retouch", "Midtraining", "Normal"],
+    ["unsplash_lite", "Seungjun Nah US", "", "DGPTT-5046", "Approved", "Real", "Midtraining", "Normal"],
+    ["multiaspect-4k-1m", "Seungjun Nah US", "", "???", "", "Real", "", "Normal"],
+    ["photo-concept-bucket", "Seungjun Nah US", "", "???", "", "Real", "", "Normal"],
+    ["flickr2k", "Seungjun Nah US", "", "???", "", "Real", "", "Normal"]
+  ]],
+  ["SDG", "合成图像", [
+    ["generations_qwen_image_2512_filtered_photoreal", "Seungjun Nah US", "", "DGPTT-5908", "Approved", "SDG", "Pretraining", "Normal"],
+    ["wordnet_captions_20260224", "Seungjun Nah US", "", "DGPTT-5908", "Approved", "SDG", "Pretraining", "Normal"],
+    ["self_improving_synthetic_2026-02-09", "Seungjun Nah US", "", "DGPTT-5908", "Approved", "SDG", "Pretraining", "Normal"],
+    ["self_improving_synthetic_2026-02-14", "Seungjun Nah US", "", "DGPTT-5908", "Approved", "SDG", "Pretraining", "Normal"],
+    ["midjourney_v6_20240703", "Stella Shi US", "", "", "Not Approved", "SDG", "No", "Abandom"],
+    ["midjourney", "Stella Shi US", "", "", "Not Approved", "SDG", "No", "Abandom"]
+  ]],
+  ["Real-Text", "真实文字图像", [
+    ["zennodo10k", "Xingqian Xu US", "", "DGPTT-5092", "Approved", "Real-Text", "Pretraining", "Normal"],
+    ["screen2words_rico", "Xingqian Xu US", "", "DGPTT-5092", "Approved", "Real-Text", "Pretraining", "Normal"],
+    ["slide_audit", "Xingqian Xu US", "", "DGPTT-5092", "Approved", "Real-Text", "Pretraining", "Normal"],
+    ["voxel51_rico", "Xingqian Xu US", "", "DGPTT-5092", "Approved", "Real-Text", "Pretraining", "Normal"]
+  ]],
+  ["SDG-Text", "合成文字图像", [
+    ["synthetic_chinese_scene_text_v0", "Xingqian Xu US", "", "DGPTT-5908", "Approved", "SDG-Text", "Pretraining", "Normal"],
+    ["synthetic_scene_text_v0", "Xingqian Xu US", "", "DGPTT-5908", "Approved", "SDG-Text", "Pretraining", "Normal"],
+    ["synthetic_traditional_chinese_scene_text_v0", "Xingqian Xu US", "", "DGPTT-5908", "Approved", "SDG-Text", "Pretraining", "Normal"]
+  ]],
+  ["SDG-UHQ", "超高质量合成", [
+    ["gpt_image_2_20260507", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["agent_distilled_20260414_v19_99827_v2", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["agent_distilled_20260420_v6a_57230", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["gemini_3_pro_image_200k", "Seungjun Nah US", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["agent_distilled_20260420_v7m_31806", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["gpt_image_2_20260515", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"]
+  ]]
+];
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function ref(r) {
+  const isKeep = r === "10/26+";
+  const isRule = r === "10/26" || isKeep;
+  const a = el("a", isKeep ? "tk keep" : isRule ? "tk rule" : "tk", isKeep ? "10/26 仍允许" : isRule ? "10/26 规则" : "DGPTT-" + r);
+  a.href = isRule ? RULE : J + r;
+  a.target = "_blank";
+  a.rel = "noopener";
+  return a;
+}
+function pill(s, label) { return el("span", "pill " + s, label || ST[s]); }
+function resolve(fd) {
+  const out = {};
+  MODES.forEach(([k]) => {
+    let v = fd[k] || NONE;
+    if (v[0] === "none") {
+      const up = MODES.map(x => x[0]).filter(u => TIER[u] < TIER[k] && (out[u][0] === "ok" || out[u][0] === "imp"));
+      if (up.length) v = m("imp", v[1], "按 direct > indirect > RM / filter 层级，" + MNAME[up[0]] + " 已批即覆盖" + (v[2] ? "；" + v[2] : ""));
+    }
+    if (v[0] === "imp") {
+      const src = MODES.map(x => x[0]).find(u => TIER[u] < TIER[k] && (out[u][0] === "ok" || out[u][0] === "imp"));
+      if (src) v = m("imp", [...new Set([...v[1], ...out[src][1]])], v[2]);
+    }
+    out[k] = v;
+  });
+  [...MODES].reverse().forEach(([k]) => {
+    if (out[k][0] !== "none") return;
+    const src = [...MODES].reverse().map(x => x[0]).find(u => TIER[u] > TIER[k] && (out[u][0] === "no" || out[u][0] === "impno"));
+    if (src) out[k] = m("impno", [...new Set([...out[k][1], ...out[src][1]])], "按 direct > indirect > RM / filter 层级，" + MNAME[src] + " 不批，" + MNAME[k] + " 也不批" + (out[k][2] ? "；" + out[k][2] : ""));
+  });
+  return out;
+}
+
+const cards = [];
+function buildCard(md, idx) {
+  const art = el("article", "mc");
+  art.dataset.g = md.g;
+  const refs = new Set();
+  const head = el("header", "mc-h");
+  head.append(el("h3", null, md.n));
+  if (md.al) head.append(el("div", "mc-al", md.al));
+  head.append(el("div", "mc-s", md.lic));
+  art.append(head);
+  const tl = el("div", "ft");
+  tl.setAttribute("role", "tablist");
+  tl.setAttribute("aria-label", md.n + " 功能");
+  art.append(tl);
+  const panels = {};
+  const tabs = {};
+  FNS.forEach(([k, label]) => {
+    const fd = md.f[k];
+    const b = el("button", "ftb");
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.append(el("span", null, label));
+    if (!fd) {
+      b.disabled = true;
+      b.setAttribute("aria-disabled", "true");
+      b.setAttribute("aria-selected", "false");
+      b.title = "这个模型没有 " + label + " 功能";
+      b.append(el("span", "na", "不支持"));
+      tl.append(b);
+      return;
+    }
+    const rs = resolve(fd);
+    const pid = "p" + idx + "-" + k;
+    const dots = el("span", "dots");
+    dots.setAttribute("aria-hidden", "true");
+    MODES.forEach(([mk, ml]) => {
+      const v = rs[mk];
+      const d = el("i", "dot " + v[0]);
+      d.title = ml + "：" + ST[v[0]];
+      dots.append(d);
+    });
+    b.append(dots);
+    b.setAttribute("aria-controls", pid);
+    b.id = pid + "-tab";
+    tl.append(b);
+    const p = el("div", "fp");
+    p.id = pid;
+    p.setAttribute("role", "tabpanel");
+    p.setAttribute("aria-labelledby", b.id);
+    MODES.forEach(([mk, ml]) => {
+      const v = rs[mk];
+      const row = el("div", "mr");
+      row.append(el("div", "ml", ml), pill(v[0]));
+      const tk = el("div", "tks");
+      v[1].forEach(r => { tk.append(ref(r)); refs.add(r); });
+      row.append(tk);
+      if (v[2]) row.append(el("p", "mn", v[2]));
+      p.append(row);
+    });
+    if (fd.x && fd.x.length) {
+      const ul = el("ul", "mx");
+      fd.x.forEach(([rs, txt]) => {
+        const li = el("li");
+        rs.forEach(r => { li.append(ref(r)); refs.add(r); });
+        li.append(el("span", null, txt));
+        ul.append(li);
+      });
+      p.append(ul);
+    }
+    art.append(p);
+    panels[k] = p;
+    tabs[k] = b;
+    b.addEventListener("click", () => select(k));
+  });
+  const keys = Object.keys(panels);
+  function select(k) {
+    if (!panels[k]) return;
+    keys.forEach(q => {
+      const on = q === k;
+      panels[q].hidden = !on;
+      tabs[q].setAttribute("aria-selected", on ? "true" : "false");
+      tabs[q].tabIndex = on ? 0 : -1;
+    });
+  }
+  tl.addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const cur = keys.findIndex(q => tabs[q].getAttribute("aria-selected") === "true");
+    const nx = keys[(cur + (e.key === "ArrowRight" ? 1 : keys.length - 1)) % keys.length];
+    select(nx);
+    tabs[nx].focus();
+    e.preventDefault();
+  });
+  select(keys[0]);
+  art.selectFn = select;
+  art.dataset.q = [md.n, md.al || "", md.lic, ...[...refs].map(r => "dgptt-" + r + " " + r)].join(" ").toLowerCase();
+  return art;
+}
+
+const groupsEl = document.getElementById("groups");
+const sections = GROUPS.map(([g, label]) => {
+  const list = MODELS.filter(md => md.g === g);
+  const sec = el("section", "grp");
+  const h = el("h2", null, label);
+  h.append(el("small", null, list.length + " 个模型"));
+  sec.append(h);
+  const grid = el("div", "grid");
+  const cs = list.map(md => { const c = buildCard(md, cards.length); cards.push(c); grid.append(c); return c; });
+  sec.append(grid);
+  groupsEl.append(sec);
+  return { el: sec, cards: cs };
+});
+document.getElementById("cnt-models").textContent = MODELS.length;
+
+let curG = "all";
+const gchips = document.getElementById("gchips");
+[["all", "全部"], ...GROUPS].forEach(([g, label]) => {
+  const b = el("button", "chip", label);
+  b.type = "button";
+  b.dataset.g = g;
+  b.setAttribute("aria-pressed", g === curG ? "true" : "false");
+  b.addEventListener("click", () => {
+    curG = g;
+    gchips.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.g === g ? "true" : "false"));
+    filterModels();
+  });
+  gchips.append(b);
+});
+const mq = document.getElementById("mq");
+function filterModels() {
+  const q = mq.value.trim().toLowerCase();
+  let any = false;
+  sections.forEach(s => {
+    let vis = 0;
+    s.cards.forEach(c => {
+      const show = (curG === "all" || c.dataset.g === curG) && (!q || c.dataset.q.includes(q));
+      c.hidden = !show;
+      if (show) vis++;
+    });
+    s.el.hidden = vis === 0;
+    if (vis) any = true;
+  });
+  document.getElementById("mempty").hidden = any;
+}
+mq.addEventListener("input", filterModels);
+document.querySelectorAll(".sw .chip").forEach(b => {
+  b.addEventListener("click", () => {
+    cards.forEach(c => c.selectFn(b.dataset.fn));
+    document.querySelectorAll(".sw .chip").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  });
+});
+
+const DS = { "Approved": "ok", "Not Approved": "no" };
+const dRows = [];
+const dgroups = document.getElementById("dgroups");
+let nAll = 0, nOk = 0, nNo = 0, nNone = 0;
+const dSections = DATA.map(([cat, zh, rows]) => {
+  const sec = el("section", "grp");
+  const h = el("h2", null, cat + " · " + zh);
+  const ok = rows.filter(r => r[4] === "Approved").length;
+  h.append(el("small", null, rows.length + " 个数据集 · " + ok + " Approved"));
+  sec.append(h);
+  const tw = el("div", "tw");
+  const t = el("table");
+  const thead = el("thead");
+  const hr = el("tr");
+  ["数据集", "法务状态", "工单", "PIC", "类型", "Cosmos3.5 训练", "判断", "License 备注"].forEach(x => hr.append(el("th", null, x)));
+  thead.append(hr);
+  t.append(thead);
+  const tb = el("tbody");
+  const trs = rows.map(r => {
+    const [name, pic, lic, tk, st, typ, train, judge] = r;
+    nAll++;
+    const s = DS[st] || "none";
+    if (s === "ok") nOk++; else if (s === "no") nNo++; else nNone++;
+    const tr = el("tr");
+    tr.append(el("td", "ds", name));
+    const tdS = el("td", "nw");
+    tdS.append(s === "none" ? pill("none", "未填") : pill(s));
+    tr.append(tdS);
+    const tdT = el("td", "nw");
+    const mt = /^DGPTT-(\d+)$/.exec(tk.trim());
+    if (mt) tdT.append(ref(mt[1]));
+    else tdT.append(el("span", "muted", tk.trim() === "???" ? "??? 未知" : "—"));
+    tr.append(tdT);
+    tr.append(el("td", "nw", pic || "—"));
+    tr.append(el("td", "nw", typ || "—"));
+    tr.append(el("td", "nw", train || "—"));
+    tr.append(el("td", "nw", judge === "Abandom" ? "Abandon" : (judge || "—")));
+    tr.append(el("td", null, lic || ""));
+    tr.dataset.s = s;
+    tr.dataset.q = r.join(" ").toLowerCase();
+    tb.append(tr);
+    return tr;
+  });
+  t.append(tb);
+  tw.append(t);
+  sec.append(tw);
+  dgroups.append(sec);
+  return { el: sec, rows: trs };
+});
+document.getElementById("cnt-data").textContent = nAll;
+const dstats = document.getElementById("dstats");
+[["", nAll, "数据集总数"], ["ok", nOk, "Approved"], ["no", nNo, "Not Approved"], ["none", nNone, "状态未填"]].forEach(([c, v, k]) => {
+  const d = el("div", "stat " + c);
+  d.append(el("div", "v", String(v)), el("div", "k", k));
+  dstats.append(d);
+});
+let curS = "all";
+const dchips = document.getElementById("dchips");
+[["all", "全部"], ["ok", "Approved"], ["no", "Not Approved"], ["none", "未填"]].forEach(([s, label]) => {
+  const b = el("button", "chip", label);
+  b.type = "button";
+  b.dataset.s = s;
+  b.setAttribute("aria-pressed", s === curS ? "true" : "false");
+  b.addEventListener("click", () => {
+    curS = s;
+    dchips.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.s === s ? "true" : "false"));
+    filterData();
+  });
+  dchips.append(b);
+});
+const dq = document.getElementById("dq");
+function filterData() {
+  const q = dq.value.trim().toLowerCase();
+  let any = false;
+  dSections.forEach(s => {
+    let vis = 0;
+    s.rows.forEach(tr => {
+      const show = (curS === "all" || tr.dataset.s === curS) && (!q || tr.dataset.q.includes(q));
+      tr.hidden = !show;
+      if (show) vis++;
+    });
+    s.el.hidden = vis === 0;
+    if (vis) any = true;
+  });
+  document.getElementById("dempty").hidden = any;
+}
+dq.addEventListener("input", filterData);
+
+const views = { models: [document.getElementById("tab-models"), document.getElementById("view-models")], data: [document.getElementById("tab-data"), document.getElementById("view-data")] };
+function show(v) {
+  Object.entries(views).forEach(([k, [tab, view]]) => {
+    const on = k === v;
+    tab.setAttribute("aria-selected", on ? "true" : "false");
+    tab.tabIndex = on ? 0 : -1;
+    view.hidden = !on;
+  });
+}
+Object.entries(views).forEach(([k, [tab]]) => {
+  tab.addEventListener("click", () => { show(k); history.replaceState(null, "", "#" + k); });
+  tab.addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const nx = k === "models" ? "data" : "models";
+    show(nx);
+    views[nx][0].focus();
+    history.replaceState(null, "", "#" + nx);
+    e.preventDefault();
+  });
+});
+show(location.hash === "#data" ? "data" : "models");
+window.addEventListener("hashchange", () => show(location.hash === "#data" ? "data" : "models"));
+</script>
+</body>
+</html>

@@ -47,8 +47,8 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </style></head>
 <body><main>
 <h1>Cosmos4 T2I 实验设定</h1>
-<p>适用配置：<code>cosmos4_470bm235b_t2ionly_base</code> 及继承它的 <code>cosmos4_470bm235b_t2ionly_exp000_000</code> / <code>_001</code> / <code>_002</code>。更新于 2026-11-29。</p>
-<div class="tabbar"><button class="tab on" data-t="t0">Cosmos4 T2I Exp000</button><button class="tab" data-t="t1">对照：production v1p7 midtrain</button><button class="tab" data-t="t2">Router 健康探针</button></div><section class="tabpanel" id="t0">
+<p>适用配置：<code>cosmos4_470bm235b_t2ionly_base</code> 及继承它的 <code>cosmos4_470bm235b_t2ionly_exp000_000</code> / <code>_001</code> / <code>_002</code>、<code>cosmos4_470bm235b_t2ionly_exp001_000</code> – <code>_006</code>、<code>cosmos4_470bm235b_t2ionly_exp002_000</code>。更新于 2026-12-05。</p>
+<div class="tabbar"><button class="tab on" data-t="t0">Cosmos4 T2I Exp000</button><button class="tab" data-t="t3">Cosmos4 T2I Exp001</button><button class="tab" data-t="t4">Cosmos4 T2I Exp002</button><button class="tab" data-t="t1">v1p7 midtrain iter348032</button><button class="tab" data-t="t2">Router 健康探针</button></div><section class="tabpanel" id="t0">
 <h2>0. 测试</h2>
 <p>测试变量：base lr。arm exp000 下三个子实验，其余设定完全相同（见下文各节）。</p>
 <table>
@@ -77,11 +77,6 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </tr>
 </tbody>
 </table>
-<p>参考：</p>
-<ul>
-<li>之前 Cosmos3.5 470B t2i（<code>exp005_*_ultra_sanity</code>）用 2e-5、常数 lr，但 <code>muon_lr_scale = 0.5</code>；本组是 0.2，所以同为 2e-5 时 Muon 参数的每步更新是当时的 0.4 倍。</li>
-<li>production 在加载点（iter 348,032）的实际 lr 是 7.92e-5；ruofan 的 image SFT 按每步 token 开方缩放后用 1.45e-5（32 节点，每步 1.18M token）。</li>
-</ul>
 <hr />
 <h2>1. 一览</h2>
 <table>
@@ -89,7 +84,7 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 <tr>
 <th>项目</th>
 <th>Cosmos4 T2I Exp000</th>
-<th>production v1p7 midtrain</th>
+<th>v1p7 midtrain iter348032</th>
 </tr>
 </thead>
 <tbody>
@@ -612,13 +607,13 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </table>
 <hr />
 <h2>3. 优化器与学习率</h2>
-<h3>3.1 全局超参（对照 production v1p7 midtrain）</h3>
+<h3>3.1 全局超参（对照 v1p7 midtrain iter348032）</h3>
 <table>
 <thead>
 <tr>
 <th>超参</th>
 <th>Cosmos4 T2I Exp000</th>
-<th>production v1p7</th>
+<th>v1p7 midtrain iter348032</th>
 </tr>
 </thead>
 <tbody>
@@ -1012,13 +1007,13 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 <li>各指标的定义和原理见「Router 健康探针」tab。</li>
 </ul>
 </section><section class="tabpanel" id="t1">
-<h2>0. 一览</h2>
+<h2>1. 一览</h2>
 <p>配置：<code>cosmos3p5_ga_470bm235b_v1p7_midtrain</code>（Ultra midtrain v1p7，本设定的初始化 checkpoint 来自这个 run）。</p>
 <table>
 <thead>
 <tr>
 <th>项目</th>
-<th>production v1p7 midtrain</th>
+<th>v1p7 midtrain iter348032</th>
 <th>Cosmos4 T2I Exp000</th>
 </tr>
 </thead>
@@ -1071,13 +1066,13 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </tbody>
 </table>
 <hr />
-<h2>1. 网络结构</h2>
+<h2>2. 网络结构</h2>
 <p>生成塔和理解塔的主干（层数、hidden、heads、expert 数、top-k、shared expert、sigmoid router）与本设定<strong>完全相同</strong>，见 Exp000 tab 的 §2。差别只在多模态的输入输出和 attention 形式：</p>
 <table>
 <thead>
 <tr>
 <th>项目</th>
-<th>production v1p7 midtrain</th>
+<th>v1p7 midtrain iter348032</th>
 <th>Cosmos4 T2I Exp000</th>
 </tr>
 </thead>
@@ -1110,13 +1105,13 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </tbody>
 </table>
 <hr />
-<h2>2. 优化器与学习率</h2>
-<h3>2.1 全局超参</h3>
+<h2>3. 优化器与学习率</h2>
+<h3>3.1 全局超参</h3>
 <table>
 <thead>
 <tr>
 <th>超参</th>
-<th>production v1p7 midtrain</th>
+<th>v1p7 midtrain iter348032</th>
 </tr>
 </thead>
 <tbody>
@@ -1174,7 +1169,7 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </tr>
 </tbody>
 </table>
-<h3>2.2 各层优化器与 lr 倍率</h3>
+<h3>3.2 各层优化器与 lr 倍率</h3>
 <p>与 Exp000 §3.2 相同（同一套 <code>orthogonalize_skip_patterns</code>）。多出的模态投影：</p>
 <table>
 <thead>
@@ -1211,12 +1206,12 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </tbody>
 </table>
 <hr />
-<h2>3. 训练拓扑</h2>
+<h2>4. 训练拓扑</h2>
 <table>
 <thead>
 <tr>
 <th>维度</th>
-<th>production v1p7 midtrain</th>
+<th>v1p7 midtrain iter348032</th>
 <th>Cosmos4 T2I Exp000</th>
 </tr>
 </thead>
@@ -1279,13 +1274,13 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </tbody>
 </table>
 <hr />
-<h2>4. 训练配置</h2>
-<h3>4.1 目标与时间步</h3>
+<h2>5. 训练配置</h2>
+<h3>5.1 目标与时间步</h3>
 <table>
 <thead>
 <tr>
 <th>项目</th>
-<th>production v1p7 midtrain</th>
+<th>v1p7 midtrain iter348032</th>
 <th>Cosmos4 T2I Exp000</th>
 </tr>
 </thead>
@@ -1317,12 +1312,12 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </tr>
 </tbody>
 </table>
-<h3>4.2 负载均衡</h3>
+<h3>5.2 负载均衡</h3>
 <table>
 <thead>
 <tr>
 <th>项目</th>
-<th>production v1p7 midtrain</th>
+<th>v1p7 midtrain iter348032</th>
 <th>Cosmos4 T2I Exp000</th>
 </tr>
 </thead>
@@ -1349,16 +1344,16 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 </tr>
 </tbody>
 </table>
-<h3>4.3 数据</h3>
+<h3>5.3 数据</h3>
 <p>多模态混合（图像只是其中一路，图像部分用 Cosmos 3.5 Midtraining image 配方），与本设定的纯 t2i 数据不可直接对比，不展开。</p>
 <hr />
-<h2>5. 和 Cosmos4 T2I Exp000 的差异汇总</h2>
+<h2>6. 和 Cosmos4 T2I Exp000 的差异汇总</h2>
 <table>
 <thead>
 <tr>
 <th>类别</th>
 <th>项目</th>
-<th>production v1p7 midtrain</th>
+<th>v1p7 midtrain iter348032</th>
 <th>Cosmos4 T2I Exp000</th>
 </tr>
 </thead>
@@ -1487,7 +1482,169 @@ tr.diff td code{background:rgba(255,255,255,.25);color:#fff}
 <li><code>sigmoid_grad_ratio</code> 是 sigmoid 这一段的放大倍数，不是梯度本身：它不包含 ∂L/∂s 的大小，也不反映 gate 权重梯度。</li>
 <li>训练端读 <code>net</code>，推理端读 EMA 权重。<code>bias</code> 是 buffer，不参与 EMA 滑动平均，每步都从 <code>net</code> 原样拷进 <code>net_ema</code>，两边完全一致，可以直接比。权重两边不同，所以 <code>expert_weight_frobenius_norm</code> 不能直接比；router logit 由权重算出，vio、agreement、<code>sigmoid_grad_ratio</code> 两边也会有差别。</li>
 </ul>
-</section><script>(function(){var b=document.querySelectorAll('.tab'),p=document.querySelectorAll('.tabpanel');
+</section><section class="tabpanel" id="t3"></section><section class="tabpanel" id="t4"></section>
+<template id="t3s0">
+<h2>0. 测试</h2>
+<p>测试变量：一维参数的 weight decay，以及 Dion2 矩阵是否用 DION2H 把范数逐步拉到 LLM 初始化范数。arm exp001 下七个子实验，共同设定：</p>
+<ul>
+<li>起点 v1p8 midtrain iter 382,208（exp000 是 v1p7 iter 348,032）；005 例外，从 v1p7 iter 348,032 起训。</li>
+<li>base lr 2.42e-5，是 exp000 三个 lr 点拟合出的值，constant；006 把全局 lr 加大到 1e-4，其余同 002。</li>
+<li>训练 10,000 步。</li>
+<li>其余同 Exp000（见下文各节）。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>子实验</th>
+<th>lr</th>
+<th>一维参数 WD</th>
+<th>Dion2 矩阵</th>
+<th>半径 ramp 步数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp001_000</code></td>
+<td class="n">2.42e-5</td>
+<td class="n">0.05</td>
+<td>vanilla Dion2，WD 0.05</td>
+<td class="n">—</td>
+</tr>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp001_001</code></td>
+<td class="n">2.42e-5</td>
+<td class="n">0</td>
+<td>vanilla Dion2，WD 0.05</td>
+<td class="n">—</td>
+</tr>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp001_002</code></td>
+<td class="n">2.42e-5</td>
+<td class="n">0</td>
+<td>DION2H，WD 0</td>
+<td class="n">10,000</td>
+</tr>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp001_003</code></td>
+<td class="n">2.42e-5</td>
+<td class="n">0.05</td>
+<td>DION2H，WD 0</td>
+<td class="n">10,000</td>
+</tr>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp001_004</code></td>
+<td class="n">2.42e-5</td>
+<td class="n">0</td>
+<td>DION2H，WD 0</td>
+<td class="n">20,000</td>
+</tr>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp001_005</code></td>
+<td class="n">2.42e-5</td>
+<td class="n">0.05</td>
+<td>DION2H，WD 0</td>
+<td class="n">20,000</td>
+</tr>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp001_006</code></td>
+<td class="n">1e-4</td>
+<td class="n">0</td>
+<td>DION2H，WD 0</td>
+<td class="n">10,000</td>
+</tr>
+</tbody>
+</table>
+<p>一维参数 WD = 0 即 <code>disable_weight_decay_for_1d_params=True</code>，作用于所有归一化增益和 <code>llm2vae</code> / <code>llm2sound</code> 的 bias。</p>
+<h3>0.1 DION2H 半径 ramp</h3>
+<ul>
+<li>每个逻辑矩阵有一个半径：gate、up 分开，路由 expert 逐个。每步 Dion2 更新后，把该矩阵的 Frobenius 范数缩放回当前半径。</li>
+<li>起点半径是载入 checkpoint 后第一步时该矩阵的范数。目标半径是 LLM 初始化范数 √(行数 / 3)，即 PyTorch <code>nn.Linear</code> 默认 kaiming uniform 初始化的期望范数，不乘 residual 缩放。</li>
+<li>几何插值：r(t) = r₀ · (r₁ / r₀)<sup>min(t / N, 1)</sup>，N 为 ramp 步数。20k arm 在 10k 步结束时只走到一半，即 r₀ 与 r₁ 的几何平均。</li>
+<li><code>dion2_hyperball_exact_lr_conversion=True</code>：有效 lr 与 vanilla Dion2 相同，即 base lr × 0.2 × √max(A, B)。</li>
+<li>被 pin 的矩阵在 Dion2 侧 WD 为 0，范数由半径决定。router、<code>vae2llm</code>、<code>time_embedder</code> 等 AdamW 参数不 pin，WD 不变。</li>
+<li>起点、目标、已走步数存在 optimizer state 里，续跑时沿用，不会重新取起点。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>矩阵</th>
+<th>形状（行 × 列）</th>
+<th>目标半径 √(行数 / 3)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>q/k/v_proj_moe_gen</code></td><td class="n">8,192 × 4,096</td><td class="n">52.26</td></tr>
+<tr><td><code>o_proj_moe_gen</code></td><td class="n">4,096 × 8,192</td><td class="n">36.95</td></tr>
+<tr><td>路由 / shared expert 的 gate、up（各自）</td><td class="n">1,536 × 4,096</td><td class="n">22.63</td></tr>
+<tr><td>路由 / shared expert 的 <code>down_proj</code></td><td class="n">4,096 × 1,536</td><td class="n">36.95</td></tr>
+</tbody>
+</table>
+<hr />
+</template>
+<script>(function(){var h=document.getElementById('t0').innerHTML;
+h=h.replace(/<h2>0\. 测试<\/h2>[\s\S]*?(?=<h2>1\. 一览<\/h2>)/,document.getElementById('t3s0').innerHTML);
+h=h.replace('Ultra v1p7 midtrain，iter 348,032（与 ruofan 的 image SFT 相同），EMA 权重作为常规权重载入，不载入优化器 / scheduler 状态','Ultra v1p8 midtrain，iter 382,208（永久桶 <code>s3://nv-00-10206-checkpoint/cosmos3_generator/3p5_production_runs/470bm235b_v1p8_midtrain/checkpoints/iter_000382208</code>），EMA 权重作为常规权重载入，不载入优化器 / scheduler 状态');
+h=h.replace('base lr 2e-5 / 4e-5 / 1.4e-5（exp000_000 / _001 / _002），constant，无 warmup，无 decay','base lr 2.42e-5（exp000 拟合值），constant，无 warmup，无 decay；一维 WD 与 DION2H 半径 ramp 见第 0 节');
+h=h.replace('<td>2e-5 / 4e-5 / 1.4e-5（exp000_000 / _001 / _002）</td>','<td>2.42e-5（exp000 三个 lr 点拟合值）</td>');
+h=h.replace('<td class="n">weight decay（二维参数）</td>\n<td class="n">0.05</td>','<td class="n">weight decay（二维参数）</td>\n<td>0.05；DION2H arm（_002 – _005）中 Dion2 矩阵为 0，由半径 ramp 取代</td>');
+h=h.replace('<td class="n">weight decay（一维参数）</td>\n<td class="n">0.05</td>','<td class="n">weight decay（一维参数）</td>\n<td>0.05（_000 / _003 / _005）；0（_001 / _002 / _004）</td>');
+h=h.replace('除 scheduler 外，优化器设定与 production 一致。','除 scheduler、一维 WD 和 DION2H 半径 ramp 外，优化器设定与 production 一致。');
+h=h.split('Cosmos4 T2I Exp000').join('Cosmos4 T2I Exp001');
+document.getElementById('t3').innerHTML=h;})();</script>
+<template id="t4s0">
+<h2>0. 测试</h2>
+<p>测试变量：DION2H 改用相对 lr，放宽路由 bias cap，生成塔 router logit 改为 fp32。arm exp002 下一个子实验，从 exp001_006 继承：</p>
+<ul>
+<li>起点 v1p8 midtrain iter 382,208。</li>
+<li>lr 1e-4，constant；一维参数 WD 0；DION2H 半径 ramp 10k 步（几何插值），同 exp001_006。</li>
+<li>DION2H 相对 lr（<code>dion2_hyperball_exact_lr_conversion=False</code>）：每步更新先缩放到当前半径，‖ΔW‖ / ‖W‖ = lr = 1e-4。exp001 的 DION2H arm 用的是 vanilla Dion2 的有效 lr（base lr × 0.2 × √max(A, B)）。</li>
+<li>路由 aux-loss-free bias 的 cap 由 0.05 放宽到 0.5（<code>max_bias = 0.5</code>），步长仍为 0.0002。</li>
+<li>生成塔 router logit 由 bf16 改为 fp32（<code>gen_cosine_router_config.fp32_logits = True</code>）：输入和 gate 权重仍是 bf16，矩阵乘按 fp32 累加并输出 fp32 logit，与 LLM 侧 <code>--moe-router-dtype fp32</code> 一致；理解塔 router 不变。</li>
+<li>训练 10,000 步。</li>
+<li>其余同 Exp001（见下文各节）。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>子实验</th>
+<th>lr</th>
+<th>一维参数 WD</th>
+<th>Dion2 矩阵</th>
+<th>路由 bias cap</th>
+<th>router logit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cosmos4_470bm235b_t2ionly_exp002_000</code></td>
+<td class="n">1e-4</td>
+<td class="n">0</td>
+<td>DION2H 相对 lr，ramp 10k，WD 0</td>
+<td class="n">0.5</td>
+<td class="n">fp32</td>
+</tr>
+</tbody>
+</table>
+<h3>0.1 训练中出图</h3>
+<ul>
+<li>第 0 步和此后每 1,000 步，用 EMA 权重画 QImageBench <code>c4dense_qk19_sq</code> 的 8 张图：arena1000 第 800、821、…、947 条（每隔 21 条），1024²，cfg = 1，50 步；前 8 个 CP 组各画一张。写到 run 目录下的 <code>EveryNEvalQIB/</code>，不上传 wandb。</li>
+<li>训练结束时的全量 QImageBench（1,500 条）也用 cfg = 1。</li>
+</ul>
+<hr />
+</template>
+<script>(function(){var h=document.getElementById('t3').innerHTML;
+h=h.replace(/<h2>0\. 测试<\/h2>[\s\S]*?(?=<h2>1\. 一览<\/h2>)/,document.getElementById('t4s0').innerHTML);
+h=h.replace('base lr 2.42e-5（exp000 拟合值），constant，无 warmup，无 decay；一维 WD 与 DION2H 半径 ramp 见第 0 节','lr 1e-4，constant，无 warmup，无 decay；一维 WD、DION2H 相对 lr 与半径 ramp 见第 0 节');
+h=h.replace('<td>2.42e-5（exp000 三个 lr 点拟合值）</td>','<td>1e-4</td>');
+h=h.replace('<td>0.05；DION2H arm（_002 – _005）中 Dion2 矩阵为 0，由半径 ramp 取代</td>','<td>0.05；Dion2 矩阵为 0，由 DION2H 半径 ramp 取代</td>');
+h=h.replace('<td>0.05（_000 / _003 / _005）；0（_001 / _002 / _004）</td>','<td>0</td>');
+h=h.replace('除 scheduler、一维 WD 和 DION2H 半径 ramp 外，优化器设定与 production 一致。','除 scheduler、一维 WD 和 DION2H（相对 lr、半径 ramp）外，优化器设定与 production 一致。');
+h=h.replace('<code>max_bias = 0.05</code>','<code>max_bias = 0.5</code>');
+h=h.replace('<td class="n">0.05</td>\n<td>bias clamp 到 [−0.05, 0.05]，两两差最大 0.1，远小于 1，所以不会出现强制选中 / 淘汰</td>','<td class="n">0.5</td>\n<td>bias clamp 到 [−0.5, 0.5]，两两差最大 1，大于任意两个 sigmoid 分数之差，可以强制选中 / 淘汰</td>');
+h=h.split('logit bf16，sigmoid fp32').join('logit fp32，sigmoid fp32');
+h=h.split('Cosmos4 T2I Exp001').join('Cosmos4 T2I Exp002');
+document.getElementById('t4').innerHTML=h;})();</script>
+<script>(function(){var b=document.querySelectorAll('.tab'),p=document.querySelectorAll('.tabpanel');
 function show(id){p.forEach(function(x){x.style.display=x.id===id?'':'none'});b.forEach(function(x){x.classList.toggle('on',x.dataset.t===id)});}
 b.forEach(function(x){x.addEventListener('click',function(){show(x.dataset.t);history.replaceState(null,'','#'+x.dataset.t);window.scrollTo(0,0);});});
 show(/^#t\d+$/.test(location.hash)&&document.getElementById(location.hash.slice(1))?location.hash.slice(1):'t0');})();</script>

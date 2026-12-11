@@ -1,0 +1,102 @@
+2026-11
+
+Xingqian Xu
+
+Executive Summary
+
+  *
+Full pretrain/midtrain database scan with statistics-based dataset analysis to support data-mixing decisions without training; Getty/SSTK acquisition tracking with ablation reports.
+  *
+OCR SDG with new poster and poster-chart generators. 150k+ data now.
+  *
+Kept tracking new closed- and open-source T2I models, maintained internal benchmark reports, and brought in recent academic T2I evaluation work.
+  *
+Image model training: cross-validated the Cosmos3.5 UGB plateau and joined the discussion on root causes and how to improve generation quality.
+  *
+Language model: help the dense-pretrain teacher cache storage, format, pipeline, de-risk, help decide teacher choice, and offline sequence packing algorithm. Best pretrain loss is −0.09 vs. vanilla CE.
+
+Details
+
+Image Data
+
+  *
+Scanned the full pretrain/midtrain image database (16 pretrain datasets, 40,658 LanceDB fragments) and back-filled missing taxonomy information needed for midtrain filtering. [Doc<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1qdTDx5GzMWP3uCNvCORyxNvYngYK9QdGnRXRXwru9-g%2Fedit%3Ftab%3Dt.0&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093004919031%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=WnsXFLB0CroVX9xMlFY%2BLu1OtCxEPIMw9KV8zMjrvGM%3D&reserved=0>]
+     *
+Bucketed every image by source / taxonomy / resolution / aspect ratio / filter / aesthetic, and built a statistics-based analysis to judge how useful a new dataset is before training. This helps with data-mixing decisions and with catching data issues early.
+  *
+Tracked Getty and SSTK acquisition and worked closely with the data acquisition team, sharing experiment reports to support team decisions. [Getty<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1gldvwfqfYIIwVo6WBIVLYtHtQH-_smwxkVZjx3iD2nk%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093004979793%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=VwecTNVNfGvVl0hAk84nlTRIV5cB3HQLDyWekDbHORU%3D&reserved=0>, SSTK<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1bSdqa7wkP0YUAS-MVuo8C17zcUTHJQMPQ2q-SoRPokM%2Fedit%3Ftab%3Dt.0&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005041491%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=LJE3Slrs1N3wtsuL74SvCTwQ8ZVgfdl5sSeipA6hcDc%3D&reserved=0>]
+     *
+Expected volume is 180M stock photos from Getty and 530M from SSTK; the final amount will depend on pricing.
+     *
+Statistically analyzed the Getty sample data (resolution, aspect ratio, taxonomy, aesthetic and quality filters) against our existing database to estimate its value before purchase.
+  *
+Kept monitoring midtrain data quality, including visualization tools for browsing and checking the data.
+  *
+Tracked and organized legal information for the image database and for model-generated SDG data.
+  *
+Continued OCR data generation; brought up the infra for two new OCR SDG generators, poster and poster-chart, raising the difficulty of OCR image data another step. [Doc<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F15c9BjgJDUf_ODmMqELM1Ij0Ut6SEtkQIFy-csilv4vs%2Fedit%3Ftab%3Dt.0%23heading%3Dh.q92ip2gbcfm&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005089096%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=D2PoDSnL3QyLBz9IejZUrTGCgQFV7AJaua6FeDc1s%2Bg%3D&reserved=0>]
+  *
+Helped the team generate Cosmos3 SDG data.
+  *
+Studying how to use Cosmos3.5 super-resolution to produce higher-quality training images.
+
+Image Evaluation [Doc<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F16zlVGrl5EIJeOrBYOtFvnqtScK2NE8-DUqbGM4vzbXo%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005123179%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=zNYVArv4zKPr1dcg5HlGglk09pdymDgx7lxF5AQ%2BwzM%3D&reserved=0>]
+
+  *
+Kept tracking new closed- and open-source T2I models and maintained the internal benchmark analysis reports (UGB / CVTG baselines).
+  *
+Brought in recent academic work on T2I evaluation.
+
+Image Model Training
+
+  *
+Cross-validated the reported Cosmos3.5 UGB plateau, then joined the discussion on possible experiment issues and how to improve generation quality.
+  *
+Onboard and team up for Cosmos3.5 T2I LoRA checkpoint towards leaderboard [Doc<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1L6LFDJkRzTjT2koI2FjSvaqi8by18Fb-7uSGFiWAONI%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005152392%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=APmIl8uhOcn3jSbQC43L4%2B09EMsbWqt8IuHuos5xKBc%3D&reserved=0>]
+
+Language Model (Dense Pretraining) [Doc<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F18iGT2lVdMSzjEuDvQJ6QW4Cg9XtyeAH28jfoMLuoN3E%2Fedit%3Ftab%3Dt.nt1wa0vr8cte&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005218596%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=naAU75VEN4uPLrBwGUOA2BoAZRDZ8VE014NGuFILl6E%3D&reserved=0>]
+
+  *
+Wrap up LLM data works: data format, storage, pipeline, data de-risk experiments, and the choice of teacher model version (MiMo V2.5-Pro-Base).
+     *
+Final data plan covers 14.17T source tokens across 1,975 prefixes, with careful handling of special tokens, SFT/reasoning formats, and windowed teacher scoring.
+     *
+Designed and implemented offline sequence packing: every training sample's blocks, positions, and padding are precomputed into a plan file, so the trainer reads teacher rows directly with no runtime sampling or packing.
+  *
+Aligned evaluation rules with the team and collected and organized evaluation data.
+     *
+Best pretrain loss is −0.09 vs. vanilla CE, a large gain.
+  *
+Tracked and supplemented the team's architecture-mining experiments.
+
+Design Doc
+
+
+  *
+Contributed
+Cosmos3.5 Baseline Score Report<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F16zlVGrl5EIJeOrBYOtFvnqtScK2NE8-DUqbGM4vzbXo%2Fedit%3Ftab%3Dt.0&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005304775%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=bAeP3xI6hlBMZl6b5UNC4%2BdQLLoduzvmEKQkfOnBfu4%3D&reserved=0>
+Design Doc: Arena-Extracted Taxonomy<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1mUpTW0OVjSiuReK-qucOBplneUv2aP8nAZhzEY_xnKM%2Fedit%3Ftab%3Dt.0%23heading%3Dh.igyaq24x5tz&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005410589%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=LBmvOqn53ExORigMtsWh9zCXjCGiIFnHPi4u8MdhfrY%3D&reserved=0>
+Design Doc: Cosmos3.5 Text2Image Lora UQ-Midtrain Plan<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1L6LFDJkRzTjT2koI2FjSvaqi8by18Fb-7uSGFiWAONI%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005470130%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=nmyWXMm1BnsTBqTR8n3jC0W0Za3u6g7HWHvAe4EKnYk%3D&reserved=0>
+Report: Cosmos3.5 Image Training Data Stats<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1o1P3OlvYmV4ibPRFlXARaENRbbL8FXD63oU2geswZEc%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005545394%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=oU2DCXKU22Jli7PJ7mejZwmyCeWoJn%2B4s4t7t7Uw6zo%3D&reserved=0>
+Report: Cosmos3.5 SSTK Image Data Investigation<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1bSdqa7wkP0YUAS-MVuo8C17zcUTHJQMPQ2q-SoRPokM%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005609062%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=pGHrgfGvyw6u15vFH3mwogQd1NHndzUxf6CzMYmRW%2FM%3D&reserved=0>
+Report: Cosmos3.5 Getty Image Data Investigation<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1gldvwfqfYIIwVo6WBIVLYtHtQH-_smwxkVZjx3iD2nk%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005671357%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=y8sVQvKuOJCnEaJaAH%2BJuD1HlsPHR9iI2P3j%2FsjeQ48%3D&reserved=0>
+Design Doc: Image Data Onboarding SOP<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1qdTDx5GzMWP3uCNvCORyxNvYngYK9QdGnRXRXwru9-g%2Fedit%3Ftab%3Dt.0&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005725329%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=rDTGTBtUDXuzu4JPNOmP2wwj%2FI%2B7PG89k7DeCVPAeUM%3D&reserved=0>
+Report: LLM Architecture Search<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F18iGT2lVdMSzjEuDvQJ6QW4Cg9XtyeAH28jfoMLuoN3E%2Fedit%3Ftab%3Dt.nt1wa0vr8cte&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005795393%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=Cao%2FsU6X%2FG0cZM4RelIFCPYNU394%2BOzq85EBavVWAKU%3D&reserved=0>
+
+
+  *
+Reviewed
+Report: Cosmos3.5 Mid-train Image Recipe<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1cC03VVSlRiEv8Z_S8ULZAGeH-wSr0lNUXLZ6hjwyy2M%2Fedit%3Ftab%3Dt.0&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005879752%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=KdCKmK3mO6I33njXukf2tM%2Bk5%2BXT09ZAu%2BlRU%2BK1M3Y%3D&reserved=0>
+LLM pretraining from dense supervision<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1J-XntX0Ti8cYU4CwJvacQPDIUHKvLj_VS_qwyy1p0oE%2Fedit%3Ftab%3Dt.nt1wa0vr8cte&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005927213%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=T3aVi5MHvEzC4u7g%2FZ3n5YnSP2qIRIug%2BCZHpC%2B%2FbYo%3D&reserved=0>
+Design Doc: Cosmos 3.6 Ultra LLM Training<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1QPzgxV21g5RfrT0t-TLTXhs9xiCuY55vrFYOT2d9JL0%2Fedit%3Ftab%3Dt.3piq9yax2y2z&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093005988597%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=j60kq6attQIhdSfxd9HoSDFhDlQ7ZsGCWlIoZfPeiW0%3D&reserved=0>
+Design Doc: Cosmos3.5 Agentic Physical AI<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1nAc0IIQIJQ_OID6p4_olvakPh2NDtxt1A2lLYmFCT3s%2Fedit%3Ftab%3Dt.f91r1y2xtzp%23heading%3Dh.ue6gr2yc0dp&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093006039993%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=iACne%2FbcwR42FZGeCPNn8fAM%2FGkT8siPH3184bizUqg%3D&reserved=0>
+Design Doc: Cosmos 3.5 Multi-LoRA Inference<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F12gZn82v4XMqWRqUxqpUUt4EpPFjZHL8jvXKUHb8_mAM%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093006088943%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=8Q%2FPSkyDpQTtx%2BQ2mOPx6%2B58epaoWLPx%2FZKlqOe6S%2Fo%3D&reserved=0>
+Design Doc: Cross-Tokenizer KD<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F14ReqfCHhsn66XBqU8rgBXP2LYwcUJzA9-YzZUdHJfjI%2Fedit%3Ftab%3Dt.nt1wa0vr8cte&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093006160597%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=%2BeDJjgGzxTflYKiQM%2FlOIF6HV85neoEHj5Eh3Se%2FRnE%3D&reserved=0>
+
+MRs
+
+
+  *
+Created [14396<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgitlab-master.nvidia.com%2Fcosmos-lab%2Fimaginaire4%2F-%2Fmerge_requests%2F15439&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093006215783%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=YzUiO9TtzPgtc0Fxl0XZYL4MbJG0QayjwxalMKBo7qM%3D&reserved=0>] [15446<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgitlab-master.nvidia.com%2Fcosmos-lab%2Fimaginaire4%2F-%2Fmerge_requests%2F15446&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093006253950%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=%2FxuAc95ovLJcj75RQ%2BeqbyodT16Www9kg1UJ7rzMk24%3D&reserved=0>] [15287<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgitlab-master.nvidia.com%2Fcosmos-lab%2Fimaginaire4%2F-%2Fmerge_requests%2F15287&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093006301969%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=k9%2F0IUv4sjazBplueWzgkXF7YdkaF6bNbkhNBzCvfaQ%3D&reserved=0>] [13627<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgitlab-master.nvidia.com%2Fcosmos-lab%2Fimaginaire4%2F-%2Fmerge_requests%2F13627&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093006551711%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=TjpuY%2BakXpqp3xfKnn0FPlMZXoNvzl3oTZAhiWWUU%2Bo%3D&reserved=0>]
+  *
+Reviewed [16311<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgitlab-master.nvidia.com%2Fcosmos-lab%2Fimaginaire4%2F-%2Fmerge_requests%2F16331&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093006602112%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=IJ5jb0dPg94weT004Ls4IGQXjwMI%2F%2FiPAp2YiKf8Tk4%3D&reserved=0>] [15898<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgitlab-master.nvidia.com%2Fcosmos-lab%2Fimaginaire4%2F-%2Fmerge_requests%2F15898&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093006647189%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=zv4aCu%2B3OG3pR7MZ5TjUcFLMjX5JKTNt4FsEUo3AgEk%3D&reserved=0>] and etc.

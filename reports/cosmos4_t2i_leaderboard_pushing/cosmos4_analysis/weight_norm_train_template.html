@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frobenius 范数，训练中评测</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.3/plotly.min.js"></script>
+<style>
+:root {
+  --bg: #fcfcfb; --panel: #ffffff; --ink: #1d2027; --ink-2: #4a505c; --ink-3: #7a808c;
+  --rule: #e4e6ea; --track: #f0f1f3; --accent: #3b6fd4; --hi: #c0392b; --lo: #2563c9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181d; --panel: #1d2026; --ink: #e8eaee; --ink-2: #b4b9c3; --ink-3: #868c98;
+    --rule: #2c3038; --track: #252830; --accent: #5b87e0; --hi: #e5675a; --lo: #6b9cf0;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
+main { max-width: 1800px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 24px; margin: 0 0 18px; }
+h2 { font-size: 18px; margin: 0 0 8px; }
+h3 { font-size: 15px; margin: 22px 0 6px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; margin: 6px 0; background: var(--track); border-radius: 10px; }
+.tabs button { border: 0; background: transparent; color: var(--ink-2); padding: 5px 16px; border-radius: 8px;
+  cursor: pointer; font: inherit; font-size: 13px; transition: background .12s, color .12s; }
+.tabs button:hover { color: var(--ink); }
+.tabs button.on { background: var(--panel); color: var(--accent); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 1px var(--rule); }
+.tabs.top button { font-size: 14px; padding: 6px 20px; }
+.tabs.main { display: flex; gap: 4px; padding: 0; margin: 18px 0 16px; background: none; border-radius: 0; border-bottom: 1px solid var(--rule); }
+.tabs.main button { border-radius: 0; padding: 8px 14px; font-size: 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs.main button.on { background: none; box-shadow: none; color: var(--ink); border-bottom-color: var(--accent); }
+.tabs.minor { margin: 0 0 14px; }
+.panel[hidden] { display: none; }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; margin: 0 0 16px; }
+.note { color: var(--ink-2); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--rule); padding: 5px 8px; text-align: left; white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 600; background: var(--track); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.tw { overflow-x: auto; }
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 6px 0 10px; font-size: 13px; }
+.ctl select { font: inherit; font-size: 13px; padding: 3px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--ink); }
+.chart { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; font-size: 11px; }
+.chart .legend svg { display: inline-block; width: 20px; height: 8px; vertical-align: middle; }
+.chart .ax { stroke: var(--rule); }
+.chart .tk { fill: var(--ink-3); }
+.chart .hv { stroke: var(--ink-3); stroke-dasharray: 3 3; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 5; }
+.tip b { font-weight: 600; }
+.atip { position: fixed; z-index: 50; max-width: min(560px, calc(100vw - 24px)); background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 10px 12px; font-size: 12.5px; line-height: 1.5; pointer-events: none; display: grid; gap: 4px; }
+.atip[hidden] { display: none; }
+.atip .th { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-weight: 600; }
+.atip .tk { color: var(--ink-3); margin-right: 6px; }
+.atip .ts { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--ink-2); }
+.atip .ts b { color: var(--ink); }
+.surf { width: 100%; min-height: 640px; border: 1px solid var(--rule); border-radius: 6px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.legend .bar { width: 220px; height: 10px; border-radius: 3px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+ul.find li { margin: 4px 0; }
+.branchnote { font-size: 13px; color: var(--ink-2); margin: -8px 0 12px; }
+.basechk { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--accent); margin: 0 0 14px; padding: 7px 14px;
+  border: 1.5px solid var(--accent); border-radius: 8px; background: var(--panel); cursor: pointer; user-select: none; }
+.basechk:has(input:checked) { background: var(--accent); color: #fff; }
+.basechk input { margin: 0; cursor: pointer; width: 16px; height: 16px; accent-color: #fff; }
+.basechk[hidden], .tabs[hidden] { display: none; }
+.basechks { display: flex; flex-wrap: wrap; gap: 10px; }
+.basechks .basechk { color: var(--c); border-color: var(--c); }
+.basechks .basechk:has(input:checked) { background: var(--c); color: #fff; }
+.basechk .sw { display: inline-block; width: 22px; border-top: 2px dashed currentColor; }
+.selrow { display: flex; align-items: center; gap: 12px; }
+.selrow .lbl { color: var(--ink-3); font-size: 13px; min-width: 28px; }
+.selrow .tabs { flex: 0 1 auto; }
+.iterbox { display: flex; flex-direction: column; width: 420px; margin: 8px 0 4px; }
+.iterslider { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.iterslider:disabled { cursor: default; opacity: .5; }
+.iterticks { position: relative; height: 15px; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.iterticks span { position: absolute; top: 0; white-space: nowrap; cursor: pointer; }
+.iterticks span.on { color: var(--accent); font-weight: 600; }
+.iterval { font-size: 15px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; min-width: 84px; }
+button.refresh { margin-left: 8px; padding: 6px 14px; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; }
+button.refresh:disabled { opacity: 0.6; cursor: wait; }
+</style>
+</head>
+<body>
+<main>
+<h1>Frobenius 范数，训练中评测</h1>
+
+<div class="selrow"><span class="lbl">exp</span><div class="tabs top" id="groupTabs"></div></div>
+<div class="selrow"><span class="lbl">arm</span><div class="tabs" id="armTabs"></div></div>
+<div class="selrow"><span class="lbl">iter</span><div class="iterbox"><input type="range" class="iterslider" id="ckptSel" min="0" max="0" step="1" value="0"><div class="iterticks" id="ckptTicks"></div></div><span class="iterval" id="ckptVal"></span><button class="refresh" id="refresh">刷新数据</button><span class="lbl" id="refresh-status"></span></div>
+<p class="branchnote" id="ckptNote"></p>
+<div class="basechks" id="baseChks"></div>
+<div class="tabs main" id="modTabs"></div>
+
+<div class="card" id="pendingCard" hidden><p class="note" id="pendingText"></p></div>
+<div class="atip" id="armTip" role="tooltip" hidden></div>
+
+<section class="panel" id="p-loss" hidden>
+  <div class="card">
+    <h2 id="lossGroupTitle"></h2>
+    <div class="ctl"><span>滑动平均窗口</span><select id="lossWin"><option value="1">1（原始）</option><option value="20">20</option><option value="100" selected>100</option><option value="500">500</option></select><label><input type="checkbox" id="lossRef"> 对比 exp000_000</label></div>
+    <div class="chart" id="lossGroupChart"></div>
+    <p class="note" id="lossGroupNote"></p>
+  </div>
+  <div class="card">
+    <h2 id="lossArmTitle"></h2>
+    <div class="chart" id="lossArmChart"></div>
+    <p class="note" id="lossArmNote"></p>
+  </div>
+</section>
+
+<section class="panel" id="p-attn">
+  <div class="tabs minor" id="attnViewTabs"></div>
+  <div class="card" id="attnView-layer">
+    <h2 id="attnLayerTitle"></h2>
+    <div class="chart" id="attnLayerChart"></div>
+    <p class="note">整层范数 = sqrt(Σ<sub>h</sub> ‖W<sub>h</sub>‖²)。<span class="llmref"></span></p>
+  </div>
+  <div class="card" id="attnView-mean" hidden>
+    <h2 id="attnMeanTitle"></h2>
+    <div class="chart" id="attnMeanChart"></div>
+    <p class="note">head 平均 = 本层 64 个 head 范数 ‖W<sub>h</sub>‖<sub>F</sub> 的算术平均。<span class="llmref"></span></p>
+  </div>
+  <div class="card" id="attnView-dist" hidden>
+    <h2 id="attnHeatTitle"></h2>
+    <p class="note" id="attnHeadNote"></p>
+    <h3>每层 64 个 head 范数的分布：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
+    <div class="chart" id="attnDistChart"></div>
+    <div id="attnDistChartBaseWrap"></div>
+    <h3>每层 head 范数的离散程度（CV = 标准差 / 均值）</h3>
+    <div class="chart" id="attnSpreadChart"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-router" hidden>
+  <div class="card">
+    <h2>router 权重</h2>
+    <div class="chart" id="routerLayerChart"></div>
+    <p class="note">整层 ‖W<sub>router</sub>‖<sub>F</sub>（router 不在 DION2H 球面上）。虚线是 Megatron LLM 的 router 初始化：正态分布 std 0.02，整块 [专家数, hidden] 是一个 AdamH 球面，半径 0.02·√(专家数·hidden)，训练全程不变；单个专家那一行的范数可以变。</p>
+  </div>
+</section>
+
+<section class="panel" id="p-expert" hidden>
+  <div class="tabs minor" id="sharedModTabs"></div>
+  <div class="card" id="expView-shared">
+    <h2 id="sharedTitle"></h2>
+    <div class="chart" id="sharedChart"></div>
+    <p class="note"><span class="llmref"></span></p>
+  </div>
+  <div id="expView-routed" hidden>
+  <div class="tabs minor" id="expModTabs"></div>
+  <div class="card">
+    <h2 id="routedTitle"></h2>
+    <div class="ctl"><span>expert</span><select id="expPick"></select></div>
+    <div class="chart" id="routedChart"></div>
+    <p class="note" id="routedNote"></p>
+  </div>
+  <div class="card">
+    <h2 id="routedEachTitle"></h2>
+    <div class="surf" id="expSurf"></div>
+    <p class="note">拖动旋转，滚轮缩放。</p>
+    <h3>每层 128 个 expert 范数的分布：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
+    <div class="chart" id="expDistChart"></div>
+    <div id="expDistChartBaseWrap"></div>
+    <h3>每层 expert 范数的离散程度（CV = 标准差 / 均值）</h3>
+    <div class="chart" id="expSpreadChart"></div>
+  </div>
+  </div>
+</section>
+
+<section class="panel" id="p-norm" hidden>
+  <div class="tabs minor" id="normTabs"></div>
+  <div class="card">
+    <h2 id="normTitle"></h2>
+    <div class="chart" id="normChart"></div>
+    <p class="note" id="normNote"></p>
+  </div>
+</section>
+</main>
+
+<script>
+const D = __DATA__;
+const NL = D.ckpts[D.order[0]].layers.length;
+const COLORS = ["#3b6fd4", "#e07b39", "#2f9e6e", "#c0392b", "#8e44ad", "#16a3b8", "#b8860b", "#d6336c", "#5c7cfa", "#6c757d"];
+const MAIN = COLORS[0], LLM_COLOR = "var(--ink)";
+const OTHER_ARM_COLORS = ["#e07b39", "#2f9e6e", "#c0392b", "#8e44ad", "#16a3b8", "#b8860b", "#d6336c", "#6c757d"];
+const fmt = (v, d = 4) => v == null || !isFinite(v) ? "—" : (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : v.toPrecision(d));
+const fmtInt = v => v.toLocaleString("en-US");
+const logLabel = v => v >= 1e4 || v < 1e-3 ? v.toExponential(0) : String(+v.toPrecision(3));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const median = a => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const BRANCH_NAME = { net: "参数", ema: "EMA参数" };
+const PROJ = [["q", "Q"], ["k", "K"], ["v", "V"], ["o", "O"]];
+
+const state = { ckpt: D.order[0], branch: "net", mod: "q", view: "layer", expMod: "experts_gate", norm: "input_ln", base: false };
+const C = () => D.ckpts[state.ckpt];
+const DETAIL = {};
+const detailState = key => {
+  const c = D.ckpts[key];
+  if (!c || !c.detail) return "none";
+  const run = D.runs.find(r => r.keys.includes(key));
+  return DETAIL[run.arm] ? DETAIL[run.arm].status : "missing";
+};
+const loadDetail = run => {
+  if (DETAIL[run.arm] && DETAIL[run.arm].status !== "error") return DETAIL[run.arm].promise;
+  const entry = { status: "loading" };
+  entry.promise = fetch(`${run.detail}?v=${encodeURIComponent(D.updated)}`)
+    .then(r => { if (!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.json(); })
+    .then(detail => {
+      for (const [key, fields] of Object.entries(detail)) if (D.ckpts[key]) Object.assign(D.ckpts[key], fields);
+      entry.status = "ready";
+    })
+    .catch(error => { entry.status = "error"; entry.error = error.message; });
+  DETAIL[run.arm] = entry;
+  return entry.promise;
+};
+const detailNote = () => {
+  const s = detailState(state.ckpt);
+  return `<p class="note">${s === "loading" ? "正在加载这个 arm 的逐 head / 逐 expert 明细……" : s === "error" ? "明细加载失败，切换 tab 重试" : "这个记录没有逐 head / 逐 expert 明细"}</p>`;
+};
+const REF_STYLE = [{ color: "#e07b39", dash: "2 3" }, { color: "#16a3b8", dash: "9 3 2 3" }, { color: "#8e44ad", dash: "12 4" }];
+const REFS = (D.refs || []).filter(k => k in D.ckpts).map((key, i) => ({ key, label: D.ckpts[key].label, c: D.ckpts[key], ...REF_STYLE[i % REF_STYLE.length] }));
+state.bases = [];
+const BCS = () => REFS.filter(r => state.bases.includes(r.key));
+const baseLine = (bc, name, ys) => ({ name: `${bc.label} ${name}`, color: bc.color, ys, dash: bc.dash, width: 1.6 });
+const hasData = ys => ys.some(v => v != null && isFinite(v));
+const baseLines = (name, ysOf) => BCS().map(bc => baseLine(bc, name, ysOf(bc.c))).filter(s => hasData(s.ys));
+
+const RES_SCALE = 1 / Math.sqrt(2 * NL);
+const ROUTER_INIT_STD = 0.02;
+const kaimingNorm = (rows, cols, fanIn, residual) => Math.sqrt(rows * cols / (3 * fanIn)) * (residual ? RES_SCALE : 1);
+const llmInit = () => {
+  const S = D.shapes, nh = D.num_heads || 64, hd = S.q_proj[0] / nh;
+  const [, I2, Hd] = S.experts_gate_up, I = I2 / 2, [, , Ie] = S.experts_down, nE = S.experts_gate_up[0];
+  const qkv = p => ({ whole: kaimingNorm(S[p][0], S[p][1], S[p][1], false), head: kaimingNorm(hd, S[p][1], S[p][1], false) });
+  const [oOut, oIn] = S.o_proj;
+  const gate = kaimingNorm(I, Hd, Hd, false), down = kaimingNorm(S.experts_down[1], Ie, Ie, true);
+  return {
+    q: qkv("q_proj"), k: qkv("k_proj"), v: qkv("v_proj"),
+    o: { whole: kaimingNorm(oOut, oIn, oIn, true), head: kaimingNorm(oOut, hd, oIn, true) },
+    expert: { experts_gate: gate, experts_up: gate, experts_down: down },
+    layer: { experts_gate: gate * Math.sqrt(nE), experts_up: gate * Math.sqrt(nE), experts_down: down * Math.sqrt(nE) },
+    shared: { shared_gate: kaimingNorm(S.shared_gate_up[0] / 2, S.shared_gate_up[1], S.shared_gate_up[1], false),
+      shared_up: kaimingNorm(S.shared_gate_up[0] / 2, S.shared_gate_up[1], S.shared_gate_up[1], false),
+      shared_down: kaimingNorm(S.shared_down[0], S.shared_down[1], S.shared_down[1], true) },
+    router: ROUTER_INIT_STD * Math.sqrt(nE * Hd),
+    norm: { input_ln: Math.sqrt(Hd), post_attn_ln: Math.sqrt(Hd), q_norm: Math.sqrt(hd), k_norm: Math.sqrt(hd) },
+  };
+};
+document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".llmref").forEach(el => {
+  el.textContent = `虚线是同形状矩阵按 Megatron LLM pin2sphere（hyperball）默认初始化的范数：kaiming uniform U(−1/√fan_in, 1/√fan_in)，即 ‖W‖_F = sqrt(rows·cols / (3·fan_in))；残差输出矩阵（o_proj、down）再乘 1/√(2L)，L = ${NL}。hyperball 训练全程把每个矩阵的范数固定在初始化值，所以 LLM 的这条线从头到尾不变。`;
+}));
+const refLine = (name, v) => ({ name: `LLM 初始化 ${name}：${fmt(v, 3)}`, color: LLM_COLOR, ys: Array(NL).fill(v), dash: "7 5", width: 1.3, opacity: 0.85 });
+const redraw = {};
+
+function tabBar(el, items, get, set) {
+  const box = document.getElementById(el);
+  box.innerHTML = items.map(([id, label]) => `<button data-t="${id}">${label}</button>`).join("");
+  const sync = () => box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === get()));
+  box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { set(b.dataset.t); sync(); } });
+  sync();
+}
+
+
+function lineChart(el, series, opt = {}) {
+  const box = document.getElementById(el);
+  const W = 1200, H = opt.height || 340, L = 70, R = 16, T = 14, B = 34;
+  const logY = !!opt.logY;
+  const vals = series.flatMap(s => s.ys).filter(v => v != null && isFinite(v) && (!logY || v > 0));
+  if (!vals.length) { box.innerHTML = `<p class="note">无数据</p>`; return; }
+  let y0 = Math.min(...vals), y1 = Math.max(...vals);
+  if (opt.zeroBase && !logY) y0 = Math.min(0, y0);
+  if (logY) { y0 = Math.log10(y0); y1 = Math.log10(y1); }
+  if (y1 === y0) { y1 += 1; y0 -= 1; }
+  const pad = (y1 - y0) * 0.05; y0 -= pad; y1 += pad;
+  const X = x => L + x / (NL - 1) * (W - L - R);
+  const Y = v => { const t = logY ? Math.log10(v) : v; return T + (y1 - t) / (y1 - y0) * (H - T - B); };
+  const gridAt = (y, label, minor) => `<line class="ax" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"${minor ? ` stroke-dasharray="2 3" opacity="0.6"` : ""}/>` +
+    (label == null ? "" : `<text class="tk" x="${L - 6}" y="${y + 4}" text-anchor="end">${label}</text>`);
+  let yt = "";
+  if (logY) {
+    const k0 = Math.floor(y0), k1 = Math.ceil(y1), labelAll = y1 - y0 < 1.2, labelMinor = k1 - k0 <= 3;
+    for (let k = k0; k <= k1; k++) {
+      for (let m = 1; m <= 9; m++) {
+        const t = k + Math.log10(m);
+        if (t < y0 || t > y1) continue;
+        const v = m * 10 ** k;
+        yt += gridAt(Y(v), m === 1 || labelAll || (labelMinor && (m === 2 || m === 5)) ? logLabel(v) : null, m !== 1);
+      }
+    }
+  } else {
+    const nt = 6;
+    for (let i = 0; i <= nt; i++) { const t = y0 + (y1 - y0) * i / nt; yt += gridAt(Y(t), fmt(t, 3), false); }
+  }
+  const xt = [...Array(NL).keys()].filter(x => x % 10 === 0 || x === NL - 1).map(x => `<line class="ax" x1="${X(x)}" x2="${X(x)}" y1="${T}" y2="${H - B}"/><text class="tk" x="${X(x)}" y="${H - B + 16}" text-anchor="middle">${x}</text>`).join("");
+  const paths = series.map(s => {
+    let d = "", pen = false;
+    s.ys.forEach((v, i) => { if (v == null || !isFinite(v) || (logY && v <= 0)) { pen = false; return; } d += `${pen ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; });
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.8}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}${s.opacity ? ` opacity="${s.opacity}"` : ""}/>`;
+  }).join("");
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${yt}${xt}${paths}<line class="hv" id="${el}-hv" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
+    <text class="tk" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">层</text>
+    <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="${el}-hit"/></svg><div class="tip" id="${el}-tip"></div>` +
+    (opt.legend ? `<div class="legend">${series.map(s => `<span><svg width="20" height="8" style="vertical-align:middle"><line x1="0" x2="20" y1="4" y2="4" stroke="${s.color}" stroke-width="2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}/></svg> ${esc(s.name)}</span>`).join("")}</div>` : "");
+  const svg = box.querySelector("svg"), hit = document.getElementById(`${el}-hit`), hv = document.getElementById(`${el}-hv`), tip = document.getElementById(`${el}-tip`);
+  hit.addEventListener("mousemove", ev => {
+    const r = svg.getBoundingClientRect();
+    const sx = (ev.clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(NL - 1, Math.round((sx - L) / (W - L - R) * (NL - 1))));
+    hv.setAttribute("x1", X(i)); hv.setAttribute("x2", X(i)); hv.style.display = "";
+    tip.innerHTML = `<b>第 ${i} 层</b><br>` + series.map(s => `<span style="color:${s.color}">●</span> ${esc(s.name)}：${fmt(s.ys[i])}`).join("<br>");
+    tip.style.display = "block";
+    const bx = box.getBoundingClientRect();
+    const left = ev.clientX - bx.left + 14;
+    tip.style.left = (left + tip.offsetWidth > bx.width ? left - tip.offsetWidth - 28 : left) + "px";
+    tip.style.top = (ev.clientY - bx.top + 10) + "px";
+  });
+  hit.addEventListener("mouseleave", () => { hv.style.display = "none"; tip.style.display = "none"; });
+}
+
+const SEQUENTIAL = [[0, "#f7fbff"], [0.5, "#6baed6"], [1, "#08306b"]];
+const cameras = {};
+
+function surface3d(el, grid, xName, tipFn) {
+  const box = document.getElementById(el);
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--ink-2").trim(), rule = css.getPropertyValue("--rule").trim();
+  const NC = grid[0].length;
+  const s = grid.flat().filter(v => v != null && isFinite(v)).sort((a, b) => a - b);
+  const axis = title => ({ title: { text: title }, color: ink, gridcolor: rule, zerolinecolor: rule, backgroundcolor: "rgba(0,0,0,0)" });
+  const trace = {
+    type: "surface",
+    x: [...Array(NC).keys()],
+    y: [...Array(NL).keys()],
+    z: grid,
+    cmin: s[Math.floor(s.length * 0.01)],
+    cmax: s[Math.floor(s.length * 0.99)],
+    colorscale: SEQUENTIAL,
+    colorbar: { title: { text: "范数", side: "right" }, thickness: 14, len: 0.7 },
+    text: grid.map((row, l) => row.map((_, c) => tipFn(l, c))),
+    hovertemplate: "%{text}<extra></extra>",
+  };
+  const layout = {
+    height: 640,
+    margin: { l: 0, r: 0, t: 10, b: 0 },
+    paper_bgcolor: "rgba(0,0,0,0)",
+    font: { color: ink, size: 11 },
+    scene: {
+      xaxis: axis(xName),
+      yaxis: { ...axis("层"), autorange: "reversed" },
+      zaxis: axis("范数"),
+      aspectmode: "manual",
+      aspectratio: { x: 1.4, y: 1.4, z: 0.7 },
+      camera: cameras[el] || { eye: { x: 1.5, y: -1.5, z: 1.0 } },
+    },
+  };
+  box.querySelectorAll(":scope > p.note").forEach(n => n.remove());
+  Plotly.react(box, [trace], layout, { displaylogo: false, responsive: true });
+  if (!box.dataset.bound) {
+    box.on("plotly_relayout", ev => { if (ev["scene.camera"]) cameras[el] = ev["scene.camera"]; });
+    box.dataset.bound = "1";
+  }
+}
+
+function spreadStats(grid) {
+  return grid.map(row => {
+    const v = row.filter(x => x != null);
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
+    return { cv: sd / mean, mx: Math.max(...v), mn: Math.min(...v), md: median(v) };
+  });
+}
+
+const BAND_RGB = "33,102,172";
+const ITER_MARK_COLOR = "#d6336c";
+
+function sortedQuantile(s, q) {
+  const pos = q * (s.length - 1), lo = Math.floor(pos), hi = Math.ceil(pos);
+  return s[lo] + (s[hi] - s[lo]) * (pos - lo);
+}
+
+function quantileBars(grid) {
+  return grid.map(row => {
+    const s = row.filter(v => v != null && isFinite(v)).sort((a, b) => a - b);
+    const q = p => sortedQuantile(s, p);
+    return { lo2: q(0.0228), hi2: q(1 - 0.0228), lo1: q(0.1587), hi1: q(1 - 0.1587),
+      mean: s.reduce((a, b) => a + b, 0) / s.length, min: s[0], max: s[s.length - 1] };
+  });
+}
+
+function quantileChart(el, grid, itemWord, ref, bases = [], domain = []) {
+  const box = document.getElementById(el);
+  const d = quantileBars(grid), n = d.length;
+  const W = 1200, H = 400, L = 70, R = 16, T = 10, B = 34;
+  const vals = d.flatMap(r => [r.min, r.max]).concat(ref ? [ref.value] : [], ...bases.map(b => b.mean));
+  let y0 = Math.min(0, ...vals), y1 = Math.max(...vals);
+  domain.forEach(v => { if (v < y0) y0 = v; if (v > y1) y1 = v; });
+  const pad = (y1 - y0) * 0.06 || 0.01; y0 -= pad; y1 += pad;
+  const slot = (W - L - R) / n, X = i => L + slot * (i + 0.5), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
+  const ticks = [...Array(7).keys()].map(i => y0 + (y1 - y0) * i / 6);
+  const yt = ticks.map(t => `<line class="ax" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="tk" x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${fmt(t, 3)}</text>`).join("");
+  const xt = [...Array(n).keys()].filter(i => i % 10 === 0).map(i => `<text class="tk" x="${X(i)}" y="${H - B + 16}" text-anchor="middle">${i}</text>`).join("");
+  const bw = Math.max(2, slot * 0.72), r = Math.max(2, Math.min(4, slot * 0.3)), solid = `rgb(${BAND_RGB})`;
+  const bars = d.map((s, i) => {
+    const x = X(i);
+    return `<rect x="${x - bw / 2}" y="${Y(s.hi2)}" width="${bw}" height="${Math.max(1, Y(s.lo2) - Y(s.hi2))}" fill="rgba(${BAND_RGB},0.22)"/>` +
+      `<rect x="${x - bw / 2}" y="${Y(s.hi1)}" width="${bw}" height="${Math.max(1, Y(s.lo1) - Y(s.hi1))}" fill="rgba(${BAND_RGB},0.6)"/>` +
+      `<line x1="${x - bw / 2 - 1}" x2="${x + bw / 2 + 1}" y1="${Y(s.mean)}" y2="${Y(s.mean)}" stroke="#ffffff" stroke-width="1.6"/>` +
+      [s.min, s.max].map(v => `<line x1="${x}" x2="${x}" y1="${Y(s.mean)}" y2="${Y(v)}" stroke="${solid}" stroke-width="1.2" stroke-dasharray="3 2"/>` +
+        `<circle cx="${x}" cy="${Y(v)}" r="${r}" fill="var(--panel)" stroke="${solid}" stroke-width="1.3"/>`).join("");
+  }).join("");
+  const sw = "display:inline-block;vertical-align:middle;margin-right:4px;";
+  const refSvg = ref ? `<line x1="${L}" x2="${W - R}" y1="${Y(ref.value)}" y2="${Y(ref.value)}" stroke="${LLM_COLOR}" stroke-width="1.6" stroke-dasharray="7 5"/>` : "";
+  const baseSvg = bases.map(base => `<path d="${base.mean.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}" fill="none" stroke="${base.color}" stroke-width="1.8" stroke-dasharray="${base.dash}"/>`).join("");
+  box.innerHTML = `<div class="legend">` +
+    (ref ? `<span><span style="${sw}width:16px;border-top:1.6px dashed ${LLM_COLOR}"></span>${esc(ref.label)}：${fmt(ref.value, 3)}</span>` : "") +
+    bases.map(base => `<span><span style="${sw}width:16px;border-top:1.8px dotted ${base.color}"></span>${esc(base.label)} mean</span>`).join("") +
+    `<span><span style="${sw}width:12px;height:12px;background:rgba(${BAND_RGB},0.22)"></span>±2σ 分位（2.28% ~ 97.72%）</span>` +
+    `<span><span style="${sw}width:12px;height:12px;background:rgba(${BAND_RGB},0.6)"></span>±1σ 分位（15.87% ~ 84.13%）</span>` +
+    `<span><span style="${sw}width:14px;height:2px;background:#ffffff;outline:1px solid var(--rule)"></span>mean</span>` +
+    `<span><span style="${sw}height:12px;border-left:1.2px dashed ${solid}"></span><span style="${sw}width:10px;height:10px;border:1.3px solid ${solid};border-radius:50%"></span>min / max（从 mean 出发）</span></div>` +
+    `<svg viewBox="0 0 ${W} ${H}">${yt}${xt}${bars}${refSvg}${baseSvg}<rect class="hvb" id="${el}-hv" y="${T}" height="${H - T - B}" width="${slot}" fill="rgba(0,0,0,0.06)" style="display:none"/>` +
+    `<text class="tk" x="${W - R - 6}" y="${H - 4}" text-anchor="end">层</text>` +
+    `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="${el}-hit"/></svg><div class="tip" id="${el}-tip"></div>`;
+  const svg = box.querySelector("svg"), hit = document.getElementById(`${el}-hit`), hv = document.getElementById(`${el}-hv`), tip = document.getElementById(`${el}-tip`);
+  hit.addEventListener("mousemove", ev => {
+    const rc = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(n - 1, Math.floor(((ev.clientX - rc.left) / rc.width * W - L) / slot)));
+    const s = d[i], bx = box.getBoundingClientRect();
+    hv.setAttribute("x", X(i) - slot / 2); hv.style.display = "";
+    tip.innerHTML = `<b>第 ${i} 层</b>（${grid[i].length} 个 ${itemWord}）` +
+      `<br>±2σ 分位（2.28% ~ 97.72%）<b>${fmt(s.lo2)}</b> ~ <b>${fmt(s.hi2)}</b>` +
+      `<br>±1σ 分位（15.87% ~ 84.13%）<b>${fmt(s.lo1)}</b> ~ <b>${fmt(s.hi1)}</b>` +
+      `<br>mean <b>${fmt(s.mean)}</b><br>min <b>${fmt(s.min)}</b><br>max <b>${fmt(s.max)}</b>` +
+      (ref ? `<br>${esc(ref.label)} <b>${fmt(ref.value)}</b>（mean 是它的 ${fmt(s.mean / ref.value, 3)} 倍）` : "") +
+      bases.map(base => `<br>${esc(base.label)} mean <b>${fmt(base.mean[i])}</b>（mean 是它的 ${fmt(s.mean / base.mean[i], 3)} 倍）`).join("");
+    tip.style.display = "block";
+    const left = ev.clientX - bx.left + 14;
+    tip.style.left = (left + tip.offsetWidth > bx.width ? left - tip.offsetWidth - 28 : left) + "px";
+    tip.style.top = (ev.clientY - bx.top + 10) + "px";
+  });
+  hit.addEventListener("mouseleave", () => { hv.style.display = "none"; tip.style.display = "none"; });
+}
+
+function distCharts(distEl, spreadEl, grid, itemWord, ref, gridOf) {
+  const st = spreadStats(grid);
+  const others = BCS().map(bc => ({ bc, grid: gridOf(bc.c) })).filter(o => o.grid);
+  const bases = others.map(o => ({ label: o.bc.label, color: o.bc.color, dash: o.bc.dash, mean: quantileBars(o.grid).map(s => s.mean) }));
+  const finite = g => g.flat().filter(v => v != null && isFinite(v));
+  const domain = others.length ? [...finite(grid), ...others.flatMap(o => finite(o.grid))] : [];
+  quantileChart(distEl, grid, itemWord, ref, bases, domain);
+  document.getElementById(distEl + "BaseWrap").innerHTML = others.map((o, i) =>
+    `<h3>对比：${esc(o.bc.label)} 的同一分布（纵轴与上图相同）</h3><div class="chart" id="${distEl}Base${i}"></div>`).join("");
+  others.forEach((o, i) => quantileChart(`${distEl}Base${i}`, o.grid, itemWord, ref, [], domain));
+  lineChart(spreadEl, [
+    { name: "CV", color: MAIN, ys: st.map(s => s.cv) },
+    ...others.map(o => baseLine(o.bc, "CV", spreadStats(o.grid).map(s => s.cv))),
+  ], { height: 240, legend: others.length > 0 });
+}
+
+const ATTN_VIEWS = [["layer", "逐层"], ["mean", "head 平均"], ["dist", "分位数统计"]];
+const EXP_VIEWS = [["shared", "shared expert"], ["routed", "routed expert"]];
+const EXP_MODS = [["experts_gate", "gate"], ["experts_up", "up"], ["experts_down", "down"]];
+const SHARED_MODS = [["shared_gate", "gate"], ["shared_up", "up"], ["shared_down", "down"]];
+state.sharedMod = "shared_gate";
+const NORM_ITEMS = [["input_ln", "input_layernorm [4096]"], ["post_attn_ln", "post_attention_layernorm [4096]"], ["q_norm", "q_norm [128]"], ["k_norm", "k_norm [128]"]];
+
+(function attnTab() {
+  const draw = () => {
+    const H = C().heads ? C().heads.proj : null;
+    const layerNorm = (src, p, b) => src[p][b].map(row => Math.sqrt(row.reduce((a, v) => a + v * v, 0)));
+    const headMean = (src, p, b) => src[p][b].map(row => row.reduce((a, v) => a + v, 0) / row.length);
+    const p = state.mod, b = state.branch, P = p.toUpperCase(), B = BRANCH_NAME[b];
+    ATTN_VIEWS.forEach(([v]) => { document.getElementById("attnView-" + v).hidden = v !== state.view; });
+    document.getElementById("attnLayerTitle").textContent = `${P}：逐层 Frobenius 范数`;
+    document.getElementById("attnMeanTitle").textContent = `${P}：逐层 head 平均 Frobenius 范数`;
+    document.getElementById("attnHeatTitle").textContent = `${P}：每个 head 的 Frobenius 范数`;
+    document.getElementById("attnHeadNote").textContent = p === "o" ? "o 的第 h 个 head 是第 128h–128h+127 列。" : `${p} 的第 h 个 head 是第 128h–128h+127 行。`;
+    if (!H) {
+      ["attnLayerChart", "attnMeanChart", "attnDistChart", "attnSpreadChart"].forEach(id => { document.getElementById(id).innerHTML = detailNote(); });
+      return;
+    }
+    const ref = llmInit();
+    const one = (fn, suffix, unit) => [
+      { name: `${P} ${suffix}`, color: MAIN, ys: fn(H, p, b) },
+      ...BCS().filter(bc => bc.c.heads).map(bc => baseLine(bc, `${P} ${suffix}`, fn(bc.c.heads.proj, p, b))),
+      refLine(P, ref[p][unit]),
+    ];
+    lineChart("attnLayerChart", one(layerNorm, "整层", "whole"), { legend: true, zeroBase: true });
+    lineChart("attnMeanChart", one(headMean, "head 平均", "head"), { legend: true, zeroBase: true });
+    distCharts("attnDistChart", "attnSpreadChart", H[p][b], "head", { label: `LLM 初始化 ${P}`, value: ref[p].head }, c => c.heads ? c.heads.proj[p][b] : null);
+  };
+  PROJ.forEach(([k]) => { redraw[k] = draw; });
+})();
+
+(function routerTab() {
+  redraw.router = () => lineChart("routerLayerChart", [
+    { name: "‖W_router‖", color: MAIN, ys: C().layers.map(L => L.router[state.branch]) },
+    ...baseLines("‖W_router‖", c => c.layers.map(L => L.router[state.branch])),
+    refLine("router", llmInit().router),
+  ], { height: 280, legend: true, zeroBase: true });
+})();
+
+(function expertTab() {
+  const pick = document.getElementById("expPick");
+  pick.innerHTML = `<option value="all">全部（整层）</option>` + [...Array(128).keys()].map(e => `<option value="${e}">expert ${e}</option>`).join("");
+  pick.addEventListener("change", () => draw());
+  const draw = () => {
+    const b = state.branch, B = BRANCH_NAME[b];
+    const ref = llmInit();
+    EXP_VIEWS.forEach(([v]) => { document.getElementById("expView-" + v).hidden = v !== state.mod; });
+    document.getElementById("sharedModTabs").hidden = state.mod !== "shared";
+    if (state.mod === "shared") {
+      const k = state.sharedMod, l = SHARED_MODS.find(([x]) => x === k)[1];
+      document.getElementById("sharedTitle").textContent = `shared expert ${l}：逐层 Frobenius 范数`;
+      lineChart("sharedChart", [
+        { name: `shared ${l}`, color: MAIN, ys: C().layers.map(L => L[k][b]) },
+        ...baseLines(`shared ${l}`, c => c.layers.map(L => L[k][b])),
+        refLine(l, ref.shared[k]),
+      ], { height: 320, legend: true, zeroBase: true });
+      return;
+    }
+    const k = state.expMod, l = EXP_MODS.find(([x]) => x === k)[1];
+    if (!C().experts) {
+      document.getElementById("routedTitle").textContent = `routed experts ${l}（每层 128 个）：逐层 Frobenius 范数`;
+      document.getElementById("routedEachTitle").textContent = `每个 routed expert 的 ${l} 范数`;
+      document.getElementById("routedNote").textContent = "";
+      const surf = document.getElementById("expSurf");
+      Plotly.purge(surf);
+      delete surf.dataset.bound;
+      ["routedChart", "expSurf", "expDistChart", "expSpreadChart"].forEach(id => { document.getElementById(id).innerHTML = detailNote(); });
+      return;
+    }
+    const e = pick.value, unit = e === "all" ? ref.layer : ref.expert;
+    const routedYs = src => e === "all" ? src.layers.map(L => L[k][b]) : src.experts[k][b].map(row => row[+e]);
+    const routedName = e === "all" ? `experts ${l}` : `expert ${e} ${l}`;
+    document.getElementById("routedTitle").textContent = `routed experts ${l}（每层 128 个）：逐层 Frobenius 范数`;
+    document.getElementById("routedEachTitle").textContent = `每个 routed expert 的 ${l} 范数`;
+    lineChart("routedChart", [
+      { name: routedName, color: MAIN, ys: routedYs(C()) },
+      ...baseLines(routedName, routedYs),
+      refLine(l, unit[k]),
+    ], { height: 300, legend: true, zeroBase: true });
+    document.getElementById("routedNote").textContent = e === "all" ? "整层范数 = 本层 128 个 expert 的平方和开方。" : `expert ${e} 在每一层的 ${l} 范数（每层的 expert ${e} 是不同的参数，编号相同而已）。`;
+    const grid = C().experts[k][b];
+    surface3d("expSurf", grid, "expert", (ly, ex) => `<b>第 ${ly} 层 · expert ${ex}</b><br>${l} 范数：${fmt(grid[ly][ex])}`);
+    distCharts("expDistChart", "expSpreadChart", grid, "expert", { label: `LLM 初始化 ${l}`, value: ref.expert[k] }, c => c.experts[k][b]);
+  };
+  EXP_VIEWS.forEach(([v]) => { redraw[v] = draw; });
+})();
+
+(function normTab() {
+  const draw = () => {
+    const b = state.branch, k = state.norm, l = NORM_ITEMS.find(([x]) => x === k)[1];
+    document.getElementById("normTitle").textContent = `${l}：逐层 Frobenius 范数`;
+    lineChart("normChart", [
+      { name: l, color: MAIN, ys: C().layers.map(L => L[k][b]) },
+      ...baseLines(l, c => c.layers.map(L => L[k][b])),
+      refLine(l.split(" ")[0], llmInit().norm[k]),
+    ], { height: 380, logY: true, legend: true });
+    document.getElementById("normNote").innerHTML = `纵轴为对数。RMSNorm 的计算是 <code>weight * x̂</code>。虚线是 Megatron LLM 的初始化：weight 全 1，所以 [4096] 的范数是 64，[128] 的范数约 11.3。注意 LLM 的 RMSNorm 增益是一维参数，走普通 Adam，不在 hyperball 球面上，所以这条线只是起点，训练中会变。最终 norm（<code>norm_moe_gen</code>，[4096]）：范数 ${fmt(C().final_norm[b])}` +
+      BCS().map(bc => `；${esc(bc.label)} ${fmt(bc.c.final_norm[b])}`).join("") + "。";
+  };
+  redraw.norm = draw;
+})();
+
+function movingAverage(ys, win) {
+  if (win <= 1) return ys;
+  const out = [];
+  let sum = 0;
+  ys.forEach((v, i) => { sum += v; if (i >= win) sum -= ys[i - win]; out.push(sum / Math.min(i + 1, win)); });
+  return out;
+}
+
+function xyChart(el, series, opt = {}) {
+  const box = document.getElementById(el);
+  const W = 1200, H = opt.height || 360, L = 70, R = 16, T = 14, B = 34;
+  const pts = series.flatMap(s => s.xs.map((x, i) => [x, s.ys[i]])).filter(([, y]) => y != null && isFinite(y));
+  if (!pts.length) { box.innerHTML = `<p class="note">无数据</p>`; return; }
+  const xs = pts.map(p => p[0]), ys = series.filter(s => !s.noScale).flatMap(s => s.ys).filter(v => v != null && isFinite(v));
+  const x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 1);
+  const sorted = [...ys].sort((a, b) => a - b);
+  let y0 = sortedQuantile(sorted, opt.clip ? 0.005 : 0), y1 = sortedQuantile(sorted, opt.clip ? 0.995 : 1);
+  if (y1 === y0) { y1 += 1; y0 -= 1; }
+  const pad = (y1 - y0) * 0.06; y0 -= pad; y1 += pad;
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R);
+  const Y = v => T + (y1 - Math.min(Math.max(v, y0), y1)) / (y1 - y0) * (H - T - B);
+  const yt = [...Array(7).keys()].map(i => y0 + (y1 - y0) * i / 6).map(t => `<line class="ax" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="tk" x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${fmt(t, 4)}</text>`).join("");
+  const step = 10 ** Math.floor(Math.log10((x1 - x0) / 5 || 1)), nice = [1, 2, 5, 10].map(m => m * step).find(s => (x1 - x0) / s <= 8);
+  const xt = [];
+  for (let x = Math.ceil(x0 / nice) * nice; x <= x1; x += nice) xt.push(`<line class="ax" x1="${X(x)}" x2="${X(x)}" y1="${T}" y2="${H - B}"/><text class="tk" x="${X(x)}" y="${H - B + 16}" text-anchor="middle">${x}</text>`);
+  const paths = series.map(s => {
+    let d = "", pen = false;
+    s.xs.forEach((x, i) => { const v = s.ys[i]; if (v == null || !isFinite(v)) { pen = false; return; } d += `${pen ? "L" : "M"}${X(x).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; });
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.6}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}${s.opacity ? ` opacity="${s.opacity}"` : ""}/>`;
+  }).join("");
+  const mark = opt.mark != null && opt.mark >= x0 && opt.mark <= x1 ? `<line x1="${X(opt.mark)}" x2="${X(opt.mark)}" y1="${T}" y2="${H - B}" stroke="${ITER_MARK_COLOR}" stroke-width="1.4" stroke-dasharray="4 3"/>` : "";
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${yt}${xt.join("")}${paths}${mark}<line class="hv" id="${el}-hv" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/>
+    <text class="tk" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">iter</text>
+    <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="${el}-hit"/></svg><div class="tip" id="${el}-tip"></div>` +
+    `<div class="legend">${series.filter(s => !s.noLegend).map(s => `<span><svg width="20" height="8" style="vertical-align:middle"><line x1="0" x2="20" y1="4" y2="4" stroke="${s.color}" stroke-width="${Math.max(2, s.width || 2)}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}/></svg> ${esc(s.name)}</span>`).join("")}</div>`;
+  const svg = box.querySelector("svg"), hit = document.getElementById(`${el}-hit`), hv = document.getElementById(`${el}-hv`), tip = document.getElementById(`${el}-tip`);
+  const nearest = (s, x) => { let lo = 0, hi = s.xs.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (s.xs[m] < x) lo = m + 1; else hi = m; } return lo > 0 && Math.abs(s.xs[lo - 1] - x) < Math.abs(s.xs[lo] - x) ? lo - 1 : lo; };
+  hit.addEventListener("mousemove", ev => {
+    const r = svg.getBoundingClientRect();
+    const x = x0 + ((ev.clientX - r.left) / r.width * W - L) / (W - L - R) * (x1 - x0);
+    const rows = series.filter(s => !s.noLegend && s.xs.length).map(s => { const i = nearest(s, x); return [s, s.xs[i], s.ys[i]]; });
+    if (!rows.length) return;
+    const xi = rows[0][1];
+    hv.setAttribute("x1", X(xi)); hv.setAttribute("x2", X(xi)); hv.style.display = "";
+    tip.innerHTML = `<b>iter ${xi}</b><br>` + rows.map(([s, , y]) => `<span style="color:${s.color}">●</span> ${esc(s.name)}：${fmt(y, 5)}`).join("<br>");
+    tip.style.display = "block";
+    const bx = box.getBoundingClientRect(), left = ev.clientX - bx.left + 14;
+    tip.style.left = (left + tip.offsetWidth > bx.width ? left - tip.offsetWidth - 28 : left) + "px";
+    tip.style.top = (ev.clientY - bx.top + 10) + "px";
+  });
+  hit.addEventListener("mouseleave", () => { hv.style.display = "none"; tip.style.display = "none"; });
+}
+
+(function lossTab() {
+  const LOSS = D.loss || {};
+  const REF_ARM = "exp000_000", REF_LOSS_COLOR = "var(--ink)";
+  document.getElementById("lossWin").addEventListener("change", () => redraw.loss());
+  document.getElementById("lossRef").addEventListener("change", () => redraw.loss());
+  redraw.loss = () => {
+    const win = +document.getElementById("lossWin").value;
+    const arm = runOf(state.ckpt).arm, group = groupOf(arm);
+    const iter = C().pending ? null : +D.ckpts[state.ckpt].label.replace(/\D/g, "");
+    const arms = Object.keys(LOSS).filter(a => groupOf(a) === group).sort();
+    const ref = document.getElementById("lossRef").checked && arm !== REF_ARM ? LOSS[REF_ARM] : null;
+    const refSeries = w => ref ? [{ name: `${REF_ARM}（对比）`, color: REF_LOSS_COLOR, dash: "6 4", xs: ref.step, ys: movingAverage(ref.loss, w), width: 1.6 }] : [];
+    document.getElementById("lossGroupTitle").textContent = `${group}：各 arm 的训练 loss（滑动平均 ${win}）`;
+    xyChart("lossGroupChart", [...arms.map((a, i) => ({
+      name: leafOf(a), color: a === arm ? MAIN : OTHER_ARM_COLORS[i % OTHER_ARM_COLORS.length], xs: LOSS[a].step, ys: movingAverage(LOSS[a].loss, win),
+      width: a === arm ? 2.6 : 1.2, opacity: a === arm ? 1 : 0.75,
+    })), ...(arms.includes(REF_ARM) ? [] : refSeries(win))], { height: 380, clip: win <= 1, mark: iter });
+    document.getElementById("lossGroupNote").innerHTML = `wandb <code>${esc(D.wandb_project)}</code> 的 <code>train/loss</code>，按 iter 对齐；当前 arm 是蓝色粗线，红色虚线是当前选中的 iter。` +
+      arms.map(a => `<a href="https://wandb.ai/${D.wandb_project}/runs/${esc(LOSS[a].run)}" target="_blank" rel="noopener">${esc(leafOf(a))}</a>`).join(" · ");
+    const own = LOSS[arm];
+    document.getElementById("lossArmTitle").textContent = `${arm}：原始 loss 与滑动平均`;
+    if (!own) { document.getElementById("lossArmChart").innerHTML = `<p class="note">还没有这个 arm 的 loss</p>`; return; }
+    xyChart("lossArmChart", [
+      { name: "原始", color: MAIN, xs: own.step, ys: own.loss, width: 0.8, opacity: 0.35 },
+      { name: `滑动平均 ${Math.max(win, 20)}`, color: MAIN, xs: own.step, ys: movingAverage(own.loss, Math.max(win, 20)), width: 2.2, noScale: true },
+      ...refSeries(Math.max(win, 20)).map(s => ({ ...s, noScale: true })),
+    ], { height: 320, clip: true, mark: iter });
+    const last = own.loss.length - 1;
+    document.getElementById("lossArmNote").textContent = `共 ${own.step.length} 个点，最新 iter ${own.step[last]}：loss ${fmt(own.loss[last], 5)}，最近 100 步平均 ${fmt(movingAverage(own.loss, 100)[last], 5)}。纵轴截去两端 0.5% 的离群点。`;
+  };
+})();
+
+const MODS = [["loss", "loss"], ...PROJ, ["router", "router"], ...EXP_VIEWS, ["norm", "rmsnorm"]];
+const isProj = m => PROJ.some(([p]) => p === m);
+const panelOf = m => isProj(m) ? "attn" : EXP_VIEWS.some(([v]) => v === m) ? "expert" : m;
+const show = (afterLoad = false) => {
+  const pending = !!C().pending && state.mod !== "loss";
+  ["loss", "attn", "router", "expert", "norm"].forEach(p => { document.getElementById("p-" + p).hidden = pending || p !== panelOf(state.mod); });
+  document.getElementById("pendingCard").hidden = !pending;
+  document.getElementById("pendingText").textContent = C().pending_text || "";
+  document.getElementById("ckptNote").textContent = C().note || "";
+  document.querySelectorAll("#baseChks input").forEach(el => { el.checked = state.bases.includes(el.value); });
+  renderIters();
+  const sub = isProj(state.mod) ? "/" + state.view : state.mod === "norm" ? "/" + state.norm : state.mod === "routed" ? "/" + EXP_MODS.find(([k]) => k === state.expMod)[1] : state.mod === "shared" ? "/" + SHARED_MODS.find(([k]) => k === state.sharedMod)[1] : "";
+  history.replaceState(null, "", `#${runOf(state.ckpt).arm}/${state.branch}/${state.mod}${sub}${state.bases.map(k => "/vs=" + k).join("")}`);
+  const needsDetail = isProj(state.mod) || state.mod === "routed";
+  const ds = detailState(state.ckpt);
+  if (!pending && needsDetail && (ds === "missing" || (ds === "error" && !afterLoad))) {
+    const run = runOf(state.ckpt), ckpt = state.ckpt, mod = state.mod;
+    loadDetail(run).finally(() => { if (state.ckpt === ckpt && state.mod === mod) show(true); });
+  }
+  if (!pending) redraw[state.mod]();
+};
+const hashParts = location.hash.slice(1).split("/");
+const [hc, hb, hm, hv, hp] = hashParts;
+state.bases = hashParts.filter(s => s.startsWith("vs=")).map(s => s.slice(3)).filter(k => REFS.some(r => r.key === k));
+const chkBox = document.getElementById("baseChks");
+chkBox.innerHTML = REFS.map(r => `<label class="basechk" style="--c:${r.color}"><input type="checkbox" value="${r.key}"><span class="sw" style="border-top-style:dotted"></span><span>叠加 ${esc(r.label)}</span></label>`).join("");
+chkBox.addEventListener("change", ev => {
+  state.bases = REFS.map(r => r.key).filter(k => k === ev.target.value ? ev.target.checked : state.bases.includes(k));
+  show();
+});
+const runOf = key => D.runs.find(r => r.keys.includes(key));
+const groupOf = arm => arm.replace(/_[^_]+$/, "");
+const leafOf = arm => arm.slice(groupOf(arm).length + 1);
+const GROUPS = [...new Set(D.runs.map(r => groupOf(r.arm)))];
+const tabs = (items, on) => items.map(([t, label]) => `<button data-t="${t}"${t === on ? ' class="on"' : ""}>${esc(label)}</button>`).join("");
+let board = { arms: new Map(), groups: new Map() };
+async function loadBoard() {
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.src = `../experiment_arms.html?t=${Date.now()}`;
+  const loaded = new Promise((resolve, reject) => { frame.onload = resolve; frame.onerror = reject; });
+  document.body.append(frame);
+  try {
+    await loaded;
+    const [groups, arms] = JSON.parse(frame.contentWindow.eval("JSON.stringify([GROUPS, ARMS])"));
+    board = { arms: new Map(arms.map(a => [a.id, a])), groups: new Map(groups.map(g => [g.id, g])) };
+  } finally {
+    frame.remove();
+  }
+}
+const tipEl = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const evalLine = e => {
+  const line = tipEl("div", "ts");
+  line.append(`${e.bench} · ${e.ckpt} · `);
+  line.append(e.value != null ? tipEl("b", null, e.value.toFixed(2)) : (e.label || "—"));
+  return line;
+};
+function fillArmTip(arm) {
+  const a = board.arms.get(arm);
+  if (!a) {
+    const title = (D.arm_titles || {})[arm];
+    return [tipEl("div", "th", arm), ...(title ? [tipEl("div", null, title)] : [])];
+  }
+  const train = tipEl("div");
+  train.append(tipEl("span", "tk", "训练"), [a.train.label, a.train.step != null ? `${a.train.step} 步` : null, a.train.note].filter(x => x && x !== "—").join(" · "));
+  return [tipEl("div", "th", `${a.id} · lr ${a.lr}`), tipEl("div", null, a.lrRel), train,
+    ...(a.evals.length ? a.evals.map(evalLine) : [tipEl("div", "ts", "还没有全量打分")])];
+}
+function fillGroupTip(g) {
+  const desc = board.groups.has(g) ? board.groups.get(g).desc : (D.group_titles || {})[g];
+  return [tipEl("div", "th", g), ...(desc ? [tipEl("div", null, desc)] : [])];
+}
+function attachTabTip(boxId, fill) {
+  const box = document.getElementById(boxId), tip = document.getElementById("armTip");
+  box.addEventListener("mouseover", e => {
+    const b = e.target.closest("button[data-t]");
+    if (!b) return;
+    tip.replaceChildren(...fill(b.dataset.t));
+    tip.hidden = false;
+    const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - w - 8)}px`;
+    tip.style.top = `${Math.max(8, r.bottom + 6 + h > window.innerHeight ? r.top - h - 6 : r.bottom + 6)}px`;
+  });
+  box.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+attachTabTip("armTabs", fillArmTip);
+attachTabTip("groupTabs", fillGroupTip);
+loadBoard().catch(err => console.warn("experiment_arms.html", err));
+function renderIters() {
+  const run = runOf(state.ckpt), group = groupOf(run.arm);
+  document.getElementById("groupTabs").innerHTML = tabs(GROUPS.map(g => [g, g]), group);
+  document.getElementById("armTabs").innerHTML = tabs(D.runs.filter(r => groupOf(r.arm) === group).map(r => [r.arm, leafOf(r.arm)]), run.arm);
+  const slider = document.getElementById("ckptSel"), at = run.keys.indexOf(state.ckpt), pending = !!C().pending;
+  slider.max = run.keys.length - 1;
+  slider.value = at;
+  slider.disabled = pending || run.keys.length < 2;
+  const n = run.keys.length, iters = run.keys.map(k => D.ckpts[k].label.replace(/^iter /, ""));
+  const pos = i => n > 1 ? i / (n - 1) : 0, labelled = new Set();
+  for (let i = n - 1, prev = Infinity; i >= 0; i--) {
+    if ((i === n - 1 || i === 0 || +iters[i] % 1000 === 0) && prev - pos(i) >= 0.09) { labelled.add(i); prev = pos(i); }
+  }
+  const shift = i => i === 0 ? "none" : i === n - 1 ? "translateX(-100%)" : "translateX(-50%)";
+  document.getElementById("ckptTicks").innerHTML = pending ? "" : iters.map((s, i) => labelled.has(i) ? `<span data-i="${i}" style="left:${(pos(i) * 100).toFixed(2)}%;transform:${shift(i)}"${i === at ? ' class="on"' : ""}>${esc(s)}</span>` : "").join("");
+  document.getElementById("ckptVal").textContent = C().label;
+}
+const latestOf = run => run.keys[run.keys.length - 1];
+const pickRun = run => { state.ckpt = latestOf(run); show(); };
+const pickIter = i => {
+  const key = runOf(state.ckpt).keys[i];
+  if (key && key !== state.ckpt) { state.ckpt = key; show(); }
+};
+document.getElementById("groupTabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const leaf = leafOf(runOf(state.ckpt).arm), runs = D.runs.filter(r => groupOf(r.arm) === b.dataset.t);
+  pickRun(runs.find(r => leafOf(r.arm) === leaf) || runs[0]);
+});
+document.getElementById("armTabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (b) pickRun(D.runs.find(r => r.arm === b.dataset.t));
+});
+document.getElementById("ckptSel").addEventListener("input", e => pickIter(+e.target.value));
+document.getElementById("ckptTicks").addEventListener("click", e => { const t = e.target.closest("span[data-i]"); if (t) pickIter(+t.dataset.i); });
+document.getElementById("refresh-status").textContent = `更新于 ${D.updated}`;
+async function refreshData() {
+  const button = document.getElementById("refresh"), status = document.getElementById("refresh-status");
+  button.disabled = true;
+  status.textContent = "正在从 GCS 同步新记录并重建页面……";
+  try {
+    const response = await fetch(`${location.protocol}//${location.hostname}:${D.refresh_port}/refresh_weight_norm`, { method: "POST" });
+    const body = await response.json();
+    if (!response.ok || !body.ok) throw new Error(body.error || response.statusText);
+    status.textContent = body.message;
+    location.reload();
+  } catch (error) {
+    status.textContent = `刷新失败：${error.message}`;
+    button.disabled = false;
+  }
+}
+document.getElementById("refresh").addEventListener("click", refreshData);
+if (ATTN_VIEWS.some(([v]) => v === hv)) state.view = hv;
+if (NORM_ITEMS.some(([k]) => k === hv)) state.norm = hv;
+const hashExpMod = EXP_MODS.find(([, l]) => l === hv);
+if (hashExpMod) state.expMod = hashExpMod[0];
+tabBar("expModTabs", EXP_MODS, () => state.expMod, k => { state.expMod = k; show(); });
+const hashSharedMod = hm === "shared" && SHARED_MODS.find(([, l]) => l === hv);
+if (hashSharedMod) state.sharedMod = hashSharedMod[0];
+tabBar("sharedModTabs", SHARED_MODS, () => state.sharedMod, k => { state.sharedMod = k; show(); });
+tabBar("normTabs", NORM_ITEMS.map(([k, l]) => [k, l.split(" ")[0]]), () => state.norm, k => { state.norm = k; show(); });
+tabBar("attnViewTabs", ATTN_VIEWS, () => state.view, v => { state.view = v; show(); });
+state.ckpt = latestOf(D.runs.find(r => r.arm === hc) || runOf(hc) || D.runs.findLast(r => groupOf(r.arm) === D.default_group) || D.runs[D.runs.length - 1]);
+if (MODS.some(([m]) => m === hm)) state.mod = hm;
+else if (hm === "attn") state.mod = isProj(hp) ? hp : "q";
+else if (hm === "expert") state.mod = hv === "routed" ? "routed" : "shared";
+tabBar("modTabs", MODS, () => state.mod, m => { state.mod = m; show(); });
+show();
+</script>
+</body>
+</html>

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QImageBench：单独打分 vs A-B 对比，胜率差多少</title>
+<style>
+:root {
+  --bg: #fcfcfb; --panel: #ffffff; --ink: #1d2027; --ink-2: #4a505c; --ink-3: #7a808c;
+  --rule: #e4e6ea; --track: #f0f1f3; --accent: #3b6fd4;
+  --c-abs: #3b6fd4; --c-item: #d9622b; --c-holi: #1f9e74; --ref: #9aa0aa;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181d; --panel: #1d2026; --ink: #e8eaee; --ink-2: #b4b9c3; --ink-3: #868c98;
+    --rule: #2c3038; --track: #252830; --accent: #5b87e0;
+    --c-abs: #6b96ea; --c-item: #f08a55; --c-holi: #3cc495; --ref: #6c727d;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181d; --panel: #1d2026; --ink: #e8eaee; --ink-2: #b4b9c3; --ink-3: #868c98;
+  --rule: #2c3038; --track: #252830; --accent: #5b87e0;
+  --c-abs: #6b96ea; --c-item: #f08a55; --c-holi: #3cc495; --ref: #6c727d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 18px 64px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 34px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+h3 { font-size: 15px; margin: 20px 0 6px; }
+.sub { color: var(--ink-2); margin: 0 0 18px; font-size: 13px; }
+.box { background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px 16px; margin: 12px 0; }
+.box p, .box li { margin: 4px 0; }
+.wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; margin: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink-2); font-weight: 600; font-size: 13px; }
+tr:last-child td { border-bottom: none; }
+td.strong { font-weight: 700; }
+.note { color: var(--ink-3); font-size: 12.5px; }
+code { background: var(--track); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); margin: 6px 0 2px; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--sw); }
+svg text { fill: var(--ink-2); font-size: 12px; }
+svg .val { fill: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+svg .lab { fill: var(--ink); font-size: 13px; }
+.themebtn { float: right; border: 1px solid var(--rule); background: var(--track); color: var(--ink-2); border-radius: 6px; padding: 3px 10px; cursor: pointer; font: inherit; font-size: 12.5px; }
+.lang { float: right; margin-right: 8px; font-size: 12.5px; padding: 4px 0; }
+.lang a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+<button class="themebtn" id="themebtn">深 / 浅</button>
+<span class="lang"><a href="qimagebench_pairwise_ab_en.html">English</a></span>
+<h1>QImageBench：同一个 judge、同一套 rubric，单独打分和 A-B 对比的胜率差多少</h1>
+<p class="sub">2026-12-06 · poster20 iter20k（qk19）vs Qwen-Image 2.1（pe）· Q-Judger（<code>Qwen/Qwen-Image-Bench</code>）· 300 题</p>
+
+<div class="box">
+<p><b>问题：</b>现在用 Q-Judger 给每张图单独打分，再逐题比总分算胜率。如果 rubric 不变，只是改成让 Q-Judger 看两张图做 A-B 选择，胜率会差多少？</p>
+<p><b>结论：</b>差很多，而且取决于怎么问。</p>
+<ul>
+<li><b>逐项对比</b>（每个检查项选 A / B / 平）：<b>28.8%</b>。比单独打分（<b>37.0%</b>）还低 8 个点。方向不变，差距被放大。</li>
+<li><b>整体判断</b>（检查表只当注意事项，直接选一张）：<b>49.3%</b>，基本五五开。和单独打分逐题的胜负只有 53% 一致，接近随机。</li>
+<li>同一套 rubric，换个问法，胜率能差 20 个点。<b>A-B 胜率只能和同一种问法的 A-B 胜率比</b>，不能和单独打分的胜率互相换算。</li>
+</ul>
+</div>
+
+<h2>1. 实验设定</h2>
+<ul>
+<li><b>对比的两组图：</b>
+  <ul>
+  <li>我们：cosmos4-ultra v1p7 348k + poster20 iter20k（qk19），960²。</li>
+  <li>Qwen-Image 2.1，pe：2048²，judge 前按原比例缩到 1024²（和单独打分时的预处理是同一个函数）。</li>
+  </ul></li>
+<li><b>题目：</b>QImageBench 1500 题里每隔 5 题取 1 题，共 300 题（arena1000 200 题 + cosmos500 100 题）。每题考哪些 L1 维度沿用 manifest 里的 <code>dims</code>。</li>
+<li><b>Judge：</b>Q-Judger（基于 Qwen3.6-27B），vLLM，采样参数和官方打分完全一样（temperature 0、top_k 1、repetition_penalty 1.05、seed 42，开 thinking）。唯一的改动：每次请求放两张图，max_tokens 从 4096 提到 8192。</li>
+<li><b>三种做法：</b>
+  <ul>
+  <li><b>单独打分：</b>现有打分结果，每张图每个 L3 检查项打 0 / 1 / 2，逐层平均成总分，逐题比总分。</li>
+  <li><b>A-B 逐项对比（itemized）：</b>每个 L1 维度一次请求，system prompt 和检查表都用官方原文，只是把「给一张图打 0/1/2」改成「两张图比，每项选 A / B / tie / N/A」。A 记 +1、B 记 −1、tie 记 0，按和单独打分完全一样的方式逐层平均（L3 → L2 → L1 → 总分），看正负号定胜负。</li>
+  <li><b>A-B 整体判断（holistic）：</b>每对图一次请求。这道题考的各维度检查表放进 prompt 当「注意事项」，明确要求不要逐项打分，只输出 <code>{"winner": "A"|"B"|"tie"}</code>。</li>
+  </ul></li>
+<li><b>消除位置偏差：</b>每对图都正反各判一次（我们放 A 一次、放 B 一次），两次取平均。两次结论相反就记为平局。</li>
+<li><b>胜率：</b>（赢 + 0.5 × 平）/ 题数，都是从我们的角度算。</li>
+</ul>
+
+<h2>2. 主要结果</h2>
+<div class="wrap"><table>
+<thead><tr><th>做法</th><th>我们的胜率</th><th>赢 / 平 / 输</th><th>题数</th><th>符号检验 p</th><th>和单独打分逐题胜负一致</th></tr></thead>
+<tbody>
+<tr><td>单独打分 → 比总分</td><td class="strong">37.0%</td><td>107 / 3 / 183</td><td>293</td><td>8.1e-6</td><td>—</td></tr>
+<tr><td>A-B 逐项对比（itemized）</td><td class="strong">28.8%</td><td>84 / 1 / 208</td><td>293</td><td>4.0e-13</td><td>72.0%</td></tr>
+<tr><td>A-B 整体判断（holistic）</td><td class="strong">49.3%</td><td>106 / 82 / 110</td><td>298</td><td>0.79</td><td>53.4%</td></tr>
+</tbody></table></div>
+<p class="note">单独打分在整体判断那 298 题上是 37.1%（109 / 3 / 186）。同一对模型在全部 1500 题上的单独打分胜率是 35.2%。逐项对比有 7 题、整体判断有 2 题因为某一次输出解析失败没算进去。</p>
+
+<h3>按子集</h3>
+<div class="wrap"><table>
+<thead><tr><th>子集</th><th>单独打分</th><th>A-B 逐项对比</th><th>A-B 整体判断</th></tr></thead>
+<tbody>
+<tr><td>全部（300）</td><td>37.0%</td><td>28.8%</td><td>49.3%</td></tr>
+<tr><td>arena1000（200）</td><td>38.7%</td><td>28.5%</td><td>49.2%</td></tr>
+<tr><td>cosmos500（100）</td><td>33.7%</td><td>29.6%</td><td>49.5%</td></tr>
+</tbody></table></div>
+<p class="note">单独打分一列按逐项对比的题目集合算（195 / 98 题）；按整体判断的题目集合算分别是 38.1% 和 35.0%。</p>
+
+<h2>3. 分维度：单独打分 vs A-B 逐项对比</h2>
+<div class="legend"><span style="--sw: var(--c-abs)">单独打分</span><span style="--sw: var(--c-item)">A-B 逐项对比</span><span style="--sw: var(--c-holi)">A-B 整体判断（只有总分）</span><span style="--sw: var(--ref)">50%（打平）</span></div>
+<div class="wrap"><svg id="chart" width="100%" role="img" aria-label="各维度我们的胜率：单独打分、A-B 逐项对比、A-B 整体判断"></svg></div>
+<div class="wrap"><table>
+<thead><tr><th>维度</th><th>题数</th><th>单独打分胜率</th><th>赢 / 平 / 输</th><th>A-B 逐项胜率</th><th>赢 / 平 / 输</th><th>逐题一致</th><th>正反一致</th></tr></thead>
+<tbody>
+<tr><td>Quality</td><td>284</td><td>38.6%</td><td>78 / 63 / 143</td><td class="strong">19.5%</td><td>48 / 15 / 221</td><td>48.6%</td><td>73.2%</td></tr>
+<tr><td>Aesthetics</td><td>299</td><td>40.6%</td><td>66 / 111 / 122</td><td class="strong">28.4%</td><td>71 / 28 / 200</td><td>45.8%</td><td>64.5%</td></tr>
+<tr><td>Alignment</td><td>299</td><td>49.5%</td><td>128 / 40 / 131</td><td class="strong">57.0%</td><td>163 / 15 / 121</td><td>51.8%</td><td>60.9%</td></tr>
+<tr><td>Real-world Fidelity</td><td>173</td><td>38.2%</td><td>26 / 80 / 67</td><td class="strong">26.9%</td><td>32 / 29 / 112</td><td>46.8%</td><td>69.9%</td></tr>
+<tr><td>Creative Generation</td><td>163</td><td>37.7%</td><td>51 / 21 / 91</td><td class="strong">35.9%</td><td>52 / 13 / 98</td><td>60.7%</td><td>62.6%</td></tr>
+</tbody></table></div>
+<p class="note">「逐题一致」：两种做法在同一题、同一维度上判出的胜/平/负相同的比例（平局也算一种结果）。「正反一致」：A-B 正反两次判出的胜负方向相同的比例。</p>
+<ul>
+<li><b>A-B 把单独打分里的平局「掰开」了。</b>单独打分每项只有 0 / 60 / 100 三档，单个维度上平局很多（Aesthetics 111 题、Real-world Fidelity 80 题）。A-B 必须分高低，这些平局大多被判给了 Qwen：单独打分打平的题，A-B 下 Quality 是 13 题判我们、46 题判 Qwen，Aesthetics 是 29 比 68，Real-world Fidelity 是 23 比 41。所以这三个维度的胜率都降了 11 到 19 个点。Alignment 上的平局则基本对半分（18 比 19）。</li>
+<li><b>Alignment 方向反了：</b>单独打分基本打平（49.5%），A-B 下我们小赢（57.0%，p = 0.013）。</li>
+<li><b>单个维度上两种做法逐题基本对不上</b>（46% 到 61% 一致）。到了总分这一层，一致率才回到 72%。</li>
+</ul>
+
+<h2>4. 整体判断为什么是五五开</h2>
+<p>先排除代码问题。整体判断的原始选择：</p>
+<div class="wrap"><table>
+<thead><tr><th>摆放</th><th>选了我们</th><th>选了 Qwen</th><th>选 tie</th></tr></thead>
+<tbody>
+<tr><td>我们在 A，Qwen 在 B</td><td>152</td><td>146</td><td>0</td></tr>
+<tr><td>Qwen 在 A，我们在 B</td><td>143</td><td>157</td><td>0</td></tr>
+</tbody></table></div>
+<ul>
+<li>两种摆放下都接近一半一半，先出现的那张只多赢一点（51.7%）。Judge 从来不选 tie，82 个平局全是「正反两次结论相反」。</li>
+<li>它也不是乱选：正反两次结论一致的有 72.5%，和逐项对比（71.7%）一样稳定。</li>
+<li>整体判断的胜负和逐项对比各维度的胜负对得上的程度（只算两边都分出了胜负的题）：</li>
+</ul>
+<div class="wrap"><table>
+<thead><tr><th>逐项对比里的维度</th><th>题数</th><th>和整体判断一致</th></tr></thead>
+<tbody>
+<tr><td>总分</td><td>215</td><td>78.1%</td></tr>
+<tr><td>Quality</td><td>191</td><td>66.0%</td></tr>
+<tr><td>Aesthetics</td><td>198</td><td>67.7%</td></tr>
+<tr><td>Alignment</td><td>205</td><td>81.5%</td></tr>
+<tr><td>Real-world Fidelity</td><td>106</td><td>79.2%</td></tr>
+<tr><td>Creative Generation</td><td>112</td><td>84.8%</td></tr>
+</tbody></table></div>
+<ul>
+<li>整体判断最贴近 Alignment、Creative Generation、Real-world Fidelity 这些「prompt 要求做没做到」的维度，最不贴近 Quality 和 Aesthetics。也就是说，整体判断时 judge 主要看图文对齐，画质和美感上的差距看得很轻。偏偏我们和 Qwen 的差距主要就在画质和美感上，所以整体判断下变成了五五开。</li>
+<li>思考过程也是这样：judge 大部分篇幅在数 prompt 里的数量、核对文字和细节要求，最后才简单提一下质感。下面是一个例子（<code>arena1000_0010</code>，刺绣徽章），两次都选了 Qwen：</li>
+</ul>
+<pre>（我们在 A）… Image A has 6, Image B has 5. The prompt asks for "exactly four". Both failed.
+However, Image B is closer to 4 than Image A (5 vs 6). Also, Image B's texture is better …
+Final decision: Image B.
+
+（Qwen 在 A）… Both fail that constraint equally. Both fail the eye constraint equally.
+Image A is better because: 1. Texture/Material … 2. Lighting … 3. Text …
+Final decision: Image A.</pre>
+<p class="note">注意第一次 judge 把我们的意大利辣香肠数成 6 个，第二次数成 5 个：数数本身也不稳定，这也是正反两次结论会不一致的原因之一。</p>
+
+<h2>5. Q-Judger 能不能做 A-B</h2>
+<ul>
+<li><b>技术上可以。</b>Q-Judger 的底座 Qwen3.6-27B 支持一次输入多张图，现有打分服务只是在 vLLM 里把每次请求限制成了 1 张图。这次实验自己起 vLLM，把上限放到了 2 张。</li>
+<li><b>但它没有为对比训练过：</b>按模型卡，它是专门微调来做「一个 prompt + 一张图，按检查表打分」的。A-B 用法超出了它训练过的范围。</li>
+<li><b>从结果看还算能用：</b>
+  <ul>
+  <li>解析失败很少：逐项对比 8 / 2492，整体判断 2 / 600；被 max_tokens 截断的分别只有 3 次和 2 次。</li>
+  <li>正反两次结论一致的比例：总分 72%，单个维度 61% 到 73%。</li>
+  <li>位置偏差小：先出现的那张赢的比例，全部 300 题上各维度在 47% 到 59% 之间，正反取平均就能抵消。</li>
+  </ul></li>
+</ul>
+
+<h2>6. 结论</h2>
+<ol>
+<li><b>胜率不能在不同问法之间换算。</b>同一个 judge、同一套检查表，单独打分 37.0%、A-B 逐项对比 28.8%、A-B 整体判断 49.3%。</li>
+<li><b>A-B 逐项对比保留了单独打分的方向，但会放大差距</b>，因为单独打分里档位太粗、平局很多，A-B 会把这些平局判出高低。如果关心「到底差多少」，A-B 逐项对比更灵敏；但它和单独打分逐题只有 72% 一致，在单个维度上两者基本对不上。</li>
+<li><b>A-B 整体判断等于换了一套权重</b>：偏重图文对齐，基本不看画质和美感。它衡量的是另一件事，不能拿来代替单独打分的总分。</li>
+<li>对外报 A-B 胜率时，要写清楚问法，而且正反两次都要判。</li>
+</ol>
+
+<h2>7. 局限</h2>
+<ul>
+<li>只有一对模型、300 题。胜率的 95% 置信区间大约是 ±5 个点。上面的主要差距都远大于这个误差，但单个维度的结论要谨慎。</li>
+<li>两边分辨率不同：我们 960²，Qwen 缩到 1024² 后再送 judge。单独打分时也是这样，所以三种做法之间可以比。</li>
+<li>Q-Judger 没有为对比训练过，换一个专门做对比的 judge，结论可能不同。</li>
+<li>A-B 的 prompt 是我们自己写的（检查表、档位说明、输出格式改成对比版），不是官方的。完整 prompt 见下面的脚本。</li>
+</ul>
+
+<h2>8. 复现</h2>
+<ul>
+<li>脚本：<code>imaginaire4_alt/projects/cosmos3/cosmos3/evaluation/text_to_image/compute_qimage_winrate.py</code>（这次用的版本另存在 <code>assets/pairwise_ab_20261206/</code>）。它 import 官方的检查表、采样参数和 JSON 解析函数，不改动原有的打分脚本。
+<pre>python compute_qimage_winrate.py judge  --mode {itemized,holistic} --manifest arena1000.json cosmos500.json --stride 5 \
+    --image_dir_a &lt;我们的图&gt; --image_dir_b &lt;Qwen 的图&gt; --model Qwen/Qwen-Image-Bench \
+    --output_dir &lt;out&gt; --shard_index i --num_shards 4
+python compute_qimage_winrate.py report --mode {itemized,holistic} ... --abs_result_a &lt;我们的 qimagebench_result.json&gt; --abs_result_b &lt;Qwen 的&gt;</pre></li>
+<li>原始 judge 输出（含思考过程）和两份报告文本：<code>assets/pairwise_ab_20261206/</code>。</li>
+<li>单独打分结果：<code>evaluation_results/qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000/</code> 和 <code>evaluation_results/qimagebench_baseline/default/qwen_image_2p1_pe/</code> 下的 <code>qimagebench_result.json</code>。</li>
+<li>运行环境：1 节点 4 卡，每张卡一个 vLLM 进程分片跑；两种做法一共约 18 分钟。</li>
+</ul>
+</main>
+<script>
+const ROWS = [
+  {k: "总分", abs: 37.0, item: 28.8, holi: 49.3},
+  {k: "Quality", abs: 38.6, item: 19.5},
+  {k: "Aesthetics", abs: 40.6, item: 28.4},
+  {k: "Alignment", abs: 49.5, item: 57.0},
+  {k: "Real-world Fidelity", abs: 38.2, item: 26.9},
+  {k: "Creative Generation", abs: 37.7, item: 35.9},
+];
+const SERIES = [["abs", "--c-abs", "单独打分"], ["item", "--c-item", "A-B 逐项对比"], ["holi", "--c-holi", "A-B 整体判断"]];
+function draw() {
+  const svg = document.getElementById("chart");
+  const W = svg.clientWidth || 900, labelW = 170, right = 60, barH = 13, gap = 3, groupGap = 16;
+  const plotW = W - labelW - right;
+  let y = 24, parts = [];
+  const x = v => labelW + plotW * v / 70;
+  for (const t of [0, 10, 20, 30, 40, 50, 60, 70]) {
+    parts.push(`<text x="${x(t)}" y="14" text-anchor="middle">${t}%</text>`);
+  }
+  for (const r of ROWS) {
+    const ser = SERIES.filter(s => r[s[0]] !== undefined);
+    const h = ser.length * (barH + gap) - gap;
+    parts.push(`<text class="lab" x="${labelW - 10}" y="${y + h / 2 + 4}" text-anchor="end">${r.k}</text>`);
+    ser.forEach((s, i) => {
+      const yy = y + i * (barH + gap), v = r[s[0]];
+      parts.push(`<rect x="${labelW}" y="${yy}" width="${Math.max(0, x(v) - labelW)}" height="${barH}" rx="3" fill="var(${s[1]})"><title>${r.k} · ${s[2]}: ${v}%</title></rect>`);
+      parts.push(`<text class="val" x="${x(v) + 6}" y="${yy + barH - 2}">${v.toFixed(1)}%</text>`);
+    });
+    y += h + groupGap;
+  }
+  parts.unshift(`<line x1="${x(50)}" x2="${x(50)}" y1="20" y2="${y - groupGap + 4}" stroke="var(--ref)" stroke-dasharray="4 3"/>`);
+  svg.setAttribute("height", y);
+  svg.innerHTML = parts.join("");
+}
+draw();
+addEventListener("resize", draw);
+document.getElementById("themebtn").onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+};
+</script>
+</body>
+</html>

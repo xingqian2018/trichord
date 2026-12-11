@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Model and Data Legal Status</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8;
+  --surface: #fcfcfb;
+  --ink: #111418;
+  --ink-2: #4b535d;
+  --muted: #78808a;
+  --rule: #e2e6eb;
+  --main: #1f9e89;
+  --on-main: #ffffff;
+  --neg: #d1242f;
+  --warn: #b7791f;
+  --focus: #2a78d6;
+  --f-display: "Noto Serif SC", "Songti SC", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30; --main: #2bb39b; --on-main: #121315; --neg: #f0605a; --warn: #e0b25f; --focus: #6da7ec; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30; --main: #2bb39b; --on-main: #121315; --neg: #f0605a; --warn: #e0b25f; --focus: #6da7ec; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 36px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+header.top { display: grid; gap: 8px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(26px, 4vw, 36px); line-height: 1.2; margin: 0; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 21px; margin: 0; }
+h2 small { font-family: var(--f-mono); font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 8px; }
+.lede { color: var(--ink-2); max-width: 88ch; margin: 0; }
+p { margin: 0; }
+a { color: var(--focus); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; display: grid; gap: 12px; min-width: 0; }
+.note { color: var(--ink-2); font-size: 13.5px; }
+.muted { color: var(--muted); }
+code { font-family: var(--f-mono); font-size: .86em; background: var(--rule); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+
+.tt { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); }
+.tt button { font: inherit; font-size: 17px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 16px 10px; cursor: pointer; margin-bottom: -1px; }
+.tt button:hover { color: var(--ink); }
+.tt button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--main); }
+.tt .cnt { font-family: var(--f-mono); font-size: 12px; color: var(--muted); margin-left: 6px; }
+.view { display: grid; gap: 22px; min-width: 0; }
+
+.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; }
+@media (max-width: 860px) { .legend { grid-template-columns: minmax(0, 1fr); } }
+.legend h3 { margin: 0 0 6px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.defs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13.5px; align-items: center; }
+.defs dt { font-weight: 500; }
+.defs dd { margin: 0; color: var(--ink-2); }
+
+.bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.bar input[type=search] { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); color: var(--ink); flex: 1 1 220px; max-width: 340px; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 13px; color: var(--ink-2); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 12px; background: var(--surface); cursor: pointer; }
+.chip:hover { border-color: var(--main); color: var(--ink); }
+.chip[aria-pressed="true"] { color: var(--on-main); background: var(--main); border-color: var(--main); }
+.sw { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+
+.grp { display: grid; gap: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+@media (max-width: 420px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.mc { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px 14px; display: grid; gap: 10px; min-width: 0; }
+.mc-h { display: grid; gap: 1px; }
+.mc h3 { margin: 0; font-family: var(--f-mono); font-size: 15.5px; font-weight: 500; overflow-wrap: anywhere; }
+.mc-al { font-size: 12.5px; color: var(--ink-2); }
+.mc-s { font-size: 12.5px; color: var(--muted); }
+.ft { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; background: color-mix(in oklab, var(--rule) 55%, var(--surface)); padding: 3px; border-radius: 9px; }
+.ftb { font: inherit; font-size: 13px; color: var(--ink-2); background: transparent; border: 0; border-radius: 7px; padding: 4px 6px 5px; cursor: pointer; display: grid; justify-items: center; gap: 2px; }
+.ftb:hover:not(:disabled) { color: var(--ink); }
+.ftb[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .10); font-weight: 500; }
+.ftb:disabled { cursor: not-allowed; color: var(--muted); opacity: .42; }
+.ftb:disabled span:first-child { text-decoration: line-through; }
+.ftb .na { font-size: 10.5px; line-height: 12px; }
+.dots { display: inline-flex; gap: 3px; height: 12px; align-items: center; }
+.dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.dot.ok { background: var(--main); }
+.dot.imp { background: var(--main); }
+.dot.pend { background: var(--warn); }
+.dot.no, .dot.impno { background: var(--neg); }
+.dot.none { background: var(--rule); }
+.fp { display: grid; }
+.mr { display: grid; grid-template-columns: 96px auto minmax(0, 1fr); gap: 3px 10px; align-items: center; padding: 7px 0; border-bottom: 1px dashed var(--rule); }
+.mr:last-of-type { border-bottom: 0; }
+.ml { font-size: 12.5px; color: var(--ink-2); font-weight: 500; }
+.tks { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.tk { font-family: var(--f-mono); font-size: 11.5px; color: var(--focus); text-decoration: none; border: 1px solid color-mix(in oklab, var(--focus) 35%, transparent); border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+.tk:hover { background: color-mix(in oklab, var(--focus) 12%, transparent); }
+.tk.rule { color: var(--warn); border-color: color-mix(in oklab, var(--warn) 45%, transparent); }
+.tk.rule:hover { background: color-mix(in oklab, var(--warn) 12%, transparent); }
+.tk.keep { color: var(--main); border-color: color-mix(in oklab, var(--main) 45%, transparent); }
+.tk.keep:hover { background: color-mix(in oklab, var(--main) 12%, transparent); }
+.mn { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-2); line-height: 1.55; }
+.mx { margin: 4px 0 0; padding: 8px 10px; list-style: none; display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-2); line-height: 1.55; background: color-mix(in oklab, var(--rule) 35%, var(--surface)); border-radius: 8px; }
+.mx .tk { margin-right: 6px; }
+.empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
+
+.pill { display: inline-block; font-size: 12px; line-height: 1.55; padding: 0 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.ok { color: var(--on-main); background: var(--main); border-color: var(--main); }
+.pill.imp { color: var(--on-main); background: var(--main); border-color: var(--main); }
+.pill.pend { color: var(--warn); }
+.pill.no, .pill.impno { color: #ffffff; background: var(--neg); border-color: var(--neg); }
+.pill.none { color: var(--muted); border-style: dashed; }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; display: grid; gap: 2px; }
+.stat .v { font-family: var(--f-display); font-size: 28px; font-weight: 700; line-height: 1.15; }
+.stat .k { font-size: 13px; color: var(--muted); }
+.stat.ok .v { color: var(--main); }
+.stat.no .v { color: var(--neg); }
+.stat.none .v { color: var(--warn); }
+.tw { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 6px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+th { font-weight: 500; color: var(--ink-2); background: color-mix(in oklab, var(--rule) 40%, var(--surface)); white-space: nowrap; }
+td.ds { font-family: var(--f-mono); font-size: 12.5px; overflow-wrap: anywhere; min-width: 200px; }
+td.nw { white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+footer { color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--rule); padding-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">LEGAL STATUS · Updated 2026-12-09 · Sources: Image Dataset sheet + DGPTT Jira ticket comments</div>
+    <h1>Model and Data Legal Status</h1>
+    <p class="lede">One card per model version. Each card has three function tabs (Image / Editing / Caption), and each function lists the legal status and Jira tickets for four uses: Direct, Indirect, Train Reward and Filter. A function the model doesn't have is grayed out and can't be selected. Dataset status is under the Data tab.</p>
+    <p class="note">Source sheet: <a href="https://docs.google.com/spreadsheets/d/1b4sR7i6OPxarK5HxrIx6wxZdNCmD4bcMMzuIBC8vOIs/edit?gid=1296045413" target="_blank" rel="noopener">Image Dataset · Legal Status for Model Usage</a> · <a href="model_data_legal_status.html" lang="zh-CN">中文</a></p>
+  </header>
+
+  <div class="tt" role="tablist" aria-label="View">
+    <button type="button" role="tab" id="tab-models" aria-controls="view-models" aria-selected="true">Models<span class="cnt" id="cnt-models"></span></button>
+    <button type="button" role="tab" id="tab-data" aria-controls="view-data" aria-selected="false" tabindex="-1">Data<span class="cnt" id="cnt-data"></span></button>
+  </div>
+
+  <section class="view" id="view-models" role="tabpanel" aria-labelledby="tab-models">
+    <div class="card legend">
+      <div>
+        <h3>Four uses</h3>
+        <dl class="defs">
+          <dt>Direct</dt><dd>Model output goes straight into Cosmos training data (images, edit pairs, caption text)</dd>
+          <dt>Indirect</dt><dd>Output first trains an internal NVIDIA proxy, and the proxy's output then trains Cosmos</dd>
+          <dt>Train Reward</dt><dd>Used during training as a reward, judge or preference signal (RL, DPO scoring, etc.)</dd>
+          <dt>Filter</dt><dd>Only scores or filters data; produces no training content</dd>
+        </dl>
+        <p class="note" style="margin-top:8px">For LLMs, the Caption tab means text generation: captions, prompt rewriting, reasoning data. The four small squares on each tab show the status of these four uses, in this order.</p>
+      </div>
+      <div>
+        <h3>Status</h3>
+        <dl class="defs">
+          <dt><span class="pill ok">Approved</span></dt><dd>Explicitly approved in a ticket (check the conditions)</dd>
+          <dt><span class="pill imp">Implied</span></dt><dd>No dedicated ticket, but under the direct &gt; indirect &gt; RM / filter hierarchy an approval at a higher tier covers it (a few are covered by the 10/26 guidance); shows the higher tier's tickets</dd>
+          <dt><span class="pill impno">Implied</span></dt><dd>No dedicated ticket, but a lower tier is already not approved, so this higher tier isn't either (e.g. Indirect not approved → Direct not approved); shows the lower tier's tickets</dd>
+          <dt><span class="pill pend">Pending</span></dt><dd>Under review or in negotiation; can't be used yet</dd>
+          <dt><span class="pill no">Not Approved</span></dt><dd>Rejected, or closed / withdrawn without approval</dd>
+          <dt><span class="pill none">No ticket</span></dt><dd>Never requested</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="bar">
+      <input type="search" id="mq" placeholder="Search model, license or ticket number" aria-label="Search models">
+      <div class="chips" id="gchips" role="group" aria-label="Filter by category"></div>
+      <div class="sw" role="group" aria-label="Switch the function tab on every card">Switch all cards to
+        <button type="button" class="chip" data-fn="image">Image</button>
+        <button type="button" class="chip" data-fn="edit">Editing</button>
+        <button type="button" class="chip" data-fn="caption">Caption</button>
+      </div>
+    </div>
+    <div id="groups" class="view"></div>
+    <p class="empty" id="mempty" hidden>No matching models.</p>
+  </section>
+
+  <section class="view" id="view-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+    <div class="stats" id="dstats"></div>
+    <div class="card">
+      <h2>Watch out</h2>
+      <ul class="key">
+        <li><b>SDG-UHQ</b>: none of its 6 datasets has a ticket or a legal status. <code>gpt_image_2_*</code> and <code>gemini_3_pro_image_200k</code> are raw output of closed frontier models and fall under the <a class="tk rule" href="https://nvidia.slack.com/archives/C0AQFL327FH/p1793059160008769" target="_blank" rel="noopener">10/26 rule</a> (data generated before 10/26 has a one-time exception; that thread defines its scope).</li>
+        <li><b>Real</b>: multiaspect-4k-1m, photo-concept-bucket and flickr2k have ??? as their ticket number, and the reddit row is empty.</li>
+        <li>ohv3p5m_sdvr2_upres_all_4k and ohv_gen_frames_50k_filtered are approved for non-commercial use only (<a class="tk" href="https://nvidia.atlassian.net/browse/DGPTT-4064" target="_blank" rel="noopener">DGPTT-4064</a>); the sheet records them as Not Approved.</li>
+        <li>Other references: <a href="https://docs.google.com/spreadsheets/d/1enX2OAc_YQyhHcqkD1zz6TQYqauQCHv6hqi_qQF4kZ4" target="_blank" rel="noopener">Cosmos3-Generator-Capability-Tracker</a>; the Cosmos3 training dataset list (maintained by Yue Tang).</li>
+      </ul>
+    </div>
+    <div class="bar">
+      <input type="search" id="dq" placeholder="Search dataset, PIC or ticket number" aria-label="Search datasets">
+      <div class="chips" id="dchips" role="group" aria-label="Filter by status"></div>
+    </div>
+    <div id="dgroups" class="view"></div>
+    <p class="empty" id="dempty" hidden>No matching datasets.</p>
+  </section>
+
+  <footer>Status follows legal's comments in the Jira tickets and is kept in sync with the sheet tab “Legal Status for Model Usage”. Every ticket number links to Jira.</footer>
+</div>
+
+<script>
+const J = "https://nvidia.atlassian.net/browse/DGPTT-";
+const RULE = "https://nvidia.slack.com/archives/C0AQFL327FH/p1793059160008769";
+const ST = { ok: "Approved", imp: "Implied", impno: "Implied", pend: "Pending", no: "Not Approved", none: "No ticket" };
+const MODES = [["d", "Direct"], ["i", "Indirect"], ["r", "Train Reward"], ["f", "Filter"]];
+const FNS = [["image", "Image"], ["edit", "Editing"], ["caption", "Caption"]];
+const GROUPS = [["oimg", "Open image / editing models"], ["cimg", "Closed image APIs"], ["ollm", "Open LLM / VLM"], ["cllm", "Closed LLM / VLM"]];
+const m = (s, r, t) => [s, r || [], t || ""];
+const NONE = m("none");
+const RM_NOTE = m("none", [], "FAQ side note: using a closed model to score Cosmos outputs as an RL reward is a separate use; the FAQ itself is not an approval");
+
+const IMP_D = m("imp", [], "Covered by the direct > indirect > RM / filter hierarchy: Direct is approved");
+const TIER = { d: 0, i: 1, r: 2, f: 2 };
+const MNAME = { d: "Direct", i: "Indirect", r: "Train Reward", f: "Filter" };
+const NC21 = m("imp", ["6210"], "Follows Indirect under the hierarchy. 6210 only reviewed direct use (rejected, non-commercial restriction) and the proxy (approved); it didn't address reward / filter. The model carries a non-commercial restriction, so check with legal before using it as a reward / filter in a commercial training pipeline");
+const NCPE = m("none", ["6213"], "But 6213 condition 1 allows the PE itself only for non-commercial use; check with legal before using it as a reward / filter in commercial training (7965, legal 12/04: any commercial use needs a separate commercial license)");
+const FLUX_D = m("none", [], "No separate ticket; §1(c), cited in 6736, already excludes commercial training, fine-tuning and distillation from non-commercial use");
+const FLUX_I = m("no", ["6736"], "10/22: a proxy may count as a Derivative under §1(a); §4(b) forbids using outputs to improve similar models, Derivative or not");
+const RM8073 = m("pend", ["8073"], "Under review (filed 12/09, the main request): train an internal reward model directly on outputs from GPT-Image 2.5 / Nano Banana 2.1 / Nano Banana 3 and use its scores to guide Cosmos 4 RL. The ticket cites 6882: the earlier scoring and filtering approval expressly excluded reward-model development. Note this trains an internal model on closed-model output, close to the proxy route 10/26 forbids");
+const F8073 = m("pend", ["8073"], "Under review (filed 12/09): use these models to reject candidate data; Cosmos 4 trains only on the data that passes");
+const X8073 = [["8073"], "Item 3 of the same ticket: benchmark scoring only; the scores don't enter training (under review)"];
+const DPO = [["7859"], "Under review: 7859's DPO path. Cosmos and GPT-Image each edit the image, a judge picks the better one, and both images go into training. On 12/09 Seungjun confirmed the GPT-Image image is direct training data, so this is really a Direct use (the ticket names no GPT-Image version)"];
+const GEM_IMG_I = m("no", ["5944", "10/26"], "Generate edit triplets, then train an internal proxy: 9/12 legal advised against → 9/14 not approved → 10/05 approved on condition of public disclosure (Ming-Yu agreed at the time) → 10/26 withdrawn → negotiation failed, Ming-Yu won't disclose → 12/09 Hweimi confirmed it's not allowed. Data that existed before 10/26 is a one-time exception. 5944 still shows Approved in Jira, but that approval no longer applies");
+const CAP_D = m("ok", ["10/26+", "8037"], "Not restricted by 10/26: the guidance's Still approved list explicitly includes adding annotations / Q&A to existing data (no public disclosure needed), and using a closed model as a captioner for approved data falls under it. On 12/09, 8037 (closed frontier models in general, no model named) further approved using these captions directly in Cosmos Generator image / video training as conditioning input, on condition that the captions describe separately approved media, carry no loss, and no media generated or edited by a closed model is used as a target. What 10/26 forbids is using raw output as a training target or training through a proxy (e.g. training our own captioner / upsampler on these captions); see Indirect");
+const CLAUDE_D = CAP_D;
+const CLAUDE_I = m("no", ["10/26"], "10/26 guidance: training on closed-model raw output, directly or through a proxy, is not approved (Hweimi 10/28: the new guidance targets GPT / Claude / Gemini); on 10/27 legal confirmed earlier approvals were one-time only; on 12/09 Hweimi reconfirmed closed-model proxies are not allowed");
+const OAI_CAP_I = m("no", ["5943", "10/26"], "Generate source text for edit triplets, then train a proxy: 5943 rejected 9/12 (9/18 Iain advised avoiding it, ticket closed) → 10/26 rule: raw output can't train directly or through a proxy → 12/09 Hweimi confirmed closed-model proxies aren't allowed (earlier approvals were one-time only)");
+const GEM_CAP_I = m("no", ["5944", "10/26"], "Generate source text for edit triplets, then train a proxy: 9/12 legal advised against → 10/05 approved on condition of public disclosure → not approved under the 10/26 rule → 12/09 Hweimi confirmed: Ming-Yu won't disclose, so it stays closed; data that existed before 10/26 is a one-time exception. 6907 (10/28) also states it doesn't cover training an internal proxy on raw Gemini output");
+const OAI_F = m("ok", ["6041"], "6041 #3 (approved 9/16): filtering data by threshold with OpenAI models");
+const GEM_F = m("imp", ["6625"], "No ticket names this model; the FAQ lists data filtering and removing low-quality data as allowed auxiliary uses; 11/05 Hweimi: filtering with Gemini as a judge only is approved under 6625 (similar: 6041 #3, 6882)");
+const X8037 = [["8037"], "Approved 12/09: captions generated by closed frontier models can be used directly in Cosmos Generator image / video training as conditioning input, on condition that the captions describe separately approved media, carry no loss, and no media generated or edited by a closed model is used as a target (cf. 6991)"];
+const X6991 = [["6991"], "Approved 11/10: questions generated by Claude / GPT / Gemini can be Reasoner inputs, provided they carry no loss and the Kimi-generated answers don't restate long stretches of the question (the ticket names no model versions)"];
+const XC = [X8037, X6991];
+
+const MODELS = [
+  { n: "Qwen-Image (2508)", al: "The original Qwen-Image, not 2512 / 2.0 / 2.1", g: "oimg", lic: "Apache-2.0 · self-hosted", f: { image: {
+    d: m("ok", ["7759"], "Approved 11/25 (model-level review filed by the Nemotron team; Cosmos not mentioned; no conditions): generation (commercial). Check with Hweimi whether it covers Cosmos (2512 got a separate Cosmos ticket, 5908, at the time)"),
+    i: IMP_D,
+    f: m("ok", ["7759"], "Approved 11/25 (same model-level review): filtering (commercial)"),
+    x: [[["5855", "5640"], "Non-Cosmos precedents: 5855 (9/04, Nemotron images generated locally), 5640 (8/14, Apache, no commercial or distribution restrictions)"]] } } },
+  { n: "Qwen-Image-2512", g: "oimg", lic: "Apache-2.0 · self-hosted", f: { image: {
+    d: m("ok", ["5908"], "Approved 9/11: generated data must pass a CSAM scan; seed data (prompts) must already be approved; create nSpect entries for both the model and the dataset and link them in Connex to the Cosmos model being trained"),
+    i: IMP_D } } },
+  { n: "Qwen-Image-2.1", g: "oimg", lic: "Qwen non-commercial license", f: { image: {
+    d: m("no", ["6210"], "9/28: the license is non-commercial only, so the output can't go directly into commercial training"),
+    i: m("ok", ["6210"], "Approved 9/28: the proxy is internal only (any release must be non-commercial); seed data fed to the model (prompts, source images) needs its own DGPTT ticket"),
+    r: NC21, f: NC21 } } },
+  { n: "Qwen-Image 2.0", g: "oimg", lic: "License unclear", f: { image: {
+    d: m("none", ["6209"], "Withdrawn 9/29 (Cancelled): the license is unclear and legal made no decision; can be reopened any time"),
+    i: m("none", ["6209"], "6209 didn't cover a proxy, and it was withdrawn") } } },
+  { n: "Qwen-Image-Edit-2511", g: "oimg", lic: "Apache-2.0", f: { edit: {
+    d: m("ok", ["6211"], "Approved 9/28; both Direct and proxy were requested; no conditions"),
+    i: m("ok", ["6211"], "Approved 9/28, no conditions"),
+    x: [[["6632"], "The Data Factory team fine-tuned it into an SMT Sim2Real model and plans to release it publicly on HuggingFace (Cosmos Data Factory 1.2); Astra only generates configs and doesn't enter training; legal raised no objection 10/16–10/17"]] } } },
+  { n: "Ming-Image-0.2-Design", g: "oimg", lic: "MIT · self-hosted", f: { image: {
+    d: m("ok", ["7849"], "Approved 12/03: generated locally; MIT doesn't restrict training or distilling on outputs"),
+    i: m("ok", ["7849"], "Whole ticket approved 12/03: it requested the path of first training an internal intermediate model, then training Cosmos 4 on that model's new images (the approval comment itself only names direct training)") } } },
+  { n: "MOSS-Image-SFT", g: "oimg", lic: "Includes FLUX components", f: { image: {
+    d: m("ok", ["7301"], "Approved 11/10 (with guidance): confirm it doesn't compete with FLUX; record the license / terms determination for the FLUX components it contains; record checkpoint and component versions; pass a CSAM scan; link the dataset nSpect to NSPECT-8LWX-NB9E; check for real-person likenesses and third-party content; consult legal again before commercial release; if personal data is involved, 4 more restrictions apply (no biometric identification or identifying individuals, no sensitive attribute tags, no external sharing, no generating likenesses of individuals in the data)"),
+    i: IMP_D } } },
+  { n: "FLUX 3 Image Klein", g: "oimg", lic: "FLUX Kommunity License (non-commercial)", f: { image: { d: FLUX_D, i: FLUX_I } } },
+  { n: "FLUX 3 Image Klein Base", g: "oimg", lic: "FLUX Kommunity License (non-commercial) · no separate ticket", f: { image: { d: FLUX_D, i: m("no", ["6736"], "By analogy with 6736: 6736 only names Klein (the 16-step distilled version), not Base. The sheet merges both into one row; with the same license the §1(a) / §4(b) reasoning should apply equally, but legal hasn't confirmed it separately") } } },
+  { n: "Fibo 2.0 Dev", g: "oimg", lic: "BRIA terms · commercial use needs a separate agreement", f: {
+    image: {
+      d: m("none", [], "No separate ticket; at least two clauses of the BRIA terms cited in 6971 restrict training AI / ML models on outputs (legal notes it's debatable whether they apply to self-hosting); commercial use needs a separate BRIA agreement"),
+      i: m("no", ["6971"], "10/31: at least two BRIA clauses forbid training models on outputs, and a proxy could be seen as a technical workaround (legal also notes: if it were only CC NC, there is precedent for approval as long as the proxy stays internal)") },
+    edit: {
+      d: m("none", [], "No separate ticket; at least two clauses of the BRIA terms cited in 6971 restrict training AI / ML models on outputs (legal notes it's debatable whether they apply to self-hosting); commercial use needs a separate BRIA agreement"),
+      i: m("no", ["6971"], "6971 covers indirect image distillation without separating generation from editing; legal's reasoning doesn't depend on the function, so the same rejection applies") } } },
+  { n: "Ideogram 4", g: "oimg", lic: "Open weights · non-commercial license", f: { image: {
+    d: m("none", [], "No separate ticket; the non-commercial definition explicitly excludes training or distilling commercial models"),
+    i: m("no", ["6738"], "10/24: a proxy that makes data for a commercial model can reasonably be deemed commercial use"),
+    x: [] } } },
+  { n: "Krea 2 Turbo", g: "oimg", lic: "Krea Community License", f: { image: {
+    d: m("no", ["5649"], "8/18: NVIDIA is above the license's commercial revenue threshold and first needs explicit commercial permission from Krea; once obtained, legal can reopen the ticket"),
+    i: m("no", ["6739"], "10/24: a proxy that makes data for a commercial model may be seen as indirect commercial use") } } },
+  { n: "MiniMax-H3-Image", g: "oimg", lic: "MiniMax license · territorial restrictions", f: { image: {
+    d: m("none", [], "No separate ticket; the territorial restriction covers both the model and its outputs"),
+    i: m("no", ["7527"], "11/20: the territorial restriction covers outputs; having colleagues in another region generate them doesn't work either"),
+    x: [[["5758"], "Same vendor's MiniMax H3 video model: the terms forbid using outputs to improve other AI models (9/02; ticket cancelled; original use was evaluation + RM)"], [["5997"], "H3 video model API approved for evaluation only (9/18, 6 months): inputs must be approved benchmarks only, and outputs may not be used for training, post-training, filtering, labeling or RM"], [["7527"], "For looser terms, contact Howard Wang"]] } } },
+
+  { n: "GPT-Image 2", g: "cimg", lic: "OpenAI · NVIDIA Inference Hub", f: {
+    image: {
+      d: m("no", ["5694", "10/26"], "8/26 legal strongly advised against it (use cases A / C); 9/18 Iain: it doesn't violate the terms but needs public disclosure, advised avoiding it; closed without approval; explicitly not allowed after 10/26"),
+      i: m("no", ["5943", "10/26"], "Generate edit triplets, then train an internal proxy: 9/12 rejected → 9/16 withdrawn → 9/18 Iain: doesn't violate the terms but needs public disclosure, advised avoiding it (closed) → not approved under the 10/26 rule → negotiation from 10/29 → 12/09 Hweimi confirmed: Ming-Yu won't disclose, so it stays closed") },
+    edit: {
+      d: m("no", ["5694", "10/26"], "Use case A (A1: the edit result as target; A2: reversed instruction, real image as target and GPT-edited image as input): both strongly advised against on 8/26; explicitly not allowed after 10/26"),
+      i: m("no", ["5943", "5694", "10/26"], "Training an internal proxy on edit triplets: same as Image (12/09 confirmed it stays closed); 5694 use case C (fine-tune an open editing model on GPT-Image samples, then generate data) was also strongly advised against on 8/26"),
+      x: [DPO, [["5694"], "Use case B (split real images into separate elements as multi-reference inputs, real image as target): on 8/26 Saori said it could be approved with VP confirmation, which never came; closed without approval 9/18; not applicable after 10/26 (FAQ); no ticket covers it now"], [["5650"], "Combined request for GPT Image 2 + Gemini image models; withdrawn 8/18 to be refiled per model"]] } } },
+  { n: "GPT-Image 2.5", al: "Sunburst / Flare", g: "cimg", lic: "OpenAI · NVIDIA Inference Hub", f: {
+    image: {
+      d: m("no", ["10/26"], "Raw output can't train directly"),
+      i: m("no", ["10/26"], "Nor through a proxy"),
+      r: RM8073, f: F8073, x: [X8073] },
+    edit: {
+      d: m("no", ["10/26"], "Raw output can't train directly"),
+      i: m("no", ["6236", "10/26"], "Approved 9/29: GPT-Image-2.5 (Flare / Sunburst) → FireRed-Image-Edit LoRA → Cosmos (source images and instructions must be approved; the proxy must not approximate OpenAI capabilities; contingent on accepting public disclosure). No longer allowed after the 10/26 rule, confirmed closed 12/09. Data already trained on before 10/26 is a one-time exception; whether that extends to data generated but not yet trained on is unresolved"),
+      r: RM8073, f: F8073,
+      x: [DPO, X8073] } } },
+  { n: "Gemini 3.1 Flash Image", al: "Nano Banana 2 (alias from an OpenRouter channel, not from a ticket)", g: "cimg", lic: "Google · NVIDIA Inference Hub", f: {
+    image: {
+      d: m("no", ["5694", "10/26"], "8/26 legal likewise advised against generating training data directly with Gemini; explicitly not allowed after 10/26"),
+      i: GEM_IMG_I,
+      x: [[["5650"], "Combined request for GPT Image 2 + Gemini 3.1 Flash Image + Gemini 3 Pro Image (generation + editing); Cancelled 8/18; legal asked for separate requests per model"], [["5694"], "Use case B (use Gemini to split real images into reference inputs): on 8/26 legal said it's fine with VP approval, which was never confirmed; FAQ: old tickets like 5694 can't authorize training on raw output"], [["7642"], "11/23 legal required removing all 473 Nano Banana 2 samples from the Sim-∞ public evaluation set: outputs can't be distributed publicly"]] },
+    edit: { d: m("no", ["5694", "10/26"], "Raw output can't train directly; 5694's 8/26 opinion also covers Gemini editing uses (use cases A / C)"), i: GEM_IMG_I } } },
+  { n: "Gemini 3 Pro Image", al: "Nano Banana Pro", g: "cimg", lic: "Google · NVIDIA Inference Hub", f: {
+    image: {
+      d: m("no", ["5694", "10/26"], "8/26 legal likewise advised against generating training data directly with Gemini; explicitly not allowed after 10/26"),
+      i: GEM_IMG_I,
+      x: [[["5650"], "Combined request for GPT Image 2 + Gemini 3.1 Flash Image + Gemini 3 Pro Image (generation + editing); Cancelled 8/18; legal asked for separate requests per model"], [["5694"], "Use case B (use Gemini to split real images into reference inputs): on 8/26 legal said it's fine with VP approval, which was never confirmed; FAQ: old tickets like 5694 can't authorize training on raw output"], [["7277", "7278", "7279"], "Third-party datasets containing Nano Banana / Pro outputs can't be used for Cosmos training: MACRO and MICo-150K not approved 11/09, OmniRef cancelled 12/09"]] },
+    edit: { d: m("no", ["5694", "10/26"], "Raw output can't train directly; 5694's 8/26 opinion also covers Gemini editing uses (use cases A / C)"), i: GEM_IMG_I } } },
+  { n: "Nano Banana 2.1", g: "cimg", lic: "Google · NVIDIA Inference Hub (gemini-nano-banana-2.1)", f: {
+    image: {
+      d: m("no", ["6982", "10/26"], "6982 is explicit: it can't generate base images or replace the original"),
+      i: m("no", ["10/26"], "Can't train through a proxy"),
+      r: RM8073, f: F8073, x: [X8073] },
+    edit: {
+      d: m("ok", ["6982"], "Approved 11/02, only for Cosmos 3.5 Reasoner training and internal evaluation: internal tools decide the occluder's position, geometry and mask; Nano Banana only changes the occluder's appearance, and only pixels inside the mask are kept; labels come from an approved pipeline; base images need separate approval and can't be frontier output; open source doesn't mean approved"),
+      i: m("no", ["10/26"], "Can't train through a proxy"),
+      r: RM8073, f: F8073,
+      x: [[["6982"], "Direct is approved only for one narrow use (changing occluder appearance for the Reasoner), so the reward / filter implied by the hierarchy is limited to that scope; broader reward / filter use is in 8073 (under review); Indirect is still restricted by the 10/26 rule"], X8073] } } },
+  { n: "Nano Banana 3", g: "cimg", lic: "Google (access route not stated in the ticket)", f: {
+    image: {
+      d: m("no", ["10/26"], "Raw output can't train directly"),
+      i: m("no", ["10/26"], "Nor through a proxy"),
+      r: RM8073, f: F8073, x: [X8073] },
+    edit: {
+      d: m("no", ["10/26"], "Raw output can't train directly"),
+      i: m("no", ["10/26"], "Nor through a proxy"),
+      r: RM8073, f: F8073, x: [X8073] } } },
+  { n: "Reve", g: "cimg", lic: "Reve terms of service · not on NVIDIA Inference", f: { image: {
+    d: m("no", ["5941"], "Closed 11/04 for no response: needs enterprise license terms via Howard first; Reve's terms forbid training competing models, and the business must confirm Cosmos isn't a competitor"),
+    x: [[["5897"], "Predecessor of 5941, cancelled"]] } } },
+  { n: "MAI-Image-2.5", g: "cimg", lic: "Microsoft · not on NVIDIA Inference", f: { image: {
+    d: m("no", ["5941"], "Closed 11/04 for no response: the public terms allow personal non-commercial use only; needs enterprise license terms via Howard first"),
+    x: [[["5897"], "Predecessor of 5941, cancelled"]] } } },
+
+  { n: "Qwen-Image-2.1-PE", al: "Prompt enhancer", g: "ollm", lic: "Qwen Research License · non-commercial", f: { caption: {
+    d: m("pend", ["7965", "6213"], "6213 (9/28): direct commercial use not approved. 7965 (12/03) asks to use PE-T2I as a teacher, with the expanded prompts as Cosmos reasoner training targets; legal 12/04: any commercial use needs a separate commercial license, and section 4.b requires disclosing Built / Improved with Qwen; 12/07 legal widened the consultation; under review"),
+    i: m("ok", ["6213"], "Approved 10/01: the PE itself only for non-commercial use (making prompts for a proxy); the proxy stays strictly internal and isn't released; seed text approved separately. The proxy means a T2I / I2I image model, covering PE-T2I and PE-I2I; distilling a text upsampler from the PE is out of scope (see 7965). The 10/26 rule targets closed models only and doesn't affect this"),
+    r: NCPE, f: NCPE,
+    x: [[["7934"], "Rejected 12/09: adapting Qwen PE's public T2I system prompt into a Cosmos upsampling taskflow to generate commercial reasoner training traces isn't allowed (the pipeline is approved for non-commercial use only, and the terms carry a US export restriction notice); the qwen_k19 taskflows and open-loop traces derive from this instruction"], [["7965"], "Also asks about three uses: use the PE directly as an upsampler / fine-tune it into an upsampler / on-policy distill a Cosmos upsampler from it; the first two use Qwen weights, and legal has been asked whether a separate model license review is needed"]] } } },
+  { n: "Kimi K3", g: "ollm", lic: "Kimi K3 License · internal deployment", f: { caption: {
+    d: m("ok", ["6202"], "Approved 9/28: tokens generated by Kimi K3 can be training data for commercial / publicly released Cosmos (the ticket scope says Reasoner; for generating text about existing images, legal confirmed in 6886 that it's consistent with 6202)"),
+    i: IMP_D,
+    r: m("imp", ["7859"], "Direct approved (hierarchy); 7859 (under review) gives Astra or Kimi as example judges that pick the better edit in the DPO path, without naming a Kimi version; the diffusionNFT path names no model"),
+    f: IMP_D,
+    x: [[["6887"], "Logits distillation approved 10/29: internal use only, and Cosmos must not replicate Kimi's capabilities; the tokenizer isn't included; doesn't authorize distributing the Kimi model or its derivatives"], [["6887"], "Adopting / redistributing the tokenizer goes through the product release process, not DGPTT (legal comment 10/28)"], [["6886"], "The request to call K3 through Inference Hub was cancelled 11/15; legal's 10/28 comment confirmed that generating text about existing images is consistent with 6202"]] } } },
+  { n: "Kimi K3.1 Pro", g: "ollm", lic: "Kimi K3.1 Pro License · official checkpoint deployed internally", f: { caption: {
+    d: m("ok", ["7185"], "Approved 11/07: synthetic data and agentic trajectories can be used for commercial training and distillation, and Cosmos weights can be public; generated data stays internal. Covers only the official checkpoint run internally, provided no third-party platform terms are signed; external service terms, distributing Kimi weights or generated datasets need separate review"),
+    i: IMP_D,
+    r: m("imp", ["7859"], "Same as Kimi K3: Direct approved (hierarchy); 7859 (under review) gives Kimi as an example judge in the DPO path, with no version named"),
+    f: IMP_D,
+    x: [[["7237"], "Approved 11/07: logits distillation from NVIDIA-hosted K3.1 Pro; Cosmos weights can be released; Kimi weights and raw logits are not distributed (as scoped in the ticket)"]] } } },
+  { n: "DeepSeek V4.1", g: "ollm", lic: "License not stated in the ticket", f: { caption: {
+    d: m("ok", ["6913"], "Approved 10/30: questions, answers, reasoning, agentic trajectories; must publicly disclose that the training data includes DeepSeek output; legal has notified the government-contracts PIC; upstream datasets and task environments need separate approval"),
+    i: IMP_D, f: IMP_D } } },
+  { n: "MiMo V2.5", g: "ollm", lic: "Permissive license", f: { caption: {
+    d: m("ok", ["6892"], "Approved 10/28: generated text can be a training target (permissive license, no concerns)"),
+    i: IMP_D, f: IMP_D,
+    x: [[["6892"], "Logits distillation approved at the same time"]] } } },
+  { n: "MiMo V2.6 Pro RL", g: "ollm", lic: "Permissive license", f: { caption: {
+    d: m("ok", ["6203", "6892"], "Approved 9/28 (6203): MiMo V2.6 outputs can be training data for commercial / publicly released Cosmos (legal confirmed 11/23 that this covers Pro-RL); 10/28 (6892): permissive license, no concerns"),
+    i: IMP_D, f: IMP_D,
+    x: [[["6892"], "Logits distillation approved 10/28"], [["6203"], "Separately approved 10/29: RL-oss training tasks and environments, no redistribution"]] } } },
+  { n: "Inkling 2 Small", g: "ollm", lic: "Apache-2.0 · official weights deployed internally", f: { caption: {
+    d: m("ok", ["7501"], "Approved 11/20: visual reasoning answers as commercial Cosmos training data; generated data stays internal, and Cosmos weights can be public"),
+    i: IMP_D, f: IMP_D } } },
+
+  { n: "GPT-6 Astra", g: "cllm", lic: "OpenAI · NVIDIA Inference Hub", f: { caption: {
+    d: m("ok", ["10/26+", "6026", "5910", "8037"], "Not restricted by 10/26 (Still approved includes adding annotations / Q&A to existing data). 9/18 Iain (6026): organizing and annotating existing datasets with Astra is allowed, no disclosure needed; 10/28 Saori (5910, after 10/26): filtering, annotating and correcting separately approved data with Astra is fine; 12/09 (8037): captions can be used directly in Generator training as conditioning input (describing approved media, no loss, no closed-model media as target). Can't be a target with loss"),
+    i: OAI_CAP_I,
+    r: m("imp", ["7859"], "Follows Direct under the hierarchy; 7859 (under review): in the DPO path Astra or Kimi is the example judge that picks the better edit, and in the diffusionNFT path a judge scores Cosmos's own edits as a reward. The two paths are reviewed separately, and no model version is named"),
+    f: m("ok", ["6041", "5910", "5939"], "6041 #3 (approved by Iain 9/16): filtering data by threshold; 5910 (10/28): filtering approved data; 5939: as a VLM judge for evaluation and curation, with results not used directly for training (labeled noncommercial/evaluation; for commercial filtering rely on 6041 #3 / 5910)"),
+    x: [[["6041"], "Iain 9/16: must not train models that approximate OpenAI's core capabilities; training on Astra output may require public disclosure, advised avoiding it. Superseded by the 10/26 rule: training on raw output, directly or through a proxy, is not approved"],
+        [["6027"], "Approved: organizing and annotating 3D hand-object interaction data with Astra (augmenting existing data)"],
+        [["5940"], "Under review: training an internal LoRA propagator on Astra videos (indirect route); new uses like this are not approved under the 10/26 rule"],
+        [["6670"], "Approved: GPT-6.1 Sol / GPT-6 Astra only for evaluation and benchmark QA"],
+        X8037, X6991] } } },
+  { n: "GPT-5.6 Sol", g: "cllm", lic: "OpenAI · NVIDIA Inference Hub", f: { caption: { d: CAP_D, i: OAI_CAP_I, r: RM_NOTE, f: OAI_F, x: XC } } },
+  { n: "GPT-5.6 Terra", g: "cllm", lic: "OpenAI · NVIDIA Inference Hub", f: { caption: { d: CAP_D, i: OAI_CAP_I, r: RM_NOTE, f: OAI_F, x: XC } } },
+  { n: "GPT-5.6 Luna", g: "cllm", lic: "OpenAI · NVIDIA Inference Hub", f: { caption: { d: CAP_D, i: OAI_CAP_I, r: RM_NOTE, f: OAI_F, x: XC } } },
+  { n: "Gemini 3.8 Flash", g: "cllm", lic: "Google · NVIDIA Inference Hub", f: { caption: {
+    d: m("ok", ["10/26+", "6907", "8037"], "Not restricted by 10/26 (Still approved includes adding annotations / Q&A to existing data). 10/28 (6907): captions / seed annotations for existing, approved data, with the second stage substantially rewriting them; doesn't cover training an internal proxy; 12/09 (8037): captions can be Generator conditioning input (describing approved media, no loss, no closed-model media as target)"),
+    i: GEM_CAP_I, r: RM_NOTE, f: GEM_F, x: XC } } },
+  { n: "Gemini 3.1 Pro", g: "cllm", lic: "Google · NVIDIA Inference Hub", f: { caption: { d: CAP_D, i: GEM_CAP_I, r: RM_NOTE, f: GEM_F, x: XC } } },
+  { n: "Gemini 4 Argon", g: "cllm", lic: "Google · NVIDIA Inference Hub", f: { caption: {
+    d: m("ok", ["10/26+", "6625", "8037"], "Not restricted by 10/26 (Still approved includes adding annotations / Q&A to existing data). 10/28 (6625, titled Gemini 4): correction, transcription, annotation and Q&A based on existing, approved material are fine; having Gemini generate and an open LLM rewrite is not approved (rewriting isn't a significant transformation); 12/09 (8037): captions can be Generator conditioning input"),
+    i: m("no", ["6700", "10/26"], "Training an internal model on Gemini-generated data (6700 #7) got no separate answer and is not approved under the 10/26 rule; on 10/23 Ming-Yu rejected uses that would trigger public disclosure (relayed by Saori 10/25); 6700 was closed 12/09"),
+    r: m("none", [], "6700 #3 itself didn't request reward use"),
+    f: m("ok", ["6625"], "Approved 10/28: verifying existing answers and removing wrong samples"),
+    x: XC } } },
+  { n: "Claude Haiku 5.5", g: "cllm", lic: "Anthropic · NVIDIA Inference Hub", f: { caption: {
+    d: CLAUDE_D,
+    i: CLAUDE_I,
+    r: m("none", [], "6882 is a filtering ticket, and its description excludes reward-model development"),
+    f: m("ok", ["6882"], "Approved 10/26: scoring and filtering only; Claude output must not become training data"),
+    x: XC } } },
+  { n: "Claude Opus 5.5", al: "No Opus-specific Cosmos ticket; model-agnostic ones are 8037 (closed frontier model captions) and 6991; the Haiku-specific one is 6882 (filtering)", g: "cllm", lic: "Anthropic · NVIDIA Inference Hub", f: { caption: {
+    d: CLAUDE_D,
+    i: CLAUDE_I,
+    r: RM_NOTE,
+    f: m("imp", ["6882"], "No Opus filtering ticket for Cosmos; follows Direct under the hierarchy. 6882 approved scoring and filtering for Haiku 5.5 only (on 11/05 Hweimi said filtering with Claude as a judge only is approved by 6882, without distinguishing models)"),
+    x: [[["8037"], "The frozen Opus restrained captions used in QIB evaluation are inference prompts for generating evaluation images, not training data; evaluation use has no separate Cosmos ticket. Using Opus captions as training conditioning input falls under 8037 (approved 12/09: describing approved media, no loss)"],
+        [["5945", "6402"], "Other team (Nemotron) reference: Opus 5 writing scripts / building RL prompts and verifiers is approved, provided Opus output doesn't go directly into training"],
+        [["7718", "6779"], "Nemotron reference: Opus 5.5 filtering approved 11/23 (7718); Opus 5.5 generating game environments for RL approved 11/02 (6779). Neither covers Cosmos"],
+        X6991] } } },
+  { n: "Claude (other models)", al: "Per 8037 (closed frontier models in general, no model named)", g: "cllm", lic: "Anthropic · NVIDIA Inference Hub", f: { caption: {
+    d: CLAUDE_D,
+    i: CLAUDE_I,
+    r: RM_NOTE,
+    f: m("imp", ["6882"], "Haiku 5.5 is approved (6882); this likewise only scores and produces no training content"),
+    x: XC } } },
+  { n: "Seed 2.0", g: "cllm", lic: "Seed API (applicable agreement not confirmed in a ticket)", f: { caption: {
+    d: m("none", [], "No Cosmos 3.5 / 4 ticket; 8037 only says closed frontier models, and whether that covers Seed is unresolved"),
+    i: m("no", ["6375", "10/26"], "10/17, 6375: legal found Doubao §2.4 forbids training an internal labeling model on outputs (Seed 2.1 Pro); after 10/26 closed-model proxy training is no longer allowed, and on 12/09 Hweimi reconfirmed this for a question that included Seed"),
+    r: RM_NOTE,
+    x: [[["6375"], "Note: on 10/17, based on China Legal's review, legal found that §2.4 of the Doubao service agreement forbids training other models on outputs; recheck any new use first"]] } } },
+  { n: "Seed 2.1 Pro", g: "cllm", lic: "ByteDance · Doubao Model Service Agreement", f: { caption: {
+    d: m("none", [], "No separate ticket; §2.4 of the Doubao agreement likewise forbids training other models on outputs"),
+    i: m("no", ["6375"], "10/17: §2.4 forbids training other models on outputs (including internal labeling models); the §1.2 license is limited to mainland China") } } }
+];
+
+const DATA = [
+  ["Real", "real images", [
+    ["datacomp_12b", "Stella Shi US", "", "DGPTT-1108", "Approved", "Real", "Pretraining", "Normal"],
+    ["nvcommercial_700m", "Stella Shi US", "", "DGPTT-1298", "Approved", "Real", "Pretraining", "Normal"],
+    ["datacomp_1b", "Stella Shi US", "", "DGPTT-1108", "Approved", "Real", "No", "Abandom"],
+    ["coyo_700m", "Stella Shi US", "", "DGPTT-570", "Approved", "Real", "Pretraining", "Normal"],
+    ["laion_400m", "Stella Shi US", "", "DGPTT-4405", "Approved", "Real", "No", "Normal"],
+    ["laion_115m", "Stella Shi US", "", "DGPTT-4405", "Approved", "Real", "No", "Normal"],
+    ["laion_aesthetic", "Stella Shi US", "", "DGPTT-4405", "Approved", "Real", "Pretraining", "Normal"],
+    ["megalith-10m", "Seungjun Nah US", "", "DGPTT-5046", "Approved", "Real", "Midtraining", "Normal"],
+    ["reddit", "", "", "", "", "Real", "No", ""],
+    ["red", "Xingqian Xu US", "", "DGPTT-5601", "Not Approved", "Real", "No", "Normal"],
+    ["MMC4", "Seungjun Nah US", "", "DGPTT-3514", "Approved", "Real", "Pretraining", "Normal"],
+    ["Aesthetic-Train-V2", "Seungjun Nah US", "", "DGPTT-5046", "Approved", "Real", "Midtraining", "Normal"],
+    ["LSDIR", "Seungjun Nah US", "", "DGPTT-5046", "Approved", "", "Midtraining", "Normal"],
+    ["ohv3p5m_sdvr2_upres_all_4k", "Morteza Ramezanali", "non-commercial approval only", "DGPTT-4064", "Not Approved", "Real+Retouch", "No", "Normal"],
+    ["ohv_gen_frames_50k_filtered", "Morteza Ramezanali", "non-commercial approval only", "DGPTT-4064", "Not Approved", "Real+Retouch", "No", "Normal"],
+    ["laion_tier1_v22_312_7_70m_4k_trustedk1", "Cyrus Hogg US", "", "DGPTT-4814", "Approved", "Real+Retouch", "No", ""],
+    ["laion_tier3_v23_312_7_70m_3k_trustedk1", "Cyrus Hogg US", "", "DGPTT-4814", "Approved", "Real+Retouch", "No", ""],
+    ["human_sft", "Cyrus Hogg US", "", "DGPTT-2108", "Approved", "Real+Retouch", "Midtraining", "Normal"],
+    ["pexels_residual_trustedK1_v2", "Cyrus Hogg US", "", "DGPTT-2108", "Approved", "Real+Retouch", "Midtraining", "Normal"],
+    ["unsplash_lite", "Seungjun Nah US", "", "DGPTT-5046", "Approved", "Real", "Midtraining", "Normal"],
+    ["multiaspect-4k-1m", "Seungjun Nah US", "", "???", "", "Real", "", "Normal"],
+    ["photo-concept-bucket", "Seungjun Nah US", "", "???", "", "Real", "", "Normal"],
+    ["flickr2k", "Seungjun Nah US", "", "???", "", "Real", "", "Normal"]
+  ]],
+  ["SDG", "synthetic images", [
+    ["generations_qwen_image_2512_filtered_photoreal", "Seungjun Nah US", "", "DGPTT-5908", "Approved", "SDG", "Pretraining", "Normal"],
+    ["wordnet_captions_20260224", "Seungjun Nah US", "", "DGPTT-5908", "Approved", "SDG", "Pretraining", "Normal"],
+    ["self_improving_synthetic_2026-02-09", "Seungjun Nah US", "", "DGPTT-5908", "Approved", "SDG", "Pretraining", "Normal"],
+    ["self_improving_synthetic_2026-02-14", "Seungjun Nah US", "", "DGPTT-5908", "Approved", "SDG", "Pretraining", "Normal"],
+    ["midjourney_v6_20240703", "Stella Shi US", "", "", "Not Approved", "SDG", "No", "Abandom"],
+    ["midjourney", "Stella Shi US", "", "", "Not Approved", "SDG", "No", "Abandom"]
+  ]],
+  ["Real-Text", "real text images", [
+    ["zennodo10k", "Xingqian Xu US", "", "DGPTT-5092", "Approved", "Real-Text", "Pretraining", "Normal"],
+    ["screen2words_rico", "Xingqian Xu US", "", "DGPTT-5092", "Approved", "Real-Text", "Pretraining", "Normal"],
+    ["slide_audit", "Xingqian Xu US", "", "DGPTT-5092", "Approved", "Real-Text", "Pretraining", "Normal"],
+    ["voxel51_rico", "Xingqian Xu US", "", "DGPTT-5092", "Approved", "Real-Text", "Pretraining", "Normal"]
+  ]],
+  ["SDG-Text", "synthetic text images", [
+    ["synthetic_chinese_scene_text_v0", "Xingqian Xu US", "", "DGPTT-5908", "Approved", "SDG-Text", "Pretraining", "Normal"],
+    ["synthetic_scene_text_v0", "Xingqian Xu US", "", "DGPTT-5908", "Approved", "SDG-Text", "Pretraining", "Normal"],
+    ["synthetic_traditional_chinese_scene_text_v0", "Xingqian Xu US", "", "DGPTT-5908", "Approved", "SDG-Text", "Pretraining", "Normal"]
+  ]],
+  ["SDG-UHQ", "ultra-high-quality synthetic", [
+    ["gpt_image_2_20260507", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["agent_distilled_20260414_v19_99827_v2", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["agent_distilled_20260420_v6a_57230", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["gemini_3_pro_image_200k", "Seungjun Nah US", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["agent_distilled_20260420_v7m_31806", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"],
+    ["gpt_image_2_20260515", "Francesco Ferroni GB", "", "", "", "SDG-UHQ", "No", "Normal"]
+  ]]
+];
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function ref(r) {
+  const isKeep = r === "10/26+";
+  const isRule = r === "10/26" || isKeep;
+  const a = el("a", isKeep ? "tk keep" : isRule ? "tk rule" : "tk", isKeep ? "10/26: still allowed" : isRule ? "10/26 rule" : "DGPTT-" + r);
+  a.href = isRule ? RULE : J + r;
+  a.target = "_blank";
+  a.rel = "noopener";
+  return a;
+}
+function pill(s, label) { return el("span", "pill " + s, label || ST[s]); }
+function resolve(fd) {
+  const out = {};
+  MODES.forEach(([k]) => {
+    let v = fd[k] || NONE;
+    if (v[0] === "none") {
+      const up = MODES.map(x => x[0]).filter(u => TIER[u] < TIER[k] && (out[u][0] === "ok" || out[u][0] === "imp"));
+      if (up.length) v = m("imp", v[1], "Covered by the direct > indirect > RM / filter hierarchy: " + MNAME[up[0]] + " is approved" + (v[2] ? ". " + v[2] : ""));
+    }
+    if (v[0] === "imp") {
+      const src = MODES.map(x => x[0]).find(u => TIER[u] < TIER[k] && (out[u][0] === "ok" || out[u][0] === "imp"));
+      if (src) v = m("imp", [...new Set([...v[1], ...out[src][1]])], v[2]);
+    }
+    out[k] = v;
+  });
+  [...MODES].reverse().forEach(([k]) => {
+    if (out[k][0] !== "none") return;
+    const src = [...MODES].reverse().map(x => x[0]).find(u => TIER[u] > TIER[k] && (out[u][0] === "no" || out[u][0] === "impno"));
+    if (src) out[k] = m("impno", [...new Set([...out[k][1], ...out[src][1]])], "Under the direct > indirect > RM / filter hierarchy, " + MNAME[src] + " is not approved, so " + MNAME[k] + " isn't either" + (out[k][2] ? ". " + out[k][2] : ""));
+  });
+  return out;
+}
+
+const cards = [];
+function buildCard(md, idx) {
+  const art = el("article", "mc");
+  art.dataset.g = md.g;
+  const refs = new Set();
+  const head = el("header", "mc-h");
+  head.append(el("h3", null, md.n));
+  if (md.al) head.append(el("div", "mc-al", md.al));
+  head.append(el("div", "mc-s", md.lic));
+  art.append(head);
+  const tl = el("div", "ft");
+  tl.setAttribute("role", "tablist");
+  tl.setAttribute("aria-label", md.n + " functions");
+  art.append(tl);
+  const panels = {};
+  const tabs = {};
+  FNS.forEach(([k, label]) => {
+    const fd = md.f[k];
+    const b = el("button", "ftb");
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.append(el("span", null, label));
+    if (!fd) {
+      b.disabled = true;
+      b.setAttribute("aria-disabled", "true");
+      b.setAttribute("aria-selected", "false");
+      b.title = "This model has no " + label + " function";
+      b.append(el("span", "na", "N/A"));
+      tl.append(b);
+      return;
+    }
+    const rs = resolve(fd);
+    const pid = "p" + idx + "-" + k;
+    const dots = el("span", "dots");
+    dots.setAttribute("aria-hidden", "true");
+    MODES.forEach(([mk, ml]) => {
+      const v = rs[mk];
+      const d = el("i", "dot " + v[0]);
+      d.title = ml + ": " + ST[v[0]];
+      dots.append(d);
+    });
+    b.append(dots);
+    b.setAttribute("aria-controls", pid);
+    b.id = pid + "-tab";
+    tl.append(b);
+    const p = el("div", "fp");
+    p.id = pid;
+    p.setAttribute("role", "tabpanel");
+    p.setAttribute("aria-labelledby", b.id);
+    MODES.forEach(([mk, ml]) => {
+      const v = rs[mk];
+      const row = el("div", "mr");
+      row.append(el("div", "ml", ml), pill(v[0]));
+      const tk = el("div", "tks");
+      v[1].forEach(r => { tk.append(ref(r)); refs.add(r); });
+      row.append(tk);
+      if (v[2]) row.append(el("p", "mn", v[2]));
+      p.append(row);
+    });
+    if (fd.x && fd.x.length) {
+      const ul = el("ul", "mx");
+      fd.x.forEach(([rs, txt]) => {
+        const li = el("li");
+        rs.forEach(r => { li.append(ref(r)); refs.add(r); });
+        li.append(el("span", null, txt));
+        ul.append(li);
+      });
+      p.append(ul);
+    }
+    art.append(p);
+    panels[k] = p;
+    tabs[k] = b;
+    b.addEventListener("click", () => select(k));
+  });
+  const keys = Object.keys(panels);
+  function select(k) {
+    if (!panels[k]) return;
+    keys.forEach(q => {
+      const on = q === k;
+      panels[q].hidden = !on;
+      tabs[q].setAttribute("aria-selected", on ? "true" : "false");
+      tabs[q].tabIndex = on ? 0 : -1;
+    });
+  }
+  tl.addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const cur = keys.findIndex(q => tabs[q].getAttribute("aria-selected") === "true");
+    const nx = keys[(cur + (e.key === "ArrowRight" ? 1 : keys.length - 1)) % keys.length];
+    select(nx);
+    tabs[nx].focus();
+    e.preventDefault();
+  });
+  select(keys[0]);
+  art.selectFn = select;
+  art.dataset.q = [md.n, md.al || "", md.lic, ...[...refs].map(r => "dgptt-" + r + " " + r)].join(" ").toLowerCase();
+  return art;
+}
+
+const groupsEl = document.getElementById("groups");
+const sections = GROUPS.map(([g, label]) => {
+  const list = MODELS.filter(md => md.g === g);
+  const sec = el("section", "grp");
+  const h = el("h2", null, label);
+  h.append(el("small", null, list.length + (list.length === 1 ? " model" : " models")));
+  sec.append(h);
+  const grid = el("div", "grid");
+  const cs = list.map(md => { const c = buildCard(md, cards.length); cards.push(c); grid.append(c); return c; });
+  sec.append(grid);
+  groupsEl.append(sec);
+  return { el: sec, cards: cs };
+});
+document.getElementById("cnt-models").textContent = MODELS.length;
+
+let curG = "all";
+const gchips = document.getElementById("gchips");
+[["all", "All"], ...GROUPS].forEach(([g, label]) => {
+  const b = el("button", "chip", label);
+  b.type = "button";
+  b.dataset.g = g;
+  b.setAttribute("aria-pressed", g === curG ? "true" : "false");
+  b.addEventListener("click", () => {
+    curG = g;
+    gchips.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.g === g ? "true" : "false"));
+    filterModels();
+  });
+  gchips.append(b);
+});
+const mq = document.getElementById("mq");
+function filterModels() {
+  const q = mq.value.trim().toLowerCase();
+  let any = false;
+  sections.forEach(s => {
+    let vis = 0;
+    s.cards.forEach(c => {
+      const show = (curG === "all" || c.dataset.g === curG) && (!q || c.dataset.q.includes(q));
+      c.hidden = !show;
+      if (show) vis++;
+    });
+    s.el.hidden = vis === 0;
+    if (vis) any = true;
+  });
+  document.getElementById("mempty").hidden = any;
+}
+mq.addEventListener("input", filterModels);
+document.querySelectorAll(".sw .chip").forEach(b => {
+  b.addEventListener("click", () => {
+    cards.forEach(c => c.selectFn(b.dataset.fn));
+    document.querySelectorAll(".sw .chip").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  });
+});
+
+const DS = { "Approved": "ok", "Not Approved": "no" };
+const dgroups = document.getElementById("dgroups");
+let nAll = 0, nOk = 0, nNo = 0, nNone = 0;
+const dSections = DATA.map(([cat, desc, rows]) => {
+  const sec = el("section", "grp");
+  const h = el("h2", null, cat + " · " + desc);
+  const ok = rows.filter(r => r[4] === "Approved").length;
+  h.append(el("small", null, rows.length + (rows.length === 1 ? " dataset" : " datasets") + " · " + ok + " Approved"));
+  sec.append(h);
+  const tw = el("div", "tw");
+  const t = el("table");
+  const thead = el("thead");
+  const hr = el("tr");
+  ["Dataset", "Legal status", "Ticket", "PIC", "Type", "Cosmos3.5 training", "Verdict", "License note"].forEach(x => hr.append(el("th", null, x)));
+  thead.append(hr);
+  t.append(thead);
+  const tb = el("tbody");
+  const trs = rows.map(r => {
+    const [name, pic, lic, tk, st, typ, train, judge] = r;
+    nAll++;
+    const s = DS[st] || "none";
+    if (s === "ok") nOk++; else if (s === "no") nNo++; else nNone++;
+    const tr = el("tr");
+    tr.append(el("td", "ds", name));
+    const tdS = el("td", "nw");
+    tdS.append(s === "none" ? pill("none", "Not filled") : pill(s));
+    tr.append(tdS);
+    const tdT = el("td", "nw");
+    const mt = /^DGPTT-(\d+)$/.exec(tk.trim());
+    if (mt) tdT.append(ref(mt[1]));
+    else tdT.append(el("span", "muted", tk.trim() === "???" ? "??? unknown" : "—"));
+    tr.append(tdT);
+    tr.append(el("td", "nw", pic || "—"));
+    tr.append(el("td", "nw", typ || "—"));
+    tr.append(el("td", "nw", train || "—"));
+    tr.append(el("td", "nw", judge === "Abandom" ? "Abandon" : (judge || "—")));
+    tr.append(el("td", null, lic || ""));
+    tr.dataset.s = s;
+    tr.dataset.q = r.join(" ").toLowerCase();
+    tb.append(tr);
+    return tr;
+  });
+  t.append(tb);
+  tw.append(t);
+  sec.append(tw);
+  dgroups.append(sec);
+  return { el: sec, rows: trs };
+});
+document.getElementById("cnt-data").textContent = nAll;
+const dstats = document.getElementById("dstats");
+[["", nAll, "Total datasets"], ["ok", nOk, "Approved"], ["no", nNo, "Not Approved"], ["none", nNone, "Status not filled"]].forEach(([c, v, k]) => {
+  const d = el("div", "stat " + c);
+  d.append(el("div", "v", String(v)), el("div", "k", k));
+  dstats.append(d);
+});
+let curS = "all";
+const dchips = document.getElementById("dchips");
+[["all", "All"], ["ok", "Approved"], ["no", "Not Approved"], ["none", "Not filled"]].forEach(([s, label]) => {
+  const b = el("button", "chip", label);
+  b.type = "button";
+  b.dataset.s = s;
+  b.setAttribute("aria-pressed", s === curS ? "true" : "false");
+  b.addEventListener("click", () => {
+    curS = s;
+    dchips.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.s === s ? "true" : "false"));
+    filterData();
+  });
+  dchips.append(b);
+});
+const dq = document.getElementById("dq");
+function filterData() {
+  const q = dq.value.trim().toLowerCase();
+  let any = false;
+  dSections.forEach(s => {
+    let vis = 0;
+    s.rows.forEach(tr => {
+      const show = (curS === "all" || tr.dataset.s === curS) && (!q || tr.dataset.q.includes(q));
+      tr.hidden = !show;
+      if (show) vis++;
+    });
+    s.el.hidden = vis === 0;
+    if (vis) any = true;
+  });
+  document.getElementById("dempty").hidden = any;
+}
+dq.addEventListener("input", filterData);
+
+const views = { models: [document.getElementById("tab-models"), document.getElementById("view-models")], data: [document.getElementById("tab-data"), document.getElementById("view-data")] };
+function show(v) {
+  Object.entries(views).forEach(([k, [tab, view]]) => {
+    const on = k === v;
+    tab.setAttribute("aria-selected", on ? "true" : "false");
+    tab.tabIndex = on ? 0 : -1;
+    view.hidden = !on;
+  });
+}
+Object.entries(views).forEach(([k, [tab]]) => {
+  tab.addEventListener("click", () => { show(k); history.replaceState(null, "", "#" + k); });
+  tab.addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const nx = k === "models" ? "data" : "models";
+    show(nx);
+    views[nx][0].focus();
+    history.replaceState(null, "", "#" + nx);
+    e.preventDefault();
+  });
+});
+show(location.hash === "#data" ? "data" : "models");
+window.addEventListener("hashchange", () => show(location.hash === "#data" ? "data" : "models"));
+</script>
+</body>
+</html>

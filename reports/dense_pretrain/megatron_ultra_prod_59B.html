@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>megatron-lm ultra-prod 59B-A4B</title><style>
+:root { --fg:#1f2328; --muted:#59636e; --border:#d1d9e0; --head:#f6f8fa; --good:#1a7f37; --bad:#cf222e; --accent:#0969da; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#9198a1; --border:#3d444d; --head:#151b23; --good:#3fb950; --bad:#f85149; --accent:#4493f8; }
+  body { background:#0d1117; }
+}
+body { color:var(--fg); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; margin:0; }
+main { max-width:1200px; margin:0 auto; padding:24px 32px 64px; }
+nav { position:sticky; top:0; background:inherit; border-bottom:1px solid var(--border); padding:8px 32px; font-size:13px;
+      backdrop-filter:blur(6px); z-index:1; }
+nav a { color:var(--accent); text-decoration:none; margin-right:14px; white-space:nowrap; }
+h1 { font-size:26px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+h2 { font-size:20px; margin-top:36px; border-bottom:1px solid var(--border); padding-bottom:4px; }
+code { background:var(--head); padding:1px 5px; border-radius:4px; font-size:12.5px; }
+table { border-collapse:collapse; margin:12px 0; display:block; overflow-x:auto; max-width:100%; }
+th, td { border:1px solid var(--border); padding:5px 10px; white-space:nowrap; }
+th { background:var(--head); font-weight:600; }
+tr:nth-child(even) td { background:color-mix(in srgb, var(--head) 50%, transparent); }
+td { font-variant-numeric:tabular-nums; }
+.neg { color:var(--good); }
+.pos { color:var(--bad); }
+hr { border:0; border-top:1px solid var(--border); margin:28px 0; }
+em { color:var(--muted); }
+
+main { max-width:1080px; }
+nav { background:color-mix(in srgb, Canvas 92%, transparent); }
+p, li { line-height:1.65; }
+h3 { font-size:16px; margin-top:26px; }
+table { display:table; width:100%; }
+th, td { white-space:normal; vertical-align:top; text-align:left; overflow-wrap:anywhere; }
+th { white-space:nowrap; }
+td:first-child { min-width:8em; }
+td code, li code, p code { overflow-wrap:anywhere; }
+pre { background:var(--head); border:1px solid var(--border); border-radius:6px; padding:10px 14px; overflow-x:auto; line-height:1.45; }
+pre code { background:none; padding:0; font-size:12.5px; white-space:pre; }
+blockquote { margin:14px 0; padding:8px 16px; border-left:4px solid var(--accent); background:var(--head); border-radius:0 6px 6px 0; }
+blockquote p { margin:4px 0; }
+.box ul { margin:6px 0; padding-left:22px; }
+.box.ex { font-size:13px; }
+main > table{display:table;width:100%}
+.math{margin:14px 0 14px 18px;font-size:1.15em;overflow:visible;padding:4px 0}.math math{display:block;text-align:left;margin:12px 0;overflow:visible}
+.cols.boxed .col{border:1px solid var(--border);border-radius:8px;padding:4px 18px;background:color-mix(in srgb, var(--head) 45%, transparent)}
+.cols{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start}.cols .col{flex:1 1 380px;min-width:0}
+.tabbar{display:flex;gap:4px;border-bottom:2px solid var(--border);margin:8px 0 18px;position:sticky;top:0;background:#fff;z-index:5;padding-top:6px}@media (prefers-color-scheme: dark){.tabbar{background:#0d1117}}.tab{border:1px solid var(--border);border-bottom:none;background:transparent;color:inherit;font:inherit;padding:6px 16px;border-radius:6px 6px 0 0;cursor:pointer;opacity:.7}.tab.on{background:color-mix(in srgb, var(--head) 70%, transparent);opacity:1;font-weight:600}
+</style></head>
+<body><main>
+<h1>megatron-lm ultra-prod · 59B-A4B Prod Config</h1>
+<style>
+:root{--hl:#9a6700}
+@media (prefers-color-scheme: dark){:root{--hl:#e3b341}}
+.hl,.hl code,.hl strong{color:var(--hl)}
+main{max-width:1700px}
+figure svg{max-width:min(100%,960px) !important}
+</style>
+
+<section>
+
+<p>模型结构、优化器、throughput stack 和启动设置取自 ultra-prod <code>b3e5b5602</code> 的 <code>production/ultra_59b_phase1_fast.sh</code>，也就是 59B 带 throughput stack 的那份脚本；并行布局：CP 4，和 461B 一样（CP 1 时每个 micro-batch 32K token，带 stack 显存不够）；节点从 256 减到 128，这样能和 461B 同时跑；每个 rank 每步 8 个 micro-batch，梯度累积。phase 2 只在数据和退出步数上不同，见第 7 节。</p>
+<p><span class="hl">训练计划和数据和 461B 相同：相同的 phase、相同的 token 数。</span></p>
+<h2 id="s1">1. 规模和训练计划</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">模型</td>
+<td>59B-A4B：总参数 59B，每个 token 用到约 4B</td>
+</tr>
+<tr>
+<td class="n">序列长度</td>
+<td>32,768 token</td>
+</tr>
+<tr>
+<td class="n">GBS</td>
+<td>1,024 条序列 × 32,768 = 33,554,432 个 token（2 的 25 次方）</td>
+</tr>
+<tr>
+<td class="n">总步数</td>
+<td>745,058 步，共 25T token</td>
+</tr>
+<tr>
+<td class="n">TPP</td>
+<td>约 7,840：25.00T token ÷ 3.19B 个每个 token 用到的参数（不算 embedding 和输出层）；是 461B 的 7.7 倍</td>
+</tr>
+<tr>
+<td class="n">phase 1</td>
+<td>到 step 448,000，15.03T token</td>
+</tr>
+<tr>
+<td class="n">phase 2</td>
+<td>step 448,000 到 745,058，共 297,058 步，9.97T token</td>
+</tr>
+<tr>
+<td class="n">seed</td>
+<td>1234</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s2">2. 模型结构</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">层数</td>
+<td>48</td>
+</tr>
+<tr>
+<td class="n">hidden</td>
+<td>2,048</td>
+</tr>
+<tr>
+<td class="n">哪些层是 MoE</td>
+<td>第 1 层是普通 MLP（中间维度 6,912），其余 47 层是 MoE</td>
+</tr>
+<tr>
+<td class="n">attention head</td>
+<td>32 个，每个 128 维</td>
+</tr>
+<tr>
+<td class="n">K/V 分组</td>
+<td>4 组（grouped-query attention）</td>
+</tr>
+<tr>
+<td class="n">位置编码</td>
+<td>RoPE，base 10000</td>
+</tr>
+<tr>
+<td class="n">窗口注意力</td>
+<td>窗口 512 个 token</td>
+</tr>
+<tr>
+<td class="n">全注意力层</td>
+<td>第 6、12、…、48 层，共 8 层；这些层不加 RoPE</td>
+</tr>
+<tr>
+<td class="n">attention 的其他设置</td>
+<td>Q 和 K 上有 layernorm；softmax 类型是 learnable</td>
+</tr>
+<tr>
+<td class="n">归一化</td>
+<td>RMSNorm，epsilon 1e-6</td>
+</tr>
+<tr>
+<td class="n">激活函数</td>
+<td>SwiGLU</td>
+</tr>
+<tr>
+<td class="n">其他</td>
+<td>线性层没有 bias；dropout 是 0；embedding 和输出层不共享权重</td>
+</tr>
+<tr>
+<td class="n">词表</td>
+<td>151,936，Qwen3-32B 的 tokenizer</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s3">3. MoE</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">expert 数</td>
+<td>512</td>
+</tr>
+<tr>
+<td class="n">每个 token 选几个</td>
+<td>16</td>
+</tr>
+<tr>
+<td class="n">expert MLP 的中间维度</td>
+<td>768</td>
+</tr>
+<tr>
+<td class="n">latent 维度</td>
+<td>1,024（进 expert 之前从 2,048 降下来，出来之后升回去；升回去之前有一个 norm）</td>
+</tr>
+<tr>
+<td class="n">shared expert 的中间维度</td>
+<td>768</td>
+</tr>
+<tr>
+<td class="n">router 打分</td>
+<td>sigmoid，fp32</td>
+</tr>
+<tr>
+<td class="n">负载均衡</td>
+<td>expert bias 加 QBK3（1,000 个 bin，EMA 关），没有 aux loss</td>
+</tr>
+<tr>
+<td class="n">top-k 缩放系数</td>
+<td>2.5</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s4">4. 并行布局</h2>
+<p>128 个节点，每个节点 4 个 GPU，共 512 个 rank。</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">TP</td>
+<td>1</td>
+</tr>
+<tr>
+<td class="n">CP</td>
+<td>4，通信方式 a2a</td>
+</tr>
+<tr>
+<td class="n">PP</td>
+<td>1，没有 pipeline stage</td>
+</tr>
+<tr>
+<td class="n">EP</td>
+<td>16</td>
+</tr>
+<tr>
+<td class="n">DP</td>
+<td>128</td>
+</tr>
+<tr>
+<td class="n">micro batch</td>
+<td>1 条序列；每个 rank 每步 8 个 micro-batch，梯度累加后再汇总</td>
+</tr>
+<tr>
+<td>每个 rank 每个 micro-batch 的 token 数</td>
+<td>8,192，上限 8,448</td>
+</tr>
+</tbody>
+</table>
+<p>没有 pipeline 布局。</p>
+<h2 id="s5">5. 优化器和学习率</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">权重矩阵</td>
+<td>MuonH：momentum 0.95，Nesterov，5 步 Newton-Schulz（quintic 系数）</td>
+</tr>
+<tr>
+<td class="n">router</td>
+<td>AdamH</td>
+</tr>
+<tr>
+<td class="n">其余参数（embedding、各种 gain）</td>
+<td>Adam：beta 0.9 和 0.95，epsilon 1e-8，weight decay 0</td>
+</tr>
+<tr>
+<td class="n">peak LR</td>
+<td>3.93e-3</td>
+</tr>
+<tr>
+<td class="n">LR 计划</td>
+<td>没有 warmup，线性衰减到 3.93e-5，衰减跨越全部 745,058 步</td>
+</tr>
+<tr>
+<td class="n">梯度裁剪</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td class="n">初始化</td>
+<td>kaiming uniform；embedding 的 std 是 1e-4；输出层的 std 是 0.02</td>
+</tr>
+<tr>
+<td class="n">optimizer 的实现</td>
+<td>LayerWise；批量更新，范数逐矩阵算；Newton-Schulz 用单一内存布局</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s6">6. KD</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">teacher cache</td>
+<td><code>tc_full/mimo-v2.5-pro-base</code></td>
+</tr>
+<tr>
+<td class="n">alpha</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td class="n">top-k</td>
+<td>64</td>
+</tr>
+<tr>
+<td class="n">temperature</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td class="n">tail</td>
+<td>sampled，4 个采样</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s7">7. 数据</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>phase 1</th>
+<th>phase 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">训练数据</td>
+<td>pack plan <code>prepack_tcfull_snap1120_1421_rtf500_461b_p1_dedup_15p033T_W32768_first_fit_B8W_s1</code></td>
+<td>pack plan 还没有建</td>
+</tr>
+<tr>
+<td class="n">blend</td>
+<td><code>blend_phase1_ultra_v3_dedup_valv2.json</code></td>
+<td><code>blend_461b_phase2_lightning_papers_valv2.json</code></td>
+</tr>
+<tr>
+<td class="n">退出步数</td>
+<td>448,000</td>
+<td>745,058</td>
+</tr>
+</tbody>
+</table>
+<p>两个 phase 相同的设置：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">EOD 位置不算 loss</td>
+<td>开</td>
+</tr>
+<tr>
+<td class="n">label 是 EOD 的位置算 loss</td>
+<td>开</td>
+</tr>
+<tr>
+<td class="n">token 不一致的上限</td>
+<td>0</td>
+</tr>
+<tr>
+<td class="n">文档之间互不可见</td>
+<td>开</td>
+</tr>
+<tr>
+<td class="n">DataLoader worker</td>
+<td>4 个</td>
+</tr>
+<tr>
+<td class="n">一次读超过多久打日志 / 结束 job</td>
+<td>10 秒 / 3,000 秒</td>
+</tr>
+<tr>
+<td class="n">validation</td>
+<td>不做</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s8">8. 精度和显存</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">精度</td>
+<td>BF16</td>
+</tr>
+<tr>
+<td class="n">MXFP8</td>
+<td>不开</td>
+</tr>
+<tr>
+<td class="n">梯度汇总</td>
+<td>fp32，NCCL 固定用树形顺序（<code>NCCL_ALGO=allreduce:tree</code>）</td>
+</tr>
+<tr>
+<td class="n">选择性重算</td>
+<td><code>moe_act</code>、<code>layernorm</code></td>
+</tr>
+<tr>
+<td class="n">expert 的 fc1</td>
+<td>不保留输出，反向时重算</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s9">9. throughput stack</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">token 分发</td>
+<td>HybridEP：dispatch 和 combine 用 48 个 SM，准备元数据用 32 个 SM，combine 每块 128 个 token</td>
+</tr>
+<tr>
+<td class="n">NVLink 域</td>
+<td>16 个 rank，即同一个机架里连续的 4 个节点</td>
+</tr>
+<tr>
+<td class="n">接收预算</td>
+<td>4.8，超出时整步重放</td>
+</tr>
+<tr>
+<td class="n">MoE 的流程</td>
+<td>捕获成 CUDA graph：1 个 chunk，预热 1 步，shared expert 也在里面</td>
+</tr>
+<tr>
+<td class="n">paged stash</td>
+<td>开，策略 <code>intermediates</code></td>
+</tr>
+<tr>
+<td class="n">attention</td>
+<td>捕获成 CUDA graph，最多 192 条打包的序列</td>
+</tr>
+<tr>
+<td class="n">CP 的 a2a</td>
+<td>快速打包、快速解包、K/V 合并</td>
+</tr>
+<tr>
+<td class="n">其他</td>
+<td>query 的快速拷贝；梯度汇总和反向重叠，6 个 bucket</td>
+</tr>
+<tr>
+<td class="n">overlay 里的库</td>
+<td>cuDNN 9.26.1.1、cuBLAS 13.6.3.23、打过补丁的 Transformer Engine、打过补丁的 DeepEP</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s10">10. checkpoint、日志和防护</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">保存</td>
+<td>每 5,000 步一次，全部保留；格式 <code>torch_dist</code></td>
+</tr>
+<tr>
+<td class="n">日志</td>
+<td>每 10 步一行</td>
+</tr>
+<tr>
+<td class="n">TensorBoard 和 W&amp;B</td>
+<td>每 10 步写一次，loss 也是每 10 步一个点</td>
+</tr>
+<tr>
+<td class="n">W&amp;B</td>
+<td>project <code>cosmos3_transformer</code>，entity <code>cosmos-lab</code></td>
+</tr>
+<tr>
+<td class="n">step watchdog</td>
+<td>一步 45 分钟没有进展就结束；启动阶段给 180 分钟</td>
+</tr>
+<tr>
+<td class="n">进程组超时</td>
+<td>60 分钟</td>
+</tr>
+<tr>
+<td class="n">job 自己保存并退出</td>
+<td>运行 2,850 分钟（47.5 小时）时</td>
+</tr>
+<tr>
+<td class="n">副本权重的 hash 检查</td>
+<td>每 20,000 步；LayerWise 的 hash 每 1,000 步</td>
+</tr>
+<tr>
+<td class="n">run 目录的 MDT</td>
+<td>固定在父目录所在的那个 MDT 上；run 目录或 <code>checkpoints/</code> 落在 MDT 9 上就拒绝启动</td>
+</tr>
+<tr>
+<td class="n">启动前读库</td>
+<td>每个 rank 先在自己的节点上读 overlay 的 5 个库文件，读不了就不启动</td>
+</tr>
+</tbody>
+</table>
+<h2 id="s11">11. 集群</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="n">节点</td>
+<td>128 个，每个节点 4 个 task、4 个 GPU</td>
+</tr>
+<tr>
+<td class="n">时限</td>
+<td>48 小时</td>
+</tr>
+<tr>
+<td class="n">partition</td>
+<td><code>batch_long</code></td>
+</tr>
+<tr>
+<td>account / reservation / QOS / wckey</td>
+<td><code>cosmos_base_training</code> / <code>sla_res_quota</code> / <code>normal</code> / <code>p0</code></td>
+</tr>
+<tr>
+<td class="n">segment</td>
+<td>4</td>
+</tr>
+<tr>
+<td class="n">排除的节点</td>
+<td><code>nvl72d189-t11</code>、<code>nvl72d298-t08</code>、<code>nvl72d116-t02</code>、<code>nvl72d208-t16</code>、<code>nvl72d034-t14</code></td>
+</tr>
+<tr>
+<td class="n">同名 job</td>
+<td>一次只跑一个（<code>--dependency=singleton</code>）</td>
+</tr>
+<tr>
+<td class="n">job 名</td>
+<td><code>ultra59b_muonh_kd_phase1</code></td>
+</tr>
+<tr>
+<td class="n">run 目录</td>
+<td><code>cosmos_base_training/users/xingqianx/runs/ultra59b_muonh_kd_qbk3_v2</code></td>
+</tr>
+</tbody>
+</table>
+</section></main></body></html>

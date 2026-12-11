@@ -1,0 +1,1220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cosmos4 出图对比</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8;
+  --surface: #fcfcfb;
+  --ink: #111418;
+  --ink-2: #4b535d;
+  --muted: #78808a;
+  --rule: #e2e6eb;
+  --main: #1f9e89;
+  --on-main: #ffffff;
+  --neg: #c2553a;
+  --warn: #b7791f;
+  --focus: #2a78d6;
+  --scrim: rgba(10, 12, 14, .88);
+  --f-display: "Noto Serif SC", "Songti SC", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30; --main: #2bb39b; --on-main: #121315; --neg: #e07a5f; --warn: #e0b25f; --focus: #6da7ec; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30; --main: #2bb39b; --on-main: #121315; --neg: #e07a5f; --warn: #e0b25f; --focus: #6da7ec; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1600px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 18px; }
+header { display: grid; gap: 8px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.eyebrow a { color: var(--ink-2); }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(24px, 3.6vw, 34px); line-height: 1.2; margin: 0; }
+.lede { color: var(--ink-2); max-width: 100ch; margin: 0; font-size: 14px; }
+code { font-family: var(--f-mono); font-size: .86em; background: var(--rule); padding: 1px 5px; border-radius: 4px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+button { font: inherit; cursor: pointer; }
+.btn { border: 1px solid var(--main); background: var(--main); color: var(--on-main); border-radius: 8px; padding: 4px 14px; font-size: 14px; font-weight: 500; }
+.btn[disabled] { opacity: .55; cursor: progress; }
+.btn:focus-visible, .chip:focus-visible, select:focus-visible, .cell:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.status { font-size: 13px; color: var(--ink-2); font-family: var(--f-mono); overflow-wrap: anywhere; }
+.status.err { color: var(--neg); }
+.row { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start; }
+.row > .lab { font-size: 13px; color: var(--muted); padding-top: 3px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 1px 11px; font-size: 13px; font-family: var(--f-mono); }
+.chip:hover { border-color: var(--main); color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--main); border-color: var(--main); color: var(--on-main); }
+.chip.preset { font-family: var(--f-body); }
+.chip.ghost { border-style: dashed; color: var(--muted); }
+.group { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-right: 10px; margin-right: 4px; border-right: 1px solid var(--rule); }
+.group:last-child { border-right: 0; }
+#f-arm { flex-direction: column; align-items: flex-start; gap: 6px; }
+#f-arm .group { border-right: 0; padding-right: 0; margin-right: 0; flex-wrap: nowrap; }
+#f-arm .glab { min-width: 6ch; }
+.group > .glab { font-size: 12px; color: var(--muted); font-family: var(--f-mono); }
+select { font: inherit; font-size: 13px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 2px 6px; }
+.axes { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.axes label { display: inline-flex; gap: 6px; align-items: center; }
+.hint { font-size: 12.5px; color: var(--muted); }
+.cmpsel { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.cmpsel label { display: inline-flex; gap: 6px; align-items: center; }
+.cmpsel .cmpiter { flex: 1 1 420px; }
+.sync { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.sync input { accent-color: var(--main); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: start; }
+.layout[data-mode="cmp"] { grid-template-columns: minmax(0, 1fr); }
+.layout[data-mode="browse"] .crow, .layout[data-mode="cmp"] .frow { display: none; }
+.mainc { display: grid; gap: 18px; min-width: 0; }
+.card.pin { position: sticky; top: 8px; z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
+.armbox { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; align-content: start; }
+.armbox .alab { font-size: 13px; color: var(--muted); }
+#armInfo { display: grid; gap: 12px; border-top: 1px solid var(--rule); padding-top: 10px; margin-top: 2px; }
+.ainfo { display: grid; gap: 4px; }
+.ainfo .ah { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink); }
+.ainfo .ah span { color: var(--muted); }
+.ainfo table { border-collapse: collapse; font-family: var(--f-mono); font-size: 12px; }
+.ainfo th, .ainfo td { padding: 2px 10px 2px 0; text-align: right; white-space: nowrap; }
+.ainfo th { color: var(--muted); font-weight: 400; }
+.ainfo th:first-child, .ainfo td:first-child { text-align: left; }
+.ainfo td.zero { color: var(--muted); }
+.ainfo td small { color: var(--muted); font-size: 11px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+.ctl .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ctl .grp > .lab { font-size: 13px; color: var(--muted); margin-right: 4px; }
+.islider { display: grid; gap: 2px; min-width: 0; }
+.islider .sline { display: flex; align-items: center; gap: 12px; }
+.islider input { flex: 1; min-width: 0; accent-color: var(--main); }
+.islider .sval { font-family: var(--f-mono); font-size: 13px; min-width: 12ch; color: var(--ink-2); }
+.islider .ticks { display: flex; justify-content: space-between; gap: 4px; padding-right: calc(12ch + 12px); }
+.islider .ticks button { border: 0; background: none; padding: 0 2px; font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
+.islider .ticks button.on { color: var(--main); font-weight: 600; }
+.gridwrap { display: grid; gap: 18px; min-width: 0; }
+.blk { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px 14px; display: grid; gap: 10px; min-width: 0; }
+.blkh { display: grid; gap: 2px; }
+.blkh .pid { font-family: var(--f-mono); font-size: 14px; color: var(--ink); font-weight: 500; cursor: pointer; }
+.blkh .ptxt { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin-top: 4px; }
+.tiles { display: grid; grid-template-columns: repeat(var(--per, 2), minmax(0, 1fr)); gap: 12px; justify-items: center; }
+.tile { margin: 0; width: 100%; max-width: 1024px; display: grid; gap: 4px; min-width: 0; }
+.tile figcaption { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink-2); }
+.cell { display: block; width: 100%; padding: 0; border: 0; background: var(--rule); border-radius: 6px; overflow: hidden; }
+.cell img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.miss { width: 100%; aspect-ratio: 1; display: grid; place-items: center; color: var(--muted); font-size: 12px; border: 1px dashed var(--rule); border-radius: 6px; }
+.tag { display: inline-block; font-size: 10.5px; color: var(--warn); margin-left: 6px; }
+.empty { padding: 28px; color: var(--muted); }
+dialog { border: 0; padding: 0; background: transparent; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; }
+dialog::backdrop { background: rgba(12, 13, 14, .94); }
+.lbs { display: grid; gap: 2px; width: min(900px, 100%); align-self: center; }
+.lbs[hidden], .lbcmp[hidden] { display: none; }
+.lbcmp { color: var(--ink); padding: 8px 12px; gap: 6px; flex: none; }
+.lbc:empty { display: none; }
+.lbs .sline { display: flex; align-items: center; gap: 12px; }
+.lbs input { flex: 1; accent-color: #5fc4ad; }
+.lbs .sval { font-family: var(--f-mono); font-size: 13px; min-width: 8ch; }
+.lbs .ticks { display: flex; justify-content: space-between; gap: 4px; padding-right: calc(8ch + 12px); }
+.lbs .ticks button { border: 0; background: none; padding: 0 2px; font-family: var(--f-mono); font-size: 11.5px; color: #8d8f91; }
+.lbs .ticks button.on { color: #5fc4ad; font-weight: 600; }
+.lbc { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; align-items: center; }
+.lbc .grp { display: inline-flex; gap: 6px; align-items: center; }
+.lbc .glab { font-size: 12px; color: #8d8f91; font-family: var(--f-mono); }
+.lbc button { border: 1px solid #5b5d60; background: transparent; color: #d8d7d2; border-radius: 999px; padding: 1px 11px; font-size: 13px; font-family: var(--f-mono); }
+.lbc button[aria-pressed="true"] { background: #2f8f7a; border-color: #2f8f7a; color: #fff; }
+.lbc button:disabled { opacity: .35; cursor: default; }
+.lb { display: flex; flex-direction: column; height: 100vh; color: #f0efec; padding: 12px 16px; gap: 8px; }
+.lb .top { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-family: var(--f-mono); font-size: 13px; }
+.lb .top button { background: transparent; color: #f0efec; border: 1px solid #5b5d60; border-radius: 6px; padding: 2px 10px; }
+.lbv { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; min-height: 0; flex: 1 1 auto; }
+.lbp { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.lbp .pc { font-family: var(--f-mono); font-size: 12px; color: #c3c2b7; text-align: center; padding-bottom: 4px; }
+.lbp .pc:empty { display: none; }
+.lbp .pv { position: relative; overflow: hidden; min-height: 0; cursor: zoom-in; touch-action: none; }
+.lbp .pv.zoomed { cursor: grab; }
+.lbp .pv.drag { cursor: grabbing; }
+.lbp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
+.lb .zoom { color: #8d8f91; font-size: 12px; }
+.lb details { font-size: 13px; max-height: 26vh; overflow: auto; }
+.tip { position: fixed; z-index: 50; max-width: min(560px, calc(100vw - 24px)); background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 10px 12px; font-size: 12.5px; line-height: 1.5; pointer-events: none; display: grid; gap: 4px; }
+.tip[hidden] { display: none; }
+.tip .th { font-family: var(--f-mono); font-size: 13px; font-weight: 600; }
+.tip .tk { color: var(--muted); margin-right: 6px; }
+.tip .ts { font-family: var(--f-mono); font-size: 12px; color: var(--ink-2); }
+.tip .ts b { color: var(--ink); }
+figcaption[data-tip] { cursor: help; }
+.glab[data-tip] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.lb pre { white-space: pre-wrap; word-break: break-word; font-family: var(--f-mono); font-size: 12px; margin: 6px 0 0; color: #c3c2b7; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .armbox { position: static; max-height: none; order: -1; }
+}
+@media (max-width: 640px) { .row { grid-template-columns: 1fr; gap: 4px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow"><a href="experiment_arms.html">← 实验看板</a></div>
+  </header>
+
+  <div class="layout" id="layout" data-mode="browse">
+    <div class="mainc">
+      <section class="card pin" aria-label="视图设置">
+        <div class="ctl">
+          <span class="grp"><span class="lab">模式</span><span class="chips" id="modes"></span></span>
+          <span class="grp frow"><span class="lab">cfg</span><span class="chips" id="f-cfg"></span></span>
+          <span class="grp frow"><span class="lab">权重</span><span class="chips" id="f-weight"></span></span>
+        </div>
+        <div class="bar"><button class="btn" id="update">update</button><span class="status" id="status"></span></div>
+        <div class="row frow"><span class="lab">iter</span>
+          <div class="islider">
+            <div class="sline"><input type="range" id="f-iter" min="0" max="0" step="1" value="0" aria-label="iter"><span class="sval" id="f-iterVal"></span></div>
+            <div class="ticks" id="f-iterTicks"></div>
+          </div>
+        </div>
+        <div class="row crow"><span class="lab"></span><label class="sync"><input type="checkbox" id="cmpSync" checked> 左右对齐 iter / cfg / 权重</label></div>
+        <div class="row crow"><span class="lab">左</span><div class="cmpsel" id="cmp-a"></div></div>
+        <div class="row crow"><span class="lab">右</span><div class="cmpsel" id="cmp-b"></div></div>
+      </section>
+      <div class="gridwrap" id="gridwrap"></div>
+    </div>
+    <aside class="armbox frow" aria-label="arm">
+      <div class="alab">arm</div>
+      <div class="chips" id="f-arm"></div>
+      <div id="armInfo"></div>
+    </aside>
+  </div>
+</div>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<dialog id="lb" aria-label="放大查看">
+  <div class="lb">
+    <div class="top"><span id="lbCap"></span><span><span class="zoom">滚轮缩放 · 拖动平移 · 双击 3× · <span id="lbZoomVal">100%</span></span> <button id="lbZoomReset">重置缩放</button> <button id="lbPrev" aria-label="上一张" title="上一张（对比模式：上一个 prompt）">‹</button> <button id="lbNext" aria-label="下一张" title="下一张（对比模式：下一个 prompt）">›</button> <button id="lbClose">关闭 Esc</button></span></div>
+    <div class="card lbcmp" id="lbCmp" hidden></div>
+    <div class="lbc" id="lbControls"></div>
+    <div class="lbs" id="lbIterBox">
+      <div class="sline"><input type="range" id="lbIter" min="0" max="0" step="1" value="0" aria-label="iter"><span class="sval" id="lbIterVal"></span></div>
+      <div class="ticks" id="lbTicks"></div>
+    </div>
+    <div class="lbv" id="lbView"></div>
+    <details id="lbPromptBox"><summary>prompt</summary><pre id="lbPrompt"></pre></details>
+  </div>
+</dialog>
+
+<script>
+const REFRESH_URL = `${location.protocol}//${location.hostname}:9836/refresh_visual`;
+const DIMS = ["arm", "iter", "cfg", "weight", "prompt"];
+const DIM_NAMES = { arm: "arm", iter: "iter", cfg: "cfg", weight: "权重", prompt: "prompt" };
+const COL_DIMS = ["arm", "cfg", "weight"];
+
+let manifest = null;
+let index = new Map();
+let values = {};
+let state = { row: "prompt", col: "weight", sel: {}, cmp: null, iter: null, sync: true };
+let gridCells = [];
+let lbPos = null;
+
+const $ = id => document.getElementById(id);
+
+function cfgNum(cfg) { return parseFloat(cfg.replace("p", ".")); }
+function cfgLabel(cfg) { return String(cfgNum(cfg)); }
+function iterLabel(iter) { return iter === 0 ? "0" : iter % 1000 === 0 ? `${iter / 1000}k` : String(iter); }
+function weightLabel(w) { return w === "ema" ? "EMA" : "非 EMA"; }
+function armSeries(arm) { return arm.startsWith("start_") ? "起点" : arm.slice(0, 6); }
+function label(dim, v) {
+  if (dim === "iter") return iterLabel(v);
+  if (dim === "cfg") return cfgLabel(v);
+  if (dim === "weight") return weightLabel(v);
+  if (dim === "arm") return v.startsWith("start_") ? `起点 ${armName(v)}` : v;
+  return v;
+}
+function keyOf(arm, iter, cfg, weight, pid, source) { return `${arm}|${iter}|${cfg}|${weight}|${pid}|${source}`; }
+
+function buildIndex() {
+  index = new Map();
+  const sets = { arm: new Set(), iter: new Set(), cfg: new Set(), weight: new Set(), prompt: new Set() };
+  for (const im of manifest.images) {
+    const weight = im.ema ? "ema" : "noema";
+    index.set(keyOf(im.arm, im.iter, im.cfg, weight, im.pid, im.source), im);
+    sets.arm.add(im.arm); sets.iter.add(im.iter); sets.cfg.add(im.cfg); sets.weight.add(weight); sets.prompt.add(im.pid);
+  }
+  values = {
+    arm: [...sets.arm].sort((a, b) => (b.startsWith("start_") - a.startsWith("start_")) || a.localeCompare(b)),
+    iter: [...sets.iter].sort((a, b) => a - b),
+    cfg: [...sets.cfg].sort((a, b) => cfgNum(a) - cfgNum(b)),
+    weight: ["ema", "noema"].filter(w => sets.weight.has(w)),
+    prompt: [...sets.prompt].sort(),
+  };
+}
+
+function lookup(arm, iter, cfg, weight, pid) {
+  return index.get(keyOf(arm, iter, cfg, weight, pid, "train")) || index.get(keyOf(arm, iter, cfg, weight, pid, "full"));
+}
+
+function lookupFloor(arm, iter, cfg, weight, pid) {
+  const exact = lookup(arm, iter, cfg, weight, pid);
+  if (exact) return exact;
+  const lower = values.iter.filter(it => it < iter).sort((x, y) => y - x);
+  for (const it of lower) {
+    const im = lookup(arm, it, cfg, weight, pid);
+    if (im) return im;
+  }
+  return null;
+}
+
+function iterNote(im, want) {
+  return im && im.iter !== want ? `iter ${iterLabel(im.iter)}（${iterLabel(want)} 无图）` : `iter ${iterLabel(want)}`;
+}
+
+function armsWithImages(dim, value) {
+  return new Set(manifest.images.filter(im => (dim === "arm" ? im.arm : im.iter) === value).map(im => (dim === "arm" ? im.iter : im.arm)));
+}
+
+function defaultSelection() {
+  const trainArms = values.arm.filter(a => manifest.images.some(im => im.arm === a && im.source === "train"));
+  const arm = trainArms[trainArms.length - 1] || values.arm[0];
+  const iters = values.iter.filter(it => manifest.images.some(im => im.arm === arm && im.iter === it));
+  return {
+    arm: [arm],
+    iter: state.col === "iter" ? iters : iters.slice(-1),
+    cfg: [values.cfg.includes("1") ? "1" : values.cfg[0]],
+    weight: ["ema"],
+    prompt: values.prompt.slice(),
+  };
+}
+
+function normalizeSelection() {
+  const fallback = defaultSelection();
+  state.row = "prompt";
+  if (!COL_DIMS.includes(state.col)) state.col = "weight";
+  for (const dim of DIMS) {
+    if (dim === "prompt") { state.sel.prompt = values.prompt.slice(); continue; }
+    let sel = (state.sel[dim] || []).filter(v => values[dim].includes(v));
+    if (!sel.length) sel = fallback[dim];
+    const multi = dim === state.row || dim === state.col;
+    if (!multi) sel = sel.slice(0, 1);
+    state.sel[dim] = sel;
+  }
+  const iters = browseIters();
+  if (state.iter != null && !iters.includes(state.iter)) state.iter = iters.length ? nearestIter(iters, state.iter) : null;
+  if (state.iter === iters[iters.length - 1]) state.iter = null;
+}
+
+function browseIters() {
+  const w = im => (im.ema ? "ema" : "noema");
+  const has = new Set(manifest.images.filter(im => state.sel.arm.includes(im.arm) && state.sel.cfg.includes(im.cfg) && state.sel.weight.includes(w(im))).map(im => im.iter));
+  return values.iter.filter(it => has.has(it));
+}
+
+function renderIter() {
+  const iters = browseIters();
+  const slider = $("f-iter");
+  const idx = state.iter == null ? iters.length - 1 : iters.indexOf(state.iter);
+  slider.max = Math.max(0, iters.length - 1);
+  slider.value = idx;
+  slider.disabled = iters.length < 2;
+  $("f-iterVal").textContent = state.iter == null ? `最新${iters.length ? ` (${iterLabel(iters[iters.length - 1])})` : ""}` : `iter ${iterLabel(state.iter)}`;
+  const ticks = $("f-iterTicks");
+  if (ticks.dataset.key !== iters.join(",")) {
+    ticks.dataset.key = iters.join(",");
+    ticks.replaceChildren(...iters.map((it, i) => {
+      const t = document.createElement("button");
+      t.type = "button";
+      t.textContent = iterLabel(it);
+      t.addEventListener("click", () => setIter(i));
+      return t;
+    }));
+  }
+  [...ticks.children].forEach((t, i) => t.classList.toggle("on", i === idx));
+}
+
+function setIter(i) {
+  const iters = browseIters();
+  if (i < 0 || i >= iters.length) return;
+  state.iter = i === iters.length - 1 ? null : iters[i];
+  renderIter();
+  swapImages();
+  saveHash();
+}
+
+const CMP_FIELDS = ["arm", "iter", "cfg", "weight"];
+
+function saveHash() {
+  const enc = v => encodeURIComponent(v);
+  const parts = [`c=${state.col}`];
+  for (const dim of COL_DIMS) parts.push(`${dim}=${state.sel[dim].map(enc).join(",")}`);
+  if (state.iter != null) parts.push(`it=${state.iter}`);
+  if (state.cmp) for (const side of SIDES) parts.push(`${side}=${CMP_FIELDS.map(f => enc(state.cmp[side][f])).join(",")}`);
+  if (state.cmp && !state.sync) parts.push("sync=0");
+  history.replaceState(null, "", "#" + parts.join("&"));
+}
+
+function loadHash() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (COL_DIMS.includes(params.get("c"))) state.col = params.get("c");
+  if (params.get("it") && Number.isFinite(Number(params.get("it")))) state.iter = Number(params.get("it"));
+  state.sync = params.get("sync") !== "0";
+  if (params.get("a") && params.get("b")) {
+    state.cmp = Object.fromEntries(SIDES.map(side => {
+      const [arm, iter, cfg, weight] = params.get(side).split(",");
+      return [side, { arm, iter: Number(iter), cfg, weight }];
+    }));
+  }
+  for (const dim of COL_DIMS) {
+    const raw = params.get(dim);
+    if (raw) state.sel[dim] = raw.split(",").filter(Boolean).map(v => (dim === "iter" ? Number(v) : v));
+  }
+}
+
+function chip(text, pressed, onClick, cls = "") {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = `chip ${cls}`.trim();
+  b.textContent = text;
+  b.setAttribute("aria-pressed", pressed ? "true" : "false");
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function toggle(dim, v, additive) {
+  if (!additive) {
+    state.sel[dim] = [v];
+    normalizeSelection();
+    renderFilters();
+    swapImages();
+    saveHash();
+    return;
+  }
+  if (dim !== state.col) {
+    state.sel[state.col] = state.sel[state.col].slice(0, 1);
+    state.col = dim;
+  }
+  const cur = state.sel[dim];
+  if (cur.includes(v)) { if (cur.length > 1) state.sel[dim] = cur.filter(x => x !== v); }
+  else state.sel[dim] = values[dim].filter(x => cur.includes(x) || x === v);
+  render();
+}
+
+function renderFilters() {
+  for (const dim of COL_DIMS) {
+    const box = $(`f-${dim}`);
+    box.replaceChildren();
+    const shown = dim === "iter" ? values.iter.filter(it => state.sel.arm.some(a => armsWithImages("arm", a).has(it))) : values[dim];
+    if (dim === "arm") {
+      const groups = new Map();
+      for (const a of shown) { const g = armSeries(a); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(a); }
+      for (const [g, arms] of groups) {
+        const wrap = document.createElement("span");
+        wrap.className = "group";
+        const gl = document.createElement("span");
+        gl.className = "glab";
+        gl.textContent = g;
+        if (board.groups.has(g)) attachTip(gl, () => groupTip(g));
+        wrap.append(gl);
+        for (const a of arms) {
+          const b = chip(a.startsWith("start_") ? armName(a) : a.replace(/^exp\d{3}_/, ""), state.sel.arm.includes(a), e => toggle("arm", a, e.shiftKey));
+          if (hasArmTip(a)) attachTip(b, () => armTip(a));
+          wrap.append(b);
+        }
+        box.append(wrap);
+      }
+    } else {
+      for (const v of shown) box.append(chip(label(dim, v), state.sel[dim].includes(v), e => toggle(dim, v, e.shiftKey)));
+    }
+  }
+  renderIter();
+  renderArmInfo();
+}
+
+function renderArmInfo() {
+  $("armInfo").replaceChildren(...state.sel.arm.map(arm => {
+    const ims = manifest.images.filter(im => im.arm === arm);
+    const iters = new Set(ims.map(im => im.iter));
+    const box = el("div", "ainfo");
+    const head = el("div", "ah", `${label("arm", arm)} `);
+    head.append(el("span", null, `· ${ims.length} 张 · ${iters.size} 个 iter · ${values.prompt.length} prompt`));
+    const table = document.createElement("table");
+    const hr = document.createElement("tr");
+    hr.append(el("th", null, "cfg"), ...values.weight.map(w => el("th", null, weightLabel(w))));
+    table.append(hr);
+    for (const cfg of values.cfg) {
+      const tr = document.createElement("tr");
+      tr.append(el("td", null, cfgLabel(cfg)));
+      for (const w of values.weight) {
+        const sub = ims.filter(im => im.cfg === cfg && (im.ema ? "ema" : "noema") === w);
+        const td = el("td", sub.length ? null : "zero", String(sub.length));
+        if (sub.length) {
+          const its = [...new Set(sub.map(im => im.iter))].sort((a, b) => a - b);
+          td.append(" ", el("small", null, `${its.length} it`));
+          td.title = its.map(iterLabel).join(" ");
+        }
+        tr.append(td);
+      }
+      table.append(tr);
+    }
+    box.append(head, table);
+    return box;
+  }));
+}
+
+function cellParams(rowVal, colVal) {
+  const p = {};
+  for (const dim of DIMS) p[dim] = state.sel[dim][0];
+  p[state.row] = rowVal;
+  p[state.col] = colVal;
+  return p;
+}
+
+const imgUrl = im => `experiment_arms_visual/img/${im.path}`;
+const decodedCache = new Map();
+let cellEls = [];
+
+function decoded(url) {
+  if (!decodedCache.has(url)) {
+    const pre = new Image();
+    pre.src = url;
+    decodedCache.set(url, pre.decode().catch(() => {}).then(() => pre));
+  }
+  return decodedCache.get(url);
+}
+
+function latestImage(p) {
+  for (let i = values.iter.length - 1; i >= 0; i--) {
+    const im = lookup(p.arm, values.iter[i], p.cfg, p.weight, p.prompt);
+    if (im) return im;
+  }
+  return null;
+}
+
+const SIDES = ["a", "b"];
+const SIDE_NAMES = { a: "左", b: "右" };
+
+function gridCols() {
+  return state.cmp ? SIDES : state.sel[state.col];
+}
+
+function cellSpec(r, c) {
+  if (state.cmp) {
+    const s = state.cmp[c];
+    const p = { arm: s.arm, iter: s.iter, cfg: s.cfg, weight: s.weight, prompt: r };
+    return { p, im: lookupFloor(s.arm, s.iter, s.cfg, s.weight, r) };
+  }
+  const p = cellParams(r, c);
+  return { p, im: state.iter == null ? latestImage(p) : lookupFloor(p.arm, state.iter, p.cfg, p.weight, p.prompt) };
+}
+
+function fillCaption(cap, c, im) {
+  if (state.cmp) {
+    const s = state.cmp[c];
+    cap.textContent = `${SIDE_NAMES[c]} · ${label("arm", s.arm)} · ${iterNote(im, s.iter)} · cfg ${cfgLabel(s.cfg)} · ${weightLabel(s.weight)}`;
+  } else {
+    cap.textContent = `${DIM_NAMES[state.col]} ${label(state.col, c)}${im ? ` · ${state.iter == null ? `iter ${iterLabel(im.iter)}` : iterNote(im, state.iter)}` : ""}`;
+  }
+  if (im && im.source === "full") {
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = "全量";
+    cap.append(tag);
+  }
+}
+
+function currentImages() {
+  return state.sel[state.row].map(r => gridCols().map(c => {
+    const { p, im } = cellSpec(r, c);
+    return im ? { im, p } : null;
+  }));
+}
+
+function swapImages() {
+  const next = currentImages();
+  const sameShape = next.length === cellEls.length && next.every((row, ri) => row.length === cellEls[ri].length && row.every((cell, ci) => !!cell === !!cellEls[ri][ci].img));
+  if (!sameShape) { renderGrid(); return; }
+  gridCells = next;
+  next.forEach((row, ri) => row.forEach((cell, ci) => {
+    const els = cellEls[ri][ci];
+    fillCaption(els.cap, gridCols()[ci], cell && cell.im);
+    if (!cell) return;
+    const url = imgUrl(cell.im);
+    els.img.dataset.want = url;
+    els.btn.title = caption(cell.im);
+    decoded(url).then(() => {
+      if (els.img.dataset.want !== url) return;
+      els.img.src = url;
+      els.img.alt = caption(cell.im);
+    });
+  }));
+  if ($("lb").open) showLb();
+  schedulePreload();
+}
+
+let preloadTimer = null;
+function schedulePreload() {
+  clearTimeout(preloadTimer);
+  preloadTimer = setTimeout(() => {
+    for (const it of [...values.iter].reverse()) {
+      for (const r of state.sel[state.row]) for (const c of gridCols()) {
+        const { p } = cellSpec(r, c);
+        const im = lookup(p.arm, it, p.cfg, p.weight, p.prompt);
+        if (im) decoded(imgUrl(im));
+      }
+    }
+  }, 300);
+}
+
+function renderGrid() {
+  const wrap = $("gridwrap");
+  const rows = state.sel[state.row];
+  const cols = gridCols();
+  const per = cols.length > 1 ? 2 : 1;
+  gridCells = [];
+  cellEls = [];
+  let shownCount = 0;
+  const blocks = rows.map((r, ri) => {
+    const blk = document.createElement("section");
+    blk.className = "blk";
+    const head = document.createElement("details");
+    head.className = "blkh";
+    const pid = document.createElement("summary");
+    pid.className = "pid";
+    pid.textContent = `${DIM_NAMES[state.row]} ${label(state.row, r)}`;
+    head.append(pid);
+    if (manifest.prompts[r]) {
+      const t = document.createElement("div");
+      t.className = "ptxt";
+      t.textContent = manifest.prompts[r];
+      head.append(t);
+    }
+    const tiles = document.createElement("div");
+    tiles.className = "tiles";
+    tiles.style.setProperty("--per", per);
+    const rowCells = [];
+    const rowEls = [];
+    cols.forEach((c, ci) => {
+      const { p, im } = cellSpec(r, c);
+      rowCells.push(im ? { im, p } : null);
+      const fig = document.createElement("figure");
+      fig.className = "tile";
+      const cap = document.createElement("figcaption");
+      fillCaption(cap, c, im);
+      if (state.cmp) attachTip(cap, () => (hasArmTip(state.cmp[c].arm) ? armTip(state.cmp[c].arm) : $("tip").replaceChildren(el("div", "th", state.cmp[c].arm))));
+      fig.append(cap);
+      if (!im) {
+        const d = document.createElement("div");
+        d.className = "miss";
+        d.textContent = "—";
+        fig.append(d);
+        tiles.append(fig);
+        rowEls.push({ cap, img: null, btn: null });
+        return;
+      }
+      shownCount += 1;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "cell";
+      b.title = caption(im);
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.src = imgUrl(im);
+      img.dataset.want = img.src;
+      img.alt = caption(im);
+      b.append(img);
+      b.addEventListener("click", () => openLb(ri, ci));
+      fig.append(b);
+      tiles.append(fig);
+      rowEls.push({ cap, img, btn: b });
+    });
+    gridCells.push(rowCells);
+    cellEls.push(rowEls);
+    blk.append(head, tiles);
+    return blk;
+  });
+  schedulePreload();
+  if (shownCount) wrap.replaceChildren(...blocks);
+  else wrap.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: "这个组合没有图：换一个 arm / iter / cfg / 权重。" }));
+}
+
+function caption(im) {
+  return `${im.arm} · iter ${iterLabel(im.iter)} · cfg ${cfgLabel(im.cfg)} · ${im.ema ? "EMA" : "非 EMA"} · ${im.pid} · ${im.source === "train" ? "训练中出图" : `全量 ${im.folder || ""}`}`;
+}
+
+let lbIter = null;
+let lbIters = [];
+let lbCfg = null;
+let lbWeight = null;
+
+let lbZoom = { s: 1, x: 0, y: 0 };
+let lbPanes = [];
+
+function resetZoom() {
+  lbZoom = { s: 1, x: 0, y: 0 };
+  applyZoom();
+}
+
+function applyZoom() {
+  for (const pn of lbPanes) {
+    pn.pv.classList.toggle("zoomed", lbZoom.s > 1);
+    pn.img.style.transform = `translate(${lbZoom.x}px, ${lbZoom.y}px) scale(${lbZoom.s})`;
+  }
+  $("lbZoomVal").textContent = `${Math.round(lbZoom.s * 100)}%`;
+}
+
+function clampZoom(w, h) {
+  lbZoom.s = Math.min(8, Math.max(1, lbZoom.s));
+  lbZoom.x = Math.min(0, Math.max(w * (1 - lbZoom.s), lbZoom.x));
+  lbZoom.y = Math.min(0, Math.max(h * (1 - lbZoom.s), lbZoom.y));
+}
+
+function zoomAt(pv, e, s) {
+  const r = pv.getBoundingClientRect();
+  const px = e.clientX - r.left;
+  const py = e.clientY - r.top;
+  const k = Math.min(8, Math.max(1, s)) / lbZoom.s;
+  lbZoom.x = px - (px - lbZoom.x) * k;
+  lbZoom.y = py - (py - lbZoom.y) * k;
+  lbZoom.s *= k;
+  clampZoom(r.width, r.height);
+  applyZoom();
+}
+
+function makePane() {
+  const pane = el("div", "lbp");
+  const pc = el("div", "pc");
+  const pv = el("div", "pv");
+  const img = document.createElement("img");
+  img.alt = "";
+  img.draggable = false;
+  pv.append(img);
+  pane.append(pc, pv);
+  pv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(pv, e, lbZoom.s * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  pv.addEventListener("dblclick", e => zoomAt(pv, e, lbZoom.s > 1 ? 1 : 3));
+  pv.addEventListener("pointerdown", e => {
+    if (lbZoom.s <= 1 || e.button !== 0) return;
+    pv.setPointerCapture(e.pointerId);
+    pv.classList.add("drag");
+    const r = pv.getBoundingClientRect();
+    const start = { cx: e.clientX, cy: e.clientY, x: lbZoom.x, y: lbZoom.y };
+    const move = ev => {
+      lbZoom.x = start.x + ev.clientX - start.cx;
+      lbZoom.y = start.y + ev.clientY - start.cy;
+      clampZoom(r.width, r.height);
+      applyZoom();
+    };
+    const up = () => {
+      pv.classList.remove("drag");
+      pv.removeEventListener("pointermove", move);
+      pv.removeEventListener("pointerup", up);
+      pv.removeEventListener("pointercancel", up);
+    };
+    pv.addEventListener("pointermove", move);
+    pv.addEventListener("pointerup", up);
+    pv.addEventListener("pointercancel", up);
+  });
+  return { pane, pc, pv, img };
+}
+
+let cmpHome = null;
+
+function dockCmpControls(inLb) {
+  const rows = [...document.querySelectorAll(".row.crow")];
+  if (!cmpHome) cmpHome = { parent: rows[0].parentNode, before: rows[rows.length - 1].nextSibling };
+  const box = $("lbCmp");
+  if (inLb) {
+    if (rows[0].parentNode !== box) box.append(...rows);
+  } else if (rows[0].parentNode === box) {
+    cmpHome.parent.insertBefore(rows[0], cmpHome.before);
+    for (const r of rows.slice(1)) cmpHome.parent.insertBefore(r, cmpHome.before);
+  }
+  box.hidden = !inLb;
+}
+
+function ensurePanes(n) {
+  if (lbPanes.length === n) return;
+  lbPanes = Array.from({ length: n }, makePane);
+  $("lbView").replaceChildren(...lbPanes.map(pn => pn.pane));
+}
+
+function openLb(ri, ci) {
+  lbPos = [ri, ci];
+  const cell = gridCells[ri][ci];
+  lbIter = cell.im.iter;
+  lbCfg = cell.p.cfg;
+  lbWeight = cell.p.weight;
+  lbZoom = { s: 1, x: 0, y: 0 };
+  showLb();
+  if (!$("lb").open) $("lb").showModal();
+}
+
+function lbImage(cell, iter, cfg = lbCfg, weight = lbWeight) {
+  const p = cell.p;
+  return lookup(p.arm, iter, cfg, weight, p.prompt);
+}
+
+function nearestIter(iters, target) {
+  return iters.reduce((best, it) => (Math.abs(it - target) < Math.abs(best - target) ? it : best), iters[0]);
+}
+
+function lbControls(cells) {
+  const group = (name, dimValues, current, available, onPick) => {
+    const g = el("span", "grp");
+    g.append(el("span", "glab", name));
+    for (const v of dimValues) {
+      const b = el("button", null, label(name === "cfg" ? "cfg" : "weight", v));
+      b.type = "button";
+      b.setAttribute("aria-pressed", v === current ? "true" : "false");
+      b.disabled = !available(v);
+      b.addEventListener("click", () => onPick(v));
+      g.append(b);
+    }
+    return g;
+  };
+  const hasAny = (cfg, weight) => values.iter.some(it => cells.some(cell => lbImage(cell, it, cfg, weight)));
+  $("lbControls").replaceChildren(
+    group("cfg", values.cfg, lbCfg, v => hasAny(v, lbWeight), v => { lbCfg = v; showLb(); }),
+    group("权重", values.weight, lbWeight, v => hasAny(lbCfg, v), v => { lbWeight = v; showLb(); }),
+  );
+}
+
+function showLb() {
+  const row = gridCells[lbPos[0]] || [];
+  const cell = row[lbPos[1]];
+  if (!cell) return;
+  const panes = state.cmp ? row.map((c, i) => c && { cell: c, side: SIDES[i] }).filter(Boolean) : [{ cell, side: null }];
+  const cells = panes.map(x => x.cell);
+  const shared = !state.cmp;
+  dockCmpControls(!!state.cmp);
+  let ims;
+  if (shared) {
+    const has = it => cells.some(c => lbImage(c, it));
+    if (!values.iter.some(has)) { lbCfg = cell.p.cfg; lbWeight = cell.p.weight; }
+    lbIters = values.iter.filter(has);
+    if (!lbIters.includes(lbIter)) lbIter = nearestIter(lbIters, lbIter ?? cell.im.iter);
+    lbControls(cells);
+    ims = cells.map(c => lbImage(c, lbIter) || null);
+  } else {
+    lbIters = [];
+    $("lbControls").replaceChildren();
+    ims = cells.map(c => c.im);
+  }
+  $("lbIterBox").hidden = !shared;
+  ensurePanes(panes.length);
+  ims.forEach((im, i) => {
+    const pn = lbPanes[i];
+    const side = panes[i].side;
+    if (!im) {
+      pn.img.dataset.want = "";
+      pn.img.removeAttribute("src");
+      pn.pc.textContent = side ? `${SIDE_NAMES[side]} · ${label("arm", cells[i].p.arm)} · 这个 iter / cfg / 权重没有图` : "";
+      return;
+    }
+    const url = imgUrl(im);
+    pn.img.dataset.want = url;
+    decoded(url).then(() => {
+      if (pn.img.dataset.want !== url) return;
+      pn.img.src = url;
+      pn.img.alt = caption(im);
+    });
+    pn.pc.textContent = side ? `${SIDE_NAMES[side]} · ${label("arm", im.arm)} · ${iterNote(im, state.cmp[side].iter)} · cfg ${cfgLabel(im.cfg)} · ${im.ema ? "EMA" : "非 EMA"}` : "";
+  });
+  applyZoom();
+  const first = ims.find(Boolean);
+  $("lbCap").textContent = state.cmp ? `${DIM_NAMES.prompt} ${label("prompt", first.pid)}` : caption(first);
+  $("lbPrompt").textContent = manifest.prompts[first.pid] || "";
+  if (!shared) return;
+  const slider = $("lbIter");
+  const idx = lbIters.indexOf(lbIter);
+  slider.max = Math.max(0, lbIters.length - 1);
+  slider.value = idx;
+  slider.disabled = lbIters.length < 2;
+  $("lbIterVal").textContent = `iter ${iterLabel(lbIter)}`;
+  $("lbTicks").replaceChildren(...lbIters.map((it, i) => {
+    const t = document.createElement("button");
+    t.type = "button";
+    t.textContent = iterLabel(it);
+    t.classList.toggle("on", i === idx);
+    t.addEventListener("click", () => { lbIter = it; showLb(); });
+    return t;
+  }));
+  for (const it of lbIters) for (const c of cells) {
+    const im = lbImage(c, it);
+    if (im) decoded(imgUrl(im));
+  }
+}
+
+function stepLbIter(d) {
+  const i = lbIters.indexOf(lbIter) + d;
+  if (i < 0 || i >= lbIters.length) return;
+  lbIter = lbIters[i];
+  showLb();
+}
+
+function moveLb(dr, dc) {
+  if (!lbPos) return;
+  let [r, c] = lbPos;
+  for (let step = 0; step < 64; step++) {
+    r += dr; c += dc;
+    if (r < 0 || r >= gridCells.length || c < 0 || c >= (gridCells[0] || []).length) return;
+    if (gridCells[r][c]) {
+      if (r !== lbPos[0]) lbZoom = { s: 1, x: 0, y: 0 };
+      lbPos = [r, c];
+      showLb();
+      return;
+    }
+  }
+}
+
+function stepLbCell(d) {
+  if (!lbPos) return;
+  if (state.cmp) { moveLb(d, 0); return; }
+  const cols = (gridCells[0] || []).length;
+  let k = lbPos[0] * cols + lbPos[1];
+  for (k += d; k >= 0 && k < gridCells.length * cols; k += d) {
+    const r = Math.floor(k / cols);
+    const c = k % cols;
+    if (gridCells[r][c]) {
+      if (r !== lbPos[0]) lbZoom = { s: 1, x: 0, y: 0 };
+      lbPos = [r, c];
+      showLb();
+      return;
+    }
+  }
+}
+
+function itersOf(arm) {
+  return values.iter.filter(it => manifest.images.some(im => im.arm === arm && im.iter === it));
+}
+
+function defaultCmp() {
+  const arm = state.sel.arm[0];
+  const iters = itersOf(arm);
+  const a = { arm, iter: iters[iters.length - 1], cfg: state.sel.cfg[0], weight: state.sel.weight[0] };
+  if (state.sync) {
+    const others = values.arm.filter(x => x !== arm && itersOf(x).length);
+    const sameSeries = others.filter(x => armSeries(x) === armSeries(arm));
+    const other = [...sameSeries, ...others].sort((x, y) => itersOf(y).includes(a.iter) - itersOf(x).includes(a.iter))[0] || arm;
+    return { a, b: { ...a, arm: other, iter: nearestIter(itersOf(other), a.iter) } };
+  }
+  return { a, b: { ...a, iter: iters.length > 1 ? iters[iters.length - 2] : a.iter } };
+}
+
+const OTHER_SIDE = { a: "b", b: "a" };
+const sliderShow = {};
+
+function alignFrom(side) {
+  const s = state.cmp[side];
+  const o = state.cmp[OTHER_SIDE[side]];
+  o.cfg = s.cfg;
+  o.weight = s.weight;
+  const iters = itersOf(o.arm);
+  if (iters.length) o.iter = nearestIter(iters, s.iter);
+}
+
+function normalizeCmp() {
+  for (const side of SIDES) {
+    const s = state.cmp[side];
+    if (!values.arm.includes(s.arm)) s.arm = state.sel.arm[0];
+    const iters = itersOf(s.arm);
+    if (!iters.includes(s.iter)) s.iter = nearestIter(iters, Number.isFinite(s.iter) ? s.iter : iters[iters.length - 1]);
+    if (!values.cfg.includes(s.cfg)) s.cfg = values.cfg[0];
+    if (!values.weight.includes(s.weight)) s.weight = values.weight[0];
+  }
+}
+
+function cmpSelect(name, options, current, onChange) {
+  const sel = document.createElement("select");
+  for (const opt of options) {
+    if (opt.group) {
+      const og = document.createElement("optgroup");
+      og.label = opt.group;
+      og.append(...opt.items.map(([v, t]) => new Option(t, v, false, v === String(current))));
+      sel.append(og);
+    } else {
+      sel.append(new Option(opt[1], opt[0], false, opt[0] === String(current)));
+    }
+  }
+  sel.addEventListener("change", e => onChange(e.target.value));
+  const lab = el("label");
+  lab.append(name, sel);
+  return lab;
+}
+
+function cmpSlider(side) {
+  const s = state.cmp[side];
+  const iters = itersOf(s.arm);
+  const box = el("div", "islider cmpiter");
+  const line = el("div", "sline");
+  const input = document.createElement("input");
+  input.type = "range";
+  input.min = 0;
+  input.max = Math.max(0, iters.length - 1);
+  input.step = 1;
+  input.value = Math.max(0, iters.indexOf(s.iter));
+  input.disabled = iters.length < 2;
+  input.setAttribute("aria-label", "iter");
+  const val = el("span", "sval");
+  const ticks = el("div", "ticks");
+  const tickEls = iters.map((it, i) => {
+    const t = el("button", null, iterLabel(it));
+    t.type = "button";
+    t.addEventListener("click", () => pick(i));
+    return t;
+  });
+  ticks.append(...tickEls);
+  const show = () => {
+    val.textContent = `iter ${iterLabel(s.iter)}`;
+    const idx = iters.indexOf(s.iter);
+    input.value = idx;
+    tickEls.forEach((t, i) => t.classList.toggle("on", i === idx));
+  };
+  const pick = i => {
+    if (i < 0 || i >= iters.length) return;
+    s.iter = iters[i];
+    show();
+    if (state.sync) {
+      alignFrom(side);
+      sliderShow[OTHER_SIDE[side]]();
+    }
+    swapImages();
+    saveHash();
+  };
+  input.addEventListener("input", e => pick(Number(e.target.value)));
+  sliderShow[side] = show;
+  show();
+  line.append(input, val);
+  box.append(line, ticks);
+  return box;
+}
+
+function renderCmp() {
+  $("tip").hidden = true;
+  for (const side of SIDES) {
+    const s = state.cmp[side];
+    const groups = new Map();
+    for (const a of values.arm) { const g = armSeries(a); if (!groups.has(g)) groups.set(g, []); groups.get(g).push([a, label("arm", a)]); }
+    const update = (field, v) => {
+      s[field] = field === "iter" ? Number(v) : v;
+      if (state.sync) alignFrom(field === "arm" ? OTHER_SIDE[side] : side);
+      normalizeCmp();
+      renderCmp();
+      swapImages();
+      saveHash();
+    };
+    const armSel = cmpSelect("arm", [...groups].map(([group, items]) => ({ group, items })), s.arm, v => update("arm", v));
+    if (hasArmTip(s.arm)) attachTip(armSel, () => armTip(s.arm));
+    $(`cmp-${side}`).replaceChildren(
+      armSel,
+      cmpSelect("cfg", values.cfg.map(c => [c, cfgLabel(c)]), s.cfg, v => update("cfg", v)),
+      cmpSelect("权重", values.weight.map(w => [w, weightLabel(w)]), s.weight, v => update("weight", v)),
+      cmpSlider(side),
+    );
+  }
+  $("cmpSync").checked = state.sync;
+}
+
+function renderModes() {
+  $("layout").dataset.mode = state.cmp ? "cmp" : "browse";
+  $("modes").replaceChildren(
+    chip("浏览", !state.cmp, () => { state.cmp = null; render(); }),
+    chip("对比两个 checkpoint", !!state.cmp, () => { if (!state.cmp) { state.cmp = defaultCmp(); render(); } }),
+  );
+}
+
+function render() {
+  normalizeSelection();
+  if (state.cmp) normalizeCmp();
+  renderModes();
+  if (state.cmp) renderCmp();
+  else renderFilters();
+  renderGrid();
+  saveHash();
+}
+
+async function loadManifest() {
+  const res = await fetch(`experiment_arms_visual/manifest.json?t=${Date.now()}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`manifest.json ${res.status}`);
+  manifest = await res.json();
+  buildIndex();
+  $("status").textContent = "";
+  $("status").classList.remove("err");
+}
+
+const START_CKPTS = { start_v1p7_348k: "iter 348032", start_v1p8_382k: "iter 382208" };
+const EXTRA_STARTS = {
+  start_gpt_oracle: {
+    name: "GPT Oracle",
+    lines: [
+      "470bm235b_v1p7_348k_image_v2_poster20_10k_gptimg100_seed42 · iter 20000",
+      "v1p7 348k → poster20 10k → GPT-image 100% 到 20k",
+      "图：和训练中评测同一套 8 个 prompt（c4dense_qk19_sq）· 1024² · cfg 1/1.5/2/3/4 × EMA/非EMA",
+      "QIB 58.26（全量出图，c3p5dense_k19_sq，不能和 c4dense_qk19_sq 分数直接比）",
+    ],
+  },
+  start_nogpt_oracle: {
+    name: "noGPT Oracle",
+    lines: [
+      "470bm235b_v1p7_348k_image_v2_poster20_20k_uhq1m75_seed42 · iter 30000",
+      "v1p7 348k → poster20 20k → UHQ 1M 75% 到 30k，不含 GPT 数据",
+      "图：和训练中评测同一套 8 个 prompt（c4dense_qk19_sq）· 1024² · cfg 1/1.5/2/3/4 × EMA/非EMA",
+      "QIB 55.92（全量出图 960²，c4dense_qk19_sq，不用 GPT 数据的最高分）",
+    ],
+  },
+};
+function armName(arm) { return arm in EXTRA_STARTS ? EXTRA_STARTS[arm].name : arm.replace(/^start_/, ""); }
+let board = { arms: new Map(), groups: new Map(), starts: new Map() };
+
+async function loadBoard() {
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.src = `experiment_arms.html?t=${Date.now()}`;
+  const loaded = new Promise((resolve, reject) => { frame.onload = resolve; frame.onerror = reject; });
+  document.body.append(frame);
+  try {
+    await loaded;
+    const [groups, arms] = JSON.parse(frame.contentWindow.eval("JSON.stringify([GROUPS, ARMS])"));
+    const next = { arms: new Map(arms.map(a => [a.id, a])), groups: new Map(groups.map(g => [g.id, g])), starts: new Map() };
+    for (const [arm, ckpt] of Object.entries(START_CKPTS)) {
+      const evals = groups.flatMap(g => g.start || []).filter(s => s.ckpt === ckpt);
+      if (evals.length) next.starts.set(arm, { ckpt, evals: [...new Map(evals.map(e => [e.bench, e])).values()] });
+    }
+    board = next;
+  } finally {
+    frame.remove();
+  }
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function evalLine(e) {
+  const line = el("div", "ts");
+  line.append(`${e.bench} · ${e.ckpt} · `);
+  line.append(e.value != null ? el("b", null, e.value.toFixed(2)) : (e.label || "—"));
+  return line;
+}
+
+function hasArmTip(arm) {
+  return board.arms.has(arm) || board.starts.has(arm) || arm in EXTRA_STARTS;
+}
+
+function armTip(arm) {
+  const tip = $("tip");
+  if (arm in EXTRA_STARTS) {
+    const s = EXTRA_STARTS[arm];
+    tip.replaceChildren(el("div", "th", `起点 ${s.name}`), ...s.lines.map(line => el("div", "ts", line)));
+    return;
+  }
+  if (board.starts.has(arm)) {
+    const s = board.starts.get(arm);
+    tip.replaceChildren(el("div", "th", `起点 ${arm.replace(/^start_/, "")} · ${s.ckpt}`), ...s.evals.map(evalLine));
+    return;
+  }
+  const a = board.arms.get(arm);
+  const rows = [el("div", "th", `${a.id} · lr ${a.lr}`), el("div", null, a.lrRel)];
+  const train = el("div");
+  train.append(el("span", "tk", "训练"), [a.train.label, a.train.step != null ? `${a.train.step} 步` : null, a.train.note].filter(x => x && x !== "—").join(" · "));
+  rows.push(train);
+  if (a.evals.length) rows.push(...a.evals.map(evalLine));
+  else rows.push(el("div", "ts", "还没有全量打分"));
+  tip.replaceChildren(...rows);
+}
+
+function groupTip(g) {
+  $("tip").replaceChildren(el("div", "th", g), el("div", null, board.groups.get(g).desc));
+}
+
+function attachTip(target, fill) {
+  const show = () => {
+    const tip = $("tip");
+    fill();
+    tip.hidden = false;
+    const r = target.getBoundingClientRect();
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+    const top = r.bottom + 6 + h > window.innerHeight ? r.top - h - 6 : r.bottom + 6;
+    tip.style.left = `${left}px`;
+    tip.style.top = `${Math.max(8, top)}px`;
+  };
+  const hide = () => { $("tip").hidden = true; };
+  target.addEventListener("mouseenter", show);
+  target.addEventListener("mouseleave", hide);
+  target.addEventListener("focus", show);
+  target.addEventListener("blur", hide);
+  if (target.tagName !== "BUTTON") target.dataset.tip = "1";
+}
+
+async function update() {
+  const btn = $("update");
+  btn.disabled = true;
+  $("status").textContent = "正在从 S3 拉新图…";
+  $("status").classList.remove("err");
+  try {
+    const res = await fetch(REFRESH_URL, { method: "POST" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.ok) throw new Error(body.error || `HTTP ${res.status}`);
+    await Promise.all([loadManifest(), loadBoard().catch(() => {})]);
+    render();
+  } catch (err) {
+    $("status").textContent = `更新失败：${err.message}（刷新服务 ${REFRESH_URL}）`;
+    $("status").classList.add("err");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("update").addEventListener("click", update);
+$("lbClose").addEventListener("click", () => $("lb").close());
+$("lbZoomReset").addEventListener("click", resetZoom);
+$("lb").addEventListener("close", () => dockCmpControls(false));
+$("lbPrev").addEventListener("click", () => stepLbCell(-1));
+$("lbNext").addEventListener("click", () => stepLbCell(1));
+$("lbIter").addEventListener("input", e => { lbIter = lbIters[Number(e.target.value)]; showLb(); });
+$("lb").addEventListener("click", e => { if (e.target.classList.contains("lb")) $("lb").close(); });
+$("f-iter").addEventListener("input", e => setIter(Number(e.target.value)));
+$("cmpSync").addEventListener("change", e => {
+  state.sync = e.target.checked;
+  if (state.cmp && state.sync) alignFrom("a");
+  if (state.cmp) { normalizeCmp(); renderCmp(); swapImages(); }
+  saveHash();
+});
+document.addEventListener("keydown", e => {
+  if (!$("lb").open) {
+    if (state.cmp || !manifest || e.target.closest("input, select, textarea")) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      const iters = browseIters();
+      const idx = state.iter == null ? iters.length - 1 : iters.indexOf(state.iter);
+      e.preventDefault();
+      setIter(idx + (e.key === "ArrowLeft" ? -1 : 1));
+    }
+    return;
+  }
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); stepLbIter(e.key === "ArrowLeft" ? -1 : 1); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); moveLb(e.key === "ArrowUp" ? -1 : 1, 0); }
+});
+
+(async () => {
+  loadHash();
+  try {
+    await Promise.all([loadManifest(), loadBoard().catch(err => console.warn("experiment_arms.html", err))]);
+    render();
+  } catch (err) {
+    $("status").textContent = `还没有本地数据（${err.message}），点 update 拉一次。`;
+    $("status").classList.add("err");
+  }
+})();
+</script>
+</body>
+</html>

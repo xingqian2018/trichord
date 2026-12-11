@@ -23,7 +23,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from router_vio_page import build_run, dead_channel_counts, write_pages
+from arm_settings import load_arm_settings
+from router_vio_page import ROUTER_KEYS, build_run, dead_channel_counts, router_weight_stats, write_pages
 
 HERE = Path(__file__).parent
 CACHE = HERE / "router_train_cache"
@@ -38,7 +39,25 @@ JOBS = (
     "cosmos4_470bm235b_t2ionly_exp000_000",
     "cosmos4_470bm235b_t2ionly_exp000_001",
     "cosmos4_470bm235b_t2ionly_exp000_002",
+    *(f"cosmos4_470bm235b_t2ionly_exp001_{arm:03d}" for arm in range(7)),
+    "cosmos4_470bm235b_t2ionly_exp002_000",
+    "cosmos4_470bm235b_t2ionly_exp002_001",
+    "cosmos4_470bm235b_t2ionly_exp002_002",
+    "cosmos4_470bm235b_t2ionly_exp002_003",
+    "cosmos4_470bm235b_t2ionly_exp002_004",
+    "cosmos4_470bm235b_t2ionly_exp002_005",
+    "cosmos4_470bm235b_t2ionly_exp002_006",
+    "cosmos4_470bm235b_t2ionly_exp003_000",
+    "cosmos4_470bm235b_t2ionly_exp003_001",
+    "cosmos4_470bm235b_t2ionly_exp003_002",
+    "cosmos4_470bm235b_t2ionly_exp000_003",
+    "cosmos4_470bm235b_t2ionly_exp000_004",
+    "cosmos4_470bm235b_t2ionly_exp000_005",
+    "cosmos4_470bm235b_t2ionly_exp004_000",
+    "cosmos4_470bm235b_t2ionly_exp004_001",
+    "cosmos4_470bm235b_t2ionly_exp004_002",
 )
+DEFAULT_GROUP = "exp001"
 RECORD = re.compile(r"^iter_(\d{9})\.pt$")
 CURRENT_KEYS = ("tokens", "unbiased_topk_agreement", "sigmoid_grad_ratio", "cold_expert", "bias")
 REFRESH_PORT = 9836
@@ -90,6 +109,8 @@ def reduce_record(path: Path) -> dict[str, np.ndarray] | None:
         num_layers, num_experts = reduced["tokens"].shape
         reduced["dead_channels"] = dead_channel_counts(norms.numpy(), num_layers, num_experts)
         reduced["channels"] = np.asarray(norms.shape[2])
+    if all(key in record for key in ROUTER_KEYS):
+        reduced.update({key: record[key].numpy() for key in ROUTER_KEYS})
     return reduced
 
 
@@ -149,10 +170,20 @@ def load_job(job: str) -> tuple[dict, list[int]]:
         data["dead_series"] = np.stack([record["dead_channels"] for _, record in dead])
         data["dead_steps"] = [step for step, _ in dead]
         data["channels"] = int(dead[-1][1]["channels"])
+    router = [(step, record) for step, record in zip(steps, records) if all(key in record for key in ROUTER_KEYS)]
+    if router:
+        data["router_stats"] = router_weight_stats(
+            *(np.stack([record[key] for _, record in router]) for key in ROUTER_KEYS)
+        )
+        data["router_steps"] = [step for step, _ in router]
     return data, steps
 
 
 def build(jobs: tuple[str, ...]) -> str:
+    waiting = [job for job in jobs if not any((CACHE / job).glob("iter_*.npz"))]
+    if waiting:
+        print(f"no records yet, shown as pending: {', '.join(waiting)}", flush=True)
+    jobs = tuple(job for job in jobs if job not in waiting)
     runs, layers_experts, blocks = [], set(), []
     for index, job in enumerate(jobs):
         data, steps = load_job(job)
@@ -162,6 +193,7 @@ def build(jobs: tuple[str, ...]) -> str:
         blocks.append(block)
     updated = datetime.now().strftime("%Y-%m-%d %H:%M")
     latest = " · ".join(f"{run['label']} @ iter {run['steps'][-1]}" for run in runs)
+    arm_titles, group_titles = load_arm_settings()
     write_pages(
         runs,
         blocks,
@@ -175,6 +207,10 @@ def build(jobs: tuple[str, ...]) -> str:
         windows=[1000],
         mean_tab=True,
         record_select=True,
+        pending=[job.removeprefix("cosmos4_470bm235b_t2ionly_") for job in waiting],
+        default_group=DEFAULT_GROUP,
+        run_titles=arm_titles,
+        group_titles=group_titles,
     )
     return latest
 
@@ -187,7 +223,7 @@ def refresh(jobs: tuple[str, ...] = JOBS, workers: int = 4, skip_sync: bool = Fa
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--job", action="append", help="job name; defaults to the exp000_000/001/002 runs")
+    parser.add_argument("--job", action="append", help="job name; defaults to the exp000_000-002, exp001_000-006 and exp002_000 runs")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--skip_sync", action="store_true")
     args = parser.parse_args()

@@ -28,6 +28,12 @@ Draft a monthly top-5 accomplishments email in the same style as prior months.
 4. **Draft the email.** Match the latest historical entry exactly in structure and tone. Default to 5 items unless the history clearly varies. Do not invent accomplishments — if notes are thin, ask one clarifying round first.
 5. **Write the output file.** Path: `top5_log/top5_<YYYYMMDD>.md` where `<YYYYMMDD>` is today's date. If a file with that name already exists, suffix `_v2`, `_v3`, … rather than overwriting.
 6. **Display the draft in chat** as a fenced markdown block so the user can copy it, and report the saved file path as a clickable markdown link.
+7. **When the user says the draft is final, build the email HTML.** The Outlook MCP can only write plain-text bodies, so do not use `outlook_create_reply_draft` and do not make a .eml. Run `python3 -I <skill_dir>/md2html.py top5_log/top5_<YYYYMMDD>.md`, which writes `top5_log/top5_<YYYYMMDD>_email.html`. Add `../cc/nvtop5/top5_log/top5_<YYYYMMDD>_email.html` to `reports/hosted.txt` and give the user `http://10.110.39.114:9835/top5_<YYYYMMDD>_email.html` on its own line. The user opens it in Chrome, copies all, and pastes into an Outlook reply to the previous month's thread. Remind them to re-pick @mentions in Outlook and to check that linked docs are shared. After that, every edit to the md must be followed by re-running md2html.py so the hosted HTML stays in sync. If the link returns nothing, the 9835 server is down: restart it with `bash ~/tmp/serve_reports.sh`.
+
+## Format notes
+
+- The md format standard is `top5_log/top5_20261005.md`: `# YYYY-MM`, name line, `## Executive Summary`, `## Details` with `###` sections, `- ` bullets with 2-space sub-bullets, `## Design Doc` → `### Contributed` / `### Reviewed`, `## MRs` → `### Reviews` (omit MRs when there are none), real `[text](url)` links.
+- `top5_<date>_email.txt` files hold the sent emails verbatim (Outlook plain text, CRLF). They are the source of truth for what was actually sent; read the previous month's before drafting so nothing is repeated.
 
 ## Out of scope
 

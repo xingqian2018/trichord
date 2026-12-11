@@ -90,6 +90,15 @@ Path: `gcs:nv-00-10206-vfm/debug/xingqianx/evaluation_results/` (public-model ba
 | qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000 | 1500 | qimagebench_result.json |
 | qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000 | 1500 | qimagebench_result.json |
 | qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_uhq1m40_iter10000 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000 | 1500 | qimagebench_result.json |
+| qimagebench/c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_vio1024 | 1500 | qimagebench_result.json (1024², VIO run; not comparable to 960² rows) |
+| qimagebench/c4dense_qk19_sq/c4_470b_exp000_000_iter10000 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c4_470b_exp000_001_iter10000 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c4_470b_exp000_002_iter10000 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c4_470b_exp000_000_iter10000_cfg1 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c4_470b_exp000_001_iter10000_cfg1 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c4_470b_exp000_002_iter10000_cfg1 | 1500 | qimagebench_result.json |
+| qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_cfg1 | 1500 | qimagebench_result.json |
 | qimagebench_baseline/default/gpt_image_2p5_sunburst_quality_low | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/nano_banana_2p1                    | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/minimax_h3_image_pe                | 1500     | qimagebench_result.json |
@@ -98,6 +107,7 @@ Path: `gcs:nv-00-10206-vfm/debug/xingqianx/evaluation_results/` (public-model ba
 | qimagebench_baseline/default/flux3_klein_base                   | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/fibo2_dev                          | 1500     | qimagebench_result.json |
 | qimagebench_baseline/default/ideogram4_nf4                      | 1500     | qimagebench_result.json |
+| qimagebench_baseline/default/nemotron_labs_image_30b_a3b_nope   | 1500     | qimagebench_result.json |
 | qimagebench/c3json_opus4p7/exp009_sft0_uhq_iter31k              | 1500     | qimagebench_result.json |
 | qimagebench/c3json_opus4p7/exp009c_x9c_iter100                  | 1500     | qimagebench_result.json |
 

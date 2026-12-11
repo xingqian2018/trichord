@@ -14,6 +14,43 @@ from botocore.config import Config
 
 # cd /home/xingqianx/Project/trichord && streamlit run scripts/visualizer/qimagebench_s3_viewer.py --server.port 8503
 
+VIEW_MODE = globals().get("VIEW_MODE", "leaderboard")
+ARM_CFG = globals().get("ARM_CFG", "4")
+ARM_REFERENCE_NAMES = {
+    "1": {
+        "c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_cfg1": "cosmos4-ultra midtrain v1p7 iter348k",
+        "c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024_cfg1": "GPT oracle · gptimg100 iter20k",
+        "c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000_cfg1": "noGPT oracle · uhq1m75 iter30k",
+    },
+    "4": {
+        "c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_r1029": "cosmos4-ultra midtrain v1p7 iter348k",
+        "c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024": "GPT oracle · gptimg100 iter20k",
+        "c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_vio1024": "GPT oracle · gptimg100 iter20k · k19",
+        "c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000": "noGPT oracle · uhq1m75 iter30k",
+    },
+    **{
+        cfg: {
+            f"c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024_cfg{suffix}": "GPT oracle · gptimg100 iter20k",
+            f"c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000_cfg{suffix}": "noGPT oracle · uhq1m75 iter30k",
+        }
+        for cfg, suffix in [("3", "3"), ("2", "2"), ("1.5", "1p5")]
+    },
+}[ARM_CFG]
+ARM_COMPARE_CFGS = ("3", "2", "1.5")
+ARM_COMPARE_KEY = f"arm_compare_cfg4_{ARM_CFG}"
+ARM_COMPARE = VIEW_MODE == "experiment_arm" and ARM_CFG in ARM_COMPARE_CFGS and st.session_state.get(ARM_COMPARE_KEY, False)
+if ARM_COMPARE:
+    ARM_REFERENCE_NAMES = {
+        key: name
+        for reference, label in ARM_REFERENCE_NAMES.items()
+        for key, name in [(reference, f"{label} · cfg {ARM_CFG}"), (reference.rsplit("_cfg", 1)[0], f"{label} · cfg 4")]
+    }
+ARM_REFERENCES = set(ARM_REFERENCE_NAMES)
+ARM_FALLBACKS = {"c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_vio1024": "c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_1024"}
+ARM_PAGES = {"4": "experiment_arm", "3": "experiment_arm_cfg3", "2": "experiment_arm_cfg2", "1.5": "experiment_arm_cfg1p5", "1": "experiment_arm_cfg1"}
+ARM_UNTAGGED_CFGS = ("4", "1")
+ARM_SUFFIX = "_cfg1"
+ARM_PATTERN = re.compile(r"(?:c4_470b|cosmos4_470bm235b_t2ionly)_exp(\d{3})_(\d{3})_iter(\d+)")
 RUN_ROOTS = [
     "s3://nv-00-10206-vfm/debug/xingqianx/evaluation_results/qimagebench_baseline",
     "s3://nv-00-10206-vfm/debug/xingqianx/evaluation_results/qimagebench",
@@ -21,45 +58,67 @@ RUN_ROOTS = [
 LEADERBOARD = [
     ("gpt_image_2p5_sunburst_quality_low", "GPT-image-2.5 sunburst, quality low", "gold"),
     ("nano_banana_2p1", "Nano Banana 2.1", "silver"),
-    ("minimax_h3_image_pe", "MiniMax-H3-Image", "silver"),
-    ("ming_image_0p2_design_pe", "Ming-Image-0.2-Design", "bronze"),
-    ("qwen_image_2p1_pe", "Qwen-Image 2.1", "bronze"),
+    ("minimax_h3_image_pe", "MiniMax-H3-Image, pe", "silver"),
+    ("ming_image_0p2_design_pe", "Ming-Image-0.2-Design, pe", "bronze"),
+    ("qwen_image_2p1_pe", "Qwen-Image 2.1, pe", "bronze"),
     ("ideogram4_nf4", "Ideogram 4 nf4", "bronze"),
     ("flux3_klein_base", "FLUX.3 klein-base", "bronze"),
     ("fibo2_dev", "Fibo 2.0 dev", "bronze"),
+    ("nemotron_labs_image_30b_a3b_nope", "Nemotron-Labs-Image-30B-A3B, nope", ""),
     ("exp009_sft0_uhq_iter31k", "cosmos3-super-text2image 1:1", "cosmos3"),
+    ("exp009_sft0_uhq_iter31k_16x9", "cosmos3-super-text2image 16:9", "cosmos3"),
+    ("exp009_sft0_uhq_iter31k_mix7", "cosmos3-super-text2image mix7", "cosmos3"),
+    ("exp009_sft0_uhq_iter31k_mix7_resizeto1x1", "cosmos3-super-text2image mix7→1:1", "cosmos3"),
     ("exp009c_x9c_iter100", "cosmos3-x9c", "cosmos3"),
-    ("c3p5dense_k19_sq/c3p5_ultra_v3p5pre_iter384000", "cosmos3p5-ultra pretrain iter384k", "cosmos3p5"),
-    ("c3p5dense_k19_sq/c3p5_ultra_v1p6mid_iter343040_preasoner", "cosmos3p5-ultra midtrain iter343k_preasoner", "cosmos3p5"),
-    ("c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter352000_preasoner", "cosmos3p5-ultra midtrain v1p7 iter352k_preasoner", "cosmos3p5"),
-    ("c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032_preasoner", "cosmos3p5-ultra midtrain v1p7 iter348k_preasoner", "cosmos3p5"),
-    ("c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032_r1029", "cosmos3p5-ultra midtrain v1p7 iter348k", "cosmos3p5"),
-    ("c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_iter8000", "cosmos3p5-ultra v1p7 348k + poster20 iter8k", "cosmos3p5"),
-    ("c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000", "cosmos3p5-ultra v1p7 348k + poster20 iter10k", "cosmos3p5"),
-    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000", "cosmos3p5-ultra v1p7 348k + poster20 iter20k", "cosmos3p5"),
-    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000", "cosmos3p5-ultra poster20 20k + uhq1m75 iter30k", "cosmos3p5"),
-    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_uhq1m40_iter10000", "cosmos3p5-ultra v1p7 348k + poster20_uhq1m40 iter10k", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p6mid_iter343040_preasoner", "cosmos4-ultra midtrain iter343k_preasoner", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter348032_r1029", "cosmos4-ultra midtrain v1p7 iter348k", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p7mid_iter352000_preasoner", "cosmos4-ultra midtrain v1p7 iter352k_preasoner", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v1p7_348k_poster20_10k_gptimg100_iter20000_vio1024", "cosmos4-ultra poster20 10k + gptimg100 iter20k", "cosmos3p5"),
+    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_20k_uhq1m75_iter30000", "cosmos4-ultra poster20 20k + uhq1m75 iter30k", "cosmos3p5"),
+    ("c3p5dense_k19_sq/c3p5_ultra_v3p5pre_iter384000", "cosmos4-ultra pretrain iter384k", "cosmos3p5"),
+    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000", "cosmos4-ultra v1p7 348k + poster20 iter10k", "cosmos3p5"),
+    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000", "cosmos4-ultra v1p7 348k + poster20 iter20k", "cosmos3p5"),
+    ("c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_uhq1m40_iter10000", "cosmos4-ultra v1p7 348k + poster20_uhq1m40 iter10k", "cosmos3p5"),
 ]
-MODEL_SIZES = {"minimax_h3_image_pe": "33.1B", "qwen_image_2p1_pe": "7B", "ming_image_0p2_design_pe": "6B", "ideogram4_nf4": "18.6B", "flux3_klein_base": "5.6B", "fibo2_dev": "8.1B", "exp009_sft0_uhq_iter31k": "64B", "exp009c_x9c_iter100": "64B"}
-SIZE_BY_GROUP = {"c3p5dense_k19_sq": "470B-A29B", "c4dense_qk19_sq": "470B-A29B"}
+MODEL_SIZES = {"minimax_h3_image_pe": "66.5B", "qwen_image_2p1_pe": "15.9B", "ming_image_0p2_design_pe": "26.2B-A10.7B", "ideogram4_nf4": "26.7B", "flux3_klein_base": "10.0B", "fibo2_dev": "12.6B", "exp009_sft0_uhq_iter31k": "64B", "exp009c_x9c_iter100": "64B", "nemotron_labs_image_30b_a3b_nope": "30B-A3B"}
+SIZE_BY_GROUP = {"c3p5dense_k19_sq": "470B-A51B", "c4dense_qk19_sq": "470B-A51B"}
 API_MODELS = {"gpt_image_2p5_sunburst_quality_low", "nano_banana_2p1"}
-CAPTION_MODES = {"exp009_sft0_uhq_iter31k": "c3json", "exp009c_x9c_iter100": "c3json"} | {key: "–" if key in API_MODELS else "PE" for key, _, tier in LEADERBOARD if tier in ("gold", "silver", "bronze")}
+CAPTION_MODES = {"exp009_sft0_uhq_iter31k": "c3json", "exp009c_x9c_iter100": "c3json", "nemotron_labs_image_30b_a3b_nope": "–"} | {key: "–" if key in API_MODELS else "PE" for key, _, tier in LEADERBOARD if tier in ("gold", "silver", "bronze")}
 CAPTION_MODE_BY_GROUP = {"c3p5dense_k19_sq": "k19", "c4dense_qk19_sq": "qk19"}
 LOCAL_IMAGE_ROOT = Path.home() / "cache" / "qimagebench_images"
 DISPLAY_NAMES = {key: label for key, label, _ in LEADERBOARD}
 RUN_ORDER = {key: index for index, (key, _, _) in enumerate(LEADERBOARD)}
+if VIEW_MODE == "experiment_arm":
+    for order, (reference, label) in enumerate(ARM_REFERENCE_NAMES.items()):
+        DISPLAY_NAMES[reference] = label
+        RUN_ORDER[reference] = order - len(ARM_REFERENCE_NAMES)
 RUN_TIERS = {key: tier for key, _, tier in LEADERBOARD if tier}
+if VIEW_MODE == "experiment_arm":
+    RUN_TIERS.update({reference: "oracle" for reference, label in ARM_REFERENCE_NAMES.items() if "oracle" in label})
 TIER_COLORS = {"gold": "rgba(255, 196, 0, 0.16)", "silver": "rgba(150, 160, 175, 0.16)", "bronze": "rgba(205, 127, 50, 0.13)", "cosmos3": "rgba(120, 210, 120, 0.10)", "cosmos3p5": "rgba(40, 160, 70, 0.16)"}
+TIER_COLORS["arm"] = "rgba(70, 130, 220, 0.14)"
+TIER_COLORS["oracle"] = "rgba(255, 160, 40, 0.16)"
 MEDAL_TIERS = ["gold", "silver", "bronze"]
-HIDDEN_RUNS = {"ming_image_0p2_design_pe_smoke", "exp009_sft0_uhq_iter31k_16x9", "exp009_sft0_uhq_iter31k_mix7", "exp009_sft0_uhq_iter31k_mix7_resizeto1x1", "c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_r1029", "c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000"}
-HIDDEN_MARKERS = ("_vio", "c4_470b_exp")
+INFO_HEADERS = ["size", "caption"]
+INFO_WIDTHS = [1.1, 1]
+MODEL_WIDTH = 2.6 if VIEW_MODE == "experiment_arm" else 4
 ALL_SUBSETS = ["cosmos500", "arena1000"]
 PROMPT_ROOT = "s3://nv-00-10206-vfm/debug/xingqianx/evaluation/qimagebench"
 PROMPT_SETS = {"cosmos500": f"{PROMPT_ROOT}/cosmos500.json", "arena1000": f"{PROMPT_ROOT}/arena1000.json"}
-PARTITIONS = ["all", "cosmos", "arena", "arena_noocr", "arena_ocr"]
+TEXT_HEAVY = "text_heavy"
+TEXT_HEAVY_GROUPS = {
+    "poster": [("Graphic Design & Typography", "Posters", None), ("Text, Diagrams and UI", "Posters and Design", None), ("Sports & Fitness", "Sports Graphics", "Sports Posters")],
+    "banner/flyer": [("Graphic Design & Typography", "Small Business Print", "Banners"), ("Graphic Design & Typography", "Small Business Print", "Flyers"), ("Graphic Design & Typography", "Social Media & Marketing", "Channel Banners"), ("Graphic Design & Typography", "Social Media & Marketing", "Digital Banners")],
+    "infographic/chart/flowchart": [("Infographics & Education", "Infographics", None), ("Text, Diagrams and UI", "Infographics", None), ("Text, Diagrams and UI", "Structuralized Diagrams", None), ("Graphic Design & Typography", "Social Media & Marketing", "Marketplace Cards: Product Infographics")],
+    "book/album cover": [("Graphic Design & Typography", "Print & Editorial", "Books"), ("Graphic Design & Typography", "Print & Editorial", "Albums"), ("Graphic Design & Typography", "Print & Editorial", "Magazines")],
+    "typography": [("Graphic Design & Typography", "Typography", None)],
+    "UI/app": [("UI & Digital", "Interfaces", None), ("UI & Digital", "Screens in Context", None), ("UI & Digital", "Digital Assets", "UI Components"), ("UI & Digital", "Digital Assets", "Game Assets: HUD"), ("Text, Diagrams and UI", "Screenshot of Digital Interfaces", None)],
+}
+PARTITIONS = ["all", "cosmos", "arena", "arena_noocr", "arena_ocr", "text_heavy"]
 SUBSETS = {"cosmos": "cosmos500", "arena": "arena1000", "arena_noocr": "arena1000_noocr", "arena_ocr": "arena1000_ocr"}
 LEVEL1 = ["Quality", "Aesthetics", "Alignment", "Real-world Fidelity", "Creative Generation"]
 RESULT_FILE = "qimagebench_result.json"
+CACHE_TTL = 600
 GCS_CREDENTIAL_PATH = os.path.expanduser("~/Project/trichord/credentials/gcs.secret")
 IMAGE_PATTERN = re.compile(r"^((cosmos500|arena1000)_\d+)_0\.(png|webp|jpg|jpeg)$")
 IMAGES_PER_PAGE = 50
@@ -91,7 +150,9 @@ GRID_CSS = """<style>
 [class*="st-key-head_"] [data-testid="stHorizontalBlock"] { border-bottom: none; }
 </style>"""
 
-st.set_page_config(page_title="QImageBench S3 Viewer", page_icon="🖼️", layout="wide")
+PAGE_TITLE = f"Experiment Arms · cfg {ARM_CFG}" if VIEW_MODE == "experiment_arm" else "QImageBench S3 Viewer"
+PAGE_ICON = "🧬" if VIEW_MODE == "experiment_arm" else "🖼️"
+st.set_page_config(page_title=PAGE_TITLE, page_icon=PAGE_ICON, layout="wide")
 
 
 def split_uri(uri: str) -> tuple[str, str]:
@@ -118,8 +179,24 @@ def read_json(uri: str):
     return json.loads(gcs().get_object(Bucket=bucket, Key=key)["Body"].read())
 
 
+def arm_label(name: str) -> str:
+    match = ARM_PATTERN.search(name)
+    if not match:
+        return name
+    arm, sub_arm, iteration = match.groups()
+    return f"cosmos4 exp{arm}_{sub_arm} · iter{int(iteration) // 1000}k"
+
+
+def info_cells(run: str) -> list[str]:
+    group = run.rsplit("/", 2)[-2]
+    return [MODEL_SIZES.get(run_key(run)) or SIZE_BY_GROUP.get(group, "–"), caption_mode(run)]
+
+
 def run_key(run: str) -> str:
     parent, name = run.rsplit("/", 2)[-2:]
+    if ARM_PATTERN.search(name):
+        DISPLAY_NAMES.setdefault(f"{parent}/{name}", arm_label(name))
+        RUN_TIERS.setdefault(f"{parent}/{name}", "arm")
     return f"{parent}/{name}" if f"{parent}/{name}" in DISPLAY_NAMES else name
 
 
@@ -152,23 +229,61 @@ def run_group(run: str) -> str:
 
 def is_hidden(path: str) -> bool:
     parent, name = path.rsplit("/", 2)[-2:]
-    return name in HIDDEN_RUNS or f"{parent}/{name}" in HIDDEN_RUNS or any(marker in name for marker in HIDDEN_MARKERS)
+    if VIEW_MODE == "experiment_arm":
+        return f"{parent}/{name}" not in ARM_REFERENCES and not ARM_PATTERN.search(name)
+    return name not in RUN_ORDER and f"{parent}/{name}" not in RUN_ORDER
 
 
 def child_prefixes(bucket: str, key: str) -> tuple[list[str], bool]:
-    response = gcs().list_objects_v2(Bucket=bucket, Prefix=key, Delimiter="/", MaxKeys=100)
-    has_images = any(IMAGE_PATTERN.match(obj["Key"][len(key):]) for obj in response.get("Contents", []))
-    return [p["Prefix"] for p in response.get("CommonPrefixes", [])], has_images
+    prefixes, has_images = [], False
+    for page in gcs().get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=key, Delimiter="/"):
+        prefixes += [p["Prefix"] for p in page.get("CommonPrefixes", [])]
+        has_images = has_images or any(IMAGE_PATTERN.match(obj["Key"][len(key):]) for obj in page.get("Contents", []))
+    return prefixes, has_images
 
 
-@st.cache_resource(show_spinner="Listing runs...")
-def list_runs() -> list[str]:
+@st.cache_resource(ttl=CACHE_TTL)
+def run_guidance(run: str) -> str | None:
+    try:
+        guidance = read_json(f"{run}/config.json").get("guidance")
+    except Exception:
+        return "1" if run.endswith(ARM_SUFFIX) else None
+    return None if guidance is None else f"{float(guidance):g}"
+
+
+@st.cache_resource(ttl=CACHE_TTL)
+def run_has_images(run: str) -> bool:
+    bucket, key = split_uri(f"{run}/")
+    response = gcs().list_objects_v2(Bucket=bucket, Prefix=key, Delimiter="/", MaxKeys=20)
+    return any(IMAGE_PATTERN.match(obj["Key"][len(key):]) for obj in response.get("Contents", []))
+
+
+@st.cache_resource(ttl=CACHE_TTL)
+def run_has_result(run: str) -> bool:
+    bucket, key = split_uri(f"{run}/{RESULT_FILE}")
+    try:
+        gcs().head_object(Bucket=bucket, Key=key)
+    except Exception:
+        return False
+    return True
+
+
+@st.cache_resource(ttl=CACHE_TTL, show_spinner="Listing runs...")
+def list_runs(view_mode: str) -> list[str]:
     runs = []
-    for root in RUN_ROOTS:
+    arm_mode = view_mode.startswith("experiment_arm")
+    for root in RUN_ROOTS[1:] if arm_mode else RUN_ROOTS:
         bucket, key = split_uri(f"{root}/")
         for child in child_prefixes(bucket, key)[0]:
             grandchildren, has_images = child_prefixes(bucket, child)
             runs += [f"s3://{bucket}/{p.rstrip('/')}" for p in ([child] if has_images else grandchildren) if not is_hidden(p.rstrip("/"))]
+    if arm_mode:
+        with ThreadPoolExecutor(16) as pool:
+            meta = dict(zip(runs, pool.map(lambda run: (run_guidance(run), run_has_result(run), run_has_images(run)), runs)))
+        runs = [run for run in runs if run_key(run) in ARM_REFERENCES or meta[run][0] == ARM_CFG or (meta[run][0] is None and ARM_CFG in ARM_UNTAGGED_CFGS)]
+        present = {run_key(run) for run in runs if meta[run][2]}
+        runs = [run for run in runs if ARM_FALLBACKS.get(run_key(run)) not in present]
+        runs = list({run_label(run): run for run in sorted(runs, key=lambda run: (meta[run][0] is not None, meta[run][1], not run.endswith(ARM_SUFFIX)))}.values())
     return sorted(runs, key=run_rank)
 
 
@@ -189,7 +304,7 @@ def fetch_run(run: str) -> dict:
     return {"images": images, "config": config, "result": result}
 
 
-@st.cache_resource(show_spinner="Loading all runs...")
+@st.cache_resource(ttl=CACHE_TTL, show_spinner="Loading all runs...")
 def load_all_runs(runs: tuple[str, ...]) -> dict[str, dict]:
     with ThreadPoolExecutor(16) as pool:
         return dict(zip(runs, pool.map(fetch_run, runs)))
@@ -216,6 +331,9 @@ def load_generation_prompts(uris: tuple[str, ...]) -> dict[str, str]:
 def reload_all() -> None:
     list_runs.clear()
     load_all_runs.clear()
+    run_guidance.clear()
+    run_has_result.clear()
+    run_has_images.clear()
 
 
 def partition_ids(prompts: dict[str, dict]) -> dict[str, list[str]]:
@@ -226,6 +344,7 @@ def partition_ids(prompts: dict[str, dict]) -> dict[str, list[str]]:
         "arena": arena,
         "arena_noocr": [pid for pid in arena if str(prompts[pid].get("ocr")) == "False"],
         "arena_ocr": [pid for pid in arena if str(prompts[pid].get("ocr")) == "True"],
+        TEXT_HEAVY: sorted(text_heavy_ids()["any"]),
     }
 
 
@@ -235,6 +354,8 @@ def mean_or_none(values: list) -> float | None:
 
 def partition_stats(result: dict | None, partition: str) -> dict | None:
     subsets = (result or {}).get("subsets", {})
+    if partition not in SUBSETS and partition != "all":
+        return None
     if partition != "all":
         stats = subsets.get(SUBSETS[partition])
         return stats if stats and stats.get("total") is not None else None
@@ -254,6 +375,17 @@ def parse_list(value) -> list:
         return ast.literal_eval(value) if isinstance(value, str) else list(value or [])
     except (ValueError, SyntaxError):
         return [value]
+
+
+def matches_rules(taxonomy: list, rules: list[tuple]) -> bool:
+    return any(len(taxonomy) > 1 and taxonomy[0] == top and taxonomy[1] == second and (prefix is None or (len(taxonomy) > 2 and str(taxonomy[2]).startswith(prefix))) for top, second, prefix in rules)
+
+
+@st.cache_resource(show_spinner=False)
+def text_heavy_ids() -> dict[str, set[str]]:
+    taxonomies = {pid: parse_list(prompt.get("taxonomy")) for pid, prompt in load_prompts().items()}
+    groups = {group: {pid for pid, taxonomy in taxonomies.items() if matches_rules(taxonomy, rules)} for group, rules in TEXT_HEAVY_GROUPS.items()}
+    return {"any": set().union(*groups.values())} | groups
 
 
 def score_table(runs: list[str], loaded: dict[str, dict], ids: list[str], partition: str) -> pd.DataFrame:
@@ -343,14 +475,15 @@ def toggle_run(key: str, run: str) -> None:
 def run_grid(runs: list[str], table: pd.DataFrame, key: str) -> None:
     st.html(GRID_CSS)
     grid = st.container(key=f"grid_{key}", gap=None)
-    widths = [0.35, 4, 1.1, 1] + [1] * len(table.columns)
+    widths = [0.35, MODEL_WIDTH, *INFO_WIDTHS] + [1] * len(table.columns)
+    first_score = 2 + len(INFO_HEADERS)
     header = grid.container(key=f"head_{key}").columns(widths, vertical_alignment="bottom")
-    header[2].html(HEADER_LABEL.format("size"))
-    header[3].html(HEADER_LABEL.format("caption"))
+    for cell, name in zip(header[2:first_score], INFO_HEADERS):
+        cell.html(HEADER_LABEL.format(name))
     sort_key = f"sort_{key}"
     st.session_state.setdefault(sort_key, NAME_SORT)
     header[1].button(f"**model**{' ▼' if st.session_state[sort_key] == NAME_SORT else ''}", key=f"sortby_{key}_{NAME_SORT}", type="tertiary", on_click=st.session_state.__setitem__, args=(sort_key, NAME_SORT))
-    for cell, name in zip(header[4:], table.columns):
+    for cell, name in zip(header[first_score:], table.columns):
         arrow = " ▼" if st.session_state[sort_key] == name else ""
         cell.button(f"**{name}**{arrow}", key=f"sortby_{key}_{name}", type="tertiary", on_click=st.session_state.__setitem__, args=(sort_key, name))
     by_label = {run_label(run): run for run in runs}
@@ -364,10 +497,13 @@ def run_grid(runs: list[str], table: pd.DataFrame, key: str) -> None:
         row = grid.container(key=f"tier{tier}_{key}_{index}").columns(widths, vertical_alignment="center")
         picked = run in st.session_state[key]
         row[0].checkbox(run_label(run), value=picked, key=f"check_{key}_{run}_{picked}", on_change=toggle_run, args=(key, run), label_visibility="collapsed")
-        row[1].button(run_label(run), key=f"pick_{key}_{run}", type="tertiary", on_click=toggle_run, args=(key, run))
-        row[2].markdown(MODEL_SIZES.get(run_key(run)) or SIZE_BY_GROUP.get(run.rsplit("/", 2)[-2], "–"))
-        row[3].markdown(caption_mode(run))
-        for cell, name in zip(row[4:], table.columns):
+        if VIEW_MODE == "experiment_arm":
+            row[1].markdown(run_label(run))
+        else:
+            row[1].button(run_label(run), key=f"pick_{key}_{run}", type="tertiary", on_click=toggle_run, args=(key, run))
+        for cell, value in zip(row[2:first_score], info_cells(run)):
+            cell.markdown(value)
+        for cell, name in zip(row[first_score:], table.columns):
             cell.markdown(format_value(table.at[run_label(run), name]))
 
 
@@ -386,22 +522,24 @@ def image_url(uri: str) -> str:
     return gcs().generate_presigned_url("get_object", Params={"Bucket": bucket, "Key": key}, ExpiresIn=URL_EXPIRES)
 
 
-all_runs = list_runs()
+all_runs = list_runs(f"{VIEW_MODE}_cfg{ARM_CFG}{'_vs4' if ARM_COMPARE else ''}" if VIEW_MODE == "experiment_arm" else VIEW_MODE)
 loaded = load_all_runs(tuple(all_runs))
 prompts = load_prompts()
 partitions = partition_ids(prompts)
-runs_key = "runs_qimagebench"
+runs_key = f"runs_qimagebench_{VIEW_MODE}_{ARM_CFG}"
 st.session_state.setdefault(runs_key, [])
 
 with st.sidebar:
     partition = st.segmented_control("Partition", PARTITIONS, default="all", required=True)
-    st.header("Runs")
-    selected_runs = st.multiselect("Result folders", all_runs, format_func=lambda run: f"{run_group(run)}/{run_label(run)}", key=runs_key)
+    if VIEW_MODE == "experiment_arm":
+        selected_runs = [run for run in all_runs if run in st.session_state[runs_key]]
+    else:
+        st.header("Runs")
+        selected_runs = st.multiselect("Result folders", all_runs, format_func=lambda run: f"{run_group(run)}/{run_label(run)}", key=runs_key)
 
     st.header("Filter")
     ids = partitions[partition]
-    top_categories = sorted({parse_list(prompts[pid].get("taxonomy"))[0] for pid in ids if parse_list(prompts[pid].get("taxonomy"))})
-    category = st.selectbox("Taxonomy (top level)", ["any"] + top_categories)
+    category = st.selectbox("Text heavy group", ["any", *TEXT_HEAVY_GROUPS]) if partition == TEXT_HEAVY else "any"
     forms = sorted({prompts[pid].get("prompt_form", "") for pid in ids})
     form = st.selectbox("Prompt form", ["any"] + forms)
     jump = st.text_input("Jump to prompt id (e.g. arena1000_0042)", "").strip()
@@ -417,8 +555,14 @@ with st.sidebar:
     show_generation_prompt = st.checkbox("Show generation prompt per run", False)
     st.button("Reload runs from S3", on_click=reload_all)
 
-st.title(f"🖼️ QImageBench S3 Viewer · {partition}")
-st.caption(f"prompt sets: {PROMPT_ROOT} · image roots: {', '.join(RUN_ROOTS)}")
+st.title(f"{PAGE_ICON} {PAGE_TITLE} · {partition}")
+if VIEW_MODE == "experiment_arm":
+    links = [f'<b>cfg {cfg}</b>' if cfg == ARM_CFG else f'<a href="{path}" target="_self">cfg {cfg}</a>' for cfg, path in ARM_PAGES.items()]
+    st.markdown(" · ".join(links), unsafe_allow_html=True)
+    if ARM_CFG in ARM_COMPARE_CFGS:
+        st.checkbox("Compare with cfg 4", key=ARM_COMPARE_KEY)
+else:
+    st.caption(f"prompt sets: {PROMPT_ROOT} · image roots: {', '.join(RUN_ROOTS)}")
 
 run_grid(all_runs, score_table(all_runs, loaded, ids, partition), runs_key)
 with st.expander(f"Level-1 breakdown · {partition}"):
@@ -426,7 +570,7 @@ with st.expander(f"Level-1 breakdown · {partition}"):
 with st.expander(f"Level-2 breakdown · {partition}"):
     st.dataframe(tier_styler(level2_table(all_runs, loaded, partition), all_runs), column_config={"_index": st.column_config.TextColumn("run", pinned=True)}, height="content")
 if not selected_runs:
-    st.info("Click a run name above (or pick in the sidebar) to compare images.")
+    st.info("Tick a checkbox above to compare images." if VIEW_MODE == "experiment_arm" else "Click a run name above (or pick in the sidebar) to compare images.")
     st.stop()
 
 if jump:
@@ -434,7 +578,7 @@ if jump:
 else:
     prompt_ids = [
         pid for pid in ids
-        if (category == "any" or (parse_list(prompts[pid].get("taxonomy")) or [None])[0] == category)
+        if pid in text_heavy_ids()[category] or category == "any"
         and (form == "any" or prompts[pid].get("prompt_form") == form)
     ]
 

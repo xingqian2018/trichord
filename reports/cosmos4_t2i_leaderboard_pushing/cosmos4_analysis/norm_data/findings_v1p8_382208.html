@@ -1,0 +1,8 @@
+<ul class="find">
+<li><b>Q、O 的 head 很不均匀，K、V 很均匀</b>：同一层 64 个 head 范数的 CV 中位数，Q 为 0.38、O 为 0.45，K、V 只有约 0.11。例如第 79 层，Q 的 head 范数从 2.1（h57）到 29.8（h50），而 K 在 18.7–26.9 之间；第 27 层 O 从 2.1（h61）到 32.2（h43）。</li>
+<li><b>v1p7 → v1p8 的 9344 步里，head 格局没变</b>：两个 checkpoint 每层 64 个 head 的范数，相关系数中位数在 0.998 以上（最低的 V 也有 0.988）。整层范数的变化是：V −2.1%、K −1.6%、Q −0.2%、O −0.3%；routed experts、shared expert 都在 ±0.2% 以内；router +0.6%（第 6 层 +12%）；input_layernorm −1.9%（第 9 层 −25%）。</li>
+<li><b>EMA参数与参数的差距缩小</b>：整体 ‖参数 − EMA参数‖ / ‖参数‖，v1p7 372864 是 10.2%，v1p8 382208 是 5.8%。</li>
+<li><b>routed experts</b>：同一层内 expert 范数差别可以达到 10 倍，例如第 29 层 gate 从 7.7（e62）到 77.6。第 20–29 层与第 40–46、54–63、74–83 层，各 expert 的范数分布高度一致（相关系数 0.9 以上），两个 checkpoint 都是如此。</li>
+<li><b>RMSNorm</b>：前 12 层的 input_layernorm 增益整体很小，范数只有 0.18–1.7；全 1 时是 64。</li>
+<li><b>参数量</b>：v1p7 比 v1p8 多 442,368 个参数，全部来自 action 投影：<code>action2llm</code> / <code>llm2action</code> 在 v1p7 是 64 维，在 v1p8 是 10 维。</li>
+</ul>

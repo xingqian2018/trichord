@@ -1,0 +1,44 @@
+2026-02
+Xingqian Xu
+
+Executive Summary:
+
+  *
+Cosmos3 T2I Experiment on 100K Text Rendering SDG.
+  *
+Cosmos3 T2I Text Rendering SDG scale up from 100K to 1M (Stage A).
+  *
+Cosmos3 Updated T2I Evaluation Scripts.
+  *
+Generation Capability Dataset Verification (several round).
+
+Details:
+
+  *
+EXDAITR000 - series, results log into [Sheet<https://docs.google.com/spreadsheets/d/1A5iTBkpdCfJ7NGBVO7LwI34xuFF6ZOi4KaIFXffTzC8/edit?usp=sharing>], report in [Doc<https://docs.google.com/document/d/16pV8sIkcTlHO_etvtbPF2ZhnpYMfvOGp-VrwurGSmCQ/edit?tab=t.p9ujyr7hsifp>]
+     *
+Conclusion as followings:
+        *   TextRenderSGD-100K is effective in data mixture with ratio ~ 1/2000.
+
+        *   TextRenderSGD-100K with higher mixture rate will hurts the model generality badly.
+
+        *   2 Runs of UGB shows the score is stable, with ~0.5% std @Jiashu Xu<mailto:jiashux@nvidia.com>
+
+        *
+UGB (General score) and GNED/PNED (Text score) are highly correlated.
+        *   At the pretraining stage, text-gen capabilities emerged with the general capabilities of the diffusion model.
+
+  *
+TextRenderSGD scale up to 1M (Stage A in progress...).
+     *
+Debug and optimize the SGD pipeline @Seungjun Nah<mailto:snah@nvidia.com>
+  *
+Cosmos3 Updated T2I Evaluation Scripts. [MR<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgitlab-master.nvidia.com%2Fdir%2Fimaginaire4%2F-%2Fmerge_requests%2F6365&data=05%7C02%7Cxingqianx%40nvidia.com%7C86e426292eb04f0a72ba08de4fe9bb42%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639036062450076347%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=dSd5EX%2BbCurMAk2sasQSJ6fec1KJV%2FS4AfE3jOei1fY%3D&reserved=0>1] @Jiashu Xu<mailto:jiashux@nvidia.com> @Yogesh Balaji<mailto:ybalaji@nvidia.com> @Mengyao Xu<mailto:mengyaox@nvidia.com>
+     *
+Reproducible random seed for evaluation / EMA supported / other optimization.
+     *
+UGB score script optimization, runs 2x faster. [MR2 depends on MR<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgitlab-master.nvidia.com%2Fdir%2Fimaginaire4%2F-%2Fmerge_requests%2F6365&data=05%7C02%7Cxingqianx%40nvidia.com%7C86e426292eb04f0a72ba08de4fe9bb42%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639036062450076347%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=dSd5EX%2BbCurMAk2sasQSJ6fec1KJV%2FS4AfE3jOei1fY%3D&reserved=0>1]
+  *
+Generation Capability Dataset @Jinwei Gu @Ting-Chun Wang<mailto:tingchunw@nvidia.com>(on Cosmos2&3) [Doc<https://docs.google.com/document/d/1ObxArWF3TI50yE2mh_bm8vGvs6WHO9yy_Qc-AdWSofE/edit?usp=sharing>]
+     *
+Error checking: FoodCutting; Animal; Sport; Face; Hand; CarCrash; HoI; Warehouse

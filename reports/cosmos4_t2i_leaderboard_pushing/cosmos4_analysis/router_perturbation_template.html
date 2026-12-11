@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root {
+  --bg: #fcfcfb; --panel: #ffffff; --ink: #1d2027; --ink-2: #4a505c; --ink-3: #7a808c;
+  --rule: #e4e6ea; --track: #f0f1f3; --accent: #3b6fd4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181d; --panel: #1d2026; --ink: #e8eaee; --ink-2: #b4b9c3; --ink-3: #868c98;
+    --rule: #2c3038; --track: #252830; --accent: #5b87e0;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
+main { max-width: 1500px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h3 { font-size: 15px; margin: 0 0 8px; }
+h4 { font-size: 14px; margin: 18px 0 4px; }
+.sub { color: var(--ink-2); margin: 0 0 14px; font-size: 13px; word-break: break-all; }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+.panel p { margin: 4px 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 12px 0 4px; }
+.controls.sticky { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.lbl { color: var(--ink-2); font-size: 13px; margin-right: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; vertical-align: middle; }
+.seg button { border: none; background: var(--track); color: var(--ink-2); padding: 4px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button.on { background: #6e40c9; color: #ffffff; font-weight: 600; }
+.controls .slider { margin-left: 12px; display: inline-flex; align-items: center; gap: 10px; vertical-align: middle; }
+.controls .slider input { accent-color: #6e40c9; }
+.controls .slider b { min-width: 9em; font-size: 13px; }
+.chart { position: relative; }
+.chart svg, .chart canvas { display: block; max-width: 100%; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 6px 9px; font-size: 12px; line-height: 1.5; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14); white-space: nowrap; z-index: 5; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--ink-2); margin: 8px 0 0; }
+.legend label { cursor: pointer; user-select: none; }
+.legend .sw { display: inline-block; width: 20px; height: 0; border-top-width: 2.5px; vertical-align: middle; margin-right: 6px; }
+.note { color: var(--ink-3); font-size: 12.5px; }
+table.sum { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+table.sum th, table.sum td { border-bottom: 1px solid var(--rule); padding: 3px 12px; text-align: right; }
+table.sum th:first-child, table.sum td:first-child { text-align: left; }
+table.sum th { color: var(--ink-2); font-weight: 600; }
+table.legend-table td, table.legend-table th { text-align: left; white-space: nowrap; }
+table.legend-table td:last-child, table.legend-table th:last-child { text-align: right; }
+table.legend-table tr[data-k]:hover { background: var(--track); }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 6px 0; }
+.thumbs figure { margin: 0; }
+.thumbs img { width: 100%; border-radius: 6px; display: block; }
+.thumbs figcaption { font-size: 12px; color: var(--ink-2); text-align: center; }
+.prompt { font-size: 12.5px; color: var(--ink-2); max-height: 4.8em; overflow: hidden; }
+input[type=range] { width: min(520px, 60vw); vertical-align: middle; }
+.grid2 { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 4px 18px; }
+.grid2 h4 { margin: 10px 0 2px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p class="sub" id="subtitle"></p>
+<div class="controls sticky" id="controls"></div>
+<section class="panel"><h3 id="h-legend"></h3><div id="legend-table"></div><p class="note" id="n-legend"></p></section>
+<section class="panel"><h3 id="h-layer"></h3><div class="grid2" id="c-layer"></div><p class="note" id="n-layer"></p></section>
+<section class="panel"><h3 id="h-step"></h3><div class="grid2" id="c-step"></div><p class="note" id="n-step"></p></section>
+<section class="panel"><h3 id="h-probes"></h3><div id="probes"></div></section>
+</main>
+<script>
+const D = __DATA__;
+const T = __TEXT__;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (v, d = 3) => (v == null || !isFinite(v) ? "–" : v.toFixed(d));
+const state = { run: 0, metric: "overlap", lmode: "avg", lrange: 0, layer: 0, smode: "range", srange: "skip0", step: 0, hidden: new Set(D.runs[0].noise_keys.slice(0, -1)) };
+const R = () => D.runs[state.run];
+const FIXED_COLORS = { repeat: "#2f9e44", prompt_drop: "#ae3ec9", control_noise: "#f08c00", control_prompt: "#e03131", control_both: "#7a4a1d" };
+const NOISE_COLORS = ["#74c0fc", "#228be6", "#1864ab", "#0b3d91", "#091e4d"];
+
+function color(key) {
+  const index = R().noise_keys.indexOf(key);
+  return index >= 0 ? NOISE_COLORS[Math.min(index, NOISE_COLORS.length - 1)] : FIXED_COLORS[key];
+}
+function dash(key) { return key.startsWith("control") ? "8 4" : ""; }
+function condLabel(key) {
+  const run = R();
+  if (run.noise_keys.includes(key)) return T.cond.noise.replace("{t}", run.noise_t[key]).replace("{cos}", fmt(run.noise_cosine[key], 4));
+  if (key === "prompt_drop") return T.cond.prompt_drop.replace("{pct}", run.drop_percent);
+  return T.cond[key];
+}
+function randomRef() { const run = R(); return state.metric === "overlap" ? run.top_k / run.num_experts : 1 / run.num_experts; }
+function branchName(branch) { const name = R().branches[branch]; return T.branch_names[name] || name; }
+function stepRanges() { return R().windows.filter(([name]) => name !== "all"); }
+function layerSpan() {
+  const run = R();
+  if (state.lmode === "avg") return [0, run.num_layers];
+  if (state.lmode === "range") return run.layer_groups[Math.min(state.lrange, run.layer_groups.length - 1)];
+  return [state.layer, state.layer + 1];
+}
+function stepSpan() {
+  const run = R();
+  if (state.smode === "avg") return [0, run.num_steps];
+  if (state.smode === "range") { const w = stepRanges().find(item => item[0] === state.srange) || stepRanges()[0]; return [w[1], w[2]]; }
+  return [state.step, state.step + 1];
+}
+function layerDesc() {
+  const [a, b] = layerSpan();
+  if (state.lmode === "avg") return T.desc_all_layers;
+  return state.lmode === "range" ? T.desc_layers.replace("{a}", a).replace("{b}", b - 1) : T.desc_layer.replace("{l}", a);
+}
+function stepDesc() {
+  const [a, b] = stepSpan();
+  if (state.smode === "avg") return T.desc_all_steps;
+  return state.smode === "range" ? T.desc_steps.replace("{a}", a).replace("{b}", b - 1) : T.desc_step.replace("{t}", a);
+}
+function source(key, branch, probe) { return (probe ? probe.grid : R().mean)[state.metric][key][branch]; }
+function meanOver(g, [s0, s1], [l0, l1]) {
+  let sum = 0;
+  for (let t = s0; t < s1; t++) for (let l = l0; l < l1; l++) sum += g[t][l];
+  return sum / ((s1 - s0) * (l1 - l0));
+}
+function rawAcrossLayers(key, branch, probe) {
+  const g = source(key, branch, probe), span = stepSpan();
+  return Array.from({ length: R().num_layers }, (_, l) => meanOver(g, span, [l, l + 1]));
+}
+function rawAcrossSteps(key, branch, probe) {
+  const g = source(key, branch, probe), span = layerSpan();
+  return Array.from({ length: R().num_steps }, (_, t) => meanOver(g, [t, t + 1], span));
+}
+function cellValue(key, branch, probe) { return meanOver(source(key, branch, probe), stepSpan(), layerSpan()); }
+function refs() { return [{ y: randomRef(), label: T.random.replace("{value}", fmt(randomRef(), 4)), color: cssVar("--ink-3") }]; }
+function visible(keys) { return keys.filter(k => !state.hidden.has(k)); }
+
+function ticks(lo, hi, count) {
+  const span = hi - lo;
+  if (!(span > 0)) return [lo];
+  const raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw))), err = raw / mag;
+  const step = (err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1) * mag;
+  const out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function placeTip(host, tip, ev) {
+  const box = host.getBoundingClientRect();
+  let left = ev.clientX - box.left + 14;
+  if (left + tip.offsetWidth > box.width) left = ev.clientX - box.left - tip.offsetWidth - 14;
+  tip.style.left = `${Math.max(0, left)}px`;
+  tip.style.top = `${ev.clientY - box.top + 12}px`;
+}
+
+function lineChart(host, o) {
+  const W = Math.max(480, host.clientWidth), H = o.height || 340, m = { l: 56, r: 18, t: 14, b: 42 };
+  const n = o.x.length, X = i => m.l + (n > 1 ? i / (n - 1) : 0.5) * (W - m.l - m.r);
+  const [lo, hi] = o.y, Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const ink3 = cssVar("--ink-3"), rule = cssVar("--rule");
+  const yFmt = v => (v == null || !isFinite(v) ? "–" : o.yFmt ? o.yFmt(v) : fmt(v));
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  for (const v of ticks(lo, hi, 6)) {
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${rule}"/>`;
+    s += `<text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="${ink3}">${+v.toFixed(3)}</text>`;
+  }
+  for (const v of ticks(o.x[0], o.x[n - 1], 12)) {
+    const i = o.x.indexOf(v);
+    if (i >= 0) s += `<text x="${X(i)}" y="${H - m.b + 16}" text-anchor="middle" font-size="11" fill="${ink3}">${v}</text>`;
+  }
+  s += `<text x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${ink3}">${esc(o.xTitle)}</text>`;
+  for (const ref of o.refs || []) {
+    if (ref.y < lo || ref.y > hi) continue;
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(ref.y)}" y2="${Y(ref.y)}" stroke="${ref.color}" stroke-dasharray="2 4" stroke-width="1.5"/>`;
+    s += `<text x="${W - m.r - 4}" y="${Y(ref.y) - 5}" text-anchor="end" font-size="11" fill="${ref.color}">${esc(ref.label)}</text>`;
+  }
+  if (o.band && o.band[1] - o.band[0] < n) {
+    const [a, b] = o.band, half = n > 1 ? (W - m.l - m.r) / (n - 1) / 2 : 0;
+    if (b - a === 1) s += `<line x1="${X(a)}" x2="${X(a)}" y1="${m.t}" y2="${H - m.b}" stroke="${cssVar("--accent")}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    else s += `<rect x="${Math.max(m.l, X(a) - half)}" y="${m.t}" width="${Math.min(W - m.r, X(b - 1) + half) - Math.max(m.l, X(a) - half)}" height="${H - m.t - m.b}" fill="${cssVar("--accent")}" fill-opacity="0.09"/>`;
+  }
+  for (const se of o.series) {
+    let d = "", pen = false;
+    se.values.forEach((v, i) => {
+      if (v == null || !isFinite(v)) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${X(i).toFixed(1)},${Y(Math.min(hi, Math.max(lo, v))).toFixed(1)}`;
+      pen = true;
+    });
+    s += `<path d="${d}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round"${se.dash ? ` stroke-dasharray="${se.dash}"` : ""}/>`;
+  }
+  s += `<line class="hover" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" stroke="${ink3}" visibility="hidden"/>`;
+  s += `<rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" style="cursor:${o.onPick ? "pointer" : "crosshair"}"/></svg>`;
+  host.innerHTML = `${s}<div class="tip" hidden></div>`;
+  const svg = host.querySelector("svg"), tip = host.querySelector(".tip"), hover = svg.querySelector("line.hover"), rect = svg.querySelector("rect");
+  const indexAt = ev => {
+    const box = svg.getBoundingClientRect(), px = ((ev.clientX - box.left) * W) / box.width;
+    return Math.max(0, Math.min(n - 1, Math.round(((px - m.l) / (W - m.l - m.r)) * (n - 1))));
+  };
+  rect.addEventListener("mousemove", ev => {
+    const i = indexAt(ev);
+    hover.setAttribute("x1", X(i));
+    hover.setAttribute("x2", X(i));
+    hover.setAttribute("visibility", "visible");
+    const rows = o.series.map(se => [se, se.values[i]]).sort((a, b) => (b[1] ?? -1e9) - (a[1] ?? -1e9));
+    tip.innerHTML = `<b>${esc(o.xTitle)} ${o.x[i]}</b><br>` + rows.map(([se, v]) => `<span style="color:${se.color}">■</span> ${esc(se.label)} <b>${yFmt(v)}</b>`).join("<br>");
+    tip.hidden = false;
+    placeTip(host, tip, ev);
+  });
+  rect.addEventListener("mouseleave", () => { tip.hidden = true; hover.setAttribute("visibility", "hidden"); });
+  if (o.onPick) rect.addEventListener("click", ev => o.onPick(indexAt(ev)));
+}
+
+function segControl(host, label, items, current, onPick) {
+  const wrap = document.createElement("span");
+  wrap.innerHTML = `<span class="lbl">${esc(label)}</span><span class="seg">${items.map(([v, text]) => `<button data-v="${esc(v)}">${esc(text)}</button>`).join("")}</span>`;
+  wrap.querySelectorAll("button").forEach(button => {
+    button.classList.toggle("on", String(current) === button.dataset.v);
+    button.addEventListener("click", () => { onPick(button.dataset.v); render(); });
+  });
+  host.appendChild(wrap);
+}
+function role(key) { return R().noise_keys.includes(key) || key === "prompt_drop" ? T.roles.perturb : T.roles[key]; }
+function legendTable(host, keys) {
+  const swatch = k => `<svg width="34" height="10"><line x1="1" x2="33" y1="5" y2="5" stroke="${color(k)}" stroke-width="2.5"${dash(k) ? ` stroke-dasharray="${dash(k)}"` : ""}/></svg>`;
+  const head = `<tr><th>${esc(T.col_show)}</th><th>${esc(T.col_line)}</th><th>${esc(T.condition)}</th><th>${esc(T.col_role)}</th><th>${esc(T.count)}</th></tr>`;
+  const row = k => `<tr data-k="${k}" style="cursor:pointer;opacity:${state.hidden.has(k) ? 0.4 : 1}"><td><input type="checkbox"${state.hidden.has(k) ? "" : " checked"}></td><td>${swatch(k)}</td><td>${esc(condLabel(k))}</td><td>${esc(role(k))}</td><td>${R().counts[k]}</td></tr>`;
+  const half = Math.ceil(keys.length / 2);
+  host.innerHTML = `<div class="grid2" style="--cols:2">${[keys.slice(0, half), keys.slice(half)].map(part => `<table class="sum legend-table">${head}${part.map(row).join("")}</table>`).join("")}</div>`;
+  host.querySelectorAll("tr[data-k]").forEach(row => row.addEventListener("click", () => {
+    const k = row.dataset.k;
+    if (state.hidden.has(k)) state.hidden.delete(k);
+    else state.hidden.add(k);
+    render();
+  }));
+}
+function modeControl(host, label, modes, mode, onMode, options, value, onValue) {
+  segControl(host, label, Object.entries(modes), mode, onMode);
+  if (!options) return;
+  const index = Math.max(0, options.findIndex(([v]) => String(v) === String(value)));
+  const wrap = document.createElement("span");
+  wrap.className = "slider";
+  wrap.innerHTML = `<input type="range" min="0" max="${options.length - 1}" step="1" value="${index}"><b></b>`;
+  const input = wrap.querySelector("input"), readout = wrap.querySelector("b");
+  input.style.width = `${Math.min(520, Math.max(160, options.length * 14))}px`;
+  readout.textContent = options[index][1];
+  input.addEventListener("input", () => {
+    const [v, text] = options[+input.value];
+    readout.textContent = text;
+    onValue(String(v));
+    render(true);
+  });
+  host.lastChild.appendChild(wrap);
+}
+function sideBySide(host, prefix, title) {
+  const branchIds = R().branches.map((_, b) => b);
+  host.style.setProperty("--cols", branchIds.length);
+  host.innerHTML = branchIds.map(b => `<div><h4>${esc(title(b))}</h4><div class="chart" id="${prefix}-${b}"></div></div>`).join("");
+  return branchIds;
+}
+
+function render(keepControls = false) {
+  const run = R();
+  if (!keepControls) renderControls(run);
+  renderBody(run);
+}
+
+function renderControls(run) {
+  document.title = T.title;
+  $("title").textContent = T.title;
+  const settings = run.settings;
+  $("subtitle").textContent = T.subtitle
+    .replace("{label}", run.label).replace("{probes}", run.probes.length).replace("{variants}", run.variants_per_probe)
+    .replace("{height}", settings.height).replace("{width}", settings.width).replace("{guidance}", settings.guidance)
+    .replace("{steps}", settings.num_inference_steps).replace("{ema}", settings.use_ema).replace("{date}", D.date);
+
+  const controls = $("controls");
+  controls.innerHTML = "";
+  if (D.runs.length > 1) segControl(controls, T.run, D.runs.map((r, i) => [i, r.label]), state.run, v => { state.run = +v; });
+  segControl(controls, T.metric, Object.entries(T.metric_names), state.metric, v => { state.metric = v; });
+  const newLine = () => {
+    const lineBreak = document.createElement("div");
+    lineBreak.style.flexBasis = "100%";
+    lineBreak.style.height = "0";
+    controls.appendChild(lineBreak);
+  };
+  newLine();
+  const layerOptions = state.lmode === "range" ? run.layer_groups.map(([a, b], i) => [i, `${a}–${b - 1}`])
+    : state.lmode === "single" ? Array.from({ length: run.num_layers }, (_, l) => [l, String(l)]) : null;
+  modeControl(controls, T.layer_sel, T.layer_modes, state.lmode, v => { state.lmode = v; }, layerOptions,
+    state.lmode === "range" ? state.lrange : state.layer, v => { if (state.lmode === "range") state.lrange = +v; else state.layer = +v; });
+  newLine();
+  const stepOptions = state.smode === "range" ? stepRanges().map(([name, a, b]) => [name, `${T.window_names[name] || name} (${a}–${b - 1})`])
+    : state.smode === "single" ? Array.from({ length: run.num_steps }, (_, t) => [t, String(t)]) : null;
+  modeControl(controls, T.step_sel, T.step_modes, state.smode, v => { state.smode = v; }, stepOptions,
+    state.smode === "range" ? state.srange : state.step, v => { if (state.smode === "range") state.srange = v; else state.step = +v; });
+}
+
+function renderBody(run) {
+  const keys = run.keys;
+  const metricName = T.metric_names[state.metric];
+
+  $("h-legend").textContent = T.h_legend;
+  legendTable($("legend-table"), keys);
+  $("n-legend").textContent = T.n_legend;
+
+  $("h-layer").textContent = `${T.h_layer} · ${metricName} · ${stepDesc()}`;
+  sideBySide($("c-layer"), "ly", b => branchName(b)).forEach(b => lineChart($(`ly-${b}`), {
+    x: Array.from({ length: run.num_layers }, (_, i) => i), xTitle: T.layer, y: [0, 1], height: 320, band: layerSpan(),
+    series: visible(keys).map(k => ({ label: condLabel(k), color: color(k), dash: dash(k), values: rawAcrossLayers(k, b) })),
+    refs: refs(),
+    onPick: l => { state.lmode = "single"; state.layer = l; render(); },
+  }));
+  $("n-layer").textContent = T.n_layer;
+
+  $("h-step").textContent = `${T.h_step} · ${metricName} · ${layerDesc()}`;
+  sideBySide($("c-step"), "st", b => branchName(b)).forEach(b => lineChart($(`st-${b}`), {
+    x: Array.from({ length: run.num_steps }, (_, i) => i), xTitle: T.step, y: [0, 1], height: 300, band: stepSpan(),
+    series: visible(keys).map(k => ({ label: condLabel(k), color: color(k), dash: dash(k), values: rawAcrossSteps(k, b) })),
+    refs: refs(),
+    onPick: t => { state.smode = "single"; state.step = t; render(); },
+  }));
+  $("n-step").textContent = T.n_step;
+
+  $("h-probes").textContent = T.h_probes;
+  $("probes").innerHTML = run.probes.map(probe => {
+    const thumbs = run.thumbs.map(name => {
+      const t = Object.entries(run.noise_t).find(([key]) => name === `${key}_0`);
+      const caption = t ? T.thumb_names.noise.replace("{t}", t[1]) : T.thumb_names[name] || name;
+      return `<figure><img loading="lazy" src="${probe.thumbs[name]}" alt="${esc(name)}"><figcaption>${esc(caption)}</figcaption></figure>`;
+    }).join("");
+    return `<h4>${esc(probe.id)}</h4><div class="prompt">${esc(probe.prompt)}</div><div class="note">${esc(T.control_prompt_id.replace("{id}", probe.control_prompt_id))}</div><div class="thumbs">${thumbs}</div>`;
+  }).join("");
+}
+
+render();
+let resizeTimer = null;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); });
+</script>
+</body>
+</html>

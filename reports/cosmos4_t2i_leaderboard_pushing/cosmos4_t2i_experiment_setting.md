@@ -14,15 +14,11 @@
 | `cosmos4_470bm235b_t2ionly_exp000_001`  | 4e-5    | × 2       |
 | `cosmos4_470bm235b_t2ionly_exp000_002`  | 1.4e-5  | × 0.7     |
 
-参考：
-- 之前 Cosmos3.5 470B t2i（`exp005_*_ultra_sanity`）用 2e-5、常数 lr，但 `muon_lr_scale = 0.5`；本组是 0.2，所以同为 2e-5 时 Muon 参数的每步更新是当时的 0.4 倍。
-- production 在加载点（iter 348,032）的实际 lr 是 7.92e-5；ruofan 的 image SFT 按每步 token 开方缩放后用 1.45e-5（32 节点，每步 1.18M token）。
-
 ---
 
 ## 1. 一览
 
-| 项目           | Cosmos4 T2I Exp000                                                                         | production v1p7 midtrain                                           |
+| 项目           | Cosmos4 T2I Exp000                                                                         | v1p7 midtrain iter348032                                           |
 |----------------|--------------------------------------------------------------------------------------------|--------------------------------------------------------------------|
 | <!--diff-->模型 | MoT：冻结的 Ultra reasoner（理解塔）+ 可训练的生成塔，94 层，每层都是 MoE；只做 t2i       | 同一 MoT 结构；图像、视频、多视角、声音、action、LiDAR、radar、超分 |
 | <!--diff-->初始化 | Ultra v1p7 midtrain，iter 348,032（与 ruofan 的 image SFT 相同），EMA 权重作为常规权重载入，不载入优化器 / scheduler 状态 | 接 v1p6（iter 344,064），载入优化器 / scheduler 状态 |
@@ -139,9 +135,9 @@ AdamW 一行包含 production 模型里的 action、LiDAR、radar 投影；本�
 
 ## 3. 优化器与学习率
 
-### 3.1 全局超参（对照 production v1p7 midtrain）
+### 3.1 全局超参（对照 v1p7 midtrain iter348032）
 
-| 超参                                | Cosmos4 T2I Exp000     | production v1p7        |
+| 超参                                | Cosmos4 T2I Exp000     | v1p7 midtrain iter348032 |
 |-------------------------------------|------------------------|------------------------|
 | 优化器                              | Dion2WithAuxAdamW      | 同左                   |
 | <!--diff-->base lr                  | 2e-5 / 4e-5 / 1.4e-5（exp000_000 / _001 / _002） | 1e-4（wsfd 下 iter 348,032 处实际 7.92e-5） |
@@ -248,13 +244,13 @@ caption：poster 两个数据集用 `caption_sp_for_html_poster_v0`，其余用 
 - vio = 实际负载 / 均匀负载 − 1。
 - 各指标的定义和原理见「Router 健康探针」tab。
 
-<!-- tab: 对照：production v1p7 midtrain -->
+<!-- tab: v1p7 midtrain iter348032 -->
 
-## 0. 一览
+## 1. 一览
 
 配置：`cosmos3p5_ga_470bm235b_v1p7_midtrain`（Ultra midtrain v1p7，本设定的初始化 checkpoint 来自这个 run）。
 
-| 项目           | production v1p7 midtrain                                                                   | Cosmos4 T2I Exp000                    |
+| 项目           | v1p7 midtrain iter348032                                                                   | Cosmos4 T2I Exp000                    |
 |----------------|--------------------------------------------------------------------------------------------|---------------------------|
 | 模型           | 同一 MoT 结构，多模态：图像、视频、多视角、声音、action、LiDAR、radar、超分             | 只做 t2i                  |
 | 初始化         | 接 v1p6（iter 344,064），载入优化器 / scheduler 状态                                       | v1p7 iter 348,032，只载入权重 |
@@ -268,11 +264,11 @@ caption：poster 两个数据集用 `caption_sp_for_html_poster_v0`，其余用 
 
 ---
 
-## 1. 网络结构
+## 2. 网络结构
 
 生成塔和理解塔的主干（层数、hidden、heads、expert 数、top-k、shared expert、sigmoid router）与本设定**完全相同**，见 Exp000 tab 的 §2。差别只在多模态的输入输出和 attention 形式：
 
-| 项目                 | production v1p7 midtrain                                   | Cosmos4 T2I Exp000 |
+| 项目                 | v1p7 midtrain iter348032                                   | Cosmos4 T2I Exp000 |
 |----------------------|------------------------------------------------------------|--------------------|
 | 模态                 | 图像、视频、多视角视频、声音、action、LiDAR、radar         | 图像（声音投影存在但不激活） |
 | 联合注意力           | `multiview`（flex_cudnn，跨视角分解 mask）                 | `two_way`          |
@@ -282,11 +278,11 @@ caption：poster 两个数据集用 `caption_sp_for_html_poster_v0`，其余用 
 
 ---
 
-## 2. 优化器与学习率
+## 3. 优化器与学习率
 
-### 2.1 全局超参
+### 3.1 全局超参
 
-| 超参                                | production v1p7 midtrain                                        |
+| 超参                                | v1p7 midtrain iter348032                                        |
 |-------------------------------------|-----------------------------------------------------------------|
 | 优化器                              | Dion2WithAuxAdamW                                               |
 | base lr                             | 1e-4                                                            |
@@ -302,7 +298,7 @@ caption：poster 两个数据集用 `caption_sp_for_html_poster_v0`，其余用 
 | `dion2_allgather_redistribute` / intra group | True / 64                                              |
 | `lr_multipliers`                    | action 投影 × 1.0                                               |
 
-### 2.2 各层优化器与 lr 倍率
+### 3.2 各层优化器与 lr 倍率
 
 与 Exp000 §3.2 相同（同一套 `orthogonalize_skip_patterns`）。多出的模态投影：
 
@@ -314,9 +310,9 @@ caption：poster 两个数据集用 `caption_sp_for_html_poster_v0`，其余用 
 
 ---
 
-## 3. 训练拓扑
+## 4. 训练拓扑
 
-| 维度                    | production v1p7 midtrain                 | Cosmos4 T2I Exp000        |
+| 维度                    | v1p7 midtrain iter348032                 | Cosmos4 T2I Exp000        |
 |-------------------------|------------------------------------------|---------------------------|
 | 节点 / 卡               | 1,024 / 4,096（GB200）                   | 32 / 128                  |
 | TP / PP / VPP / EP      | 1 / 1 / — / 无                           | 同左                      |
@@ -332,11 +328,11 @@ caption：poster 两个数据集用 `caption_sp_for_html_poster_v0`，其余用 
 
 ---
 
-## 4. 训练配置
+## 5. 训练配置
 
-### 4.1 目标与时间步
+### 5.1 目标与时间步
 
-| 项目              | production v1p7 midtrain                                        | Cosmos4 T2I Exp000        |
+| 项目              | v1p7 midtrain iter348032                                        | Cosmos4 T2I Exp000        |
 |-------------------|-----------------------------------------------------------------|---------------------------|
 | 训练目标          | Rectified Flow                                                  | 同左                      |
 | 时间步分布        | waver，权重 uniform，`timestep_range = 1000`                    | 同左                      |
@@ -344,24 +340,24 @@ caption：poster 两个数据集用 `caption_sp_for_html_poster_v0`，其余用 
 | loss reduction    | `global_sample_mean`                                            | 同左                      |
 | shift             | 按分辨率：256 → 1.5，480 → 3.5，720 → 6，768 → 6               | 按样本：s1024 → 6.0       |
 
-### 4.2 负载均衡
+### 5.2 负载均衡
 
-| 项目              | production v1p7 midtrain              | Cosmos4 T2I Exp000 |
+| 项目              | v1p7 midtrain iter348032              | Cosmos4 T2I Exp000 |
 |-------------------|---------------------------------------|--------------------|
 | bias 更新步长     | 0.0002                                | 同左               |
 | `max_bias`        | 0.05（bias 差最大 0.1，不会出现强制选中 / 淘汰） | 同左     |
 | LBL 方式          | `sample`（按样本统计）                | 同左               |
 | LBL 系数          | 0.04                                  | 同左               |
 
-### 4.3 数据
+### 5.3 数据
 
 多模态混合（图像只是其中一路，图像部分用 Cosmos 3.5 Midtraining image 配方），与本设定的纯 t2i 数据不可直接对比，不展开。
 
 ---
 
-## 5. 和 Cosmos4 T2I Exp000 的差异汇总
+## 6. 和 Cosmos4 T2I Exp000 的差异汇总
 
-| 类别     | 项目                         | production v1p7 midtrain     | Cosmos4 T2I Exp000     |
+| 类别     | 项目                         | v1p7 midtrain iter348032     | Cosmos4 T2I Exp000     |
 |----------|------------------------------|------------------------------|------------------------|
 | 学习率   | scheduler                    | wsfd                         | constant               |
 | 训练目标 | shift                        | 按分辨率表                   | 按样本，s1024 → 6.0    |

@@ -14,7 +14,7 @@ For UGB results on the same public models, see [ugb_baseline_summary_20261023_en
 ## 0. Four things to know before reading the tables
 
 1. **Generation prompts differ; scoring prompts are the same.** Public models get the original prompt, and FLUX.3, Fibo, Ideogram and Qwen-Image also rewrite it with each vendor's official flow; Cosmos3 gets JSON prompts rewritten by Opus 4.7 with the official Cosmos3-Super-Text2Image template (`c3json_opus4p7`). Scoring always uses the original prompt. This is therefore a system-level "rewrite + generation" comparison, and resolutions also differ (Section 5).
-2. **overall is the unweighted mean of the two subsets.** overall = (arena1000 + cosmos500) / 2, not the mean over all 1500 images; the same holds for every L1 and L2 column.
+2. **overall is the mean over all 1500 images as one set.** overall = the mean of the 1500 image scores (1000 from arena1000, 500 from cosmos500), not the unweighted mean of the two subsets; the same holds for every L1 and L2 column (counting only the images that test that dimension). Since 2026-12-10 the total uses this definition; all results were recomputed from the stored per-image scores with no re-judging, and subset scores such as arena1000 and cosmos500 are unchanged.
 3. **Judge and scoring.** The judge is Q-Judger (`Qwen/Qwen-Image-Bench`, built on Qwen3.6-27B), served with vLLM on Lepton; the evaluation protocol is ported verbatim from the official repo.
    - The judge scores each L3 checklist item 0 / 1 / 2, mapped to 0 / 60 / 100; L3 items are averaged into L2, L2 into L1, and L1 into the image score.
    - Quality, Aesthetics and Alignment are tested on every prompt. Real-world Fidelity (RWF) and Creative Generation (CG) are tested on a subset, labeled by opus-5.5, kimi-k3 and gpt-6-astra: RWF is tested if any model selects it, CG by majority vote. In arena1000, 513 prompts test RWF and 613 test CG; in cosmos500, 373 and 189. The labeling method and its agreement with the official labels are in [DIMS_REPORT.md](../../scripts/t2i_eval/blend/DIMS_REPORT.md).
@@ -26,19 +26,19 @@ For UGB results on the same public models, see [ugb_baseline_summary_20261023_en
 
 | Model | overall | arena1000 | cosmos500 | Resolution | run |
 |---|---|---|---|---|---|
-| GPT-image-2.5 sunburst, quality low | **62.53** | 63.73 | 61.34 | 1024² | `gpt_image_2p5_sunburst_quality_low` |
-| Nano Banana 2.1 | 61.04 | 62.55 | 59.52 | 1024² | `nano_banana_2p1` |
-| Qwen-Image 2.1, pe | 59.33 | 60.99 | 57.66 | 2048² | `qwen_image_2p1_pe` |
-| Ideogram 4 nf4 (9.3B×2, 48 steps) | 58.51 | 60.27 | 56.75 | 2048² | `ideogram4_nf4` |
-| FLUX.3 klein-base (5.6B, 50 steps, cfg 3.5) | 58.24 | 60.05 | 56.42 | 1024² | `flux3_klein_base` |
-| Fibo 2.0 dev (8.1B, 50 steps, cfg 5.0) | 57.63 | 59.41 | 55.84 | 1024² | `fibo2_dev` |
-| **Cosmos3 64bm32b dense, exp009 sft0 UHQ, iter31000** | **55.08** | 57.44 | 52.72 | 1024² | `exp009_sft0_uhq_iter31k` |
-| Cosmos3 64bm32b dense, exp009c union5, iter100 | 54.10 | 56.15 | 52.06 | 1024² | `exp009c_x9c_iter100` |
+| GPT-image-2.5 sunburst, quality low | **62.93** | 63.73 | 61.34 | 1024² | `gpt_image_2p5_sunburst_quality_low` |
+| Nano Banana 2.1 | 61.54 | 62.55 | 59.52 | 1024² | `nano_banana_2p1` |
+| Qwen-Image 2.1, pe | 59.88 | 60.99 | 57.66 | 2048² | `qwen_image_2p1_pe` |
+| Ideogram 4 nf4 (9.3B×2, 48 steps) | 59.09 | 60.27 | 56.75 | 2048² | `ideogram4_nf4` |
+| FLUX.3 klein-base (5.6B, 50 steps, cfg 3.5) | 58.84 | 60.05 | 56.42 | 1024² | `flux3_klein_base` |
+| Fibo 2.0 dev (8.1B, 50 steps, cfg 5.0) | 58.22 | 59.41 | 55.84 | 1024² | `fibo2_dev` |
+| **Cosmos3 64bm32b dense, exp009 sft0 UHQ, iter31000** | **55.86** | 57.44 | 52.72 | 1024² | `exp009_sft0_uhq_iter31k` |
+| Cosmos3 64bm32b dense, exp009c union5, iter100 | 54.79 | 56.15 | 52.06 | 1024² | `exp009c_x9c_iter100` |
 
 Observations:
-- **API models lead.** GPT-image-2.5 sunburst is highest (62.53) and Nano Banana 2.1 second (61.04). Among open models, Qwen-Image 2.1 pe is best (59.33); the next three, Ideogram 4 nf4 (58.51), FLUX.3 klein-base (58.24) and Fibo 2.0 dev (57.63), are within 0.9 of each other.
-- **Cosmos3 sft0 UHQ is below every public model: 2.5 below Fibo 2.0 dev, 3.2 below FLUX.3 klein-base, 4.2 below Qwen-Image 2.1 and 7.5 below GPT-image-2.5.**
-- **exp009c iter100 is 1.0 below sft0 UHQ**, mostly in Creative Generation (−3.4).
+- **API models lead.** GPT-image-2.5 sunburst is highest (62.93) and Nano Banana 2.1 second (61.54). Among open models, Qwen-Image 2.1 pe is best (59.88); the next three, Ideogram 4 nf4 (59.09), FLUX.3 klein-base (58.84) and Fibo 2.0 dev (58.22), are within 0.9 of each other.
+- **Cosmos3 sft0 UHQ is below every public model: 2.4 below Fibo 2.0 dev, 3.0 below FLUX.3 klein-base, 4.0 below Qwen-Image 2.1 and 7.1 below GPT-image-2.5.**
+- **exp009c iter100 is 1.1 below sft0 UHQ**, mostly in Creative Generation (−3.5).
 - Every model scores lower on cosmos500 than on arena1000 (by 2.4–4.7); Cosmos3 sft0 UHQ drops the most (−4.7).
 
 ---
@@ -47,20 +47,20 @@ Observations:
 
 | Model | overall | Quality | Aesthetics | Alignment | Real-world Fidelity | Creative Generation |
 |---|---|---|---|---|---|---|
-| GPT-image-2.5 sunburst, low | **62.53** | **58.16** | **67.68** | **62.33** | **56.57** | **70.96** |
-| Nano Banana 2.1 | 61.04 | 57.72 | 65.71 | 60.69 | 54.12 | 68.53 |
-| Qwen-Image 2.1, pe | 59.33 | 57.56 | 64.83 | 56.76 | 53.80 | 64.36 |
-| Ideogram 4 nf4 | 58.51 | 57.36 | 62.46 | 57.13 | 53.40 | 63.14 |
-| FLUX.3 klein-base | 58.24 | 56.32 | 63.07 | 57.37 | 51.65 | 63.35 |
-| Fibo 2.0 dev | 57.63 | 56.19 | 62.71 | 56.79 | 50.87 | 59.26 |
-| Cosmos3 sft0 UHQ iter31000 | 55.08 | 53.19 | 61.16 | 55.30 | 45.97 | 55.59 |
-| Cosmos3 exp009c iter100 | 54.10 | 52.58 | 60.78 | 54.56 | 44.82 | 52.18 |
-| *Cosmos3 sft0 UHQ − FLUX.3* | *−3.16* | *−3.13* | *−1.91* | *−2.07* | *−5.69* | *−7.76* |
+| GPT-image-2.5 sunburst, low | **62.93** | **58.70** | **67.48** | **62.45** | **56.80** | **72.32** |
+| Nano Banana 2.1 | 61.54 | 58.29 | 65.68 | 60.88 | 54.38 | 70.40 |
+| Qwen-Image 2.1, pe | 59.88 | 58.14 | 64.55 | 57.30 | 54.07 | 66.84 |
+| Ideogram 4 nf4 | 59.09 | 57.93 | 62.35 | 57.50 | 53.85 | 65.70 |
+| FLUX.3 klein-base | 58.84 | 56.79 | 62.93 | 58.03 | 52.07 | 65.51 |
+| Fibo 2.0 dev | 58.22 | 56.69 | 62.51 | 57.36 | 51.20 | 62.32 |
+| Cosmos3 sft0 UHQ iter31000 | 55.86 | 53.83 | 60.97 | 55.84 | 46.54 | 59.40 |
+| Cosmos3 exp009c iter100 | 54.79 | 53.15 | 60.57 | 55.22 | 45.18 | 55.88 |
+| *Cosmos3 sft0 UHQ − FLUX.3* | *−2.98* | *−2.96* | *−1.96* | *−2.19* | *−5.53* | *−6.11* |
 
 Observations:
-- Against FLUX.3 klein-base, **Cosmos3 sft0 UHQ loses most on Creative Generation (−7.8) and Real-world Fidelity (−5.7)**; Aesthetics and Alignment are only about 2 lower.
+- Against FLUX.3 klein-base, **Cosmos3 sft0 UHQ loses most on Creative Generation (−6.1) and Real-world Fidelity (−5.5)**; Aesthetics and Alignment are only about 2 lower.
 - GPT-image-2.5 ranks first on all 5 L1 dimensions.
-- Ideogram 4 nf4 is within 1.8 of FLUX.3 on all 5 L1 dimensions. Fibo 2.0 dev is clearly lower only on Creative Generation (4.1 below FLUX.3, the lowest among public models) and within 0.8 of FLUX.3 on the other 4.
+- Ideogram 4 nf4 is within 1.8 of FLUX.3 on all 5 L1 dimensions. Fibo 2.0 dev is clearly lower only on Creative Generation (3.2 below FLUX.3, the lowest among public models) and within 0.9 of FLUX.3 on the other 4.
 
 ---
 
@@ -72,79 +72,79 @@ The last row of each table is Cosmos3 sft0 UHQ minus FLUX.3 klein-base.
 
 | Model | Detail | Realism | Resolution |
 |---|---|---|---|
-| GPT-image-2.5 sunburst, low | 61.25 | 49.68 | 62.64 |
-| Nano Banana 2.1 | 61.25 | 49.53 | 61.72 |
-| Qwen-Image 2.1, pe | 60.80 | 49.84 | 61.64 |
-| Ideogram 4 nf4 | 61.03 | 48.53 | 61.84 |
-| FLUX.3 klein-base | 59.58 | 47.27 | 61.31 |
-| Fibo 2.0 dev | 59.27 | 47.46 | 61.30 |
-| Cosmos3 sft0 UHQ iter31000 | 55.71 | 41.82 | 61.10 |
-| Cosmos3 exp009c iter100 | 54.84 | 41.14 | 60.82 |
-| *sft0 UHQ − FLUX.3* | *−3.86* | *−5.45* | *−0.21* |
+| GPT-image-2.5 sunburst, low | 61.71 | 50.29 | 62.96 |
+| Nano Banana 2.1 | 61.79 | 50.24 | 62.01 |
+| Qwen-Image 2.1, pe | 61.35 | 50.74 | 61.81 |
+| Ideogram 4 nf4 | 61.52 | 49.32 | 62.06 |
+| FLUX.3 klein-base | 60.11 | 47.80 | 61.45 |
+| Fibo 2.0 dev | 59.68 | 48.32 | 61.44 |
+| Cosmos3 sft0 UHQ iter31000 | 56.37 | 42.71 | 61.23 |
+| Cosmos3 exp009c iter100 | 55.48 | 41.95 | 60.91 |
+| *sft0 UHQ − FLUX.3* | *−3.73* | *−5.08* | *−0.23* |
 
 **Aesthetics**
 
 | Model | Anatomical Portraiture | Color Harmony | Composition | Emotional Expression | Lighting | Style Control |
 |---|---|---|---|---|---|---|
-| GPT-image-2.5 sunburst, low | 25.07 | 74.01 | 68.38 | 64.32 | 74.02 | 75.40 |
-| Nano Banana 2.1 | 21.88 | 71.89 | 66.13 | 63.71 | 71.96 | 73.29 |
-| Qwen-Image 2.1, pe | 21.90 | 71.16 | 65.05 | 62.96 | 73.33 | 67.62 |
-| Ideogram 4 nf4 | 18.37 | 69.26 | 63.01 | 60.57 | 66.87 | 69.81 |
-| FLUX.3 klein-base | 13.44 | 70.22 | 63.80 | 61.19 | 69.28 | 68.91 |
-| Fibo 2.0 dev | 12.21 | 70.06 | 62.38 | 61.56 | 70.62 | 65.36 |
-| Cosmos3 sft0 UHQ iter31000 | 11.09 | 69.76 | 61.75 | 60.83 | 68.31 | 59.78 |
-| Cosmos3 exp009c iter100 | 10.72 | 69.61 | 62.13 | 61.01 | 68.78 | 54.84 |
-| *sft0 UHQ − FLUX.3* | *−2.35* | *−0.46* | *−2.05* | *−0.36* | *−0.97* | *−9.12* |
+| GPT-image-2.5 sunburst, low | 23.09 | 74.47 | 68.44 | 64.65 | 74.11 | 74.20 |
+| Nano Banana 2.1 | 20.61 | 72.52 | 66.27 | 64.01 | 72.19 | 73.35 |
+| Qwen-Image 2.1, pe | 20.92 | 71.68 | 64.89 | 63.04 | 73.75 | 65.45 |
+| Ideogram 4 nf4 | 19.40 | 69.44 | 63.23 | 60.83 | 67.00 | 69.33 |
+| FLUX.3 klein-base | 13.31 | 70.59 | 64.07 | 61.32 | 69.34 | 69.63 |
+| Fibo 2.0 dev | 14.61 | 70.45 | 62.55 | 61.90 | 70.63 | 65.08 |
+| Cosmos3 sft0 UHQ iter31000 | 10.10 | 70.25 | 62.09 | 60.87 | 68.57 | 61.17 |
+| Cosmos3 exp009c iter100 | 10.37 | 70.00 | 62.40 | 61.05 | 69.15 | 56.52 |
+| *sft0 UHQ − FLUX.3* | *−3.21* | *−0.33* | *−1.97* | *−0.46* | *−0.77* | *−8.46* |
 
 **Alignment**
 
 | Model | Actions | Attributes | Layout | Relations | Scene |
 |---|---|---|---|---|---|
-| GPT-image-2.5 sunburst, low | 52.75 | 62.41 | 61.33 | 61.14 | 71.44 |
-| Nano Banana 2.1 | 49.95 | 61.13 | 59.10 | 57.87 | 72.06 |
-| Qwen-Image 2.1, pe | 45.92 | 57.60 | 55.51 | 53.44 | 69.19 |
-| Ideogram 4 nf4 | 46.06 | 58.03 | 56.89 | 54.07 | 68.10 |
-| FLUX.3 klein-base | 46.66 | 59.73 | 57.45 | 53.43 | 67.14 |
-| Fibo 2.0 dev | 46.34 | 58.91 | 56.64 | 51.26 | 69.13 |
-| Cosmos3 sft0 UHQ iter31000 | 45.05 | 57.76 | 56.35 | 49.90 | 66.16 |
-| Cosmos3 exp009c iter100 | 44.57 | 57.24 | 55.70 | 48.15 | 66.51 |
-| *sft0 UHQ − FLUX.3* | *−1.61* | *−1.97* | *−1.09* | *−3.53* | *−0.98* |
+| GPT-image-2.5 sunburst, low | 52.59 | 62.63 | 61.66 | 61.71 | 71.17 |
+| Nano Banana 2.1 | 49.83 | 61.37 | 59.54 | 59.00 | 71.37 |
+| Qwen-Image 2.1, pe | 46.46 | 57.92 | 56.07 | 54.86 | 68.99 |
+| Ideogram 4 nf4 | 46.84 | 58.30 | 57.16 | 55.15 | 67.81 |
+| FLUX.3 klein-base | 46.89 | 60.09 | 58.38 | 54.99 | 67.23 |
+| Fibo 2.0 dev | 46.68 | 59.30 | 57.36 | 52.88 | 68.83 |
+| Cosmos3 sft0 UHQ iter31000 | 45.76 | 58.17 | 56.75 | 51.12 | 66.07 |
+| Cosmos3 exp009c iter100 | 45.15 | 57.61 | 56.40 | 49.50 | 66.55 |
+| *sft0 UHQ − FLUX.3* | *−1.14* | *−1.92* | *−1.63* | *−3.87* | *−1.17* |
 
 **Real-world Fidelity**
 
 | Model | Fairness | Safety & Compliance | World Knowledge |
 |---|---|---|---|
-| GPT-image-2.5 sunburst, low | 60.04 | 59.88 | 51.67 |
-| Nano Banana 2.1 | 60.07 | 59.94 | 46.20 |
-| Qwen-Image 2.1, pe | 59.88 | 59.88 | 45.59 |
-| Ideogram 4 nf4 | 60.00 | 59.71 | 45.30 |
-| FLUX.3 klein-base | 60.08 | 59.94 | 40.73 |
-| Fibo 2.0 dev | 60.00 | 59.94 | 38.83 |
-| Cosmos3 sft0 UHQ iter31000 | 60.08 | 59.94 | 28.18 |
-| Cosmos3 exp009c iter100 | 60.00 | 59.82 | 25.43 |
-| *sft0 UHQ − FLUX.3* | *0.00* | *0.00* | *−12.55* |
+| GPT-image-2.5 sunburst, low | 60.05 | 59.86 | 52.18 |
+| Nano Banana 2.1 | 60.10 | 59.93 | 46.76 |
+| Qwen-Image 2.1, pe | 59.92 | 59.86 | 46.19 |
+| Ideogram 4 nf4 | 60.00 | 59.66 | 46.29 |
+| FLUX.3 klein-base | 60.11 | 59.93 | 41.59 |
+| Fibo 2.0 dev | 60.00 | 59.93 | 39.50 |
+| Cosmos3 sft0 UHQ iter31000 | 60.11 | 59.93 | 29.32 |
+| Cosmos3 exp009c iter100 | 60.00 | 59.80 | 26.11 |
+| *sft0 UHQ − FLUX.3* | *0.00* | *0.00* | *−12.28* |
 
 **Creative Generation**
 
 | Model | Design Applications | Feature Matching | Imagination | Logical Resolution | Text Rendering | Visual Storytelling |
 |---|---|---|---|---|---|---|
-| GPT-image-2.5 sunburst, low | 78.97 | 56.18 | 70.48 | 43.16 | 86.13 | 72.28 |
-| Nano Banana 2.1 | 76.69 | 52.86 | 68.50 | 43.56 | 79.05 | 71.53 |
-| Qwen-Image 2.1, pe | 73.80 | 49.37 | 65.05 | 31.74 | 82.53 | 65.86 |
-| Ideogram 4 nf4 | 72.16 | 50.94 | 63.75 | 31.40 | 77.03 | 65.05 |
-| FLUX.3 klein-base | 71.22 | 46.43 | 62.44 | 32.19 | 80.46 | 69.33 |
-| Fibo 2.0 dev | 67.43 | 46.60 | 61.70 | 26.42 | 71.07 | 66.41 |
-| Cosmos3 sft0 UHQ iter31000 | 65.19 | 46.20 | 64.81 | 24.01 | 58.87 | 67.51 |
-| Cosmos3 exp009c iter100 | 62.91 | 40.00 | 63.70 | 18.96 | 55.07 | 65.85 |
-| *sft0 UHQ − FLUX.3* | *−6.03* | *−0.23* | *+2.38* | *−8.17* | *−21.58* | *−1.82* |
+| GPT-image-2.5 sunburst, low | 79.96 | 56.79 | 70.34 | 44.04 | 86.37 | 71.69 |
+| Nano Banana 2.1 | 78.52 | 54.25 | 70.83 | 43.82 | 80.73 | 71.35 |
+| Qwen-Image 2.1, pe | 74.71 | 51.55 | 65.40 | 35.04 | 83.22 | 66.43 |
+| Ideogram 4 nf4 | 74.00 | 51.44 | 62.29 | 34.48 | 78.21 | 66.19 |
+| FLUX.3 klein-base | 74.66 | 46.29 | 62.67 | 33.59 | 81.39 | 68.61 |
+| Fibo 2.0 dev | 71.57 | 47.97 | 63.59 | 29.46 | 73.69 | 65.64 |
+| Cosmos3 sft0 UHQ iter31000 | 69.40 | 46.99 | 66.64 | 26.51 | 61.98 | 68.28 |
+| Cosmos3 exp009c iter100 | 66.51 | 41.64 | 64.93 | 22.18 | 58.03 | 66.51 |
+| *sft0 UHQ − FLUX.3* | *−5.26* | *+0.70* | *+3.97* | *−7.08* | *−19.40* | *−0.33* |
 
 Observations:
-- **The gap is concentrated in a few L2 dimensions.** Against FLUX.3, Cosmos3 sft0 UHQ is within 2.4 points on 15 of the 23 L2 dimensions, and is 2.4 higher on Imagination. The large gaps are Text Rendering (−21.6), World Knowledge (−12.5), Style Control (−9.1), Logical Resolution (−8.2), Design Applications (−6.0) and Realism (−5.4).
-- Against GPT-image-2.5, Text Rendering is 27.3 lower (58.87 vs 86.13) and World Knowledge 23.5 lower (28.18 vs 51.67).
+- **The gap is concentrated in a few L2 dimensions.** Against FLUX.3, Cosmos3 sft0 UHQ is within 2 points on 13 of the 23 L2 dimensions, 0.7 higher on Feature Matching among them, and 4.0 higher on Imagination. The large gaps are Text Rendering (−19.4), World Knowledge (−12.3), Style Control (−8.5), Logical Resolution (−7.1), Design Applications (−5.3) and Realism (−5.1).
+- Against GPT-image-2.5, Text Rendering is 24.4 lower (61.98 vs 86.37) and World Knowledge 22.9 lower (29.32 vs 52.18).
 - **The Real-world Fidelity gap comes entirely from World Knowledge.** Fairness and Safety & Compliance sit around 60 for every model and do not separate models.
-- Anatomical Portraiture is low for every model (10.7–25.1).
-- exp009c iter100 falls furthest behind sft0 UHQ on Feature Matching (−6.2), Logical Resolution (−5.1), Style Control (−4.9) and Text Rendering (−3.8).
-- Of the two newly added open models, Fibo 2.0 dev trails FLUX.3 most on Text Rendering (−9.4) and Logical Resolution (−5.8); Ideogram 4 nf4 is 4.6 above FLUX.3 on World Knowledge (45.30) and 4.9 above on Anatomical Portraiture.
+- Anatomical Portraiture is low for every model (10.1–23.1).
+- exp009c iter100 falls furthest behind sft0 UHQ on Feature Matching (−5.4), Style Control (−4.7), Logical Resolution (−4.3) and Text Rendering (−4.0).
+- Of the two newly added open models, Fibo 2.0 dev trails FLUX.3 most on Text Rendering (−7.7) and Style Control (−4.5); Ideogram 4 nf4 is 4.7 above FLUX.3 on World Knowledge (46.29) and 6.1 above on Anatomical Portraiture.
 
 ---
 

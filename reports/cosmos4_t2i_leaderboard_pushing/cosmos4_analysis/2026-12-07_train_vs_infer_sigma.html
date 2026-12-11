@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>训练 σ 分布 vs 推理 noise schedule</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1d1d1b; --mute:#6b6a65; --grid:#e6e3dc; --train:#2f6fb0; --infer:#c8553d; --alt:#7a9a3a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1b1a; --fg:#ecebe6; --mute:#9d9b94; --grid:#34332f; --train:#6aa5e0; --infer:#e8806b; --alt:#a8c86a; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 -apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:20px 24px 40px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .note { color:var(--mute); font-size:13px; margin:2px 0 14px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px 24px; padding:12px 14px; border:1px solid var(--grid); border-radius:8px; margin-bottom:16px; }
+  .controls fieldset { border:none; margin:0; padding:0; }
+  .controls legend { font-weight:600; margin-bottom:4px; }
+  .controls label { display:flex; align-items:center; gap:8px; margin:3px 0; }
+  .controls input[type=range] { flex:1; }
+  .controls output { min-width:48px; text-align:right; font-variant-numeric:tabular-nums; }
+  .charts { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:900px) { .charts { grid-template-columns:1fr; } }
+  .card { border:1px solid var(--grid); border-radius:8px; padding:10px 12px; }
+  .card h2 { font-size:15px; margin:0 0 2px; }
+  svg { width:100%; height:auto; display:block; }
+  svg text { fill:var(--mute); font-size:11px; }
+  .legend { display:flex; gap:16px; font-size:12px; color:var(--mute); margin:4px 0 0; flex-wrap:wrap; }
+  .sw { display:inline-block; width:12px; height:3px; vertical-align:middle; margin-right:5px; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; margin-top:6px; }
+  th, td { padding:4px 8px; border-bottom:1px solid var(--grid); text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  .bad { color:var(--infer); font-weight:600; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; margin-top:16px; }
+  .stat { border:1px solid var(--grid); border-radius:8px; padding:8px 10px; }
+  .stat .k { color:var(--mute); font-size:12px; }
+  .stat .v { font-size:17px; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+<h1>训练 σ 分布 vs 推理 noise schedule</h1>
+<p class="note">训练：σ = shift(t)，t ~ uniform 或 sigmoid(N(0,1))，可选 sigma_range 重采样、uniform_prob 混合（与 rectified_flow.py TrainTimeSampler 一致，loss 权重 uniform）。推理：UniPC，σ 基础网格 linspace(0.999, 0, N+1)[:-1] 再 shift，末尾补 0；喂给模型的 t = int64(σ·1000)（与 fm_solvers_unipc.py 一致）。shift(x) = s·x / (1 + (s−1)·x)。</p>
+
+<div class="controls">
+  <fieldset>
+    <legend>训练</legend>
+    <label>分布
+      <select id="dist"><option value="uniform" selected>uniform（exp000_003）</option><option value="logitnormal">logitnormal（exp000_000 / 001 / 002 / 003 系列）</option></select>
+    </label>
+    <label>shift <input id="tshift" type="range" min="1" max="10" step="0.5" value="6"><output id="tshiftV"></output></label>
+    <label>uniform_prob <input id="uprob" type="range" min="0" max="0.5" step="0.05" value="0"><output id="uprobV"></output></label>
+  </fieldset>
+  <fieldset>
+    <legend>训练 sigma_range（不勾 = 不截断）</legend>
+    <label><input id="clip" type="checkbox"> 启用</label>
+    <label>low <input id="clipLo" type="range" min="0" max="0.2" step="0.01" value="0.02"><output id="clipLoV"></output></label>
+    <label>high <input id="clipHi" type="range" min="0.8" max="1" step="0.01" value="0.98"><output id="clipHiV"></output></label>
+  </fieldset>
+  <fieldset>
+    <legend>推理</legend>
+    <label>shift <input id="ishift" type="range" min="1" max="10" step="0.5" value="6"><output id="ishiftV"></output></label>
+    <label><input id="lock" type="checkbox" checked> 推理 shift 跟随训练 shift</label>
+    <label>步数 <input id="steps" type="range" min="10" max="100" step="1" value="50"><output id="stepsV"></output></label>
+  </fieldset>
+</div>
+
+<div class="charts">
+  <div class="card">
+    <h2>σ 分布：训练样本密度 vs 推理落笔</h2>
+    <p class="note">横轴 σ，纵轴密度（每单位 σ 的占比）。竖线 = 推理每一步模型被调用的 σ。</p>
+    <svg id="dens" viewBox="0 0 560 320"></svg>
+    <div class="legend"><span><span class="sw" style="background:var(--train)"></span>训练密度</span><span><span class="sw" style="background:var(--infer)"></span>推理步密度（按 σ 区间计数 / 步数）</span></div>
+  </div>
+  <div class="card">
+    <h2>noise schedule：推理 σ_k 与训练分位数</h2>
+    <p class="note">横轴 = 进度 k/N（推理）或 1 − 分位数 q（训练）；两条线重合 = 训练分布与推理落笔一致。</p>
+    <svg id="sched" viewBox="0 0 560 320"></svg>
+    <div class="legend"><span><span class="sw" style="background:var(--infer)"></span>推理 σ_k（点 = 每一步）</span><span><span class="sw" style="background:var(--train)"></span>训练 σ 的分位数曲线</span></div>
+  </div>
+</div>
+
+<div class="stats" id="stats"></div>
+
+<div class="card" style="margin-top:16px">
+  <h2>按 σ 分段</h2>
+  <table id="bands"></table>
+  <p class="note">比值 = 训练占比 / 推理步占比；&lt;0.5 或 &gt;2 标红。</p>
+</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const sh = (x, s) => s * x / (1 + (s - 1) * x);
+const unsh = (y, s) => y / (s - (s - 1) * y);
+function erf(x) { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; }
+const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+function cfg() {
+  if ($("lock").checked) $("ishift").value = $("tshift").value;
+  return { dist: $("dist").value, ts: +$("tshift").value, up: +$("uprob").value, clip: $("clip").checked, lo: +$("clipLo").value, hi: +$("clipHi").value, is: +$("ishift").value, n: +$("steps").value };
+}
+function rawCdf(x, c) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const t = unsh(x, c.ts);
+  const base = c.dist === "uniform" ? t : Phi(Math.log(t / (1 - t)));
+  return (1 - c.up) * base + c.up * x;
+}
+function cdf(x, c) {
+  if (!c.clip) return rawCdf(x, c);
+  const a = rawCdf(c.lo, c), b = rawCdf(c.hi, c);
+  const y = Math.min(Math.max(x, c.lo), c.hi);
+  return (rawCdf(y, c) - a) / (b - a);
+}
+function quantile(q, c) { let lo = 0, hi = 1; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (cdf(m, c) < q) lo = m; else hi = m; } return (lo + hi) / 2; }
+function inferSigmas(c) {
+  const out = []; for (let k = 0; k < c.n; k++) { const b = 0.999 * (1 - k / c.n); out.push(sh(b, c.is)); } return out;
+}
+function axes(svg, W, H, m, xlab, ylab, ymax) {
+  let s = "";
+  for (let i = 0; i <= 10; i++) { const x = m.l + (W - m.l - m.r) * i / 10; s += `<line x1="${x}" x2="${x}" y1="${m.t}" y2="${H - m.b}" stroke="var(--grid)"/><text x="${x}" y="${H - m.b + 14}" text-anchor="middle">${(i / 10).toFixed(1)}</text>`; }
+  for (let i = 0; i <= 4; i++) { const y = H - m.b - (H - m.t - m.b) * i / 4; s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${y + 4}" text-anchor="end">${(ymax * i / 4).toFixed(ymax < 2 ? 2 : 1)}</text>`; }
+  s += `<text x="${(W + m.l - m.r) / 2}" y="${H - 4}" text-anchor="middle">${xlab}</text><text x="12" y="${(H) / 2}" transform="rotate(-90 12 ${H / 2})" text-anchor="middle">${ylab}</text>`;
+  return s;
+}
+function drawDensity(c, inf) {
+  const W = 560, H = 320, m = { l: 46, r: 12, t: 10, b: 34 }, NB = 50;
+  const tr = [], ir = new Array(NB).fill(0);
+  for (let i = 0; i < NB; i++) tr.push((cdf((i + 1) / NB, c) - cdf(i / NB, c)) * NB);
+  inf.forEach(s => { ir[Math.min(NB - 1, Math.floor(s * NB))] += NB / inf.length; });
+  const ymax = Math.max(1, Math.ceil(Math.max(...tr, ...ir) * 2) / 2);
+  const X = v => m.l + (W - m.l - m.r) * v, Y = v => H - m.b - (H - m.t - m.b) * Math.min(v, ymax) / ymax;
+  let s = axes(null, W, H, m, "σ", "密度", ymax);
+  inf.forEach(v => { s += `<line x1="${X(v)}" x2="${X(v)}" y1="${H - m.b}" y2="${H - m.b - 7}" stroke="var(--infer)" stroke-width="1"/>`; });
+  const bw = (W - m.l - m.r) / NB;
+  ir.forEach((v, i) => { if (v > 0) s += `<rect x="${X(i / NB) + 1}" y="${Y(v)}" width="${bw - 2}" height="${H - m.b - Y(v)}" fill="var(--infer)" opacity="0.28"/>`; });
+  let d = ""; tr.forEach((v, i) => { const x0 = X(i / NB), x1 = X((i + 1) / NB), y = Y(v); d += (i ? "L" : "M") + x0 + "," + y + "L" + x1 + "," + y; });
+  s += `<path d="${d}" fill="none" stroke="var(--train)" stroke-width="2"/>`;
+  $("dens").innerHTML = s;
+}
+function drawSchedule(c, inf) {
+  const W = 560, H = 320, m = { l: 46, r: 12, t: 10, b: 34 };
+  const X = v => m.l + (W - m.l - m.r) * v, Y = v => H - m.b - (H - m.t - m.b) * v;
+  let s = axes(null, W, H, m, "进度 k/N（推理）· 1 − q（训练）", "σ", 1);
+  let d = ""; for (let i = 0; i <= 200; i++) { const p = i / 200; const q = 1 - p; const v = quantile(Math.min(Math.max(q, 1e-6), 1 - 1e-6), c); d += (i ? "L" : "M") + X(p) + "," + Y(v); }
+  s += `<path d="${d}" fill="none" stroke="var(--train)" stroke-width="2"/>`;
+  let p2 = ""; inf.forEach((v, k) => { p2 += (k ? "L" : "M") + X(k / inf.length) + "," + Y(v); }); p2 += "L" + X(1) + "," + Y(0);
+  s += `<path d="${p2}" fill="none" stroke="var(--infer)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  inf.forEach((v, k) => { s += `<circle cx="${X(k / inf.length)}" cy="${Y(v)}" r="2.2" fill="var(--infer)"/>`; });
+  $("sched").innerHTML = s;
+}
+function stats(c, inf) {
+  const d0 = inf[0] - (inf[1] ?? 0), last = inf[inf.length - 1];
+  const items = [
+    ["推理 σ₀", inf[0].toFixed(5)],
+    ["第一步 Δσ", d0.toFixed(5)],
+    ["喂给模型的 t₀ / 连续值", `${Math.floor(inf[0] * 1000)} / ${(inf[0] * 1000).toFixed(2)}`],
+    ["最后一步 Δσ（σ_{N−1}→0）", last.toFixed(4)],
+    ["训练 P(σ > σ₁)", (1 - cdf(inf[1] ?? 0, c)).toExponential(2)],
+    ["训练 P(σ > 0.98)", (1 - cdf(0.98, c)).toFixed(4)],
+    ["训练 P(σ < 最小推理 σ)", cdf(last, c).toFixed(4)],
+  ];
+  $("stats").innerHTML = items.map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+}
+function bands(c, inf) {
+  const B = [[0.98, 1], [0.9, 0.98], [0.7, 0.9], [0.3, 0.7], [0.1, 0.3], [0, 0.1]];
+  let s = "<tr><th>σ 段</th><th>推理步占比</th><th>训练占比</th><th>比值</th></tr>";
+  B.forEach(([lo, hi]) => {
+    const n = inf.filter(v => v > lo && v <= hi).length / inf.length;
+    const t = cdf(hi, c) - cdf(lo, c);
+    const r = n > 0 ? t / n : NaN;
+    const cls = (r < 0.5 || r > 2) ? "bad" : "";
+    s += `<tr><td>(${lo}, ${hi}]</td><td>${(n * 100).toFixed(1)}%</td><td>${(t * 100).toFixed(2)}%</td><td class="${cls}">${isNaN(r) ? "—" : r.toFixed(2)}</td></tr>`;
+  });
+  $("bands").innerHTML = s;
+}
+function render() {
+  const c = cfg();
+  $("tshiftV").value = c.ts; $("ishiftV").value = c.is; $("stepsV").value = c.n; $("uprobV").value = c.up.toFixed(2);
+  $("clipLoV").value = c.lo.toFixed(2); $("clipHiV").value = c.hi.toFixed(2);
+  $("ishift").disabled = $("lock").checked;
+  const inf = inferSigmas(c);
+  drawDensity(c, inf); drawSchedule(c, inf); stats(c, inf); bands(c, inf);
+}
+document.querySelectorAll("input,select").forEach(e => e.addEventListener("input", render));
+render();
+</script>
+</body>
+</html>

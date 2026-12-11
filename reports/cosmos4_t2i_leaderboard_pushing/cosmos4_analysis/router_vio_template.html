@@ -39,6 +39,10 @@ h3 { font-size: 15px; margin: 24px 0 6px; }
 .branchsel button.on, .metricsel button.on { background: #6e40c9; color: #ffffff; font-weight: 600; }
 .runsel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 18px; }
 .runsel .lbl { color: var(--ink-2); font-size: 13px; }
+.runsel .runrow { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.runsel .runline { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.runsel .runrow.grp button.on { background: #0a3069; border-color: #0a3069; }
+.runsel button.pending { border-style: dashed; background: transparent; opacity: 0.55; cursor: not-allowed; }
 .runsel .cmp { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; color: rgb(230, 120, 20); font-size: 13px; font-weight: 600; cursor: pointer; }
 .runsel .cmp[hidden] { display: none; }
 .runsel button.refresh { margin-left: 12px; background: var(--panel); border-color: var(--accent); color: var(--accent); }
@@ -58,6 +62,7 @@ h3 { font-size: 15px; margin: 24px 0 6px; }
 .stepsel .avgbox { cursor: pointer; user-select: none; }
 section { display: none; }
 section.on { display: block; }
+main.pending-view #tabs, main.pending-view #subtitle, main.pending-view #compare-label, main.pending-view section.on { display: none; }
 #force-gap { width: 220px; vertical-align: middle; }
 .ctl { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 8px 0 12px; color: var(--ink-2); }
 .ctl select, .ctl input { font: inherit; background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; padding: 2px 6px; }
@@ -83,6 +88,7 @@ code { background: var(--track); padding: 1px 4px; border-radius: 3px; font-size
 <main>
 <h1 id="title"></h1>
 <div class="runsel" id="runsel"></div>
+<p class="note" id="pending-note" hidden></p>
 <div class="tabs" id="tabs">
   <button data-tab="vio" class="on">vio</button>
   <button data-tab="load">过载 / 欠载</button>
@@ -90,6 +96,7 @@ code { background: var(--track); padding: 1px 4px; border-radius: 3px; font-size
   <button data-tab="grad">路由梯度减弱乘数</button>
   <button data-tab="bias">bias 统计</button>
   <button data-tab="zombie">僵尸神经元</button>
+  <button data-tab="router">router 权重</button>
   <button data-tab="force">force in / out</button>
 </div>
 <p class="sub" id="subtitle"></p>
@@ -111,7 +118,7 @@ code { background: var(--track); padding: 1px 4px; border-radius: 3px; font-size
   <div class="ctl stepsel" data-view="vio-line" hidden>
     <label>step <input type="range" class="step-range" data-for="vio" min="0" value="0"></label>
     <b class="step-label" data-for="vio"></b>
-    <label class="avgbox"><input type="checkbox" class="step-avg" data-for="vio" checked> 平均</label>
+    <label class="avgbox"><input type="checkbox" class="step-avg" data-for="vio"> 平均</label>
   </div>
   <p class="note">vio = 该 expert 分到的 token ÷ 本层同一 <span class="t-cell"></span> 的平均 − 1。MaxVio / MinVio 是每个（层，<span class="t-cell"></span>）内 128 个 expert 的最大 / 最小 vio。MaxVio 曲面图里 z = 4 的红色半透明平面是警戒线（与过载判据 vio &gt; 4 一致）。<span class="t-axis-note"></span>曲线默认勾选「平均」，显示每层在<span class="t-steps"></span>上的平均，悬停同时给出其中的最差值；取消勾选后用滑块看单个 <span class="t-cell"></span>，此时纵轴固定为全部 <span class="t-cell"></span> 的范围，方便对比。</p>
 </section>
@@ -133,7 +140,7 @@ code { background: var(--track); padding: 1px 4px; border-radius: 3px; font-size
   <div class="ctl stepsel" data-view="load-line" hidden>
     <label>step <input type="range" class="step-range" data-for="load" min="0" value="0"></label>
     <b class="step-label" data-for="load"></b>
-    <label class="avgbox"><input type="checkbox" class="step-avg" data-for="load" checked> 平均</label>
+    <label class="avgbox"><input type="checkbox" class="step-avg" data-for="load"> 平均</label>
   </div>
   <p class="note">过载 = vio &gt; 4（超过平均的 5 倍）；欠载 = vio &lt; −0.8（不足平均的 20%）。统计单位是每个（<span class="t-cell"></span>，层）内合计的负载。曲线默认勾选「平均」，显示每层在<span class="t-steps"></span>上的平均个数，悬停同时给出其中的最大个数；取消勾选后用滑块看单个 <span class="t-cell"></span>，此时纵轴固定为全部 <span class="t-cell"></span> 的范围。</p>
 </section>
@@ -155,7 +162,7 @@ code { background: var(--track); padding: 1px 4px; border-radius: 3px; font-size
     <div class="ctl stepsel">
       <label>step <input type="range" class="step-range" data-for="agree" min="0" value="0"></label>
       <b class="step-label" data-for="agree"></b>
-      <label class="avgbox"><input type="checkbox" class="step-avg" data-for="agree" checked> 平均</label>
+      <label class="avgbox"><input type="checkbox" class="step-avg" data-for="agree"> 平均</label>
     </div>
   </div>
   <p class="note">bias 硬塞比率 = 1 − top-8 不变率（数据 key：<code>unbiased_topk_agreement</code>）：实际选中的 top-8（按 s + b 排序）里，不在不加 bias 的 top-8（按 s 排序）中的比例，即靠 bias 换进来的选择占比，按真实 token 平均。0 表示选择完全由 logit 决定。overall 按 cond / uncond 的真实 token 数加权；平均是对<span class="t-steps"></span>按 token 数加权。</p>
@@ -189,11 +196,15 @@ code { background: var(--track); padding: 1px 4px; border-radius: 3px; font-size
     <div class="ctl stepsel">
       <label>step <input type="range" class="step-range" data-for="grad" min="0" value="0"></label>
       <b class="step-label" data-for="grad"></b>
-      <label class="avgbox"><input type="checkbox" class="step-avg" data-for="grad" checked> 平均</label>
+      <label class="avgbox"><input type="checkbox" class="step-avg" data-for="grad"> 平均</label>
     </div>
   </div>
   <div data-view="grad-stats">
-    <div class="ctl" id="grad-iter-ctl" hidden><select id="grad-iter"></select></div>
+    <div class="ctl stepsel" id="grad-iter-ctl" hidden>
+      <label><span class="t-cell"></span> <input type="range" id="grad-iter" min="0" value="0"></label>
+      <b class="step-label" id="grad-iter-label"></b>
+      <label class="avgbox"><input type="checkbox" id="grad-iter-avg"> 平均</label>
+    </div>
     <h3>每层各 expert 的 s(1−s) 分布（每个 expert 取<span id="grad-stats-scope"></span>全部选中位置的平均）：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
     <div class="legend" id="grad-stats-leg"></div>
     <h3 id="grad-stats-run"></h3>
@@ -208,7 +219,10 @@ code { background: var(--track); padding: 1px 4px; border-radius: 3px; font-size
 
 <section id="tab-bias">
   <div class="box" id="bias-sum"></div>
-  <div class="ctl" id="bias-iter-ctl" hidden><select id="bias-iter"></select></div>
+  <div class="ctl stepsel" id="bias-iter-ctl" hidden>
+    <label><span class="t-cell"></span> <input type="range" id="bias-iter" min="0" value="0"></label>
+    <b class="step-label" id="bias-iter-label"></b>
+  </div>
   <div data-view="bias-stats">
     <h3>每层 bias 分布（128 个 expert）：±2σ / ±1σ 对应的分位数带（2.28%–97.72% / 15.87%–84.13%），mean、min 与 max</h3>
     <div class="legend" id="bias-stats-leg"></div>
@@ -235,6 +249,21 @@ code { background: var(--track); padding: 1px 4px; border-radius: 3px; font-size
     <div class="wrap"><canvas id="zombie-ln-half"></canvas></div>
   </div>
   <p class="note">僵尸神经元（数据 key：<code>expert_weight_frobenius_norm</code>，[层, 128 routed + 1 shared, 1536 通道, 3]）：每个 expert 的每个中间通道 j 通过 gate 的第 j 行、up 的第 j 行读入，通过 down 的第 j 列写回，记录这三段权重的 L2 范数。某一段的范数低于同一 expert 同类段中位数的 5% 视为接近 0；一个通道有 ≥ 2 段接近 0 就算僵尸通道 —— 它的输出≈0，三段权重的梯度也都几乎为 0，训练无法让它复活。僵尸通道比例 = 僵尸通道数 ÷ 1536。这是权重本身的统计，与 timestep、cond / uncond 无关。</p>
+</section>
+
+<section id="tab-router">
+  <div class="box" id="router-sum"></div>
+  <div id="router-body">
+  <div class="subtabs" data-for="router"><button data-sub="layer" class="on">各层</button><button data-sub="mean">随训练变化</button></div>
+  <div class="metricsel" id="router-metric"></div>
+  <div class="ctl stepsel" id="router-iter-ctl" hidden>
+    <label><span class="t-cell"></span> <input type="range" id="router-iter" min="0" value="0"></label>
+    <b class="step-label" id="router-iter-label"></b>
+  </div>
+  <div data-view="router-layer"><h3 id="router-ln-h"></h3><div class="wrap"><canvas id="router-ln"></canvas></div></div>
+  <div data-view="router-mean" hidden><h3 id="router-mean-h"></h3><div class="wrap"><canvas id="router-mean"></canvas></div></div>
+  <p class="note">router 权重是每层的 <code>gate.weight</code> [128 个专家, D]，每个专家一行；本模型的 router 不对行做归一化，行范数直接缩放该专家的 logit。行范数最大 / 最小：本层 128 行 L2 范数的最大 / 最小值（数据 key：<code>router_row_norm</code>）。行范数离散度 = 本层行范数的标准差 ÷ 均值。公共方向份额 = ‖平均行‖² ÷ mean(‖行‖²)（<code>router_common_share</code>），0 表示各行没有共同分量，1 表示所有行相同；共同分量对所有专家的 logit 同加同减，不影响谁被选中，却会挤占行范数。有效秩 / 专家数 = exp(σ² 能量分布的熵) ÷ 128（σ 为 <code>router_singular_values</code>），1 表示 128 行张成的方向均匀铺开，越小越集中在少数方向。余弦 &gt; 0.5 的行对比例：128 × 127 个有序行对里余弦超过 0.5 的比例（<code>router_cos_over_half</code>），越大说明专家的 router 方向越相似、越难被区分。这是权重本身的统计，与 timestep、cond / uncond 无关。</p>
+  </div>
 </section>
 
 <section id="tab-force">
@@ -425,7 +454,7 @@ function alphaLegend(el, rgb, leftLabel, rightLabel, label, reverse) {
   const a = `rgba(${rgb.join(',')},0)`, b = `rgba(${rgb.join(',')},1)`;
   el.innerHTML = `<span>${label}</span><span>${leftLabel}</span><span class="bar" style="background:linear-gradient(90deg,${reverse ? b : a},${reverse ? a : b})"></span><span>${rightLabel}</span>`;
 }
-const SUB = {vio: 'mean', load: 'mean', agree: 'mean', grad: 'stats', cold: 'mean', zombie: 'mean'};
+const SUB = {vio: 'mean', load: 'mean', agree: 'mean', grad: 'stats', cold: 'mean', zombie: 'mean', router: 'layer'};
 const NO_MEAN_SUB = {vio: 'heat', load: 'heat', agree: 'heat', grad: 'stats', cold: 'heat', zombie: 'frac'};
 if (!META.mean_tab) {
   document.querySelectorAll('.subtabs button[data-sub="mean"]').forEach((b) => b.remove());
@@ -437,7 +466,7 @@ if (!META.mean_tab) {
   }
 }
 const STEP = {vio: -1, load: -1, agree: -1, grad: -1, cold: -1};
-const STEP_SLIDER = {vio: 0, load: 0, agree: 0, grad: 0, cold: 0};
+const STEP_SLIDER = {vio: Infinity, load: Infinity, agree: Infinity, grad: Infinity, cold: Infinity};
 const EXTRA = {};
 function setText(id, html) { document.getElementById(id).innerHTML = html; }
 function atStep(A, step) { return Array.from({length: L}, (_, l) => A[l * T + step]); }
@@ -865,12 +894,15 @@ function drawBiasBars(canvas, d, hover, rgb = SERIES_RGB, extent = []) {
     canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; const g = canvas._bars; drawBiasBars(canvas, g.d, null, g.rgb, g.extent); });
   }
 }
-let BIAS_ITER = null, GRAD_ITER = null;
+let BIAS_ITER = null, GRAD_ITER = null, GRAD_AVG = false;
 function gradRecord() {
-  if (!META.record_select || GRAD_ITER === null) return null;
+  if (!META.record_select || GRAD_AVG) return null;
   const run = META.runs[RUN], steps = run.steps, data = RUN_DATA[RUN], per = L * E;
-  let k = 0;
-  for (let j = 1; j < steps.length; j++) if (Math.abs(steps[j] - GRAD_ITER) < Math.abs(steps[k] - GRAD_ITER)) k = j;
+  let k = steps.length - 1;
+  if (GRAD_ITER !== null) {
+    k = 0;
+    for (let j = 1; j < steps.length; j++) if (Math.abs(steps[j] - GRAD_ITER) < Math.abs(steps[k] - GRAD_ITER)) k = j;
+  }
   const parts = branchList().map((b) => ({
     tok: data.tokens.subarray((run.branches.indexOf(b) * steps.length + k) * per),
     grad: data.extra[`grad_ratio_${b}`].subarray(k * per),
@@ -882,13 +914,20 @@ function gradRecord() {
   }));
   return {step: steps[k], rows};
 }
+function syncIterSlider(id, steps, k) {
+  const slider = document.getElementById(id);
+  slider.max = steps.length - 1;
+  slider.value = k;
+  document.getElementById(`${id}-label`).textContent = `${AXIS.word} ${steps[k]} (${k + 1} / ${steps.length})`;
+}
 function syncGradIterSelect(record) {
   document.getElementById('grad-iter-ctl').hidden = !META.record_select;
   if (!META.record_select) return;
-  const select = document.getElementById('grad-iter');
-  select.innerHTML = `<option value="avg">${nSteps()}平均</option>` +
-    [...META.runs[RUN].steps].reverse().map((s) => `<option value="${s}">${AXIS.word} ${s}</option>`).join('');
-  select.value = record ? String(record.step) : 'avg';
+  const steps = META.runs[RUN].steps, slider = document.getElementById('grad-iter');
+  syncIterSlider('grad-iter', steps, record ? steps.indexOf(record.step) : Math.min(Number(slider.value), steps.length - 1));
+  slider.disabled = GRAD_AVG;
+  document.getElementById('grad-iter-avg').checked = GRAD_AVG;
+  document.getElementById('grad-iter-label').classList.toggle('off', GRAD_AVG);
 }
 const PLOTLY_URL = 'https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.3/plotly.min.js';
 let plotlyPromise = null;
@@ -1240,6 +1279,79 @@ function renderZombie() {
     `<p><b>[${BRANCH_LABEL[BRANCH] || BRANCH}]</b> ${nSteps()}合计 0 token 的 expert ${zeroTok} 个，其中有僵尸通道的 ${zeroTokDead} 个；平均僵尸通道比例 0 token 的 ${zeroTok ? pct(zeroFrac / zeroTok) : '—'}，其余 ${pct(otherFrac / (L * E - zeroTok))}。</p>`;
 }
 
+const ROUTER_METRICS = [
+  {name: '行范数最大', digits: 4},
+  {name: '行范数最小', digits: 4},
+  {name: '行范数离散度', digits: 4},
+  {name: '公共方向份额', percent: true},
+  {name: '有效秩 / 专家数', percent: true},
+  {name: '余弦 > 0.5 的行对比例', percent: true},
+];
+let ROUTER_METRIC = 0, ROUTER_ITER = null;
+document.getElementById('router-metric').innerHTML = ROUTER_METRICS
+  .map((m, j) => `<button data-metric="${j}"${j === ROUTER_METRIC ? ' class="on"' : ''}>${m.name.replace('>', '&gt;')}</button>`).join('');
+function routerRow(k, m) {
+  const n = ROUTER_METRICS.length;
+  return Array.from(EXTRA.router_stats.subarray((k * n + m) * L, (k * n + m + 1) * L));
+}
+function routerRecord() {
+  const steps = META.runs[RUN].router_steps;
+  if (!steps || !EXTRA.router_stats) return -1;
+  if (ROUTER_ITER === null) return steps.length - 1;
+  let k = 0;
+  for (let j = 1; j < steps.length; j++) if (Math.abs(steps[j] - ROUTER_ITER) < Math.abs(steps[k] - ROUTER_ITER)) k = j;
+  return k;
+}
+const routerShown = (v, m) => (m.percent ? `${fmt(100 * v, 3)}%` : fmt(v, m.digits));
+const extremeLayer = (row, pick) => row.reduce((best, v, l) => (pick(v, row[best]) ? l : best), 0);
+function syncRouterIterSelect(k) {
+  const ctl = document.getElementById('router-iter-ctl');
+  ctl.hidden = !META.record_select || SUB.router !== 'layer';
+  if (ctl.hidden) return;
+  syncIterSlider('router-iter', META.runs[RUN].router_steps, k);
+}
+function renderRouter() {
+  const k = routerRecord();
+  if (k < 0) {
+    if (CAPTURE) return;
+    document.getElementById('router-body').hidden = true;
+    document.getElementById('router-sum').hidden = false;
+    setText('router-sum', META.record_select
+      ? '<p><b>这个 run 的记录里还没有 router 权重统计。</b>由新版 RouterHealthCallback 写进 router_health/iter_*.pt，训练任务重启后才开始有数据。</p>'
+      : '<p><b>这个 checkpoint 的 vio.pt 里还没有 router 权重统计。</b>推理端 --compute_vio 目前还不写这几个键。</p>');
+    return;
+  }
+  const steps = META.runs[RUN].router_steps, metric = ROUTER_METRICS[ROUTER_METRIC];
+  if (!CAPTURE) {
+    document.getElementById('router-body').hidden = false;
+    document.querySelector('.subtabs[data-for="router"]').hidden = !META.record_select;
+  }
+  if (!META.record_select && SUB.router !== 'layer') SUB.router = 'layer';
+  if (SUB.router === 'mean') {
+    const last = STEP_VALUES[T - 1];
+    const first = WINDOW === 'all' ? 0 : Math.max(0, steps.findIndex((s) => s > last - WINDOW));
+    const ks = steps.slice(first).map((_, j) => first + j);
+    const rows = ks.map((kk) => routerRow(kk, ROUTER_METRIC));
+    const xValues = ks.map((kk) => steps[kk]);
+    if (!CAPTURE) setText('router-mean-h', `${metric.name}，全部层平均（${ks.length}${AXIS.unit}）`);
+    drawLine(document.getElementById('router-mean'), rows.map((r) => r.reduce((a, b) => a + b, 0) / L), `${metric.name}，层平均`, null, {
+      xValues, xLabel: AXIS.word, markers: true, xTip: (i) => `${AXIS.word} <b>${xValues[i]}</b>`,
+      extra: (i) => {
+        const r = rows[i], lo = extremeLayer(r, (a, b) => a < b), hi = extremeLayer(r, (a, b) => a > b);
+        return `最小 层 ${lo}：${routerShown(r[lo], metric)}<br>最大 层 ${hi}：${routerShown(r[hi], metric)}`;
+      },
+    });
+  } else {
+    if (!CAPTURE) setText('router-ln-h', `每层${metric.name}` + (META.record_select ? `（${AXIS.word} ${steps[k]}）` : ''));
+    drawLine(document.getElementById('router-ln'), routerRow(k, ROUTER_METRIC), metric.name, null, {
+      extra: (l) => ROUTER_METRICS.map((m, j) => `${m.name} ${routerShown(routerRow(k, j)[l], m)}`).join('<br>'),
+    });
+  }
+  if (CAPTURE) return;
+  syncRouterIterSelect(k);
+  document.getElementById('router-sum').hidden = true;
+}
+
 function sortedQuantile(sorted, q) {
   const pos = q * (sorted.length - 1), lo = Math.floor(pos), hi = Math.ceil(pos);
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
@@ -1289,14 +1401,11 @@ function biasRecord() {
   };
 }
 function syncBiasIterSelect(record) {
-  const ctl = document.getElementById('bias-iter-ctl'), select = document.getElementById('bias-iter');
+  const ctl = document.getElementById('bias-iter-ctl');
   ctl.hidden = !record;
   if (!record) return;
-  if (select.dataset.run !== String(RUN)) {
-    select.innerHTML = [...META.runs[RUN].bias_steps].reverse().map((s) => `<option value="${s}">${AXIS.word} ${s}</option>`).join('');
-    select.dataset.run = String(RUN);
-  }
-  select.value = String(record.step);
+  const steps = META.runs[RUN].bias_steps;
+  syncIterSlider('bias-iter', steps, steps.indexOf(record.step));
 }
 function renderBias() {
   const record = biasRecord();
@@ -1356,7 +1465,7 @@ function selectAgreeMetric(metric) {
   renderTab('agree');
 }
 document.querySelectorAll('#agree-metric button').forEach((b) => b.addEventListener('click', () => selectAgreeMetric(b.dataset.metric)));
-const RENDER = {vio: renderVio, load: renderLoad, agree: () => AGREE_RENDER[AGREE_METRIC](), grad: renderGrad, bias: renderBias, zombie: renderZombie, force: renderForce};
+const RENDER = {vio: renderVio, load: renderLoad, agree: () => AGREE_RENDER[AGREE_METRIC](), grad: renderGrad, bias: renderBias, zombie: renderZombie, router: renderRouter, force: renderForce};
 let current = 'vio';
 function renderTab(tab) {
   COMPARE_DATA = {};
@@ -1383,8 +1492,15 @@ function show(tab) {
 }
 document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
 document.getElementById('force-gap').addEventListener('input', () => renderTab('force'));
-document.getElementById('bias-iter').addEventListener('change', (ev) => { BIAS_ITER = Number(ev.target.value); renderTab('bias'); });
-document.getElementById('grad-iter').addEventListener('change', (ev) => { GRAD_ITER = ev.target.value === 'avg' ? null : Number(ev.target.value); renderTab('grad'); });
+document.getElementById('bias-iter').addEventListener('input', (ev) => { BIAS_ITER = META.runs[RUN].bias_steps[Number(ev.target.value)]; renderTab('bias'); });
+document.getElementById('grad-iter').addEventListener('input', (ev) => { GRAD_ITER = META.runs[RUN].steps[Number(ev.target.value)]; renderTab('grad'); });
+document.getElementById('grad-iter-avg').addEventListener('change', (ev) => { GRAD_AVG = ev.target.checked; renderTab('grad'); });
+document.getElementById('router-iter').addEventListener('input', (ev) => { ROUTER_ITER = META.runs[RUN].router_steps[Number(ev.target.value)]; renderTab('router'); });
+document.querySelectorAll('#router-metric button').forEach((b) => b.addEventListener('click', () => {
+  ROUTER_METRIC = Number(b.dataset.metric);
+  document.querySelectorAll('#router-metric button').forEach((x) => x.classList.toggle('on', x === b));
+  renderTab('router');
+}));
 function syncStepControls(tab) {
   const avg = document.querySelector(`.step-avg[data-for="${tab}"]`).checked;
   const slider = document.querySelector(`.step-range[data-for="${tab}"]`);
@@ -1441,7 +1557,7 @@ async function loadRun(i) {
   };
 }
 const STEP_KEYED = ['agreement_', 'grad_ratio_', 'cold_expert_'];
-let WINDOW = META.windows ? META.windows[0] : 'all';
+let WINDOW = 'all';
 let DEAD_STEPS = [];
 function windowed(run, data) {
   const steps = run.steps, full = steps.length;
@@ -1499,11 +1615,59 @@ async function refreshData() {
     button.disabled = false;
   }
 }
+const RUN_GROUPED = META.runs.length > 1 && META.runs.every((r) => /^[^ ]+_[^_ ]+$/.test(r.label));
+const runGroup = (r) => r.label.replace(/_[^_]+$/, '');
+const runLeaf = (r) => r.label.slice(runGroup(r).length + 1);
+const PENDING = (META.pending || []).map((label) => ({label}));
+const DEFAULT_RUN = Math.max(0, META.runs.map(runGroup).lastIndexOf(META.default_group));
+const PENDING_TITLE = '还没有 router_health 记录（未开始训练）';
+const attrText = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const runTitle = (label) => {
+  const setting = (META.run_titles || {})[label];
+  return setting ? ` title="${attrText(`${label}: ${setting}`)}"` : '';
+};
+const groupTitle = (group) => {
+  const setting = (META.group_titles || {})[group];
+  return setting ? ` title="${attrText(`${group}: ${setting}`)}"` : '';
+};
+const pendingButton = (r, text) => {
+  const setting = (META.run_titles || {})[r.label];
+  return `<button class="pending" aria-disabled="true" title="${attrText(setting ? `${r.label}: ${setting}\n${PENDING_TITLE}` : PENDING_TITLE)}">${text}</button>`;
+};
+function renderRunButtons() {
+  if (!RUN_GROUPED) {
+    document.getElementById('runleaf').innerHTML = META.runs.map((r, i) => `<button data-run="${i}"${i === RUN ? ' class="on"' : ''}${runTitle(r.label)}>${r.label}</button>`).join('') +
+      PENDING.map((r) => pendingButton(r, r.label)).join('');
+    return;
+  }
+  const group = PENDING_GROUP ?? runGroup(META.runs[RUN]);
+  document.getElementById('rungroup').innerHTML = [...new Set([...META.runs, ...PENDING].map(runGroup))]
+    .map((g) => `<button data-group="${g}"${g === group ? ' class="on"' : ''}${groupTitle(g)}>${g}</button>`).join('');
+  document.getElementById('runleaf').innerHTML = META.runs
+    .map((r, i) => (runGroup(r) === group ? `<button data-run="${i}"${i === RUN ? ' class="on"' : ''}${runTitle(r.label)}>${runLeaf(r)}</button>` : '')).join('') +
+    PENDING.filter((r) => runGroup(r) === group).map((r) => pendingButton(r, runLeaf(r))).join('');
+}
+let PENDING_GROUP = null;
+function showPendingGroup(group) {
+  PENDING_GROUP = group;
+  document.querySelector('main').classList.toggle('pending-view', group !== null);
+  const note = document.getElementById('pending-note');
+  note.hidden = group === null;
+  note.textContent = group === null ? '' : PENDING.filter((r) => runGroup(r) === group).map((r) => `${r.label}: ${PENDING_TITLE}`).join(' · ');
+}
+function pickRun(i) {
+  showPendingGroup(null);
+  selectRun(i);
+  renderRunButtons();
+  document.getElementById('compare-label').hidden = RUN === 0;
+  renderTab(current);
+}
 function buildRunSelector() {
   const el = document.getElementById('runsel');
-  el.hidden = META.runs.length < 2;
-  el.innerHTML = '<span class="lbl">checkpoint</span>' +
-    META.runs.map((r, i) => `<button data-run="${i}">${r.label}</button>`).join('') +
+  el.hidden = META.runs.length + PENDING.length < 2;
+  el.innerHTML = (RUN_GROUPED ? '<div class="runline"><span class="lbl">arm</span><span class="runrow grp" id="rungroup"></span></div>' : '') +
+    '<span class="lbl">checkpoint</span>' +
+    '<span class="runrow" id="runleaf"></span>' +
     `<label class="cmp" id="compare-label" hidden><input type="checkbox" id="compare"> 对比 ${compareLabel()}</label>` +
     (META.windows ? `<span class="metricsel" id="windowsel">${[...META.windows, 'all'].map((w) => `<button data-window="${w}"${w === WINDOW ? ' class="on"' : ''}>${w === 'all' ? 'all' : `last ${w}`}</button>`).join('')}</span>` : '') +
     (META.refresh_port ? `<button class="refresh" id="refresh">刷新数据</button><span class="lbl" id="refresh-status"></span>` : '');
@@ -1514,11 +1678,18 @@ function buildRunSelector() {
     selectRun(RUN);
     renderTab(current);
   }));
-  el.querySelectorAll('button[data-run]').forEach((b) => b.addEventListener('click', () => {
-    selectRun(Number(b.dataset.run));
-    document.getElementById('compare-label').hidden = RUN === 0;
-    renderTab(current);
-  }));
+  renderRunButtons();
+  el.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-run], button[data-group]');
+    if (!b) return;
+    const runIndex = b.dataset.run !== undefined ? Number(b.dataset.run) : META.runs.findIndex((r) => runGroup(r) === b.dataset.group);
+    if (runIndex < 0) {
+      showPendingGroup(b.dataset.group);
+      renderRunButtons();
+      return;
+    }
+    pickRun(runIndex);
+  });
   document.getElementById('compare').addEventListener('change', (ev) => { COMPARE = ev.target.checked; renderTab(current); });
 }
 function checkExtra() {
@@ -1547,7 +1718,9 @@ function checkExtra() {
 (async () => {
   for (let i = 0; i < META.runs.length; i++) RUN_DATA.push(await loadRun(i));
   buildRunSelector();
-  selectRun(0);
+  selectRun(DEFAULT_RUN);
+  renderRunButtons();
+  document.getElementById('compare-label').hidden = RUN === 0;
   checkExtra();
   const hashTab = location.hash.slice(1);
   show(RENDER[hashTab] ? hashTab : 'vio');

@@ -323,6 +323,7 @@ def main() -> None:
     parser.add_argument("--error_window", type=int, default=1024)
     parser.add_argument("--num_io_workers", type=int, default=32)
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--max_todo", type=int, default=0)
     parser.add_argument("--sample", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--id_column", default="uuid")
@@ -340,6 +341,9 @@ def main() -> None:
     logger.info(f"{len(items)} images, {len(done)} already captioned, {len(todo)} to caption with {args.model} / {args.prompt}")
     if not todo:
         return
+    more_left = 0 < args.max_todo < len(todo)
+    if more_left:
+        todo = todo[: args.max_todo]
 
     system_prompt = PROMPTS[args.prompt].read_text(encoding="utf-8").strip()
     gateway = UnifiedGatewayVLM(GATEWAY_CONFIG, num_concurrency=args.num_concurrency, num_max_retry=args.num_max_retry, timeout=args.timeout)
@@ -353,6 +357,8 @@ def main() -> None:
         logger.error(f"aborted: {num_ok}/{len(todo)} captioned -> {output_path}")
         sys.exit(3)
     logger.info(f"done: {num_ok}/{len(todo)} captioned -> {output_path}")
+    if more_left:
+        sys.exit(10)
 
 
 if __name__ == "__main__":

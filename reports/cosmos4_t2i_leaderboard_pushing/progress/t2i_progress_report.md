@@ -1,6 +1,6 @@
 # Cosmos3.5 T2I Leaderboard 冲刺进展
 
-更新于 2026-12-01
+更新于 2026-12-08
 
 ## 整体 Action 计划
 
@@ -11,6 +11,7 @@
 - [Done] 准备适合 Cosmos 需求的 baseline prompts。
 - [Done] 重新计算 baseline scores。
   - 报告：[Design Doc: QImageBench](https://docs.google.com/document/d/14rYXYUI6Jpq4WHGXrDpOEZWXdPR8-oGPVnucS2ntxTw/edit?tab=t.0)
+  - QIB 总分 = 1500 张图（arena1000 + cosmos500）合成一个集合后的平均，不再是两部分 1:1 平均。2026-12-10 用已存的逐图分数重算了本报告里我们自己打分的结果，没有重新打分；arena1000 / cosmos500 分项不变。其他人报告的数字保持原值。
 - [In Progress] 辅助跟踪 midtrain 图片分数。
 - [Untracked] 登陆团队 official benchmark system。
 
@@ -33,7 +34,7 @@
   - [In Progress] 高质量图片数据生成
   - [In Progress] 高清分辨率图片生成，作为 SR 数据
   - [In Progress] 高质量 Caption 生成
-  - [Done] OCR poster 数据 SFT 初步验证：poster 占 text share 的 20%，iter8k 时 QIB 54.25，对基线 52.31，+1.94
+  - [Done] OCR poster 数据 SFT 初步验证：poster 占 text share 的 20%，iter8k 时 QIB 54.90，对基线 53.20，+1.70
 - [Done] 设计新的 filter，可以将 40M 数据筛选到 1M 大小。
   - [Done] SILA 基础设施建设
   - [Done] 对全部 midtrain 数据做 filter，筛出约 1M 高质量图片
@@ -107,6 +108,89 @@
 
 周汇报文档：[Design Doc: Cosmos3.5 Text2Image Lora UQ-Midtrain SoTA Plan](https://docs.google.com/document/d/1L6LFDJkRzTjT2koI2FjSvaqi8by18Fb-7uSGFiWAONI/edit?tab=t.0#heading=h.e3rm0z80wmcg)
 
+### 2026-12-08
+
+#### 本周结果
+
+1. **关键结论：** @Ruofan 的 GPT-image 蒸馏 SFT 训到 10K 步，QIB 最高 57.94（1024 推理），说明这类数据仍是目前最快的提分途径。
+   - +5K 时 57.21，10K 时 57.94。
+   - 限制：GPT 数据目前只有约 0.58M。用 Qwen PE 自己的 prompt 生成反而低 1.5 分，但画风会更像 Qwen。
+   - @Xingqian 研究了 Getty 数据，怀疑其多样性不达标，SSTK 更有可能在多样性方向优秀。
+2. @Ruofan UHQ 数据最好只有 55.79，原因是复杂度不够，模型学不到 QIB/AA prompt 需要的能力。
+   - UHQ vs GPT-image 数据：描述人物 31% vs 57%、含引号文字 24% vs 54%、手持物体 49% vs 75%。
+3. @Ruofan 的 LoRA 新结果仍在讨论中，等 Ruofan 的最终报告。
+   - 第一个结论：给全部 MoE expert 挂 LoRA 比加大 rank 更有效。Full MoE LoRA 57.54，full FT 57.73，只差 0.19；只加大 rank 帮助不大（r128 57.17，r256 57.35）。
+   - 但训练时间加长后，反而是只在 attention 层挂 LoRA 效果更好。
+4. @Xingqian 做了生成塔 router 扰动测试：router 对小扰动稳定，对无关输入差异很大，说明 router 仍在正常工作。
+   - 详情：[Report: Cosmos4 Generator Router Pertubation Inspection on T2I](https://docs.google.com/document/d/1OFvVaL0pTKOdRrTvIlBAtVABbA8IJ7d2V4Wvop-sbDA/edit)
+   - 设置：v1p8 midtrain checkpoint，对 prompt 删 5% 的词，或给 noise 做小幅 slerp，看每层 top-8 expert 的重合率。
+   - 小扰动下重合率仍有 0.67–0.83；换成无关的 prompt 和 noise 只剩 0.11，接近随机（0.06）。
+   - 浅层的 routing 主要由 noise 决定，深层主要由 prompt 决定：同一 noise、换 prompt 时，浅层重合率 0.84，深层只有 0.17。
+   - 第 6 层的 routing 存在过热 expert，但只有这一层，可能和 modality 相关。
+5. **关键结论：** @Yuxuan 把 video RL 的方案搬到 image 上，QIB 从 55.04 提到 56.96（+1.92）。
+   - 只用 video RL 的方案（self-distillation + LoRA merging）：55.04 → 55.83（+0.79）。
+   - 再加入负样本和 preference loss：→ 56.96（+1.92）；这一点和 video RL 不同，video 上加负样本没用。
+   - @Ruofan 用视觉指标检查：RL 主要修好了颗粒感/细节不足的问题（soft area 26.2% → 21.8%，grain 0.63 → 0.71），但饱和度略变差。
+   - 注意：reward 直接用 QJudge，有 reward hacking 风险；@Runlong 提到 Cosmos 3 用 GPT Sol 做 reward 时，涨分和 AA 指数并不一致。
+   - @Yuxuan 的诊断：RL 主要提升真实感，对文字、图表和人体结构没有帮助；提议用 GPT-image LoRA 做 proxy teacher、加 text/chart reward、做 text + anatomy SFT。
+6. RL 方案重启，Reward Model 讨论：用什么做 RM 仍是 open question，计划一两周内定下来。
+   - @Akash 在开发和人工判断相关的 VLM pairwise 打分方法，作为 AA 分数的更好代理。
+   - @Xingqian 提议训练 classifier 式 RM（Cosmos vs GPT 图片对）。
+   - @Jiaojiao 研究用 VLM rubric 打分，采用 GPT6-Astra 或更强的模型，并结合 @Runlong 之前的实验结果。
+7. Image Caption V3 进程：@Emily 和 @Mengyao 将把 Video Caption 的成熟经验用于 T2I 新的 caption 生成，暂定目标本周日完成 10M 张图的 V3 Caption。
+   - @Ruofan @Xingqian @Yogesh 提供数据和代码支持。
+   - @Emily 将 revisit 我们已有的 caption benchmark 系统。
+8. @Jiaojiao 和 @Akash 与 Harley、Harkanwar 启动 agentic T2I RFT（在 reasoner 侧做 RFT），第一、二阶段的 design doc 草稿已出。
+   - 第一阶段（open-loop RFT）：[Agentic T2I RFT Stage 1 design doc](https://docs.google.com/document/d/1Fb7n0XOeKm9oN-varcq9N4qDoQRvfh2FQ6GGLokjzGc/edit?tab=t.0)
+   - 第二阶段（根据生成结果迭代 reasoner prompt 的 agentic loop）：[Agentic T2I RFT Stage 2 design doc](https://docs.google.com/document/d/1iEA3183TiNhKyvmu-Rlu6mauw4zxkuFApZtpqCUvAT0/)
+   - Open-loop 400K 已追平 Qwen_k19 teacher。
+   - @Akash 在探索 win-rate benchmark。
+9. @Xingqian 收录了 Nemotron-Labs-Image-30B-A3B 测试结果。
+   - 论文分数：单模型 46.36，加 Nemotron agentic 51.33，加 GPT-6 52.46。
+   - 我们自己测的 QIB（单模型，不加 PE）：Overall 47.81（Arena 1000 49.30，Cosmos 500 44.82），和论文的单模型分数基本一致。
+
+#### 近期计划
+
+1. 做完 GPT 蒸馏数据和 full-MoE LoRA 的 derisk，发布最终结果报告。 @Ruofan
+2. 继续 image RL：试 proxy teacher（GPT-image LoRA）、text/chart reward 和 text + anatomy SFT。 @Yuxuan
+3. 结合 @Yuxuan 的研究，启动 Image Reward Model 和 Diffusion RL 的相关探索。 @Jiaojiao @Ruofan @Runlong @Xingqian @Akash
+4. 完成 Caption V3 的约 10M recaption，并验证 SDG。 @Emily @Mengyao
+5. 推进 agentic T2I RFT。 @Jiaojiao @Akash
+6. 继续生成 poster 数据；等 SSTK 数据到位后评估；revisit 数据 filtering，看看能否更有效地提升 UHQ 效果。 @Xingqian
+
+### 2026-12-04
+
+#### 本周结果
+
+1. **关键结论：** @Ruofan 用 GPT-image 蒸馏数据做 SFT，分数提升明显，说明这类数据有效。
+   - 设置：从 T20 10K 出发，用 GPT-image 蒸馏数据续训 5K 步。
+   - QIB Overall（960）：full FT 57.22，起点 55.51，提升 +1.71。
+   - 换 1024 分辨率推理：full FT 57.73，再提约 +0.5。
+   - 对照：同样多训的 T20 20K 只有 55.56，UHQ75 full FT 55.55，UHQ75 Wave2b LoRA 55.90，涨分来自数据本身。
+2. @Ruofan 在 LoRA 会议上的结果：LoRA 已接近 full FT，但仍差一点。
+   - LoRA 设置（A1b）：rank 64，共 568 个模块（生成塔 attention q/k/v/o、shared expert、llm2vae/vae2llm、time embedder）。
+   - 同样 GPT-image 数据 +5K：LoRA 56.88（960）/ 57.21（1024），比 full FT 低 0.34 / 0.52。
+   - 讨论：下游各模态要共用同一套 LoRA 参数；目前 LoRA 没挂到普通 expert 上，对 MoE 影响很小，普通 expert 挂 LoRA 需要框架支持。
+3. @Akash 的 agentic loop 最高达到 QIB 60.09，超过 Qwen-Image 2.1（59.9），接近 MiniMax-H3（61.1）。
+   - 详情：[Akash QIB agentic report](https://claude.ai/artifact/AXu2vPMoxAHREB82WforA2?sk=TdVIb1_suY3fPVhG5dXKhQ)，代码 MR 17568。
+   - 设置：midtrain reasoner + text gain 1.3；去掉 text gain 是 57.92。
+   - 拆解：主要来自工具调用（约 +2），best of 5 约 +0.7；Kimi K3 和 K3.1 基本没有区别。
+   - 但该分数存在一定疑虑，需要谨慎看待； @Akash 也正在研发更新、更可靠的 scorer。
+4. @Yogesh 和团队对 text gain 有疑虑，决定暂时禁用。
+   - text gain 1.3 能多拿约 2 分，但开和不开的图几乎一样，开了反而有 noise artifact，人眼看更差。
+   - QIB 对这类 artifact 仍给高分，基本是在 hack judge。
+   - 需要先做人工评测；等 @Ruofan 拿出有把握的 recipe 再用（Ruofan 在准备 MR，把 text gain 的噪声压回正常水平）。
+5. @Xingqian 继续跟踪 Getty / SSTK 数据。
+
+#### 近期计划
+
+1. 做完 GPT 蒸馏数据和 LoRA 的 derisk，发布最终结果报告。 @Ruofan
+2. 把工具（以及 @Akash 用到的可能改进）整合进新版 reasoning trace。 @Jiaojiao
+3. 继续生成 poster 数据，因为已经被证明有效。 @Xingqian
+4. 追踪收集对 SSTK Data Vendor 的要求。 @Xingqian
+5. 用 A/B test 打分，和 QIB 交叉验证；可能自主训练 classifier，作为打分器。 @Akash
+6. 重新启动 Image Reward Model 和 Diffusion RL 的相关研究。 @Xingqian @Akash
+
 ### 2026-12-01
 
 #### 本周结果
@@ -161,7 +245,7 @@
 #### 本周结果
 
 1. 混合 poster 数据，基础模型上效果提升比较明显。
-   - poster20 iter8k 的 QIB 是 54.25，同条件的 v1p7 348k 基线（MidTrain-1029 reasoner）是 52.31，提升 1.94。
+   - poster20 iter8k 的 QIB 是 54.90，同条件的 v1p7 348k 基线（MidTrain-1029 reasoner）是 53.20，提升 1.70。
    - 视觉上，文字效果有主要的提升。
 2. **关键结论：**Prompt upsampler 针对 QIB 重新优化，@Jiaojiao @Akash @Ruofan 发布了研究报告。
    - 报告：[QIB prompt-upsampling study report](https://docs.google.com/document/d/1MbiLf5GoVTstXn8-nW73KrBooJdyiJNKy5N9a6-yNSk/edit)
@@ -175,10 +259,10 @@
    - 验证二：更严格的盲测。judge 不再遵循 Q-Judge 的打分准则，独立打分（满分 100），Qwen PE 版仍高约 1 分。
 4. 目前最好的系统 QIB 分数。 @Jiaojiao
    - 设置：@Ruofan 的 T20 recipe（iter20000）、旧 reasoner、generic_v1 负向 prompt；upsampler 用 Qwen PE 加 closed loop。
-   - Opus 5.5 做 upsampler：closed loop 57.47，open loop 56.45，介于 Cosmos3-Super-T2I（55.1）和 Fibo 2.0 dev（57.6）之间。
+   - Opus 5.5 做 upsampler：closed loop 57.47，open loop 56.45，介于 Cosmos3-Super-T2I（55.9）和 Fibo 2.0 dev（58.2）之间。
    - 用我们自己的 reasoner 做 upsampler：closed loop 55.96，open loop 55.84；它还是用旧 taskflow 训练的。
 5. @Xingqian 离 MiniMax-H3 还有多远。
-   - QIB：Nano Banana 2.1 61.0，MiniMax-H3 60.5，Qwen-Image 2.1 59.3，Cosmos3-Super 55.1，Cosmos4-Ultra 最好的原始分 54.3。
+   - QIB：Nano Banana 2.1 61.5，MiniMax-H3 61.1，Qwen-Image 2.1 59.9，Cosmos3-Super 55.9，Cosmos4-Ultra 最好的原始分 55.0。
    - 原始分没有用 agentic、负向 prompt 和 SR。
    - 路线：先超过 Cosmos3，再到 Qwen 2.1 水平，然后追 MiniMax 和 Nano Banana，最后是 GPT-Image。
 6. @Xingqian 完成了 midtrain 数据 filter。
@@ -218,7 +302,7 @@
    - 实验设定：poster 占 text share 的 20%，5K 步。
    - QIB overall 是 53.57，对 production 348032 基线的 52.76，提升 0.81，说明数据初步有效。
    - Arena w/ OCR 350 子集是 58.14 对 57.47，Cosmos 500 是 51.18 对 50.26。
-   - 对照：基线检查点之间的差异基本是噪声（v1p6 343k 53.90、v1p7 348k 53.53、352k 53.88）。
+   - 对照：基线检查点之间的差异基本是噪声（v1p6 343k 54.67、v1p7 348k 54.33、352k 54.64）。
    - 但从视觉效果看，用 agentic harness 修复 OCR 的效果更好。
 3. Yogesh 初步验证了 super resolution 能够修复小字。 @Yogesh
    - 部分图片上效果明显。

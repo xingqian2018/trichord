@@ -33,6 +33,7 @@ DEAD_SEGMENT_FRACTION = 0.05
 DEAD_MIN_SEGMENTS = 2
 BIAS_QUANTILES = (0.0228, 1 - 0.0228, 0.1587, 1 - 0.1587)
 BIAS_CLIP_TOLERANCE = 1e-3
+ROUTER_KEYS = ("router_row_norm", "router_singular_values", "router_common_share", "router_cos_over_half")
 
 
 def load_line_translations() -> dict[str, str]:
@@ -132,6 +133,26 @@ def bias_clip_counts(series: np.ndarray) -> np.ndarray:
     return np.stack([edge, (series <= -bound).sum(axis=(1, 2)), (series >= bound).sum(axis=(1, 2))], axis=1)
 
 
+def router_weight_stats(
+    row_norm: np.ndarray, singular_values: np.ndarray, common_share: np.ndarray, cos_over_half: np.ndarray
+) -> np.ndarray:
+    row_norm = row_norm.astype(np.float64)
+    energy = singular_values.astype(np.float64) ** 2
+    share = energy / np.maximum(energy.sum(axis=-1, keepdims=True), np.finfo(np.float64).tiny)
+    entropy = -np.sum(share * np.log(np.where(share > 0, share, 1.0)), axis=-1)
+    return np.stack(
+        [
+            row_norm.max(axis=-1),
+            row_norm.min(axis=-1),
+            row_norm.std(axis=-1) / row_norm.mean(axis=-1),
+            common_share.astype(np.float64),
+            np.exp(entropy) / row_norm.shape[-1],
+            cos_over_half.astype(np.float64),
+        ],
+        axis=1,
+    )
+
+
 def build_run(
     data: dict, label: str, index: int, steps: list[int] | None = None
 ) -> tuple[dict, tuple[int, int], str]:
@@ -176,6 +197,18 @@ def build_run(
         extra["bias_bars"] = encode_array(bias_quantile_bars(bias_series), "<f4")
         extra["bias_clip"] = encode_array(bias_clip_counts(bias_series), "<f4")
         run["bias_steps"] = bias_steps
+    if "router_stats" in data:
+        router_stats, router_steps = np.asarray(data["router_stats"]), [int(step) for step in data["router_steps"]]
+    elif all(key in data for key in ROUTER_KEYS):
+        router_stats = router_weight_stats(*(np.asarray(data[key])[None] for key in ROUTER_KEYS))
+        router_steps = [steps[-1]]
+    else:
+        router_stats = None
+    if router_stats is not None:
+        if router_stats.shape[1:] != (6, num_layers) or len(router_stats) != len(router_steps):
+            raise ValueError(f"{label}: router stats shape {router_stats.shape} for {len(router_steps)} steps")
+        extra["router_stats"] = encode_array(router_stats, "<f4")
+        run["router_steps"] = router_steps
     run["extra"] = sorted(extra)
     tokens_b64 = base64.b64encode(gzip.compress(stacked.astype("<u4").tobytes(), 9)).decode()
     bias_b64 = base64.b64encode(bias.astype("<f4").tobytes()).decode()
@@ -201,6 +234,10 @@ def write_pages(
     windows: list[int] | None = None,
     mean_tab: bool = False,
     record_select: bool = False,
+    pending: list[str] | None = None,
+    default_group: str | None = None,
+    run_titles: dict[str, str] | None = None,
+    group_titles: dict[str, str] | None = None,
 ) -> None:
     if len(layers_experts) != 1:
         raise ValueError(f"runs have different [L,E]: {layers_experts}")
@@ -224,6 +261,10 @@ def write_pages(
             "mean_tab": mean_tab,
             "record_select": record_select,
             "runs": runs,
+            "pending": pending or [],
+            "default_group": default_group,
+            "run_titles": run_titles or {},
+            "group_titles": group_titles or {},
         }
         html = (
             page_template.replace("__TITLE__", titles[language])

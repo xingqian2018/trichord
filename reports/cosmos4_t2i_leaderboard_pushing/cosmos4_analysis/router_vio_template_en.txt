@@ -1,6 +1,9 @@
 zh: <html lang="zh-CN">
 en: <html lang="en">
 
+zh: const PENDING_TITLE = '还没有 router_health 记录（未开始训练）';
+en: const PENDING_TITLE = 'no router_health records yet (training not started)';
+
 zh:     (META.refresh_port ? `<button class="refresh" id="refresh">刷新数据</button><span class="lbl" id="refresh-status"></span>` : '');
 en:     (META.refresh_port ? `<button class="refresh" id="refresh">refresh data</button><span class="lbl" id="refresh-status"></span>` : '');
 
@@ -85,8 +88,8 @@ en:         zTitle: 'MaxVio', low: 0, high: 5, plane: 4, heading: 'MaxVio, busie
 zh:     <div data-vio-metric="min" hidden><h3>MinVio（最闲 expert）</h3><div class="wrap"><div class="surf" id="vio-cv-min"></div></div></div>
 en:     <div data-vio-metric="min" hidden><h3>MinVio (idlest expert)</h3><div class="wrap"><div class="surf" id="vio-cv-min"></div></div></div>
 
-zh:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="vio" checked> 平均</label>
-en:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="vio" checked> average</label>
+zh:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="vio"> 平均</label>
+en:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="vio"> average</label>
 
 zh:   <p class="note">vio = 该 expert 分到的 token ÷ 本层同一 <span class="t-cell"></span> 的平均 − 1。MaxVio / MinVio 是每个（层，<span class="t-cell"></span>）内 128 个 expert 的最大 / 最小 vio。MaxVio 曲面图里 z = 4 的红色半透明平面是警戒线（与过载判据 vio &gt; 4 一致）。<span class="t-axis-note"></span>曲线默认勾选「平均」，显示每层在<span class="t-steps"></span>上的平均，悬停同时给出其中的最差值；取消勾选后用滑块看单个 <span class="t-cell"></span>，此时纵轴固定为全部 <span class="t-cell"></span> 的范围，方便对比。</p>
 en:   <p class="note">vio = tokens routed to the expert ÷ the mean of the same layer and <span class="t-cell"></span> − 1. MaxVio / MinVio are the max / min vio over the 128 experts in each (layer, <span class="t-cell"></span>). The translucent red plane at z = 4 in the MaxVio plot is the warning line (matching the overload criterion vio &gt; 4). <span class="t-axis-note"></span>The line view defaults to "average": each layer's mean over the <span class="t-steps"></span>, with the worst of them on hover; uncheck it to view a single <span class="t-cell"></span> with the slider, where the y-axis is fixed to the range over all of them for comparison.</p>
@@ -97,8 +100,8 @@ en:   <div class="subtabs" data-for="load"><button data-sub="mean" class="on">me
 zh:       low: 0, high: vmax, heading: `${name} expert 个数，${cond}`,
 en:       low: 0, high: vmax, heading: `${name} experts, ${cond}`,
 
-zh:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="load" checked> 平均</label>
-en:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="load" checked> average</label>
+zh:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="load"> 平均</label>
+en:     <label class="avgbox"><input type="checkbox" class="step-avg" data-for="load"> average</label>
 
 zh:   <p class="note">过载 = vio &gt; 4（超过平均的 5 倍）；欠载 = vio &lt; −0.8（不足平均的 20%）。统计单位是每个（<span class="t-cell"></span>，层）内合计的负载。曲线默认勾选「平均」，显示每层在<span class="t-steps"></span>上的平均个数，悬停同时给出其中的最大个数；取消勾选后用滑块看单个 <span class="t-cell"></span>，此时纵轴固定为全部 <span class="t-cell"></span> 的范围。</p>
 en:   <p class="note">Over-loaded = vio &gt; 4 (more than 5× the mean); under-loaded = vio &lt; −0.8 (less than 20% of the mean). Load is summed within each (<span class="t-cell"></span>, layer). The line view defaults to "average": each layer's mean count over the <span class="t-steps"></span>, with the maximum of them on hover; uncheck it to view a single <span class="t-cell"></span> with the slider, where the y-axis is fixed to the range over all of them.</p>
@@ -109,8 +112,8 @@ en:   <div class="subtabs" data-for="agree"><button data-sub="mean" class="on">m
 zh:       low: 0, high: hi, heading: 'bias 硬塞比率', digits: 4,
 en:       low: 0, high: hi, heading: 'bias-forced ratio', digits: 4,
 
-zh:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="agree" checked> 平均</label>
-en:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="agree" checked> average</label>
+zh:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="agree"> 平均</label>
+en:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="agree"> average</label>
 
 zh:   <p class="note">bias 硬塞比率 = 1 − top-8 不变率（数据 key：<code>unbiased_topk_agreement</code>）：实际选中的 top-8（按 s + b 排序）里，不在不加 bias 的 top-8（按 s 排序）中的比例，即靠 bias 换进来的选择占比，按真实 token 平均。0 表示选择完全由 logit 决定。overall 按 cond / uncond 的真实 token 数加权；平均是对<span class="t-steps"></span>按 token 数加权。</p>
 en:   <p class="note">bias-forced ratio = 1 − top-8 agreement (data key: <code>unbiased_topk_agreement</code>): the share of the dispatched top-8 (ranked by s + b) that is not in the bias-free top-8 (ranked by s), i.e. selections swapped in by the bias, averaged over real tokens. 0 means the selection is decided entirely by the logits. overall weights cond / uncond by their real token counts; the average over the <span class="t-steps"></span> is token-weighted.</p>
@@ -122,8 +125,11 @@ zh:     <h3>每层各 expert 的 s(1−s) 分布（每个 expert 取<span id="gr
 en:     <h3>Per-layer distribution of expert s(1−s) (each expert: mean over all its selected slots in <span id="grad-stats-scope"></span>): ±2σ / ±1σ quantile bands (2.28%–97.72% / 15.87%–84.13%), mean, min and max</h3>
 
 
-zh:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="grad" checked> 平均</label>
-en:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="grad" checked> average</label>
+zh:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="grad"> 平均</label>
+en:       <label class="avgbox"><input type="checkbox" class="step-avg" data-for="grad"> average</label>
+
+zh:       <label class="avgbox"><input type="checkbox" id="grad-iter-avg"> 平均</label>
+en:       <label class="avgbox"><input type="checkbox" id="grad-iter-avg"> average</label>
 
 zh:   <p class="note">路由梯度减弱乘数（数据 key：<code>sigmoid_grad_ratio</code>）= s(1−s) = ds/dx，即 router 的 sigmoid 把多少梯度从分数 s 传回 logit x，上限 0.25（s = 0.5 时）。只统计 top-8 被选中的 (token, expert) 位置：任务梯度只经过这些位置的组合权重传回 router。每个 expert 的值 = 它被选中时 s(1−s) 的平均（从未被选中记为空）；上图是该层所有选中位置的平均，下图是 128 个 expert 里最低的那个。越小说明 router 在这些位置越学不动（s≈1 饱和或 s≈0 冷专家都会让它变小）。overall 和平均都按选中次数加权。</p>
 en:   <p class="note">Router gradient damping factor (data key: <code>sigmoid_grad_ratio</code>) = s(1−s) = ds/dx, i.e. how much gradient the router's sigmoid passes from the score s back to the logit x, at most 0.25 (at s = 0.5). Only top-8 selected (token, expert) slots are counted: the task gradient reaches the router only through the combine weights of those slots. Each expert's value = the mean s(1−s) over the times it was selected (empty if never selected); the top map is the mean over all selected slots of the layer, the bottom map is the lowest of the 128 experts. Smaller means the router learns less at those slots (both saturation at s≈1 and cold experts at s≈0 shrink it). overall and the averages are weighted by selection counts.</p>
@@ -374,9 +380,6 @@ en:     }), 'bias-forced ratio, token-weighted over all layers', {percent: true}
 zh:     `<span><span style="${sw}height:12px;border-left:1.2px dashed ${solid}"></span><span style="${sw}width:10px;height:10px;border:1.3px solid ${solid};border-radius:50%"></span>min / max（从 mean 出发）</span>`;
 en:     `<span><span style="${sw}height:12px;border-left:1.2px dashed ${solid}"></span><span style="${sw}width:10px;height:10px;border:1.3px solid ${solid};border-radius:50%"></span>min / max (drawn from the mean)</span>`;
 
-zh:   select.innerHTML = `<option value="avg">${nSteps()}平均</option>` +
-en:   select.innerHTML = `<option value="avg">mean over ${nSteps()}</option>` +
-
 zh:     }), '平均 s(1−s)，全部层按选中次数加权', {digits: 4});
 en:     }), 'mean s(1−s), weighted by selections over all layers', {digits: 4});
 
@@ -423,3 +426,49 @@ en:       `<div class="box"><p><b>Some checkpoint's data does not include this m
 
 zh:       `<p>需要 vio.pt 里有 <code>${needs[tab]}</code>，由 <code>inference_qimagebench_i4.py --compute_vio</code>（commit 0294ba62d77 及之后）生成。</p></div>`;
 en:       `<p>It needs <code>${needs[tab]}</code> in vio.pt, written by <code>inference_qimagebench_i4.py --compute_vio</code> (commit 0294ba62d77 or later).</p></div>`;
+
+zh:   <button data-tab="router">router 权重</button>
+en:   <button data-tab="router">router weights</button>
+
+zh:   <div class="subtabs" data-for="router"><button data-sub="layer" class="on">各层</button><button data-sub="mean">随训练变化</button></div>
+en:   <div class="subtabs" data-for="router"><button data-sub="layer" class="on">per layer</button><button data-sub="mean">over training</button></div>
+
+zh:   <p class="note">router 权重是每层的 <code>gate.weight</code> [128 个专家, D]，每个专家一行；本模型的 router 不对行做归一化，行范数直接缩放该专家的 logit。行范数最大 / 最小：本层 128 行 L2 范数的最大 / 最小值（数据 key：<code>router_row_norm</code>）。行范数离散度 = 本层行范数的标准差 ÷ 均值。公共方向份额 = ‖平均行‖² ÷ mean(‖行‖²)（<code>router_common_share</code>），0 表示各行没有共同分量，1 表示所有行相同；共同分量对所有专家的 logit 同加同减，不影响谁被选中，却会挤占行范数。有效秩 / 专家数 = exp(σ² 能量分布的熵) ÷ 128（σ 为 <code>router_singular_values</code>），1 表示 128 行张成的方向均匀铺开，越小越集中在少数方向。余弦 &gt; 0.5 的行对比例：128 × 127 个有序行对里余弦超过 0.5 的比例（<code>router_cos_over_half</code>），越大说明专家的 router 方向越相似、越难被区分。这是权重本身的统计，与 timestep、cond / uncond 无关。</p>
+en:   <p class="note">The router weight is each layer's <code>gate.weight</code> [128 experts, D], one row per expert. This model's router does not normalize the rows, so a row's norm directly scales that expert's logit. Max / min row norm: the largest / smallest L2 norm of the layer's 128 rows (data key: <code>router_row_norm</code>). Row-norm dispersion = std ÷ mean of the layer's row norms. Common-direction share = ‖mean row‖² ÷ mean(‖row‖²) (<code>router_common_share</code>): 0 means the rows share no common component, 1 means all rows are identical; the common component shifts every expert's logit by the same amount, so it does not change which experts are selected, but it takes up row norm. Effective rank / experts = exp(entropy of the σ² energy distribution) ÷ 128 (σ from <code>router_singular_values</code>): 1 means the 128 rows spread evenly over their directions, smaller means they concentrate in a few. Share of row pairs with cosine &gt; 0.5: the share of the 128 × 127 ordered row pairs whose cosine exceeds 0.5 (<code>router_cos_over_half</code>); larger means the experts' router directions are more alike and harder to tell apart. These are statistics of the weights themselves, independent of timestep and cond / uncond.</p>
+
+zh:   {name: '行范数最大', digits: 4},
+en:   {name: 'max row norm', digits: 4},
+
+zh:   {name: '行范数最小', digits: 4},
+en:   {name: 'min row norm', digits: 4},
+
+zh:   {name: '行范数离散度', digits: 4},
+en:   {name: 'row-norm dispersion', digits: 4},
+
+zh:   {name: '公共方向份额', percent: true},
+en:   {name: 'common-direction share', percent: true},
+
+zh:   {name: '有效秩 / 专家数', percent: true},
+en:   {name: 'effective rank / experts', percent: true},
+
+zh:   {name: '余弦 > 0.5 的行对比例', percent: true},
+en:   {name: 'row pairs with cosine > 0.5', percent: true},
+
+zh:       ? '<p><b>这个 run 的记录里还没有 router 权重统计。</b>由新版 RouterHealthCallback 写进 router_health/iter_*.pt，训练任务重启后才开始有数据。</p>'
+en:       ? '<p><b>This run\'s records have no router-weight statistics yet.</b> The updated RouterHealthCallback writes them into router_health/iter_*.pt; data starts once the training job restarts.</p>'
+
+zh:       : '<p><b>这个 checkpoint 的 vio.pt 里还没有 router 权重统计。</b>推理端 --compute_vio 目前还不写这几个键。</p>');
+en:       : '<p><b>This checkpoint\'s vio.pt has no router-weight statistics yet.</b> The inference side (--compute_vio) does not write these keys yet.</p>');
+
+zh:     if (!CAPTURE) setText('router-mean-h', `${metric.name}，全部层平均（${ks.length}${AXIS.unit}）`);
+en:     if (!CAPTURE) setText('router-mean-h', `${metric.name}, mean over all layers (${ks.length}${AXIS.unit})`);
+
+zh:     drawLine(document.getElementById('router-mean'), rows.map((r) => r.reduce((a, b) => a + b, 0) / L), `${metric.name}，层平均`, null, {
+en:     drawLine(document.getElementById('router-mean'), rows.map((r) => r.reduce((a, b) => a + b, 0) / L), `${metric.name}, layer mean`, null, {
+
+zh:         return `最小 层 ${lo}：${routerShown(r[lo], metric)}<br>最大 层 ${hi}：${routerShown(r[hi], metric)}`;
+en:         return `min: layer ${lo}, ${routerShown(r[lo], metric)}<br>max: layer ${hi}, ${routerShown(r[hi], metric)}`;
+
+zh:     if (!CAPTURE) setText('router-ln-h', `每层${metric.name}` + (META.record_select ? `（${AXIS.word} ${steps[k]}）` : ''));
+en:     if (!CAPTURE) setText('router-ln-h', `${metric.name} per layer` + (META.record_select ? ` (${AXIS.word} ${steps[k]})` : ''));
+

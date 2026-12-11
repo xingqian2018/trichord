@@ -1,0 +1,86 @@
+2026-04
+Xingqian Xu
+
+
+Executive Summary:
+
+  *
+Design Doc: Text Rendering Roadmap to SoTA [Doc<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F16pV8sIkcTlHO_etvtbPF2ZhnpYMfvOGp-VrwurGSmCQ%2Fedit%3Ftab%3Dt.ui3wz6d736cl&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010392548%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=K2JG3gTVbMhSO1CGvcODZfl09NFDcdZtmwQjt7jIF%2BI%3D&reserved=0>]
+  *
+Cosmos3 8B T2I Data Ablation (text-rendering focused; experiment-004; new higher scores)
+  *
+Cosmos3 Text-Rendering T2I Data Building (3M English / 3M Chinese / 3M Traditional Chinese / other real data)
+  *
+Cosmos3 Text-Rendering T2I Benchmark Creation (cvtg500L, cvtg102ch for Chinese)
+  *
+Contribute as a teammember to Next-Gen Video Caption. (design benchmark; design captioning algo; curate data)
+  *
+Contribute as a teammember to SFT video/image data curation. Lead: @Jiaojiao Fan<mailto:jiaojiaof@nvidia.com>
+
+
+Details:
+
+  *
+exDAITR004: results log into [Sheet<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fspreadsheets%2Fd%2F1A5iTBkpdCfJ7NGBVO7LwI34xuFF6ZOi4KaIFXffTzC8%2Fedit%3Fgid%3D772555937%23gid%3D772555937&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010429617%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=rR0NpxjExDdFHJ%2B5HDTv8NJjYzfLt%2ByrXQO4Xxzr0rs%3D&reserved=0>], report in [Doc<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F16pV8sIkcTlHO_etvtbPF2ZhnpYMfvOGp-VrwurGSmCQ%2Fedit%3Ftab%3Dt.em98fdppcxxr&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010463305%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=qeQ9CqSQf2%2F1SMhyiKCGIo1hJ1bt3yfizSB9SFDt%2B%2FQ%3D&reserved=0>]
+     *
+New higher score on CVTG500L 69.04 → 73.01
+     *
+Scale of data is effective: score 71.04 → 73.01
+     *
+UGB-DIR1170L-G3F score can still reach 83.58 with highest text score 73.01 (higher than pretrain UGB=81.28)
+     *
+UGB-DIR1170L-G3F score can reach 86.50 with lower learning rate.
+
+  *
+TextRenderSGD scale up to 6.5M.
+
+     *
+3M English + 3M Simplified Chinese [Doc<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F16pV8sIkcTlHO_etvtbPF2ZhnpYMfvOGp-VrwurGSmCQ%2Fedit%3Ftab%3Dt.triqgi2z9war&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010489489%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=0z3Rld6TUImG2aLhyKg4orDxED7HOqTKzTjMW1oDCtY%3D&reserved=0>] + 0.5M Traditional
+  *
+Text-Rendering Real Data [Tracker<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fspreadsheets%2Fd%2F1hFkGnmp3B2BwgT2tDS065mjeD9qdBUcEFB4Q1V_Xtwk%2Fedit%3Fgid%3D0%23gid%3D0&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010523188%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=%2BrbTIK19RuVHbAV88B6TyEHhzLwPJFKnzuDbDLJ7toY%3D&reserved=0>]
+     *
+Two more domain (a) Screen-UI 80K (b) Slide 250K
+     *
+Curate from source Voxel51-RICO /  Screen2Word / SlideAudit / Zenodo10k, good and accurate captions.
+     *
+Search over 10+ datasets. See Tracker.
+  *
+Next-Gen Video Caption [Doc<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1vXtRihPGPXURK8ZE__1TBjfsW5DFxaozESVs41qVvxo%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010571978%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=VaR2P3CWO5hDBEcPu4YLXS3Uho%2BbHBuyL5D783f8ps0%3D&reserved=0>]  [Leaderboard<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fspreadsheets%2Fd%2F1tm5MYrWnR4w2S3VE92VHAlooZzXlupW894rfWe0qLvA%2Fedit%3Fgid%3D0%23gid%3D0&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010615145%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=EFCKPfIeJ1JINB3sXZCD1yLPcRePW%2BY1zFnk7HyaQdc%3D&reserved=0>]
+     *
+Contribute making fast and clever evaluation script (time 4hr -> 10min)
+     *
+Contribute in design and testing multiple version of captions.
+     *
+Team: @Andrew Z. Wang<mailto:andrewwan@nvidia.com> @Jiashu Xu<mailto:jiashux@nvidia.com> @Mengyao Xu<mailto:mengyaox@nvidia.com> @Seungjun Nah<mailto:snah@nvidia.com> @Shitao Tang<mailto:shitaot@nvidia.com> @Jinwei Gu<mailto:jinweig@nvidia.com>
+
+Design Doc:
+
+  *
+Contributed
+     *
+Text Rendering Roadmap to SoTA<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F16pV8sIkcTlHO_etvtbPF2ZhnpYMfvOGp-VrwurGSmCQ%2Fedit%3Ftab%3Dt.ui3wz6d736cl&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010649475%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=JWRM%2FIUmbWKz0yemlYm6S3DtdgCqlrOX8IzaSRYE9fs%3D&reserved=0>
+     *
+Chinese CVTG102ch Benchmark<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F16pV8sIkcTlHO_etvtbPF2ZhnpYMfvOGp-VrwurGSmCQ%2Fedit%3Ftab%3Dt.5rj5jtjnq9sk&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010687223%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=2r3JZvBfTOfTW%2BD%2BIxrIyBo7BzF1%2B6UCMFke%2FsJj0p8%3D&reserved=0>
+     *
+Chinese Synthetic Scene Text Data<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F16pV8sIkcTlHO_etvtbPF2ZhnpYMfvOGp-VrwurGSmCQ%2Fedit%3Ftab%3Dt.triqgi2z9war&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010726480%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=tA%2BxBslcnj7tumi4JMnMyfszpPS92jkGY6LAZA2mjpQ%3D&reserved=0>
+     *
+VFM Model Debugging (Captions)<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1vXtRihPGPXURK8ZE__1TBjfsW5DFxaozESVs41qVvxo%2Fedit%3Ftab%3Dt.0%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010758330%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=mcrDD99Rc8azSZyD2cu%2BAgH4GVTYkFqjmLXrB5%2FNhrQ%3D&reserved=0>
+     *
+CosCapBench Image<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1ZoYHO7nx7OmX_c5hlZQbFTQ0H7tOzbg57zRYd3BRY9c%2Fedit%3Ftab%3Dt.ui3wz6d736cl%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010798175%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=7bCkgOhQOkRz4EFEQcED3x9f3bEuw6Y8xWGy9uUudYc%3D&reserved=0>
+  *
+Reviewed:
+     *
+T2I Roadmap to SoTA<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1ZoYHO7nx7OmX_c5hlZQbFTQ0H7tOzbg57zRYd3BRY9c%2Fedit%3Ftab%3Dt.ui3wz6d736cl%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010844063%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=mYlpqTKqjyr2J8bW0Wj%2BmchXpE%2Bn8b%2BFVVfrxX6Uo%2B8%3D&reserved=0>
+     *
+SDG-based image distillation<https://nam11.safelinks.protection.outlook.com/?url=http%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1t13g3gbWnrlYnoOLk7CrR_AfQlJ64th7w6jB4pVdRRA%2Fedit%3Ftab%3Dt.0%23heading%3Dh.vv93g2wswpmz&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010895540%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=oNDk7AvhKXNXbIjL1wdQr57FPzejsczFP19uPv5wkls%3D&reserved=0>
+     *
+Text2Video and Image2Video Benchmark<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1UQGmqVAzRvYwXtJwgf2QraLkV_eMPyJul0AStmAYYg0%2Fedit%3Ftab%3Dt.ta6lrp93i7qk%23heading%3Dh.e3rm0z80wmcg&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010943385%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=Jm%2BN6bCuvP5rb%2FvpuejC8uXLPBzbPOaz1odhqSU9n2Y%3D&reserved=0>
+     *
+Video Captioning<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1E5AamtS8uLCeF1B8GpZCpjQ5FRtynSXpBbx4qCtlNwY%2Fedit%3Ftab%3Dt.t5ihryqm8ptu&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093010988735%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=vXI0q6yAbqzNBGYrpk4hC%2FNBNdq5JK%2BWg%2Fex92slODs%3D&reserved=0>
+     *
+A Unified Tokenizer for Understanding and Generation<https://nam11.safelinks.protection.outlook.com/?url=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2F1oJjtWq6cnIoo-NYcDwkUAnW3hinKBVC62jUlbEKXrSA%2Fedit%3Ftab%3Dt.r4xsbgx7pcgr%23heading%3Dh.r17b9sgd9i3g&data=05%7C02%7Cxingqianx%40nvidia.com%7C60dc315081194398afee08df3c68cb24%7C43083d15727340c1b7db39efd9ccc17a%7C0%7C0%7C639296093011072058%7CUnknown%7CTWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ%3D%3D%7C0%7C%7C%7C&sdata=CpGM3GfQPyvDlCHl59oS3seMYXMqZrGThsVC0opyDyk%3D&reserved=0>
+
+MR:
+
+  *
+Author: 5MRs; Reviewer: 8MRs

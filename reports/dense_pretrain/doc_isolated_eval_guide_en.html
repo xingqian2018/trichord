@@ -676,7 +676,7 @@ rsync -a --exclude __pycache__ ~/Project/lm-evaluation-harness/scripts/doc_isola
 <ul>
 <li><strong>Run with <code>--dry</code> first</strong> to see what would be submitted, then without it.</li>
 <li>The new method is the default: one job per checkpoint, giving all the windows due.</li>
-<li><code>EVAL_QOS=normal</code> is rewritten to <code>normal_quota</code> on slurm-2. The script uses wckey p0 by default (the user's rule of 2026-11-13); p0 preempts p1 jobs of the same QOS, for example the tc_full teacher-cache tasks (they requeue by themselves). This is the state of 2026-11-13; cluster rules change often, check before submitting.</li>
+<li><code>EVAL_QOS=normal</code> is rewritten to <code>normal_quota</code> on slurm-2. The script uses wckey p1 by default (the user's rule of 2026-12-18: everything we launch is p1 except the production 59B; p0 from 2026-11-13 until then); p0 jobs can preempt it, and it requeues by itself. This is the state of 2026-12-18; cluster rules change often, check before submitting.</li>
 </ul>
 <h3>5.1 A ladder checkpoint</h3>
 <pre><code class="language-bash">EVAL_QOS=normal EVAL_EXTRA_ARGS= bash run_doc_eval.sh --dry &lt;ID&gt;/q3=run:&lt;absolute path of the run directory&gt;
@@ -1098,7 +1098,7 @@ rsync -a --exclude __pycache__ ~/Project/lm-evaluation-harness/scripts/doc_isola
 
 - **Run with `--dry` first** to see what would be submitted, then without it.
 - The new method is the default: one job per checkpoint, giving all the windows due.
-- `EVAL_QOS=normal` is rewritten to `normal_quota` on slurm-2. The script uses wckey p0 by default (the user's rule of 2026-11-13); p0 preempts p1 jobs of the same QOS, for example the tc_full teacher-cache tasks (they requeue by themselves). This is the state of 2026-11-13; cluster rules change often, check before submitting.
+- `EVAL_QOS=normal` is rewritten to `normal_quota` on slurm-2. The script uses wckey p1 by default (the user's rule of 2026-12-18: everything we launch is p1 except the production 59B; p0 from 2026-11-13 until then); p0 jobs can preempt it, and it requeues by itself. This is the state of 2026-12-18; cluster rules change often, check before submitting.
 
 ### 5.1 A ladder checkpoint
 

@@ -120,7 +120,7 @@ TX = {"zh": {
     "ylab": "val loss（nats / token）", "no_win": "{w} 窗口还没有这个指标的结果。", "step": "step", "ckpt": "checkpoint", "prog": "训练进度", "src": "来源",
     "win": "{w} 窗口", "full": "全量", "part": "全量（已跑完的部分）", "pooled": "合并集合", "ours": "我们", "ref_h": "参考",
     "r_kd": "ladder E2X + KD q3（teacher MiMo-V2.5）", "r_ce": "ladder E2X q4（CE）",
-    "r_qwen": "Qwen3-30B-A3B-Base", "r_qwen_i": "Qwen3-30B-A3B-Instruct-2507", "r_qwen_t": "Qwen3-30B-A3B-Thinking-2507", "r_teacher": "MiMo-V2.5-Pro-Base（KD teacher）",
+    "r_qwen": "Qwen3-30B-A3B-Base", "r_qwen_i": "Qwen3-30B-A3B-Instruct-2507", "r_qwen_t": "Qwen3-30B-A3B-Thinking-2507", "r_teacher": "MiMo-V2.5-Pro-Base",
     "r_q38_27": "Qwen3.8-27B", "r_q38_fn": "Qwen3.8-Flash-Next", "r_q35": "Qwen3.5-397B-A17B", "r_q38_max": "Qwen3.8-Max", "r_nemo35l": "Mimi S", "r_dsv4f": "DeepSeek-V4-Flash-Base", "r_ernie55": "ERNIE-5.5-Flash-Base", "r_hy3": "Hy3-preview-Base",   # 11-17 13:3x (user: "麻烦名字改成mimi lighting", then "mimi lighting -> Mimi 3.5 Lighting", then "Mimi 3.5 Lighting -> Mimi 3.5 Small"; 13:4x to Downstream测试 "Mimi 3.5 Small -> Mimi S")
     "l_both": "val_loss、bpb", "l_bpb": "bpb",
     "own_tok": "有些外部模型用自己的 tokenizer（实验列表里“可比的指标”一列只写 bpb 的那些）：同一段文本切出的 token 数和 Qwen3 的不同，每 token 的 val loss 不能和 prod 直接比。所以它们的虚线只在 bpb 下画；表格里它们的 val loss 是按各自 token 计的数值，和外部参考页相同。",
@@ -161,7 +161,7 @@ TX = {"zh": {
     "ylab": "val loss (nats / token)", "no_win": "No result for this metric at the {w} window yet.", "step": "step", "ckpt": "checkpoint", "prog": "training progress", "src": "source",
     "win": "{w} window", "full": "full", "part": "full (parts finished so far)", "pooled": "pooled", "ours": "ours", "ref_h": "References",
     "r_kd": "ladder E2X + KD q3 (teacher MiMo-V2.5)", "r_ce": "ladder E2X q4 (CE)",
-    "r_qwen": "Qwen3-30B-A3B-Base", "r_qwen_i": "Qwen3-30B-A3B-Instruct-2507", "r_qwen_t": "Qwen3-30B-A3B-Thinking-2507", "r_teacher": "MiMo-V2.5-Pro-Base (KD teacher)",
+    "r_qwen": "Qwen3-30B-A3B-Base", "r_qwen_i": "Qwen3-30B-A3B-Instruct-2507", "r_qwen_t": "Qwen3-30B-A3B-Thinking-2507", "r_teacher": "MiMo-V2.5-Pro-Base",
     "r_q38_27": "Qwen3.8-27B", "r_q38_fn": "Qwen3.8-Flash-Next", "r_q35": "Qwen3.5-397B-A17B", "r_q38_max": "Qwen3.8-Max", "r_nemo35l": "Mimi S", "r_dsv4f": "DeepSeek-V4-Flash-Base", "r_ernie55": "ERNIE-5.5-Flash-Base", "r_hy3": "Hy3-preview-Base",   # 11-17 13:3x (user: "麻烦名字改成mimi lighting", then "mimi lighting -> Mimi 3.5 Lighting", then "Mimi 3.5 Lighting -> Mimi 3.5 Small"; 13:4x to Downstream测试 "Mimi 3.5 Small -> Mimi S")
     "l_both": "val_loss, bpb", "l_bpb": "bpb",
     "own_tok": "Some external models have their own tokenizer (those whose \"comparable on\" column in the experiment list says bpb only): the same text is a different number of tokens than with Qwen3's, so their val loss per token does not compare with the production run's. Their dashed lines are drawn under bpb only; their val loss in the tables is per token of their own, as in the external reference tab.",
@@ -322,7 +322,7 @@ def _inloop_chart(esc, t, pts, total, w=872, h=300):
             o.append(f'<path d="{" ".join(("M" if i == 0 else "L") + f"{X(s):.1f},{Y(m):.1f}" for i, (s, _, m) in enumerate(seg))}" fill="none" '
                      f'stroke="var({COL})" stroke-width="2" stroke-linejoin="round"/>')
     for s, v, _ in pts:
-        o.append(f'<circle cx="{X(s):.1f}" cy="{Y(v):.1f}" r="3.5" fill="var(--muted)" stroke="var(--surface-1)" stroke-width="1.5"/>')
+        o.append(f'<circle cx="{X(s):.1f}" cy="{Y(v):.1f}" r="2" fill="var(--muted)" stroke="var(--surface-1)" stroke-width="0.8"/>')
     s, v, m = pts[-1]
     o.append(f'<text class="lbl" x="{X(s):.1f}" y="{Y(min(v, m)) + 18:.1f}" text-anchor="middle">{v:.4f}</text>')
     for i, (s, v, m) in enumerate(pts):
@@ -391,7 +391,7 @@ def _chart(esc, t, pts, refs, total, w=872, h=340, fit=None, ylab=None):
     d = " ".join(f"{'M' if i == 0 else 'L'}{X(s):.1f},{Y(v):.1f}" for i, (s, v) in enumerate(pts))
     o.append(f'<path d="{d}" fill="none" stroke="var({COL})" stroke-width="2" stroke-linejoin="round"/>')
     for s, v in pts:
-        o.append(f'<circle cx="{X(s):.1f}" cy="{Y(v):.1f}" r="4" fill="var({COL})" stroke="var(--surface-1)" stroke-width="2"/>')
+        o.append(f'<circle cx="{X(s):.1f}" cy="{Y(v):.1f}" r="2.2" fill="var({COL})" stroke="var(--surface-1)" stroke-width="0.8"/>')
     ls, lv = pts[-1]
     o.append(f'<text class="lbl" x="{X(ls):.1f}" y="{Y(lv) - 10:.1f}" text-anchor="middle">{lv:.4f}</text>')
     o.append("</svg>")
@@ -439,7 +439,7 @@ def _gap(esc, t, name, g, lo, hi, total, base_name, base_col, w=300, h=170):
     o.append(f'<path d="{" ".join(("M" if i == 0 else "L") + f"{X(s):.1f},{Y(d):.1f}" for i, (s, d, _, _) in enumerate(g))}" fill="none" '
              f'stroke="var({COL})" stroke-width="2" stroke-linejoin="round"/>')
     for s, d, _, _ in g:
-        o.append(f'<circle cx="{X(s):.1f}" cy="{Y(d):.1f}" r="3.5" fill="var({COL})" stroke="var(--surface-1)" stroke-width="1.5"/>')
+        o.append(f'<circle cx="{X(s):.1f}" cy="{Y(d):.1f}" r="2" fill="var({COL})" stroke="var(--surface-1)" stroke-width="0.8"/>')
     s, d, _, _ = g[-1]
     left = X(s) > w - mr - 46
     o.append(f'<text x="{X(s) + (-7 if left else 7):.1f}" y="{Y(d) + (-8 if left else 4):.1f}" text-anchor="{"end" if left else "start"}" '

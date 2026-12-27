@@ -18,7 +18,7 @@
 #SBATCH -A cosmos_base_training
 #SBATCH -p batch_long
 #SBATCH --qos=normal
-#SBATCH --wckey=p0
+#SBATCH --wckey=p1
 #SBATCH --segment=1
 #SBATCH --ntasks-per-node=1
 #SBATCH --gres=gpu:4

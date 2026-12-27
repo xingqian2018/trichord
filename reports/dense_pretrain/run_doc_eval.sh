@@ -14,6 +14,8 @@
 # Results: $WORK_DIR/<CHANGE>-<rung>-<job>/ (RESULTS.md, eval/val_splits_iter<N>_doc_isolated.json, logs/doc.log);
 # python3 reports_xx/collect_doc_eval.py turns them into JSON under trichord/dense_pretrain_result/.
 set -euo pipefail
+# wckey p1 by default (user 2026-12-18: everything we launch is p1 except the production 59B); SBATCH_WCKEY set by the caller wins
+export SBATCH_WCKEY="${SBATCH_WCKEY:-p1}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LADDER_CODE="$(cd "${EVAL_LADDER_CODE:-${HERE}/../code/scaling_ladder}" && pwd)"   # EVAL_LADDER_CODE: the tree a run was trained with (PROD1 overlays, 11-04)
 # EVAL_DUALWIN_SEQ=8192 (user 11-04 "load 模型一次，出两个结果"): every CHANGE must end in _W32K and is evaluated at its own (larger) window;

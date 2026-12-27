@@ -15,6 +15,9 @@ import time
 from email.utils import formatdate, parsedate_to_datetime
 
 PORT, ROOT = int(sys.argv[1]), os.path.abspath(sys.argv[2])
+# Optional SERVE_ALLOW: a regex; only paths (relative to ROOT) that fully match it are served, everything else is a 404.
+import re
+ALLOW = re.compile(os.environ["SERVE_ALLOW"]) if os.environ.get("SERVE_ALLOW") else None
 _cache = {}
 
 
@@ -36,6 +39,8 @@ class H(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self, head=False):
         rel = self.path.split("?", 1)[0].lstrip("/") or "index.html"
+        if ALLOW is not None and not ALLOW.fullmatch(rel):
+            rel = ".__not_served__"
         path = os.path.realpath(os.path.join(ROOT, rel))
         if not path.startswith(ROOT + os.sep) or not os.path.isfile(path):
             self.send_response(404)

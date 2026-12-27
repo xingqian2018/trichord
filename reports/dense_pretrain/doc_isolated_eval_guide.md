@@ -260,7 +260,7 @@ rsync -a --exclude __pycache__ ~/Project/lm-evaluation-harness/scripts/doc_isola
 
 - **先加 `--dry` 看一遍要提交什么**，再去掉它正式提交。
 - 默认就是新方法：一个 checkpoint 一个作业，一次出该出的窗口。
-- `EVAL_QOS=normal`：在 slurm-2 上会被改写成 `normal_quota`。脚本默认 wckey p0（用户 2026-11-13 的要求），会抢占同一 QOS 里的 p1 作业，例如 tc_full 教师缓存任务（它们会自动重新排队）。这些是 2026-11-13 的情况，集群规则经常变，提交前先核对。
+- `EVAL_QOS=normal`：在 slurm-2 上会被改写成 `normal_quota`。脚本默认 wckey p1（用户 2026-12-18：除了生产 59B，我们发的作业都用 p1；之前 11-13 起是 p0），p0 作业可以抢占它，被抢占后会自动重新排队。这些是 2026-12-18 的情况，集群规则经常变，提交前先核对。
 
 ### 5.1 ladder 的 checkpoint
 

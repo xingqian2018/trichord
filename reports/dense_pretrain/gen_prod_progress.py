@@ -12,20 +12,28 @@ val_loss 测试里的 baseline（实验列表、图上的虚线、数据表里�
 prod_isodoc_section.REFS 的名单、名字、颜色、默认勾选；这两个模块读不了时退回到导出文件里的 Qwen3-30B-A3B-Base 一条。
 只用标准库；Slurm 只读一次 squeue（测试 job 还在不在队列里，见 slurm_live）；不改那个目录里的任何东西。内容没变就不重写文件。
 """
+import threading
 import argparse
+import array
+import base64
+import collections
 import datetime as dt
 import glob
 import html
+import io
 import json
 import math
 import statistics
 import struct
 import os
+import pickle
 import re
 import socket
 import subprocess
 import sys
 import time
+import zipfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.environ.get("PROD_WATCH_DIR", "/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx/tmp/prod461_watch")
@@ -34,9 +42,16 @@ LANG = "zh"                                                        # build(lang)
 # 公开版：给 cosmos-platform 的 LLM Training 页面内嵌用（用户 11-23："在报告里面，两个，都隐藏 59B 的存在"、"不是删除，是隐藏"）。
 # 只有英文一份；不出 PUBLIC_HIDE 里的 run 的主 tab，也不出 59B derisk 那条参考（实验列表、图、数据表）。上面两份页面完全不受影响。
 OUT_PUBLIC = {"en": os.path.join(HERE, "prod_progress_public_en.html")}
+# 12-04 起拆成"外壳 + 数据"（用户："页面是reflect模型已经收集好的数据，而不是反复的生成"）：上面三个 .html 只是外壳（固定，SHELL），
+# 打开时取 prod_data/ 里对应的数据片段放进页面，再加载 prod_shell/ 的 CSS / JS；这个脚本每轮只重写数据片段（DATA_OUT）
+SHELL_DIR, DATA_DIR = os.path.join(HERE, "prod_shell"), os.path.join(HERE, "prod_data")
+DATA_OUT = {OUT["zh"]: "zh.html", OUT["en"]: "en.html", OUT_PUBLIC["en"]: "public_en.html"}
+PUBLIC_JS = ("prod.js", "prod_public.js")          # 公开版的脚本 = prod.js 去掉整行注释（注释里写着 59B），自动生成
 PUBLIC_HIDE = {"59b"}
 PUBLIC = False                                                     # build(lang, public=True) 生成公开版期间为 True
+PUBLIC_HIDE_REF = re.compile(r"(Mimi|Momo)\b")                     # 公开版不出的参考模型（用户 12-17："把mimi和momo给取消了"）
 PUBLIC_WORD = re.compile(r"59\s?B", re.I)                          # 公开版里不许出现的字样：生成完检查一遍，有就不发布这一轮
+PUBLIC_B64 = re.compile(r'(data:image/png;base64,|data-v="|"b64:)[A-Za-z0-9+/=]+')   # 检查前剔掉 base64（热力图 PNG、悬停数值）：随机字符里会冒出 "59b"（11-27 21:27 起拦了公开版）
 
 
 def tx(zh, en):
@@ -51,13 +66,16 @@ RUNS = [("461b", "461B", "last_summary.txt"),
         ("59b", "59B", "last_summary_59b.txt")]
 # 测试 tab 的 val loss 表：和 eval 报告"59B val loss"页签的数据表同样的列（prod_isodoc_section.py 的 TABLE_COLS），同样分 8K / 32K、val_loss / bpb
 ISO_COLS = [("00_overall_tsqw", "overall_tsqw"), ("00_overall_tw", "overall_tw"), ("00_overall_macro", "overall_macro"), ("01_val_v2_overall_tw", "val_v2"),
+            ("01_val_v2_cc", "val_v2 cc"), ("01_val_v2_python", "val_v2 python"), ("01_val_v2_arxiv", "val_v2 arxiv"),   # 12-02 用户："子集 把 python arxiv的分开列"，随后"val_v2 cc也可能"
             ("02_uncheatable_tw", "uncheatable"), ("03_codefresh_tw", "codefresh"), ("04_v3small_tw", "v3small"),
             ("04_private_internal_tw", "private_internal"), ("05_pile_test_tw", "pile_test"), ("05_pile_10k_tw", "pile_10k")]
 # 曲线图（用户 11-23 一步步定下来："全部tab上" → val_v2 分项"不用单列" → macro "都不要" → 最后"这几个……变成像是downstream那样，四个一排，
-# 在 main chart下面"）：主图只切两个总指标 overall_tsqw / overall_tw（按钮）；7 个集合各一张小图，4 张一排，放在主图下面，
+# 在 main chart下面"）：主图只切两个总指标 overall_tsqw / overall_tw（按钮）；7 个集合各一张小图，3 张一排（11-24 起，原来 4 张），放在主图下面，
 # 跟着窗口（8K / 32K）、视图（val_loss / bpb）和 baseline 勾选一起变。数据表还是上面那 10 列
+ISO_BASE_DEFAULT = "QWEN3_30B_A3B_BASE"      # val_loss 数据表默认比的 baseline（= prod_downstream_charts.BASE，downstream 测试的表默认的那个）
 ISO_MAIN = [("00_overall_tsqw", "overall_tsqw"), ("00_overall_tw", "overall_tw"), ("00_overall_macro", "overall_macro")]   # overall_macro 要留（用户 11-23："overall macro怎么被搞丢了"）
-ISO_GRID = [("01_val_v2_overall_tw", "val_v2"), ("02_uncheatable_tw", "uncheatable"), ("03_codefresh_tw", "codefresh"), ("04_v3small_tw", "v3small"),
+ISO_GRID = [("01_val_v2_overall_tw", "val_v2"), ("01_val_v2_cc", "val_v2 cc"), ("01_val_v2_python", "val_v2 python"), ("01_val_v2_arxiv", "val_v2 arxiv"),   # cc / python / arxiv：12-02 用户要分开列
+            ("02_uncheatable_tw", "uncheatable"), ("03_codefresh_tw", "codefresh"), ("04_v3small_tw", "v3small"),
             ("04_private_internal_tw", "private_internal"), ("05_pile_test_tw", "pile_test"), ("05_pile_10k_tw", "pile_10k")]
 ISO_CHART = ISO_MAIN + ISO_GRID
 ISO_ALL = ISO_CHART + [c for c in ISO_COLS if c not in ISO_CHART]     # baseline 要取的全部指标（图 + 表）
@@ -274,7 +292,9 @@ WANDB_RUN_DIRS = {"461b": "/scratch/fsw/portfolios/cosmos/projects/cosmos_base_t
 RUN_DIRS = WANDB_RUN_DIRS
 RAW_JOBS = {"461b": "ultra461b_muonh_kd_phase1,ultra461b_muonh_kd_phase2", "59b": "ultra59b_muonh_kd_phase1,ultra59b_muonh_kd_phase2"}
 RAW_CACHE = os.path.join(os.path.dirname(SRC), "prod_progress_raw")
-RAW_VER, RAW_TTL, RAW_CHUNK = 2, 30, 64 * 1024 * 1024       # 同一轮的三份页面共用一次读；大日志按 64 MB 一块读
+RAW_VER, RAW_TTL, RAW_CHUNK = 3, 30, 64 * 1024 * 1024       # 同一轮的三份页面共用一次读；大日志按 64 MB 一块读
+# 缓存文件名带版本号（<run>.v3.json）：版本 3 多记了 throughput per GPU（MFU 那张图，11-26），要从头把日志读一遍；文件名不同，换版本时
+# 新旧两个版本的页面（比如试建的和正在刷新的）不会互相把对方的缓存当成过期的覆盖掉。v2 的缓存叫 <run>.json。
 IT_RE = re.compile(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)[.\d]*\] iteration\s+(\d+)/\s*\d+ \|(.*)")
 QB_RE = re.compile(r"\[qbk3\] iter (\d+) update (\d+).*?MaxVio mean ([0-9.]+) max ([0-9.]+) \(router (\d+)\), experts < 0\.1x mean (\d+), "
                    r"zero-load (\d+)(?:; new bias range mean ([0-9.]+) max ([0-9.]+))?")
@@ -285,7 +305,11 @@ VAL_RE = re.compile(r"validation loss at iteration (\d+) \| lm loss value: ([-+0
 RANK_RE = re.compile(r"^\s*(\d+):")
 HANG_RE = re.compile(r"a read has not returned for (\d+)s on (\S+) pid")
 SLOW_RE = re.compile(r"slow read \((\d+)s\)")
-RAW_FIELDS = {"elapsed time per iteration (ms)": "ms", "learning rate": "lr", "lm loss": "lm", "kd loss": "kd", "grad norm": "gn"}
+RAW_FIELDS = {"elapsed time per iteration (ms)": "ms", "learning rate": "lr", "lm loss": "lm", "kd loss": "kd", "grad norm": "gn",
+              "throughput per GPU (TFLOP/s/GPU)": "tf"}
+# MFU 的分母：GB300（NVL72）一块 GPU 的 BF16 dense 峰值，TFLOP/s（NVIDIA 的规格 360 PFLOPS 是带稀疏的 72 块 GPU 合计：÷ 72 ÷ 2 = 2,500）。
+# 两个 run 都是 BF16 训练（训练日志的参数 bf16 True、fp8 None），所以用 BF16 的峰值。
+PEAK_TFLOPS = 2500.0
 _RAW = {}
 
 
@@ -342,7 +366,7 @@ def _raw_load(key):
     """这个 run 的日志缓存：{"files": {日志: 已经读到的字节}, "rows", "router", "val", "last"}；没有或版本不对就是空的。"""
     c = {"v": RAW_VER, "files": {}, "rows": {}, "router": {}, "val": {}, "last": None, "slow": [], "rn": {}}
     try:
-        d = json.load(open(f"{RAW_CACHE}/{key}.json"))
+        d = json.load(open(f"{RAW_CACHE}/{key}.v{RAW_VER}.json"))
         if d.get("v") == RAW_VER:
             c.update(files=d["files"], last=d.get("last"), slow=d.get("slow") or [], rn=d.get("rn") or {})
             for name in ("rows", "router", "val"):
@@ -400,10 +424,10 @@ def raw_status(key):
         c["slow"] = [e for e in c["slow"] if e[0] >= newest - 86400][-5000:]
         try:
             os.makedirs(RAW_CACHE, exist_ok=True)
-            tmp = f"{RAW_CACHE}/{key}.json.{socket.gethostname()}.{os.getpid()}.tmp"
+            tmp = f"{RAW_CACHE}/{key}.v{RAW_VER}.json.{socket.gethostname()}.{os.getpid()}.tmp"
             with open(tmp, "w") as f:
                 json.dump({k: c[k] for k in ("v", "files", "rows", "router", "val", "last", "slow", "rn")}, f, separators=(",", ":"))
-            os.replace(tmp, f"{RAW_CACHE}/{key}.json")
+            os.replace(tmp, f"{RAW_CACHE}/{key}.v{RAW_VER}.json")
         except OSError:
             pass
     v = {}
@@ -426,6 +450,10 @@ def raw_status(key):
 # TensorBoard 事件文件，自己解析（TFRecord：8 字节长度 + 4 字节校验 + 内容 + 4 字节校验；内容是 protobuf 的 Event：2 = step，5 = summary；
 # summary 的 1 = 一个 value：1 = tag，2 = simple_value）。只留 TB_TAGS 里的 tag，只读新增的字节；进程里记着读到哪，重启后重读一遍（几秒）。
 TB_TAGS = {b"moe/balance/max_lif": "lif", b"moe/balance/min_hard_eff_normalized": "eff"}
+# 每一层自己的读数：<前缀><层号>，每 1,000 步一个 -> tags["lay"][短名][层号][step]（Router health 热力图，见 HEAT_PANELS）。
+# lif = 最忙的 expert ÷ 平均；bmean / bstd = 这一层各 expert 的 QBK3 bias 的平均 / 标准差。别的每层读数来自训练写的原始文件（见 ROUTER_RAW_DIR）
+LAYER_TAGS = {b"moe/balance/lif/layer_": "lif", b"moe/router_bias/bias_mean/layer_": "bmean", b"moe/router_bias/bias_std/layer_": "bstd"}
+_TB_WANT = tuple(TB_TAGS) + tuple(LAYER_TAGS)
 _TB = {}
 
 
@@ -476,7 +504,7 @@ def _pb(buf):
 def raw_tb(key):
     """这个 run 的 TensorBoard 事件文件里 TB_TAGS 的几个系列：{短名: {step: 值}}；读不到的是空的。"""
     run = RUN_DIRS.get(key)
-    c = _TB.setdefault(key, {"at": 0.0, "off": {}, "tags": {name: {} for name in TB_TAGS.values()}})
+    c = _TB.setdefault(key, {"at": 0.0, "off": {}, "tags": {**{name: {} for name in TB_TAGS.values()}, "lay": {}}})
     if not run or time.time() - c["at"] < RAW_TTL:
         return c["tags"]
     try:
@@ -494,7 +522,7 @@ def raw_tb(key):
                     break                                            # 最后一条还没写完：下一次再读
                 rec = buf[i + 12:i + 12 + ln]
                 i += 16 + ln
-                if not any(t in rec for t in TB_TAGS):
+                if not any(t in rec for t in _TB_WANT):
                     continue
                 step, summ = 0, None
                 for f_, w, v in _pb(rec):
@@ -512,6 +540,11 @@ def raw_tb(key):
                                 val = struct.unpack("<f", v2)[0]
                         if tag in TB_TAGS and val is not None:
                             c["tags"][TB_TAGS[tag]][step] = val
+                        elif tag and val is not None:
+                            pre, _, layer = tag.rpartition(b"_")
+                            name = LAYER_TAGS.get(pre + b"_")
+                            if name and layer.isdigit():
+                                c["tags"]["lay"].setdefault(name, {}).setdefault(int(layer), {})[step] = val
             c["off"][path] = off + i
     except (OSError, IndexError, struct.error):
         pass
@@ -557,10 +590,39 @@ def _xrange(pts, xr):
     return xr if xr else (0, max(10000, math.ceil(max(x for x, _ in pts) * 1.03 / 5000) * 5000))
 
 
-def curve_svg(cid, pts, dec, top_pct=None, xr=None, dots=None, count=False, ymax=None, other=None, odots=None, oname=""):
+# 放大窗口里的悬停读数（用户 11-29："放大图hover能否给个hover pin pointer然后window告诉数值"）：每张训练曲线图的每条线 / 每组点
+# 登记一份 (step, 值)，页面最后放一个 JSON 块（hvdata，hv_script），图的 svg 上只写编号（data-hs）。同样的数据只存一份
+# （Compare with 的那份图里自己的线和平时那份一样）。点多于 HV_MAX 个的线（全程每 10 步一个点，1.6 万个）等距取 HV_MAX 个：
+# 放大窗口一个像素就有十几个点，取出来的每个都是线上真实的点。编码：uint32 个数 n、n 个 uint32 step、n 个 float32 值，base64 前面加 "b64:"
+# （公开版检查 59B 时按这个前缀剔掉，见 PUBLIC_B64）。每次 _build 开头清空
+_HV = {}
+HV_MAX = 1500
+
+
+def hv_ref(pts):
+    """一条线 / 一组点的悬停数据登记进 _HV，返回编号（h0、h1 …）；没有点返回 None。"""
+    pts = [(x, v) for x, v in pts if v == v]
+    if not pts:
+        return None
+    if len(pts) > HV_MAX:
+        k = math.ceil(len(pts) / HV_MAX)
+        pts = pts[::k] + ([pts[-1]] if (len(pts) - 1) % k else [])
+    n = len(pts)
+    b = struct.pack(f"<I{n}I{n}f", n, *[int(round(x)) for x, _ in pts], *[float(v) for _, v in pts])
+    return _HV.setdefault(b, f"h{len(_HV)}")
+
+
+def hv_script():
+    return ('<script type="application/json" id="hvdata">'
+            + json.dumps({k: "b64:" + base64.b64encode(b).decode() for b, k in _HV.items()}, separators=(",", ":")) + "</script>")
+
+
+def curve_svg(cid, pts, dec, top_pct=None, xr=None, dots=None, count=False, ymax=None, other=None, odots=None, oname="", bot_pct=None, labs=None):
     """xr = (起始 step, 结束 step)：只画这一段（Latest）；不给就从 0 画到最新一步（All）。dots = [(step, 值)]：另一组读数，画成圆点。
     count = 画的是个数：纵轴刻度是整数，全是 0 的时候也留出 0 - 2 一段。ymax = 这个量的上限（比如占比的 1）：纵轴不画到它以上。
-    other / odots = 另一个 run（名字 oname）落在这段横轴里的线和点，用绿色画（Compare with）；纵轴容纳两个 run。"""
+    other / odots = 另一个 run（名字 oname）落在这段横轴里的线和点，用绿色画（Compare with）；纵轴容纳两个 run。
+    bot_pct = 纵轴下沿取的分位（MFU：重启、卡顿那几条的低谷画到底被截掉，和每步耗时的尖峰在上沿截掉一样）；不给就是最小值。
+    labs = 放大窗口悬停小窗口里四样东西的名字（自己的线、自己的点、另一个 run 的线、另一个 run 的点）；给了才登记悬停数据（hv_ref）。"""
     w, h, ml, mr, mt, mb = 680, 300, 52, 18, 12, 26          # 每行 2 张的大小（用户 11-23："表格放大，每行2个"）
     xs = [x for x, _ in pts]
     xmin, xmax = _xrange(pts, xr)
@@ -568,7 +630,7 @@ def curve_svg(cid, pts, dec, top_pct=None, xr=None, dots=None, count=False, ymax
     od = [q for q in (odots or []) if xmin <= q[0] <= xmax]
     both = list(pts) + list(dots or []) + oth + od
     rng = sorted(v for x, v in both if x >= 0.05 * max(xs)) or sorted(v for _, v in both)
-    lo, hi = rng[0], (rng[min(len(rng) - 1, int(len(rng) * top_pct))] if top_pct else rng[-1])
+    lo, hi = (rng[int(len(rng) * bot_pct)] if bot_pct else rng[0]), (rng[min(len(rng) - 1, int(len(rng) * top_pct))] if top_pct else rng[-1])
     if count:
         hi = max(hi, lo + 1)
     pad = (hi - lo) * 0.08 or abs(hi) * 0.02 or 0.01
@@ -589,7 +651,17 @@ def curve_svg(cid, pts, dec, top_pct=None, xr=None, dots=None, count=False, ymax
 
     def Y(v):
         return mt + (y1 - v) / (y1 - y0) * (h - mt - mb)
-    o = [f'<svg viewBox="0 0 {w} {h}" width="100%" role="img"><defs><clipPath id="{cid}"><rect x="{ml}" y="{mt}" width="{w - ml - mr}" height="{h - mt - mb}"/></clipPath></defs>']
+    hv = ""
+    if labs:
+        hs = [[hv_ref(q), lab, col] for q, lab, col in ((pts, labs[0], "blue"), ([q for q in dots or [] if xmin <= q[0] <= xmax], labs[1], "fg"),
+                                                         (oth, labs[2], "live"), (od, labs[3], "live")) if q]
+        hs = [q for q in hs if q[0]]
+        # 线和点是同一份数据（有效使用率：TensorBoard 的读数既画线又画点）：只留一条，名字用点的（全部 router）
+        hs = [q for i, q in enumerate(hs) if not (i + 1 < len(hs) and hs[i + 1][0] == q[0])]
+        if hs:
+            hv = (f' data-hs="{esc(json.dumps(hs, ensure_ascii=False, separators=(",", ":")))}" data-plot="{ml},{mt},{w - ml - mr},{h - mt - mb}" '
+                  f'data-xr="{xmin},{xmax}" data-yr="{y0!r},{y1!r}" data-dec="{dec}"')
+    o = [f'<svg viewBox="0 0 {w} {h}" width="100%" role="img"{hv}><defs><clipPath id="{cid}"><rect x="{ml}" y="{mt}" width="{w - ml - mr}" height="{h - mt - mb}"/></clipPath></defs>']
     for i in range(int(round((y1 - y0) / st)) + 1):
         yv = y0 + st * i
         o.append(f'<line x1="{ml}" x2="{w - mr}" y1="{Y(yv):.1f}" y2="{Y(yv):.1f}" stroke="var(--grid)" stroke-width="1"/>'
@@ -606,12 +678,12 @@ def curve_svg(cid, pts, dec, top_pct=None, xr=None, dots=None, count=False, ymax
              + '" fill="none" stroke="var(--blue)" stroke-width="1.5" stroke-linejoin="round"/>')      # 训练曲线用蓝色（用户 11-23）
     if dots is None:
         x, v = pts[-1]
-        o.append(f'<circle cx="{X(x):.1f}" cy="{min(max(Y(v), mt), h - mb):.1f}" r="3.5" fill="var(--blue)" stroke="var(--surface)" stroke-width="2"/>')
+        o.append(f'<circle cx="{X(x):.1f}" cy="{min(max(Y(v), mt), h - mb):.1f}" r="2" fill="var(--blue)" stroke="var(--surface)" stroke-width="1"/>')
     for x, v in dots or []:
         if xmin <= x <= xmax:
-            o.append(f'<circle cx="{X(x):.1f}" cy="{min(max(Y(v), mt), h - mb):.1f}" r="4" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"><title>step {num(x)}{tx("：", ": ")}{v:.2f}</title></circle>')
+            o.append(f'<circle cx="{X(x):.1f}" cy="{min(max(Y(v), mt), h - mb):.1f}" r="2" fill="var(--fg)" stroke="var(--surface)" stroke-width="0.8"><title>step {num(x)}{tx("：", ": ")}{v:.2f}</title></circle>')
     for x, v in od:
-        o.append(f'<circle cx="{X(x):.1f}" cy="{min(max(Y(v), mt), h - mb):.1f}" r="4" fill="var(--live)" stroke="var(--surface)" stroke-width="2"><title>{esc(oname)} · step {num(x)}{tx("：", ": ")}{v:.2f}</title></circle>')
+        o.append(f'<circle cx="{X(x):.1f}" cy="{min(max(Y(v), mt), h - mb):.1f}" r="2" fill="var(--live)" stroke="var(--surface)" stroke-width="0.8"><title>{esc(oname)} · step {num(x)}{tx("：", ": ")}{v:.2f}</title></circle>')
     o.append("</svg>")
     return "".join(o)
 
@@ -621,10 +693,243 @@ _STEPS = {}
 # All 留着，Latest 分成最近 1,000 步和最近 5,000 步两个按钮；打开页面默认是 Latest 5000（用户 11-23 20:27："default 训练曲线，用 latest 5000"）
 LATEST_VIEWS = (("l1k", 1000, "Latest 1000"), ("l5k", 5000, "Latest 5000"))
 TC_DEFAULT = "l5k"
-# router 那一格里切换的指标：(id, 中文按钮名, 英文按钮名)；打开页面默认是 MaxVio max
+# router 那一格里切换的指标：(id, 中文按钮名, 英文按钮名)；打开页面默认是 MaxVio max。各层热力图是单独的一张图（Router health 热力图，见 train_curves）
 ROUTER_TABS = (("max", "MaxVio max", "MaxVio max"), ("mean", "MaxVio mean", "MaxVio mean"), ("under", "欠载 expert", "Underused experts"),
                ("zero", "零负载 expert", "Idle experts"), ("eff", "有效使用率", "Effective use"), ("bmean", "bias mean", "Bias mean"), ("bmax", "bias max", "Bias max"))
 RM_DEFAULT = "max"
+# Router health 热力图（用户 11-27："做个额外的热力图吧，这样我们能看到每层的情况"，随后"麻烦单独开一个chart 叫做 router health 热力图"；
+# 起因：Router balance 那一格只有日志行的 23 个 router 的线 + 93 层里最差一层的点，看不到 461B 78–94 层一直在变差，用户从那张图读出了"变好"）。
+# 11-29 用户："我们要针对router health进行升级改造"：热力图里放五个页签，每个页签左右两张图 ——
+#   vio（maxvio 0~inf、minvio −1~0）、过欠载（vio > 4 的 expert 个数、vio < −0.8 的个数）、bias max/min、bias mean/std、
+#   路由梯度减弱度（每层 router 反向时 input grad ÷ output grad）。
+# TensorBoard 里每层只有 lif、bias mean、bias std（LAYER_TAGS）；别的图的数来自训练每 500 步写的原始文件（ROUTER_RAW_DIR），
+# 梯度那张来自 .pt 文件的 sigmoid_grad_ratio（11-30 起：选中的 (token, expert) 上 s(1−s) 的平均，每层按 tokens 加权）。没有数据的图：
+# 两张图都没有数据的页签，按钮是灰的、点不了；只有一张图有数据的页签，那张图占满整行（MaxVio 现在就是这样，和升级前一样宽）。
+# 颜色：正的值蓝色、负的值橙色，透明度 = |值| ÷ cap（超过同色）；两个 run 同一把尺子，颜色能直接比。
+# 浅色模式用色板蓝 600 / 橙 700，深色模式用蓝 300 / 橙 300（深色底上，接近 0 的格子沉到底色里，越大越亮）
+HEAT_CAP = 5.0
+HEAT_RGB = {"hl": ((0x17, 0x57, 0xAC), (0xB4, 0x53, 0x09)), "hd": ((0x6A, 0xAB, 0xF1), (0xF5, 0xA6, 0x4B))}      # 模式 -> (正的, 负的)
+# 一张图：src = 数据的短名（LAYER_TAGS），画的值 = 读数 + off，cap = 色阶上限，dec = 悬停的小数位，
+# kind = 图例的样子（pos：0 → cap，neg：−cap → 0，div：−cap → +cap），tzh / ten = 鼠标停在图名上的解释。
+# bias mean 的 cap 取得很小：QBK3 每次更新都把 bias 减掉平均，读数一直是 0（1e-9 以内），真偏了才会有颜色
+HEAT_PANELS = {
+    "maxvio": dict(src="lif", off=-1.0, cap=HEAT_CAP, dec=2, kind="pos", zh="MaxVio", en="MaxVio",
+                   tzh="最忙的 expert 的 token 数 ÷ 理论平均 − 1（0 = 完全均匀）", ten="Tokens of the busiest expert ÷ the even share − 1 (0 = perfectly even)"),
+    "minvio": dict(src="minrel", off=-1.0, cap=1.0, dec=2, kind="neg", zh="MinVio", en="MinVio",
+                   tzh="最闲的 expert 的 token 数 ÷ 理论平均 − 1（−1 = 一个 token 都没有）", ten="Tokens of the least used expert ÷ the even share − 1 (−1 = no token at all)"),
+    "over": dict(src="over", off=0.0, cap=8.0, dec=0, kind="pos", zh="过载 expert 数（vio > 4）", en="Overloaded experts (vio > 4)",
+                 tzh="这一层里 token 数超过理论平均 5 倍的 expert 个数", ten="Experts of the layer with more than 5 times the even share of tokens"),
+    "under": dict(src="under", off=0.0, cap=8.0, dec=0, kind="pos", zh="欠载 expert 数（vio < −0.8）", en="Underloaded experts (vio < −0.8)",
+                  tzh="这一层里 token 数不到理论平均 0.2 倍的 expert 个数", ten="Experts of the layer with less than 0.2 times the even share of tokens"),
+    "bmax": dict(src="bmax", off=0.0, cap=1.0, dec=3, kind="pos", zh="bias max", en="Bias max",
+                 tzh="这一层各 expert 的 QBK3 bias 里最大的", ten="Largest QBK3 bias among the layer's experts"),
+    "bmin": dict(src="bmin", off=0.0, cap=1.0, dec=3, kind="neg", zh="bias min", en="Bias min",
+                 tzh="这一层各 expert 的 QBK3 bias 里最小的", ten="Smallest QBK3 bias among the layer's experts"),
+    "bmean": dict(src="bmean", off=0.0, cap=0.05, dec=3, kind="div", zh="bias mean", en="Bias mean",
+                  tzh="这一层各 expert 的 QBK3 bias 的平均", ten="Mean of the QBK3 biases of the layer's experts"),
+    "bstd": dict(src="bstd", off=0.0, cap=0.3, dec=3, kind="pos", zh="bias std", en="Bias std",
+                 tzh="这一层各 expert 的 QBK3 bias 的标准差", ten="Standard deviation of the QBK3 biases of the layer's experts"),
+    "grad": dict(src="grad", off=0.0, cap=0.25, dec=3, kind="pos", zh="s(1−s)", en="s(1−s)",
+                 tzh="router 反向时梯度过 sigmoid 乘的系数 ds/dlogit = s(1−s)，这一层所有被选中的 (token, expert) 的平均；0.25 = 线性区，接近 0 = 饱和",
+                 ten="The factor ds/dlogit = s(1−s) the router's sigmoid passes the gradient on with, averaged over the layer's selected (token, expert) pairs; 0.25 = linear range, near 0 = saturated"),
+    # 冷 expert 页签（用户 12-01："冷 expert 加个热力图页签吧"；随后"这个不是冷选中，是 overlap"、"就是bias硬塞过来的比例 1 - unbiased_topk_agreement（层）"、
+    # 右图"要看百分比"，随后"占比 用小数"）。左 = .pt 的 unbiased_topk_agreement 的补数；右 = cold_expert（选中了、不加 bias 的 top-k 不会选、且 s < 0.01）过半的 expert 占比
+    "forced": dict(src="forced", off=0.0, cap=0.4, dec=3, kind="pos", zh="bias 硬塞的比例", en="Bias-forced share",
+                   tzh="这一层所有选中里，不加 bias 的 top-k 不会选的占多少（1 − unbiased_topk_agreement）",
+                   ten="Share of the layer's selections that the bias-free top-k would not make (1 − unbiased_topk_agreement)"),
+    "ccnt": dict(src="ccnt", off=0.0, cap=0.2, dec=3, kind="pos", zh="冷专家占比", en="Cold expert share",
+                 tzh="这一层的 expert 里，一半以上的选中是冷选中（不加 bias 的 top-k 不会选、且 s < 0.01）的占多少",
+                 ten="Share of the layer's experts of which more than half of the selections are cold (not in the bias-free top-k, and s < 0.01)"),
+}
+# 页签：(id, 中文按钮名, 英文按钮名, 左右两张图)；打开页面默认是 vio
+HEAT_PANELS["maxvio"]["warn"] = 4.0               # 警戒平面（用户 12-01："vio 的 3D 图 maxvio = 4 画一个警戒平面"）
+HEAT_TABS = (("vio", "vio", "vio", ("maxvio", "minvio")), ("load", "过欠载", "Over / underloaded", ("over", "under")),
+             # bias max/min、bias mean/std 两个页签 12-01 去掉（用户："bias mean/std 还有 max min我们不看了"）；HEAT_PANELS 里的定义留着
+             ("grad", "路由梯度减弱乘数", "Router gradient attenuation factor", ("gdist",)), ("cold", "冷专家", "Cold experts", ("forced", "ccnt")))
+HEAT_PANELS["bdist"] = dict(src="bp98", zh="bias 分布", en="Bias distribution")
+HEAT_PANELS["agree"] = dict(src="agree", off=0.0, cap=1.0, dec=3, kind="pos", zh="topk 不变率", en="Top-k agreement",
+                            tzh="这一层所有选中里，不加 bias 的 top-k 也会选的比例（unbiased_topk_agreement；1 = bias 没改变任何选择）",
+                            ten="Share of the layer's selections that the bias-free top-k would also make (unbiased_topk_agreement; 1 = the bias changed no choice)")
+# 死通道 = gate / up / down 三个范数里至少两个 < ZOMBIE_REL × 这一层同一项范数的 p90；弱通道 = 同样用 WEAK_REL（死的也算）（见 _pt_zombie）
+# 用户 12-14：两个小就死了（两个为 0 时三条梯度全为 0，回不来），门槛和 461B 一致（p90 × 0.05 死，p90 × 0.5 弱）
+ZOMBIE_REL = 0.05
+WEAK_REL = 0.5
+ZOMBIE_K = 2                                     # 三个范数里至少这么多个低于门槛
+ZOMBIE_EXP = (10, 20, 30, 40, 50)                # 门槛（%）：死 / 弱通道超过它的 expert 才算进"超过门槛的专家比例"（用户 12-01："这个门槛是 分为 10% ... 50%"）
+# 12-14 用户："可以选择看 弱神经元/死神经元，两个统计口径"（僵尸神经元页签下两个子页签，ZSUB）、"专家数/层总专家数，直接看比例"、"各层变弱通道比例（含僵尸）这个不要"
+for _k, _zh, _en, _rel, _tz, _te in (("z", "死", "dead", ZOMBIE_REL, "", ""), ("w", "弱", "weak", WEAK_REL, "（死的也算在内）", " (dead ones included)")):
+    HEAT_PANELS[f"{_k}frac"] = dict(src=f"{_k}frac", off=0.0, cap=0.01, dec=4, kind="pos", zh=f"各层{_zh}通道比例", en=f"{_en.capitalize()} channel share",
+                                    tzh=f"这一层路由 expert 的中间通道里，gate、up、down 三个范数至少两个不到这一层同一项 p90 × {_rel:g} 的占多少{_tz}",
+                                    ten=f"Share of the layer's routed-expert channels with at least two of the gate, up and down norms below {_rel:g} × the layer's p90 of that norm{_te}")
+    for _p in ZOMBIE_EXP:
+        HEAT_PANELS[f"{_k}ef{_p}"] = dict(src=f"{_k}ef{_p}", off=0.0, cap=0.03, dec=4, kind="pos", zh=f"{_zh}通道 > {_p}% 的专家比例", en=f"Experts with > {_p}% {_en} channels",
+                                          tzh=f"这一层里{_zh}通道超过 {_p}% 的路由 expert 个数 ÷ 这一层的路由 expert 数",
+                                          ten=f"Routed experts of the layer with more than {_p}% {_en} channels ÷ routed experts of the layer")
+# 悬停写成 N / 分母，y 轴还是比例（用户 12-14："hover上去的分数 能否用 N/512 来表示 (y-轴还是比例)"）：sp["den"] = 分母（见 heat_svg）。
+# 59B：每层 512 个路由 expert × 768 个中间通道（expert_weight_frobenius_norm 的形状 [47, 513, 768, 3]）；461B 没有这个文件
+ZOMBIE_E, ZOMBIE_I = 512, 768
+for _k in ("z", "w"):
+    HEAT_PANELS[f"{_k}frac"]["den"] = ZOMBIE_E * ZOMBIE_I
+    for _p in ZOMBIE_EXP:
+        HEAT_PANELS[f"{_k}ef{_p}"]["den"] = ZOMBIE_E
+ZSUB = {"zombie": (("dead", "死神经元", "Dead neurons", ("zfrac",) + tuple(f"zef{p}" for p in ZOMBIE_EXP)),
+                   ("weak", "弱神经元", "Weak neurons", ("wfrac",) + tuple(f"wef{p}" for p in ZOMBIE_EXP)))}
+# topk 不变率页签 12-01 去掉（用户："topk不变率估计不用了，和冷专家硬塞是一个东西"）；HEAT_PANELS["agree"] 留着
+HEAT_PANELS["gdist"] = dict(src="gp98", zh="路由梯度减弱乘数", en="Router gradient attenuation factor")
+# router 权重页签（用户 12-02："router weight范数检查"、"要查这个"，给了一张"路由器行的几何对比"的表）：每层 router.weight [E, H] 的几何。
+# 数据：checkpoint 补算的 JSON（GEOM_DIR，tmp/router_geom/router_geom.py）+ 训练写进 .pt 的 router_* 键（同一步以 .pt 为准）。
+# 有效秩 = exp(σ² 能量分布的熵) ÷ E：和那张表对过，461B 232k 中位 0.513 / 最差 0.127、公共方向份额 0.093 / 0.304、余弦 > 0.5 最差 26.8 % 都一致
+HEAT_PANELS.update({
+    # 12-03 用户："行范数（就不用偏离1了）"：直接画行范数（之前是"行范数偏离 1" = max|行范数 − 1|）。--hyperp-router-rows 之前行范数是放开的
+    # （59B 103,000 步前 0.27–2.5，461B 196,000 步前到 4.5），所以刻度 0–3；pin 住以后线贴在 1，细的差看悬停的数
+    "rg_nmax": dict(src="rg_nmax", off=0.0, cap=3.0, dec=4, kind="pos", zh="行范数 最大", en="Row norm max",
+                    tzh="这一层各专家 router 行范数的最大值（--hyperp-router-rows 把行范数 pin 在 1.0）",
+                    ten="The largest router row norm of the layer's experts (pinned to 1.0 by --hyperp-router-rows)"),
+    "rg_nmin": dict(src="rg_nmin", off=0.0, cap=3.0, dec=4, kind="pos", zh="行范数 最小", en="Row norm min",
+                    tzh="这一层各专家 router 行范数的最小值（--hyperp-router-rows 把行范数 pin 在 1.0）",
+                    ten="The smallest router row norm of the layer's experts (pinned to 1.0 by --hyperp-router-rows)"),
+    "rg_ncv": dict(src="rg_ncv", off=0.0, cap=0.2, dec=4, kind="pos", zh="行范数离散度", en="Row norm dispersion",
+                   tzh="这一层各专家 router 行范数的标准差 ÷ 平均", ten="Standard deviation ÷ mean of the layer's router row norms"),
+    "rg_common": dict(src="rg_common", off=0.0, cap=0.5, dec=3, kind="pos", zh="公共方向份额", en="Common direction share",
+                      tzh="平均行向量的能量 ÷ 各行能量的平均（0 = 没有公共分量，1 = 所有行一样）",
+                      ten="Energy of the mean row ÷ the mean energy of the rows (0 = no common part, 1 = all rows the same)"),
+    "rg_erank": dict(src="rg_erank", off=0.0, cap=1.0, dec=3, kind="pos", zh="有效秩 / 专家数", en="Effective rank / experts",
+                     tzh="exp(σ² 能量分布的熵) ÷ 专家数（σ = router 权重的奇异值）", ten="exp(entropy of the σ² energy distribution) ÷ experts (σ = singular values of the router weight)"),
+    "rg_cos05": dict(src="rg_cos05", off=0.0, cap=0.3, dec=3, kind="pos", zh="余弦 > 0.5 的行对比例", en="Row pairs with cosine > 0.5",
+                     tzh="这一层两两 router 行之间余弦 > 0.5 的比例", ten="Share of the layer's pairs of router rows with cosine > 0.5"),
+})
+HEAT_TABS += (("rgeom", "router 权重", "Router weights", ("rg_nmax", "rg_nmin", "rg_ncv", "rg_common", "rg_erank", "rg_cos05")),)
+HEAT_TABS += (("zombie", "僵尸神经元", "Zombie neurons", tuple(p for _, _, _, ps in ZSUB["zombie"] for p in ps)),
+              ("bdist", "bias 分布", "Bias distribution", ("bdist",)))
+# 这些页签只有一张满行的图，图上方的选项切换画哪一个（用户 12-01："MaxVio MinVio 变成个选项，所以这一列就只有一张图"、"过载欠载也一样"）
+OPT_TABS = {"vio", "load"}
+HM_DEFAULT = "vio"
+
+
+# 分布图页签：每层各 expert 的分布（分位数带 + mean + min），下拉框选 checkpoint。键：q = 四个分位（2.28 / 15.87 / 84.13 / 97.72 %）、mean、mn
+DIST = {"bdist": dict(q=("bp02", "bp16", "bp84", "bp98"), mean="bmean", mn="bmin", mx="bmax", dec=4),   # mx：12-02 用户"bias 分布，最大最小都要看"          # 键名同 BD_Q / GD_Q（那两个定义在后面）
+        "grad": dict(q=("gp02", "gp16", "gp84", "gp98"), mean="gmean", mn="gmin", mx="gmax", dec=4)}     # mx：12-01 用户"这个梯度乘数减弱，也给个最大值的"
+
+
+def dist_html(hd, spec, tid, shown):
+    """分布图页签（bias 分布、路由梯度减弱乘数）：下拉框选 checkpoint（最近 BD_LAST 步里的原始文件，默认最新），每个 checkpoint 一张图（只显示选中的那张）。
+    图：横轴层号，每层一根竖条 = ±2σ 对应的分位数带（2.28 %–97.72 %），里面深一点的 = ±1σ（15.87 %–84.13 %），横线 = mean，
+    圈 = min / max，各自从 mean 画一条竖的虚线到圈、穿过分位数带画在它前面（12-02 用户"用vertical dashline，不用折线"：层与层之间不连线）。
+    纵轴：这几个 checkpoint 的分位数带、min、max 的范围（12-02 起 min 也算进去，不再截在下沿），所有 checkpoint 同一把尺子。
+    悬停（用户 12-01："bias 分布holver 要有数值"）：页面脚本按 data-q（每层 [层号, min, 四个分位, mean] 插在中间）框出那一层、小窗口写数。颜色全是蓝（12-01）"""
+    qk, top = spec["q"], spec["q"][3]
+    layers = sorted(hd[top])
+    steps = sorted({s for d in hd[top].values() for s in d})
+    if not layers or not steps:
+        return ""
+    steps = [s for s in steps if s >= steps[-1] - BD_LAST][::-1]
+
+    def g(k, l, s):
+        v = hd.get(k, {}).get(l, {}).get(s)
+        return v if v is not None and v == v else None
+    lo = min([g(qk[0], l, s) for l in layers for s in steps if g(qk[0], l, s) is not None] + [0.0]
+             + [g(spec["mn"], l, s) for l in layers for s in steps if g(spec["mn"], l, s) is not None])
+    hi = max([g(qk[3], l, s) for l in layers for s in steps if g(qk[3], l, s) is not None] + [0.0]
+             + [g(spec["mx"], l, s) for l in layers for s in steps if spec.get("mx") and g(spec["mx"], l, s) is not None])
+    pad = 0.15 * (hi - lo or 1.0)
+    lo, hi = lo - pad, hi + pad
+    w, h, ml, mr, mt, mb = 1360, 460, 56, 14, 12, 26
+    pw, ph, n = w - ml - mr, h - mt - mb, len(layers)
+    bw = pw / n
+
+    def Y(v):
+        return mt + (hi - max(lo, min(hi, v))) / (hi - lo) * ph
+    step = next(c for c in (0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0) if (hi - lo) / c <= 6)
+    grid = []
+    t = math.ceil(lo / step) * step
+    while t <= hi + 1e-12:
+        lab = f"{t:.{max(0, -math.floor(math.log10(step)))}f}".replace("-", "−")
+        grid.append(f'<line x1="{ml}" x2="{w - mr}" y1="{Y(t):.1f}" y2="{Y(t):.1f}" stroke="var(--grid)"/>'
+                    f'<text x="{ml - 6}" y="{Y(t) + 4:.1f}" text-anchor="end" style="fill:var(--muted);font-size:11px">{lab}</text>')
+        t += step
+    xl = "".join(f'<text x="{ml + (i + 0.5) * bw:.1f}" y="{h - mb + 16}" text-anchor="middle" style="fill:var(--muted);font-size:11px">{l}</text>'
+                 for i, l in enumerate(layers) if l % 10 == 0)
+    svgs = []
+    for k, s in enumerate(steps):
+        rows, mins, maxs, o = [], [], [], []
+        for i, l in enumerate(layers):
+            q = [g(kk, l, s) for kk in qk]
+            mn, mean = g(spec["mn"], l, s), g(spec["mean"], l, s)
+            mx = g(spec["mx"], l, s) if spec.get("mx") else None
+            rows.append([l] + [None if v is None else round(v, 6) for v in (mn, q[0], q[1], mean, q[2], q[3])]
+                        + ([None if mx is None else round(mx, 6)] if spec.get("mx") else []))
+            x = ml + i * bw
+            if mx is not None:
+                maxs.append((x + 0.5 * bw, mx, mean if mean is not None else q[3]))
+            if None not in q:
+                o.append(f'<rect x="{x + 0.15 * bw:.1f}" y="{Y(q[3]):.1f}" width="{0.7 * bw:.1f}" height="{max(0.5, Y(q[0]) - Y(q[3])):.1f}" class="bd2"/>'
+                         f'<rect x="{x + 0.15 * bw:.1f}" y="{Y(q[2]):.1f}" width="{0.7 * bw:.1f}" height="{max(0.5, Y(q[1]) - Y(q[2])):.1f}" class="bd1"/>')
+            if mean is not None:
+                o.append(f'<line x1="{x + 0.1 * bw:.1f}" x2="{x + 0.9 * bw:.1f}" y1="{Y(mean):.1f}" y2="{Y(mean):.1f}" class="bdm"/>')
+            if mn is not None:
+                mins.append((x + 0.5 * bw, mn, mean if mean is not None else q[0]))
+        for pts, cl in ((mins, ""), (maxs, " bdx")):      # 每层竖虚线：mean（没有就带边）→ min / max 的圈，压在 bar 上面（12-02 用户"线可以放在bar前面"）
+            o += [f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{Y(e):.1f}" y2="{Y(v):.1f}" class="bdl{cl}"/>' for x, v, e in pts if e is not None]
+            o += [f'<circle cx="{x:.1f}" cy="{Y(v):.1f}" r="2" class="bdc{cl}{" out" if not lo <= v <= hi else ""}"/>' for x, v, e in pts]
+        head = (f'<svg class="bdv" data-st="{s}" data-plot="{ml},{mt},{pw},{ph}" data-dec="{spec["dec"]}" data-lw="{tx("层", "layer")}" '
+                f'data-q="{esc(json.dumps(rows, separators=(",", ":")))}" viewBox="0 0 {w} {h}" width="100%" role="img"{"" if k == 0 else " hidden"}>')
+        svgs.append(head + "".join(grid) + xl + "".join(o) + f'<line x1="{ml}" x2="{w - mr}" y1="{h - mb}" y2="{h - mb}" stroke="var(--axis)"/></svg>')
+    opts = "".join(f'<option value="{s}">step {s:,}</option>' for s in steps)
+    leg = (f'<span class="bdleg"><i class="bd2"></i>±2σ {tx("分位", "quantiles")}（2.28%–97.72%）<i class="bd1"></i>±1σ {tx("分位", "quantiles")}（15.87%–84.13%）'
+           f'<i class="bdm"></i>mean<i class="bdc"></i>min' + ('<i class="bdc bdx"></i>max' if spec.get("mx") else "") + '</span>')
+    return (f'<div class="hm bdist" data-h="{tid}"{"" if shown else " hidden"}><div class="hpt"><span>checkpoint <select class="bdsel">{opts}</select></span>{leg}</div>'
+            f'{"".join(svgs)}</div>')
+
+
+def _png(w, h, rows):
+    """RGBA 的 PNG（rows = 每行 w × 4 个字节，从上到下），只用标准库。"""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(b"\x00" + r for r in rows), 9)) + chunk(b"IEND", b""))
+
+
+def heat_legend(sp, side=0):
+    """一张图的图例：色条两端的数（pos：0 … cap+，neg：−cap … 0，div：−cap … +cap）；side = 左图（蓝）/ 右图（绿）。"""
+    cap = f'{sp["cap"]:g}'
+    lo, hi = {"pos": ("0", cap + "+"), "neg": ("−" + cap, "0"), "div": ("−" + cap, "+" + cap)}[sp["kind"]]
+    return f'<span class="hleg">{lo}<i class="hgrad {sp["kind"]} s{side}"></i>{hi}</span>'
+
+
+def heat_svg(lay, sp, lo=None, latest=False, w=680, mod=None, side=0):
+    """Router health 的一张三维图（用户 12-01："不看热力图了，全部改成三维图，surface稍稍smooth下"；之前是热力图）：
+    x = step、y = 层号、高度和颜色 = 那一层那一步的值（读数 + sp["off"]，÷ sp["cap"]，超过的截平）。页面脚本（H3）用 canvas 画，
+    这里只出数据：data-v = uint16（值 × 10^dec + 32768，65535 = 没有读数），一行一层（浅的在前），一列一个 step。
+    lay = {层号: {step: 读数}}；lo = 只要 step > lo 的（Latest 视图）；mod = 只要 step 是它整数倍的（All 视图 1,000）；side = 0 左图（蓝）/ 1 右图（绿）。"""
+    def keep(s):
+        return (lo is None or s > lo) and (mod is None or s % mod == 0)
+    layers = sorted(lay)
+    steps = sorted({s for d in lay.values() for s in d if keep(s)})
+    if not layers or not steps:
+        return ""
+    gaps = [b - a for a, b in zip(steps, steps[1:])]
+    stride = min(gaps) if gaps else 1000
+    first, ncol, nrow = steps[0], (steps[-1] - steps[0]) // stride + 1, len(layers)
+    xmax = first + (ncol - 1) * stride
+    off, sc = sp["off"], 10 ** sp["dec"]
+    den = sp.get("den")
+    if den:                                        # 有分母的比例：存个数（比例 × 分母），sc = 分母 -> 页面读回来还是比例，悬停写 N / 分母
+        off, sc = 0.0, den
+    vals = [[None] * ncol for _ in range(nrow)]
+    for i, l in enumerate(layers):
+        for s, v in lay[l].items():
+            if keep(s) and first <= s <= xmax and v == v and (s - first) % stride == 0:
+                vals[i][(s - first) // stride] = v + off
+    data = base64.b64encode(struct.pack(f"<{nrow * ncol}H", *[65535 if v is None else min(65534, max(0, round(v * sc) + 32768)) for row in vals for v in row])).decode()
+    h = 480 if w <= 680 else 620                 # 12-01 用户："图稍微搞大些（就是长一点）"
+    return (f'<div class="h3" style="aspect-ratio:{w}/{h}" data-x0="{first - stride}" data-stride="{stride}" data-ncol="{ncol}" '
+            f'data-layers="{",".join(map(str, layers))}" data-lw="{tx("层", "layer")}" data-nm="{esc(tx(sp["zh"], sp["en"]))}" data-sc="{sc}" '
+            f'data-dec="{sp["dec"]}" data-cap="{sp["cap"]:g}" data-kind="{sp["kind"]}" data-side="{side}" data-latest="{1 if latest else 0}" '
+            + (f'data-warn="{sp["warn"]:g}" ' if sp.get("warn") is not None else "")
+            + (f'data-den="{den}" ' if den else "")
+            + f'data-v="{data}"><canvas></canvas></div>')
+
+
 ROUTERS = {"461b": (23, 93), "59b": (47, 47)}       # (训练日志那一行覆盖的 router 数, router 总数)：461B 的日志只有 pipeline rank 0 上的 23 个
 
 
@@ -633,6 +938,325 @@ def log_points(key, n=None):
     n = 只要最近 n 步；None = state 文件留着的全部（原面板只留最近 30,000 步的日志行）。"""
     items = _state(key).get("steps") or []
     return [(k, v) for k, v in items if n is None or k > items[-1][0] - n] if items else []
+
+
+# 原始 router 读数（用户 11-29："我们就是要存一个raw数据"、"存在run folder, 就像checkpoint一样"、"不用动什么tensorboard"，
+# 随后"决定了，写pickle {"vio", "tokens", "bias": [layer x expert_n]} 每500步一次"）：训练每 500 步在 run 目录下写一个
+# router_raw/iter_<7 位 step>.pkl，一个 dict，三个键 vio / tokens / bias，每个都是 [MoE 层（层号从小到大）][expert] 的普通 Python list
+# （页面这边的 Python 没有 numpy、torch，存成它们的数组读不了；格式说明见 reports_xx/router_raw_spec.md）。
+# 热力图的每层读数（maxvio、minvio、过 / 欠载个数、bias max / min / mean / std）全从这里算（_rr_summary），阈值改了只改这边；
+# 和 TensorBoard 同一步都有的以这里为准，TensorBoard 只有 lif、bias mean / std 的那段历史照旧画。
+# 每个文件只读一次：算完的每层几个数记进 RAW_CACHE 下的 <run>.router_raw.json，原始的大数组不留在内存里。
+# 读 pickle 只收普通 list / 数（_ListsOnly），文件里要是有别的对象（numpy、torch……）就不读、日志里记一句。
+# 11-30 起训练改写 torch.save 的 iter_<step>.pt（用户定的格式，键见 Project/megatron-lm 的 examples/hyperp_layerwise/router_raw_dump.py：
+# tokens / vio / bias，加上 probe 的 unbiased_topk_agreement、sigmoid_grad_ratio、sigmoid_logit_histogram、cold_expert，
+# 1,000 的整数倍步还有 expert_weight_frobenius_norm）。页面这边没有 torch：.pt 是个 zip，data.pkl 是 pickle，张量的数据在 data/<编号>；
+# _load_pt 只认重建张量要的几个名字（_PtUnpickler），张量的数据用到才读（histogram 和上百 MB 的 norm 不读）。旧的 .pkl 照读。
+ROUTER_RAW_DIR = "router_raw"
+RR_KEYS = ("tokens", "vio", "bias", "sigmoid_grad_ratio", "cold_expert", "unbiased_topk_agreement",
+           "router_row_norm", "router_singular_values", "router_common_share", "router_cos_over_half")      # 页面要的键
+RR_VER = 14                                       # 摘要的版本：比它旧就重读一次（2 = 加了冷 expert，3 = bias 硬塞的比例，4 = 占比用小数，5 = bias 分位数（.pkl 也重读），6 = topk 不变率，7 = 僵尸神经元，8 = 僵尸门槛 10–50%，9 = 梯度乘数的分位数，10 = 梯度乘数的 max，12-01；11 = router 权重，12-02；12 = 行范数最大 / 最小，12-03；13 = 僵尸改成三个里两个小 + 层 p90 × 0.05 / 0.5（和 461B 一致），12-14；14 = 死 / 弱两套 + 专家比例，12-14）
+# bias 分布页签（用户 12-01，给了一张"每层 bias 分布：±2σ / ±1σ 对应的分位数带，mean 与 min"的图）：每层各 expert 的 bias 的这四个分位数
+BD_Q = (("bp02", 0.02275), ("bp16", 0.15866), ("bp84", 0.84134), ("bp98", 0.97725))
+GD_Q = tuple(("g" + k[1:], q) for k, q in BD_Q)   # 路由梯度减弱乘数页签（12-01："路由减弱乘数要和bias分布一样"）：每层各 expert 的 sigmoid_grad_ratio 的同样四个分位
+BD_LAST = 5000                                   # 下拉框里的 checkpoint：最近这么多步里的原始文件
+
+
+def _quantile(sb, q):
+    """排好序的 sb 的 q 分位（线性插值）。"""
+    x = q * (len(sb) - 1)
+    i = int(x)
+    return sb[i] if i + 1 >= len(sb) else sb[i] + (sb[i + 1] - sb[i]) * (x - i)
+_PT_CODES = {"FloatStorage": "f", "DoubleStorage": "d", "LongStorage": "q", "IntStorage": "i", "ShortStorage": "h",
+             "CharStorage": "b", "ByteStorage": "B", "BoolStorage": "B"}     # torch 的 storage 类型 -> array 的类型码（little-endian）
+OVER_VIO, UNDER_VIO = 4.0, -0.8                  # 过载 = vio > 4，欠载 = vio < −0.8（用户 11-29）
+FIRST_MOE_LAYER = 2                              # 两个模型的第 1 层是 dense，MoE 从第 2 层起（TensorBoard 的层号）；行号 -> 层号的后备
+_RR = {}
+
+
+class _ListsOnly(pickle.Unpickler):
+    def find_class(self, module, name):
+        raise pickle.UnpicklingError(f"不收 {module}.{name}：只收普通 list / 数")
+
+
+class _PtStorage:
+    """.pt 里的一块张量数据：用到才从 zip 里读（array，little-endian）。"""
+
+    def __init__(self, zf, member, code, numel):
+        self.zf, self.member, self.code, self.numel, self.a = zf, member, code, numel, None
+
+    def values(self):
+        if self.a is None:
+            a = array.array(self.code)
+            a.frombytes(self.zf.read(self.member))
+            if len(a) != self.numel:
+                raise ValueError(f"{self.member}: {len(a)} 个数，应为 {self.numel}")
+            self.a = a
+        return self.a
+
+
+class _PtTensor:
+    def __init__(self, storage, offset, size, stride):
+        self.storage, self.offset, self.size, self.stride = storage, int(offset), tuple(size), tuple(stride)
+
+    def rows(self):
+        """1 维 -> [数]，2 维 -> [[数]]（只收连续存放的）。"""
+        if len(self.size) not in (1, 2) or self.stride != ((1,) if len(self.size) == 1 else (self.size[1], 1)):
+            raise ValueError(f"张量形状 {self.size} / stride {self.stride} 不收")
+        n = math.prod(self.size)
+        flat = self.storage.values()[self.offset:self.offset + n].tolist()
+        if len(self.size) == 1:
+            return flat
+        w = self.size[1]
+        return [flat[i * w:(i + 1) * w] for i in range(self.size[0])]
+
+
+def _pt_tensor(storage, offset, size, stride, *rest):
+    return _PtTensor(storage, offset, size, stride)
+
+
+class _PtUnpickler(pickle.Unpickler):
+    """torch.save 的 data.pkl：只认 dict、张量（torch._utils._rebuild_tensor_v2）、storage 类型、OrderedDict（张量的 hooks）。"""
+
+    def __init__(self, f, zf, prefix):
+        super().__init__(f)
+        self.zf, self.prefix = zf, prefix
+
+    def find_class(self, module, name):
+        if (module, name) == ("torch._utils", "_rebuild_tensor_v2"):
+            return _pt_tensor
+        if module == "torch" and name in _PT_CODES:
+            return name
+        if (module, name) == ("collections", "OrderedDict"):
+            return collections.OrderedDict
+        raise pickle.UnpicklingError(f"不收 {module}.{name}")
+
+    def persistent_load(self, pid):
+        if not (isinstance(pid, tuple) and len(pid) == 5 and pid[0] == "storage" and pid[1] in _PT_CODES):
+            raise pickle.UnpicklingError(f"不收 {pid!r}"[:120])
+        return _PtStorage(self.zf, f"{self.prefix}data/{pid[2]}", _PT_CODES[pid[1]], int(pid[4]))
+
+
+def _load_pt(path, keys=RR_KEYS):
+    """torch.save 的 .pt -> {键: 普通 list}，只取 keys 里有的张量。"""
+    with zipfile.ZipFile(path) as zf:
+        names = zf.namelist()
+        pkl = next(n for n in names if n == "data.pkl" or n.endswith("/data.pkl"))
+        prefix = pkl[: -len("data.pkl")]
+        if f"{prefix}byteorder" in names and zf.read(f"{prefix}byteorder").strip() != b"little":
+            raise ValueError("不是 little-endian")
+        d = _PtUnpickler(io.BytesIO(zf.read(pkl)), zf, prefix).load()
+        if not isinstance(d, dict):
+            raise ValueError(f"不是 dict：{type(d).__name__}")
+        return {k: d[k].rows() for k in keys if isinstance(d.get(k), _PtTensor)}
+
+
+# 僵尸神经元（用户 12-01："僵尸神经元 / 各层僵尸通道比例 / 僵尸通道超过门槛的 expert 数"）：来自 .pt 的 expert_weight_frobenius_norm
+# [L, E+1, I, 3]（每个中间通道的 gate 行、up 行、down 列的 L2 范数，最后一个 expert 是 shared）。59B 上这些范数是两团：~0.5 和 ~1e-7，中间几乎没有。
+# 死通道 = 三个范数至少 ZOMBIE_K 个 < ZOMBIE_REL × 这一层同一项的 p90；弱通道用 WEAK_REL（死的也算）；只算路由 expert（不算 shared）
+# ZOMBIE_REL / WEAK_REL / ZOMBIE_K / ZOMBIE_EXP 定义在 HEAT_PANELS 那边（僵尸神经元的图要用）
+
+
+def _pt_zombie(path):
+    """.pt 的 expert_weight_frobenius_norm -> {"zfrac" / "wfrac": [每层死 / 弱通道比例], "zef<p>" / "wef<p>": [每层死 / 弱通道超过 p% 的 expert ÷ 路由 expert 数]（p 取 ZOMBIE_EXP）}；没有这个键返回 {}。"""
+    with zipfile.ZipFile(path) as zf:
+        names = zf.namelist()
+        pkl = next(n for n in names if n == "data.pkl" or n.endswith("/data.pkl"))
+        prefix = pkl[: -len("data.pkl")]
+        d = _PtUnpickler(io.BytesIO(zf.read(pkl)), zf, prefix).load()
+        t = d.get("expert_weight_frobenius_norm") if isinstance(d, dict) else None
+        if not isinstance(t, _PtTensor) or len(t.size) != 4 or t.size[3] != 3:
+            return {}
+        L, E1, I, _ = t.size
+        if t.stride != (E1 * I * 3, I * 3, 3, 1):
+            return {}
+        a = t.storage.values()
+    out = {k: [] for k in ("zfrac", "wfrac")}
+    for p in ZOMBIE_EXP:
+        out[f"zef{p}"], out[f"wef{p}"] = [], []
+    E, n3 = E1 - 1, I * 3
+    for l in range(L):
+        o0 = t.offset + l * E1 * n3
+        blk = a[o0:o0 + E * n3]                                  # 这一层的路由 expert（不含 shared）
+        p90 = [sorted(blk[k::3])[int(0.9 * (E * I - 1))] for k in range(3)]
+        zc, wc = [ZOMBIE_REL * v for v in p90], [WEAK_REL * v for v in p90]
+        nz = nw = 0
+        ez, ew = {p: 0 for p in ZOMBIE_EXP}, {p: 0 for p in ZOMBIE_EXP}
+        for e in range(E):
+            g, u, dn = (blk[e * n3 + k:(e + 1) * n3:3] for k in range(3))
+            z = w = 0
+            for x, y, v in zip(g, u, dn):
+                if (x < wc[0]) + (y < wc[1]) + (v < wc[2]) >= ZOMBIE_K:
+                    w += 1
+                    if (x < zc[0]) + (y < zc[1]) + (v < zc[2]) >= ZOMBIE_K:
+                        z += 1
+            nz += z
+            nw += w
+            for p in ZOMBIE_EXP:
+                ez[p] += z > p / 100 * I
+                ew[p] += w > p / 100 * I
+        out["zfrac"].append(nz / (E * I))
+        out["wfrac"].append(nw / (E * I))
+        for p in ZOMBIE_EXP:
+            out[f"zef{p}"].append(ez[p] / E)
+            out[f"wef{p}"].append(ew[p] / E)
+    return out
+
+
+RG_KEYS = ("rg_nmax", "rg_nmin", "rg_ncv", "rg_common", "rg_erank", "rg_cos05")
+GEOM_DIR = "/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx/tmp/router_geom"     # out_<run>/iter_*.json（补算）
+
+
+def _erank_e(sv):
+    """exp(σ² 能量分布的熵) ÷ 个数。"""
+    e = [float(x) ** 2 for x in sv if x == x]
+    tot = sum(e)
+    if not tot:
+        return float("nan")
+    return math.exp(-sum(p * math.log(p) for p in (x / tot for x in e) if p > 0)) / len(sv)
+
+
+def _rg_layers(rn, sv, common, cos05):
+    """.pt 的 router_* 键（每层）-> {RG_KEYS: [每层一个数]}。"""
+    out = {k: [] for k in RG_KEYS}
+    for i, (row, s) in enumerate(zip(rn, sv)):
+        n = [float(x) for x in row]
+        m = sum(n) / len(n)
+        out["rg_nmax"].append(max(n))
+        out["rg_nmin"].append(min(n))
+        out["rg_ncv"].append(math.sqrt(sum((x - m) ** 2 for x in n) / len(n)) / m if m else float("nan"))
+        out["rg_erank"].append(_erank_e(s))
+        out["rg_common"].append(float(common[i]) if common else float("nan"))
+        out["rg_cos05"].append(float(cos05[i]) if cos05 else float("nan"))
+    return out
+
+
+_RG = {}
+
+
+def raw_geom(key):
+    """checkpoint 补算的 router 几何：{step: (层号列表, {RG_KEYS: [每层]})}；文件按修改时间缓存。"""
+    c = _RG.setdefault(key, {})
+    for path in glob.glob(f"{GEOM_DIR}/out_{key}/iter_*.json"):
+        try:
+            mt = os.stat(path).st_mtime
+            if c.get(path, (None,))[0] == mt:
+                continue
+            d = json.load(open(path))
+            sm = {"rg_nmax": d["nmax"], "rg_nmin": d["nmin"], "rg_ncv": d["ncv"],
+                  "rg_common": d["common"], "rg_erank": d["erank_e"], "rg_cos05": d["cos05"]}
+            c[path] = (mt, int(d["step"]), d["layers"], sm)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return {v[1]: (v[2], v[3]) for v in c.values()}
+
+
+def _rr_summary(d):
+    """一个原始文件 -> {短名: [每层一个数]}（短名同 HEAT_PANELS 的 src：lif、minrel、over、under、bmax、bmin、bmean、bstd、grad、forced、ccnt）。
+    forced = 1 − unbiased_topk_agreement；ccnt = 冷选中超过自己选中一半的 expert 占这一层 expert 的比例（cold_expert）。两个都是 .pt 才有。
+    vio 没有的话从 tokens 算（tokens × expert 数 ÷ 这一层的总数 − 1）。grad = 这一层的 sigmoid_grad_ratio 按 tokens 加权的平均
+    （= 所有选中的 (token, expert) 上 s(1−s) 的平均；没有选中的 expert 的值是 NaN，不算）。"""
+    vio = d.get("vio")
+    if vio is None:
+        vio = [[x * len(r) / sum(r) - 1.0 for x in r] for r in d["tokens"]]
+    out = {k: [] for k in ("lif", "minrel", "over", "under", "bmax", "bmin", "bmean", "bstd", "grad", "forced", "ccnt", "agree", "gmean", "gmin", "gmax") + RG_KEYS + tuple(k for k, _ in BD_Q + GD_Q)}
+    for row in vio:
+        v = [float(x) for x in row]
+        out["lif"].append(max(v) + 1.0)
+        out["minrel"].append(min(v) + 1.0)
+        out["over"].append(float(sum(x > OVER_VIO for x in v)))
+        out["under"].append(float(sum(x < UNDER_VIO for x in v)))
+    for row in d.get("bias") or []:
+        b = [float(x) for x in row]
+        m = sum(b) / len(b)
+        out["bmax"].append(max(b))
+        out["bmin"].append(min(b))
+        out["bmean"].append(m)
+        out["bstd"].append(math.sqrt(sum((x - m) ** 2 for x in b) / len(b)))
+        sb = sorted(b)
+        for k, q in BD_Q:
+            out[k].append(_quantile(sb, q))
+    ratio, tokens = d.get("sigmoid_grad_ratio"), d.get("tokens")
+    if ratio and tokens and len(ratio) == len(tokens):
+        for rr, tt in zip(ratio, tokens):
+            pairs = [(float(r), t) for r, t in zip(rr, tt) if t > 0 and r == r]
+            den = sum(t for _, t in pairs)
+            out["grad"].append(sum(r * t for r, t in pairs) / den if den else float("nan"))
+            vals = sorted(r for r, _ in pairs)
+            for k, q in GD_Q:
+                out[k].append(_quantile(vals, q) if vals else float("nan"))
+            out["gmean"].append(sum(vals) / len(vals) if vals else float("nan"))
+            out["gmin"].append(vals[0] if vals else float("nan"))
+            out["gmax"].append(vals[-1] if vals else float("nan"))
+    cold = d.get("cold_expert")
+    if cold and tokens and len(cold) == len(tokens):
+        for cc, tt in zip(cold, tokens):
+            den = sum(tt)
+            out["ccnt"].append(sum(c > 0.5 * t for c, t in zip(cc, tt) if t > 0) / len(tt))
+    ag = d.get("unbiased_topk_agreement")
+    if ag and tokens and len(ag) == len(tokens):
+        out["forced"] = [1.0 - float(x) for x in ag]
+        out["agree"] = [float(x) for x in ag]
+    rn, sv = d.get("router_row_norm"), d.get("router_singular_values")
+    if rn and sv and len(rn) == len(sv):
+        for k, v in _rg_layers(rn, sv, d.get("router_common_share"), d.get("router_cos_over_half")).items():
+            out[k] = v
+    return {k: v for k, v in out.items() if v}
+
+
+def raw_router(key):
+    """这个 run 的原始 router 文件：{文件名: {"step", "sum": _rr_summary 的结果} 或 {"step", "bad": 原因}}；新文件读一次记进缓存。"""
+    run = RUN_DIRS.get(key)
+    c = _RR.get(key)
+    cache = f"{RAW_CACHE}/{key}.router_raw.json"
+    if c is None:
+        c = _RR[key] = {"at": 0.0, "files": {}}
+        try:
+            c["files"] = json.load(open(cache)).get("files", {})
+        except (OSError, ValueError):
+            pass
+    if not run or time.time() - c["at"] < RAW_TTL:
+        return c["files"]
+    new = 0
+    for path in sorted(glob.glob(f"{run}/{ROUTER_RAW_DIR}/iter_*.pkl") + glob.glob(f"{run}/{ROUTER_RAW_DIR}/iter_*.pt")):
+        name = os.path.basename(path)
+        m = re.fullmatch(r"iter_(\d+)\.(pkl|pt)", name)
+        if not m:
+            continue
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue
+        old = c["files"].get(name)
+        if old and (("sum" in old and old.get("v", 1) >= RR_VER) or old.get("sig") == [st.st_mtime, st.st_size]):
+            continue                               # 读过了；读不了的那个文件后来又改过（重写了）才再读
+        try:
+            if m.group(2) == "pt":
+                d = _load_pt(path)
+            else:
+                with open(path, "rb") as f:
+                    d = _ListsOnly(f).load()
+            sm = _rr_summary(d)
+            if m.group(2) == "pt":
+                sm.update(_pt_zombie(path))
+            c["files"][name] = {"step": int(m.group(1)), "sum": sm, "v": RR_VER}
+        except Exception as e:                     # noqa: BLE001  坏文件不能让整页挂掉
+            if time.time() - st.st_mtime < 120:     # 可能还在写：下一轮再读
+                continue
+            c["files"][name] = {"step": int(m.group(1)), "bad": f"{type(e).__name__}: {e}"[:200], "sig": [st.st_mtime, st.st_size]}
+            print(f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} router_raw 读不了 {path}: {c['files'][name]['bad']}", flush=True)
+        new += 1
+    if new:
+        try:
+            os.makedirs(RAW_CACHE, exist_ok=True)
+            tmp = f"{cache}.{socket.gethostname()}.{os.getpid()}.tmp"
+            with open(tmp, "w") as f:
+                json.dump({"files": c["files"]}, f, separators=(",", ":"))
+            os.replace(tmp, cache)
+        except OSError:
+            pass
+    c["at"] = time.time()
+    return c["files"]
 
 
 def _state(key):
@@ -647,6 +1271,23 @@ def _state(key):
         out["rall"] = sorted((k, v - 1.0) for k, v in tb["lif"].items())
     if tb.get("eff"):
         out["reff"] = sorted(tb["eff"].items())
+    # 每层读数 {短名: {层号: {step: 读数}}}：TensorBoard 的（LAYER_TAGS）+ 原始文件算出来的（raw_router，同一步以它为准）
+    lay = {k: {l: dict(v) for l, v in d.items()} for k, d in (tb.get("lay") or {}).items()}
+    ids = sorted(lay.get("lif") or {})
+    for st, (layers, sm) in raw_geom(key).items():              # checkpoint 补算的 router 几何（同一步 .pt 有的话下面会覆盖）
+        for name, vals in sm.items():
+            dst = lay.setdefault(name, {})
+            for l, v in zip(layers, vals):
+                if v is not None and v == v:
+                    dst.setdefault(l, {})[st] = v
+    for ent in raw_router(key).values():
+        for name, vals in (ent.get("sum") or {}).items():
+            layers = ids if len(ids) == len(vals) else list(range(FIRST_MOE_LAYER, FIRST_MOE_LAYER + len(vals)))
+            dst = lay.setdefault(name, {})
+            for l, v in zip(layers, vals):
+                dst.setdefault(l, {})[ent["step"]] = v
+    if lay:
+        out["rlayers"] = lay
     return out
 
 
@@ -725,6 +1366,11 @@ def _curve_data(key, sh):
             gn_xr = None if gn[0][0] <= 0.1 * gn[-1][0] else (gn[0][0], gn[-1][0])
             gn_head = statistics.median(v for _, v in gn[-10:])                                           # 标题上的数：最近 100 步的中位数
     series.append(("grad norm", gn, 3, 0.99))
+    # MFU（用户 11-26："加多一个chart，在训练里，MFU"）：训练日志每 10 步一条的 throughput per GPU (TFLOP/s/GPU) ÷ PEAK_TFLOPS，写成 %。
+    # 和每步耗时一样原样画，只去掉 >= 30 秒的行（重启后头一两条）；纵轴下沿取 1 分位（卡顿的低谷画到底被截掉）；标题上的数 = 最近 100 步的中位数
+    mfu = _mfu(rows)
+    mfu_xr = None if not mfu or mfu[0][0] <= 0.1 * mfu[-1][0] else (mfu[0][0], mfu[-1][0])
+    series.append(("MFU (%)", mfu, 1, None))
     last = rows[-1][0] if len(rows) > 1 else max((pts[-1][0] for _, pts, _, _ in series if pts), default=0)
     stt = _state(key)
     rrec, rall, reff = stt.get("rrec") or [], stt.get("rall") or [], stt.get("reff") or []
@@ -733,8 +1379,15 @@ def _curve_data(key, sh):
         return [(k, float(v[i])) for k, v in rrec if isinstance(v[i], (int, float)) and v[i] == v[i]]
     rm = {"max": (rcol(2), rall), "mean": (rcol(1), None), "under": (rcol(3), None), "zero": (rcol(4), None), "eff": (reff, reff),
           "bmean": (rcol(5), None), "bmax": (rcol(6), None)}
-    return {"rows": rows, "series": series, "all_xr": {2: sec_xr, 3: gn_xr}, "last": last, "rm": rm,
-            "heads": {0: sh.get("lm100"), 1: sh.get("kd100"), 2: sec_head, 3: gn_head}}          # CE / KD 标题上的数 = 最近 100 步的平均
+    return {"rows": rows, "series": series, "all_xr": {2: sec_xr, 3: gn_xr, 4: mfu_xr}, "last": last, "rm": rm, "heat": stt.get("rlayers") or {},
+            "heads": {0: sh.get("lm100"), 1: sh.get("kd100"), 2: sec_head, 3: gn_head,              # CE / KD 标题上的数 = 最近 100 步的平均
+                      4: statistics.median(v for _, v in mfu[-10:]) if mfu else None}}
+
+
+def _mfu(rows):
+    """[(step, MFU %)]：日志行的 throughput per GPU ÷ PEAK_TFLOPS；去掉每步 >= 30 秒的行（和每步耗时那张图一样）。"""
+    return [(k, 100.0 * v["tf"] / PEAK_TFLOPS) for k, v in rows
+            if isinstance(v.get("tf"), (int, float)) and v["tf"] == v["tf"] and isinstance(v.get("ms"), (int, float)) and v["ms"] < 30000]
 
 
 def _win(d, lo, hi):
@@ -744,7 +1397,7 @@ def _win(d, lo, hi):
 
     def col(f, scale=1.0):
         return [(k, v[f] * scale) for k, v in lat if isinstance(v.get(f), (int, float)) and v[f] == v[f]]
-    cols = [col("lm"), col("kd"), [q for q in col("ms", 0.001) if q[1] < 30], col("gn")]
+    cols = [col("lm"), col("kd"), [q for q in col("ms", 0.001) if q[1] < 30], col("gn"), _mfu(lat)]
     return [c if len(c) > 1 else [q for q in d["series"][i][1] if lo < q[0] <= hi] for i, c in enumerate(cols)]
 
 
@@ -760,8 +1413,11 @@ def train_curves(key, sh):
     od = _curve_data(cmp[0], osh) if osh else None
     own_short, oth_short = SHORT.get(key, key), (cmp[1] if cmp else "")
 
-    def chart(cid, pts, dec, top, xr, dots=None, count=False, cap=None, o_pts=None, o_dots=None):
-        own = curve_svg(cid, pts, dec, top, xr, dots, count, cap)
+    def chart(cid, pts, dec, top, xr, dots=None, count=False, cap=None, o_pts=None, o_dots=None, bot=None, rl=False):
+        # 悬停小窗口里的名字：run 的短名；router 那一格有点的（MaxVio max）再分"日志里的 router"（线）和"全部 router"（点）
+        a, b = (tx(" · 日志里的 router", " · log routers"), tx(" · 全部 router", " · all routers")) if rl and dots else ("", "")
+        labs = (own_short + a, own_short + b, oth_short + a, oth_short + b)
+        own = curve_svg(cid, pts, dec, top, xr, dots, count, cap, bot_pct=bot, labs=labs)
         if od is None:
             return own
         lo, hi = _xrange(pts, xr)
@@ -770,7 +1426,7 @@ def train_curves(key, sh):
         if len(o2) < 2 and not d2:       # 勾了也没有线可画（比如 461B 的最近几千步，59B 还没跑到）：写明原因，图还是那一份
             return (f'<div class="clg cmpv">{leg}{tx("：这一段步数没有数据", ": no data in this step range")}</div>' + own)
         return (f'<div class="clg cmpv">{leg}</div><div class="ownv">{own}</div><div class="cmpv">'
-                + curve_svg(cid + "c", pts, dec, top, xr, dots, count, cap, o2, d2, oth_short) + "</div>")
+                + curve_svg(cid + "c", pts, dec, top, xr, dots, count, cap, o2, d2, oth_short, bot_pct=bot, labs=labs) + "</div>")
     wins = {vid: (_win(d, last - n, last), (max(0, last - n), last)) for vid, n, _ in LATEST_VIEWS}
     owins = {vid: _win(od, last - n, last) for vid, n, _ in LATEST_VIEWS} if od else {}
     # 第五张：router（用户 11-23 20:1x："训练曲线加上 router balance"、"这个你要说下，你们是怎么做的？"；20:3x 确认图上是 MaxVio max 之后：
@@ -841,36 +1497,100 @@ def train_curves(key, sh):
                 count, cap = ax is True, (ax if isinstance(ax, float) else None)
                 o_line, o_dots = (od["rm"].get(mid) or (None, None)) if od else (None, None)
                 if n is None:
-                    svg = chart(f"tc-{key}-r{mid}", line, dec, None, None, dots, count, cap, o_line, o_dots) if len(line) > 1 else ""
+                    svg = chart(f"tc-{key}-r{mid}", line, dec, None, None, dots, count, cap, o_line, o_dots, rl=True) if len(line) > 1 else ""
                 else:
                     wl, wd = [q for q in line if q[0] > r_end - n], ([q for q in dots if q[0] > r_end - n] if dots is not None else None)
-                    svg = chart(f"tc-{key}-{view}-r{mid}", wl, dec, None, (max(0, r_end - n), r_end), wd, count, cap, o_line, o_dots) if wl else ""
+                    svg = chart(f"tc-{key}-{view}-r{mid}", wl, dec, None, (max(0, r_end - n), r_end), wd, count, cap, o_line, o_dots, rl=True) if wl else ""
                 body.append(f'<div class="rm" data-m="{mid}"{hid(mid)}>{svg}</div>')
             router_cells[view] = (f'<div class="card vcell zoomable" title="{tx("点击放大", "click to enlarge")}"><div class="vt">Router balance{heads}</div>'
                                   f'{tabs}{notes}{"".join(body)}</div>')
     for i, (name, pts, dec, top) in enumerate(series):
+        if PUBLIC and name == "KD loss":                 # 公开版不出 KD loss 曲线（用户 12-17）
+            continue
         hv = d["heads"].get(i) if d["heads"].get(i) is not None else (pts[-1][1] if pts else None)
         head = f' <b style="margin-left:4px">{hv:.{dec}f}</b>' if hv is not None else ""
-        svgs = {"all": chart(f"tc-{key}-{i}", pts, dec, top, all_xr.get(i), o_pts=(od["series"][i][1] if od else None)) if len(pts) > 1 else ""}
+        svgs = {"all": chart(f"tc-{key}-{i}", pts, dec, top, all_xr.get(i), o_pts=(od["series"][i][1] if od else None),
+                             bot=0.01 if i == 4 else None) if len(pts) > 1 else ""}
         for vid, n, _ in LATEST_VIEWS:
             wp, xr = wins[vid]
-            # 每步耗时的上沿：最近 1,000 步只有 100 个点，取 98 分位（最高的一两个尖峰画到顶）；点多的时候和 All 一样取 99 分位
+            # 每步耗时的上沿：最近 1,000 步只有 100 个点，取 98 分位（最高的一两个尖峰画到顶）；点多的时候和 All 一样取 99 分位。MFU 的下沿同理（2 / 1 分位）
             ltop = (0.98 if n <= 1000 else 0.99) if i == 2 else top
-            svgs[vid] = chart(f"tc-{key}-{vid}-{i}", wp[i], dec, ltop, xr, o_pts=(owins[vid][i] if od else None)) if len(wp[i]) > 1 else ""
+            lbot = (0.02 if n <= 1000 else 0.01) if i == 4 else None
+            svgs[vid] = chart(f"tc-{key}-{vid}-{i}", wp[i], dec, ltop, xr, o_pts=(owins[vid][i] if od else None), bot=lbot) if len(wp[i]) > 1 else ""
         # zoomable：点一下，页面脚本把这一格复制到一个盖在页面上的大窗口里（用户 11-23："点击可以出一个大window"）
+        tip = (' title="' + tx(f"训练日志的 throughput per GPU（TFLOP/s/GPU）÷ {num(PEAK_TFLOPS)}（GB300 的 BF16 dense 峰值）",
+                               f"throughput per GPU (TFLOP/s/GPU) of the training log ÷ {num(PEAK_TFLOPS)} (the GB300's BF16 dense peak)") + '"') if i == 4 else ""
         for view, svg in svgs.items():
-            grids[view].append(f'<div class="card vcell zoomable" title="{tx("点击放大", "click to enlarge")}"><div class="vt">{esc(name)}{head}</div>{svg}</div>')
-    for view, cell in router_cells.items():
+            grids[view].append(f'<div class="card vcell zoomable" title="{tx("点击放大", "click to enlarge")}"><div class="vt"{tip}>{esc(name)}{head}</div>{svg}</div>')
+    for view, cell in ({} if PUBLIC else router_cells).items():       # 公开版不出 Router balance（用户 12-17）
         grids[view].append(cell)
+    # Router health 热力图：单独一张，占满一行（横向 160 多个 1,000 步、纵向 93 层，宽一点才看得清），排在 Router balance 后面；
+    # 和别的图同样有 All / Latest 1000 / Latest 5000 三个视图，横轴的终点和别的图一致。卡片里一排页签（HEAT_TABS），每个页签左右两张图
+    hd = d.get("heat") or {}
+    htabs = [(tid, tx(zh, en), [p for p in panels if hd.get(HEAT_PANELS[p]["src"])]) for tid, zh, en, panels in HEAT_TABS]
+    if not PUBLIC and any(ps for _, _, ps in htabs):         # 公开版不出路由健康（用户 12-17）
+        hsrc = [hd[HEAT_PANELS[p]["src"]] for _, _, ps in htabs for p in ps]
+        hm0 = HM_DEFAULT if any(tid == HM_DEFAULT and ps for tid, _, ps in htabs) else next(tid for tid, _, ps in htabs if ps)
+        h_end = max([last] + [max(st) for lay in hsrc for st in lay.values() if st])
+        hbtn = '<div class="tog rtabs">' + "".join(f'<button class="hmb{" on" if tid == hm0 else ""}" data-h="{tid}"{"" if ps else " disabled"}>{esc(lab)}</button>'
+                                                   for tid, lab, ps in htabs) + "</div>"
+        nlay = max(len(lay) for lay in hsrc)
+        hnote = tx(f"每条线 = 一个 step 的各层读数（横轴 = 层，全部 {nlay} 层；最新的 step 在最前面），高度和颜色 = 读数；轻微平滑。可拖动旋转、悬停看原始读数",
+                   f"Each line = one step's readings across the layers (x = layer, all {nlay} layers; newest step in front), height and colour = reading; lightly smoothed. Drag to rotate, hover for raw readings")
+        for view, n in [("all", None)] + [(vid, n) for vid, n, _ in LATEST_VIEWS]:
+            body = []
+            for tid, _, ps in htabs:
+                if tid in DIST:
+                    if ps:
+                        body.append(dist_html(hd, DIST[tid], tid, tid == hm0))
+                    continue
+                def group(gps):                                 # 一张图 + 选项按钮（12-01："把左右两张图，变成可以点的tab"：凡是有两张图的页签都是一张图 + 选项）
+                    cells, opt = [], len(gps) > 1
+                    for side, p in enumerate(gps):
+                        sp = HEAT_PANELS[p]
+                        svg = heat_svg(hd[sp["src"]], sp, None if n is None else h_end - n, n is not None, w=1360,
+                                       mod=1000 if n is None else None, side=side)
+                        oa = f' hopt" data-o="{p}"{"" if side == 0 else " hidden"}' if opt else '"'
+                        cells.append(f'<div class="hp{oa}><div class="hpt"><b title="{esc(tx(sp["tzh"], sp["ten"]))}">{esc(tx(sp["zh"], sp["en"]))}</b>{heat_legend(sp, side)}</div>{svg}</div>')
+                    obtn = ('<div class="tog rtabs">' + "".join(f'<button class="hob{" on" if i == 0 else ""}" data-o="{p}">{esc(tx(HEAT_PANELS[p]["zh"], HEAT_PANELS[p]["en"]))}</button>'
+                                                               for i, p in enumerate(gps)) + '</div>') if opt else ""
+                    return obtn + "".join(cells)
+                if tid in ZSUB:                                 # 子页签（12-14：死神经元 / 弱神经元），每个子页签自己一排选项
+                    subs = [(z, tx(zh, en), [p for p in sps if p in ps]) for z, zh, en, sps in ZSUB[tid]]
+                    subs = [x for x in subs if x[2]]
+                    if not subs:
+                        continue
+                    zbtn = '<div class="tog rtabs">' + "".join(f'<button class="hzb{" on" if i == 0 else ""}" data-z="{z}">{esc(lab)}</button>'
+                                                               for i, (z, lab, _) in enumerate(subs)) + '</div>'
+                    inner = zbtn + "".join(f'<div class="hzs" data-z="{z}"{"" if i == 0 else " hidden"}>{group(gps)}</div>' for i, (z, _, gps) in enumerate(subs))
+                elif ps:
+                    inner = group(ps)
+                else:
+                    continue
+                body.append(f'<div class="hm" data-h="{tid}"{"" if tid == hm0 else " hidden"}><div class="rnote">{hnote}</div>{inner}</div>')
+            # 不能点击放大（用户 12-01："router healter click放大的功能取消吧，直接front page就能转"）：页面上的图直接拖动旋转、悬停看数
+            grids[view].append(f'<div class="card vcell wide rhcard"><div class="vt">{tx("路由健康", "Router health")}</div>'
+                               f'{hbtn}{"".join(body)}</div>')
     # data-n = 这个视图的按钮名：放大窗口里的切换按钮照这个写
-    return (f'<h3>{tx("训练曲线", "Training curves")}</h3>'
+    # 训练 | 路由健康 两个页签（用户 12-01："算了路由健康，变成一个tab"）：同一组视图按钮，"训练"只显示训练曲线，"路由健康"只显示 rhcard
+    sect = "" if PUBLIC else ('<div class="tog sect">' + "".join(f'<button class="sw" data-k="sec" data-x="{k}">{lab}</button>'      # 公开版没有路由健康：这排页签也不出（用户 12-17）
+                                                          for k, lab in (("train", tx("训练", "Training")), ("rh", tx("路由健康", "Router health")))) + '</div>')
+    return ('<div class="tcwrap">' + sect +
             '<div class="tog">' + "".join(f'<button class="sw" data-k="tc" data-x="{v}">{lab}</button>' for v, lab in names) + '</div>'
-            + "".join(f'<div class="vgrid two boxes tcgrid" data-x="{v}" data-n="{lab}"{"" if v == TC_DEFAULT else " hidden"}>{"".join(grids[v])}</div>' for v, lab in names))
+            + "".join(f'<div class="vgrid two boxes tcgrid" data-x="{v}" data-n="{lab}"{"" if v == TC_DEFAULT else " hidden"}>{"".join(grids[v])}</div>' for v, lab in names)
+            + '</div>')
 
 
-def run_state(sh):
+# 训练已经结束的 run（用户 12-25："我们461B其实训练已经结束了，你把 状态改成 green checkmark, 训练结束"）：日志最后一条是 745,050 步
+# （每 10 步记一次，计划 745,058），按步数判断会落到"没有 job 在跑"的 ✕。
+FINISHED_RUNS = {"461b"}
+
+
+def run_state(sh, key=None):
     """(good / warn / bad, 一句话状态)。"""
     it = sh["it"]
+    if key in FINISHED_RUNS:
+        return "good", tx("训练结束", "Training finished")
     if not sh.get("running"):
         if it >= TOTAL:
             return "good", tx("已经全部跑完", "The run is finished")
@@ -935,7 +1655,7 @@ def panel(key, summary, sh, first, extra=()):
     if raw:                                       # validation loss：训练日志里最新的一条 "validation loss at iteration N"（没有就是 "-"）
         sm["val"] = (max(raw["val"]), raw["val"][max(raw["val"])]) if raw.get("val") else None
     mon_now = float(sh.get("mon_now") or now)     # 原面板那份数据的时间
-    state, words = run_state(sh)
+    state, words = run_state(sh, key)
     o = [head]
     # 最上面总有一句状态：✓ 在跑，没有问题 / ! 在跑，有 N 条警告 / ❗ 在跑，但有 N 个问题 / ✕ 没有 job 在跑。
     # 用户 11-23 先让去掉过"在跑，有 3 条警告"那一行，后来看到严重问题时的 ✕ 一行，要求没问题时对应地写 ✓；具体内容在下面的"警告"一节
@@ -988,7 +1708,7 @@ def panel(key, summary, sh, first, extra=()):
     rows = []
     if sh.get("lm100") is not None:
         rows.append((tx("CE loss（100 步平均）", "CE loss (100-step mean)"), f'{sh["lm100"]:.4f}'))
-    if sh.get("kd100") is not None:
+    if sh.get("kd100") is not None and not PUBLIC:      # 公开版不出 KD loss（用户 12-17）
         rows.append((tx("KD loss（100 步平均）", "KD loss (100-step mean)"), f'{sh["kd100"]:.4f}'))
     rows.append(("Validation loss", (f'{sm["val"][1]:.4f}' + tx(f'（step {num(sm["val"][0])}）', f' (step {num(sm["val"][0])})')) if sm["val"] else "-"))   # 没有数就写 "-"，行照样留着
     # 速度、最新 checkpoint 在上面的大框里，表里不再重复
@@ -1007,6 +1727,62 @@ def panel(key, summary, sh, first, extra=()):
 
 
 _BASE = {"t": 0.0, "refs": None}
+
+
+# overall_tsqw 的外推（用户 11-25："一个问题是，我们现在训练的 overall_tsqw外推，大概训练完到多少, phase1 phase2"，随后 "你把这个外推的点
+# 画在 overall_tsqw (就这个有外推就行了)"、"就画个空心圆"、"算了挂最右"）：val_loss 主图在指标是 overall_tsqw、视图是 val_loss 时，在图的
+# 最右边画两个空心圆 = Phase 1 结束（step 448,000）和训练结束（step 745,058）时的外推值，数和范围只在悬停里。别的指标、bpb 视图、小图都没有。
+# 只画圆：不加图例、不加文字（用户要的就是一个空心圆）。公开版没有（forecast() 里挡掉）。
+# Phase 1 结束那个圆的线条淡一些（文字色掺一半底色），训练结束那个用文字色：两个圆一样的话分不出哪个是哪个
+# （用户 11-25："而且phase1的哪个稍微暗一点，不然分辨不出来"）。
+# 这是 11-25 01:2x 算的一组固定的数，不随新的测试点自动更新（要重算：reports_xx/prod_forecast_fit.py，改完数再换这里）。算法：
+#   loss(step) = 终值 + A × τ^(−b) + c × 当前学习率，τ = 学习率从 0 到这一步的累积；学习率从峰值线性降到 1 %，所以最后一项逐渐消失。
+#   59B：第一次 59B（同一个模型，97,330 步跑完全程）的 17 个点和新 59B 的 9 个点一起拟合（rms 0.003，新 59B 的 9 个点最大误差 0.004）；
+#        结束值的范围 = Phase 2 不跳 … 和第一次 59B 一样跳 +0.02（它换 Phase 2 数据时 val_loss 当场高了 0.014），圆画在中间。
+#   461B：没有跑完全程的同款，c 借 59B 的（按单位学习率），范围 = c 取 0.5 到 1.5 倍；上限是学习率下降完全不带来收益（c = 0）。
+# run 的页签 key -> 窗口 -> [(step, 画的值, 范围)]
+FORECAST = {"461b": {"32k": [(448000, 1.150, "1.13–1.19"), (745058, 1.115, "1.08–1.19")],
+                     "8k": [(448000, 1.174, "1.15–1.22"), (745058, 1.138, "1.10–1.22")]},
+            "59b": {"32k": [(448000, 1.242, "1.23–1.24"), (745058, 1.204, "1.19–1.21")],
+                    "8k": [(448000, 1.267, "1.25–1.27"), (745058, 1.228, "1.22–1.24")]}}
+FORECAST_TXT = {"zh": ("外推（11-25 算的）：Phase 1 结束，step {s}，约 {v}（范围 {r}）", "外推（11-25 算的）：训练结束，step {s}，约 {v}（范围 {r}）"),
+                "en": ("Extrapolated (computed 11-25): end of phase 1, step {s}, about {v} (range {r})",
+                       "Extrapolated (computed 11-25): end of training, step {s}, about {v} (range {r})")}
+
+
+FORECAST_FILE = os.path.join(HERE, "prod_forecast.json")     # 12-02 起：prod_forecast_fit_all.py 写的，每张图都有（用户："外推全部都做，子集也要做"）
+FORECAST_TXT2 = {"zh": ("外推（{d} 算的）：Phase 1 结束，step {s}，约 {v}（范围 {lo}–{hi}）", "外推（{d} 算的）：训练结束，step {s}，约 {v}（范围 {lo}–{hi}）"),
+                 "en": ("Extrapolated (computed {d}): end of phase 1, step {s}, about {v} (range {lo}–{hi})",
+                        "Extrapolated (computed {d}): end of training, step {s}, about {v} (range {lo}–{hi})")}
+
+
+def forecast(key):
+    """这个 run 的外推点给页面：{视图 loss / bpb: {指标: {窗口: [[值, 悬停文字, 是不是 Phase 1 结束那个（1 / 0）]]}}}，没有就是 None。
+    12-02 起读 prod_forecast.json（全部图，prod_forecast_fit_all.py 算的，不会自己重算）；读不到时退回 11-25 那组（只有 overall_tsqw 的 val_loss）。"""
+    if PUBLIC:                  # 公开版不放：粗略外推，用户没说要给外面的人看
+        return None
+    if key in FINISHED_RUNS:    # 训练已结束的 run 不放外推（用户 12-25："外推直接拿下来吧"；461B 最终值比 12-10 的外推高约 0.019，超出范围）
+        return None
+    try:
+        d = json.load(open(FORECAST_FILE))
+        run = (d.get("forecast") or {}).get(key) or {}
+        day = str(d.get("computed") or "")[5:]
+        out = {}
+        for sec, ms in run.items():
+            for m, ws in ms.items():
+                for w, rows in ws.items():
+                    out.setdefault(sec, {}).setdefault(m, {})[w] = [
+                        [v, FORECAST_TXT2[LANG][0 if st == PHASE1 else 1].format(d=day, s=f"{st:,}", v=f"{v:.3f}", lo=f"{lo:.3f}", hi=f"{hi:.3f}"),
+                         1 if st == PHASE1 else 0] for st, v, lo, hi in rows]
+        if out:
+            return out
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    fc = FORECAST.get(key)
+    if not fc:
+        return None
+    return {"loss": {"00_overall_tsqw": {w: [[v, FORECAST_TXT[LANG][0 if st == PHASE1 else 1].format(s=f"{st:,}", v=f"{v + 1e-9:.2f}", r=r), 1 if st == PHASE1 else 0]
+                                             for st, v, r in rows] for w, rows in fc.items()}}}
 
 
 def rname(r):
@@ -1029,6 +1805,8 @@ def baselines(ex):
         R, css = G.load(), G.CSS + P.PROD_FAM_CSS
 
         def colour(var):        # 报告的 CSS 里这个变量的值：第一处是浅色模式的，第二处是深色模式的
+            if isinstance(var, tuple):      # PAGE_BASE 直接给两种模式的颜色
+                return var
             hexes = re.findall(r"(?<![\w-])" + re.escape(var) + r":(#[0-9a-fA-F]{3,8})", css)
             return (hexes[0], hexes[1] if len(hexes) > 1 else hexes[0]) if hexes else ("#898781", "#898781")
         # 我们的 59B derisk：每个窗口取它最后一个测过全套的 checkpoint；排在名单最前面，默认勾选，用报告里 ladder 那一系的青绿色
@@ -1072,6 +1850,53 @@ def baselines(ex):
             light, dark = colour(col)
             refs.append({"id": len(refs), "code": ch, "name": {"zh": P.TX["zh"][key], "en": P.TX["en"][key]}, "size": size, "vocab": vocab, "light": light, "dark": dark,
                          "on": bool(on) and ch not in REF_OFF, "own": ch in P.OWN_TOK, "v": v})
+        # 只在这个页面上有的 baseline（报告的名单 P.REFS 里没有）：和 downstream 测试用同一份 prod_downstream_charts.PAGE_BASE，名字、颜色、
+        # 排的位置都一样，默认不勾。Qwen3-235B：用户 11-25 "另外qwen3-235B的分数，我们要作为baseline +到里面"，先加进了 downstream，随后
+        # "qwen3-235B分数没有进入val loss"；同一天又要把 5 个 235B 版本都放进来（"放进去"；后两句是对 Downstream测试 说的）。
+        # 报告"59B val loss"页签不放 235B 是用户 11-17 对那个页签定的，那边不动。
+        # id 用新的号、不重排已有的：浏览器里记着的勾选是按 id 存的，中间插一条不能让别人的勾错位。
+        import prod_downstream_charts as _pdc
+        _at = {}                # 排在哪个 code 后面 -> PAGE_BASE 的下一条放哪儿（它们之间保持名单里的顺序）
+        for ch, name, col, after in _pdc.PAGE_BASE:
+            if any(r["code"] == ch for r in refs):
+                continue
+            v = {}
+            for wk, suf in (("8k", ""), ("32k", "_W32K")):
+                m = R.get((ch + suf, "ref"))
+                if m:
+                    v[wk] = {sec: {k: m[k][sec] for k, _ in ISO_ALL if k in m and isinstance(m[k].get(sec), (int, float))} for sec in ("loss", "bpb")}
+            if not v:
+                continue
+            light, dark = colour(col)
+            at = _at.get(after)
+            if at is None:
+                at = next((i + 1 for i, r in enumerate(refs) if r["code"] == after), len(refs))
+            _at[after] = at + 1
+            refs.insert(at, {"id": max([r["id"] for r in refs] or [-1]) + 1, "code": ch, "name": {"zh": name, "en": name},
+                             "size": G.REF_SIZE.get(ch) or G.DOWN_SIZE.get(ch, ""), "vocab": G.REF_VOCAB.get(ch) or P.VOCAB_OWN.get(ch),
+                             "light": light, "dark": dark, "on": False,
+                             # 自己的 tokenizer：P.OWN_TOK 里有的，或者词表不是 Qwen3 那个（12-02：Mimi M VL = Nemotron-3.5-Super，131,072）
+                             "own": ch in P.OWN_TOK or (G.REF_VOCAB.get(ch) or P.VOCAB) != P.VOCAB, "v": v})
+        # 导出文件里才有的 baseline（prod_downstream_charts.EXPORT_BASE，12-02：Momo M = Nemotron-4-Super 423B pretrain）：iso-doc 也取导出文件的
+        # （用户 12-02 "Momo M iso-doc你好好找找"：统一测试会话测过，作业 131421 / 131723；报告的结果目录里没有）。导出文件里 Mimi S 的数和报告的逐位相同
+        _refs_ex = (ex.get("references") or {})
+        for ename, ch, name, col, after in _pdc.EXPORT_BASE:
+            rec = _refs_ex.get(ename) or {}
+            win = (rec.get("iso_doc") or {}).get("windows") or {}
+            v = {wk: {"loss": {k: x for k, x in (w.get("metrics") or {}).items() if isinstance(x, (int, float))},
+                      "bpb": {k: x for k, x in (w.get("metrics_bpb") or {}).items() if isinstance(x, (int, float))}}
+                 for wk, w in win.items() if wk in ("8k", "32k")}
+            if not v or any(r["code"] == ch for r in refs):
+                continue
+            light, dark = colour(col)
+            at = _at.get(after)
+            if at is None:
+                at = next((i + 1 for i, r in enumerate(refs) if r["code"] == after), len(refs))
+            _at[after] = at + 1
+            vocab = rec.get("vocab_size")
+            refs.insert(at, {"id": max([r["id"] for r in refs] or [-1]) + 1, "code": ch, "name": {"zh": name, "en": name},
+                             "size": rec.get("model_size") or "", "vocab": vocab, "light": light, "dark": dark, "on": False,
+                             "own": bool(rec.get("own_tokenizer")) or (vocab or P.VOCAB) != P.VOCAB, "v": v})
     except Exception as e:      # 报告的模块读不了：只剩导出文件里的 Base 一条
         print(f"{time.strftime('%F %T')} baseline 读不了（{type(e).__name__}: {e}），只用导出文件里的 {ISO_BASE[1]}", file=sys.stderr, flush=True)
         refs = []
@@ -1081,12 +1906,54 @@ def baselines(ex):
         if v:
             refs = [{"id": 0, "code": ISO_BASE[2], "name": {"zh": ISO_BASE[1], "en": ISO_BASE[1]}, "size": "30B-A3B", "vocab": 151936, "light": "#898781", "dark": "#898781",
                      "on": True, "own": False, "v": v}]
+    # MiMo-V2.5-Pro-Base 排在 Qwen3-VL 下面、Qwen3.5 上面（用户 12-17）；只挪位置，id 不变（浏览器记着的勾选按 id 存）
+    _ti = next((i for i, r in enumerate(refs) if r["code"] == "MIMO_V25_PRO_BASE"), None)
+    if _ti is not None and any(r["code"] == "QWEN35_397B_A17B" for r in refs):
+        _t = refs.pop(_ti)
+        refs.insert(next(i for i, r in enumerate(refs) if r["code"] == "QWEN35_397B_A17B"), _t)
     _BASE.update(t=time.time(), refs=refs)
     return refs
 
 
 # 测试 job 的实时状态（11-23：导出文件里 5 个 461B 下游 job 写着 "stopped: Error … exit=143"，其实是被抢占后 Slurm 自动重新排队了；
 # 那句是被抢占那次尝试在日志里留下的最后一行）。所以 job 还在 Slurm 队列里时，页面按 Slurm 的状态显示（排队 / 在跑），导出文件的原文放在悬停里。
+# Code BPB 2026-07（用户 12-25「Code BPB 2026-10 / 2026-07 这个分数放在 新指标里面」）：导出文件给 461B 和参考模型的 iso_doc 窗口带 code_bpb，
+# 59B 没有；这里从同一个 iso 结果文件的 uncheatable 套件两个 split 现算，公式和 export_summary.py 的 code_bpb 一样
+# （loss × tokens / (bytes × ln 2)，bytes = 导出文件 code_bpb.bytes），对 461B step 400,000 / 745,058 两个窗口核过，差 ≤ 1e-6。
+CODE_BPB_BYTES = {"cpp": 4072286, "python": 4951373}
+
+
+def code_bpb_2607(jd):
+    sp = (((jd.get("suites") or {}).get("uncheatable_decon_qwen3") or {}).get("splits")) or {}
+    out = {}
+    for k, b in CODE_BPB_BYTES.items():
+        v = sp.get(f"2026_07_github_{k}") or {}
+        if not isinstance(v.get("loss"), (int, float)) or not isinstance(v.get("tokens"), int) or v["tokens"] <= 0:
+            return None
+        out[k] = round(v["loss"] * v["tokens"] / (b * math.log(2)), 6)
+    out["mean"] = round((out["cpp"] + out["python"]) / 2, 6)
+    return out
+
+
+# Code BPB 2026-10 of the 59B v2（用户 12-25 方案 A：每 20,000 步一个）：runs/ladder_doc_eval/sbatch/v2_unch.sh 的作业，收集脚本
+# _v2/unch/collect_unch_59v2.py（Runlong unch/collect_unch.py 的副本）写 _v2/unch/out/UNCH2610_59BV2_it<N>.json，同 461B 的格式。
+UNCH59 = "/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx/runs/cosmos_eval_doc_isolate/_v2/unch"
+_UNCH59_T = [0.0]
+
+
+def unch_59(st):
+    if time.time() - _UNCH59_T[0] > 300:
+        _UNCH59_T[0] = time.time()
+        try:
+            subprocess.run([sys.executable, "-I", f"{UNCH59}/collect_unch_59v2.py"], capture_output=True, timeout=300)
+        except Exception as e:
+            print(f"{time.strftime('%F %T')} 59B 2026-10 收集失败（{type(e).__name__}: {e}）", file=sys.stderr, flush=True)
+    try:
+        return json.load(open(f"{UNCH59}/out/UNCH2610_59BV2_it{st}.json")).get("windows")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 # 测试汇总文件（evals_export.json）之外的 iso-doc 结果（用户 11-23："iso doc测试5000 10000不是有分了吗"）：Doc-isolate测试 会话给新 59B
 # 每 5,000 步测一次，job 记在 <目录>/jobs.tsv，结果是 <目录>/out/<前缀>[_W32K]_it<N>.json（8K 没有后缀，32K 是 _W32K；
 # metrics = {指标: {"loss", "ppl", "bpb"}}）。读进来并成汇总文件里 checkpoint 的样子，页面其余部分不用区分来源。
@@ -1094,8 +1961,175 @@ EXTRA_ISO = {"59B_v2": ("/scratch/fsw/portfolios/cosmos/projects/cosmos_base_tra
                         "ULTRA59B_MUONH_KD_QBK3_V2")}
 
 
+# 59B v2 的 GAOKAO（用户 11-24 15:0x："我们现在有GaoKao bench的分数了，你是不是要更新prod_progress"）：导出文件只给 461B 并 GAOKAO 的行
+# （export_summary.py 里 `if key == "461B"`）。59B v2 的 GAOKAO 是另一组单独的 job（tmp/nemo6_ladder/tools/submit_gaokao_59v2.sh，
+# Downstream测试 会话 11-24 写的；job 记在 gaokao_59v2_jobs.tsv，结果在 _runs/GAOKAO_<run>_iter<7 位>），这里直接读原始结果并进去：
+# run 在导出文件里的名字 -> (结果根目录, 结果目录名的格式, job 清单)。算法和导出文件一样（对 461B step 48,000 核过，7 个分数和两个比例逐项相同）：
+# 分数 = results_*.json 里的值 × 100；没读出答案的比例 = 100 −"answered,official-extract"；空回答比例来自 gen_health.json；
+# validity 一栏照导出文件的算法填（空回答 ≥ 20 % 或没读出答案 ≥ 20 % 是 invalid，≥ 5 % / ≥ 10 % 是 flag），但页面从 11-25 起不看它：算出来的
+# 分数全部显示，两个比例只做成分数旁的 * 和悬停文字（prod_downstream_charts 的 SHOW ALL，用户 11-25："分数就是分数，显示要显示，结果是不是代表
+# 模型，由我决定"）。导出文件以后自己并了（任务行已经在）就不再动。
+_UX = "/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx"
+# 主观题（用户 11-25 对 Downstream测试："59B 补上主观题"、"随后并入自动测试里"；在这里问 "GAOKAO-Bench 主观题 有补充吗"）是又一组单独的 job
+# （tools/submit_gaokao_subj_59v2.sh，清单 gaokao_subj_59v2_jobs.tsv，结果 _runs/GAOKAOSUBJ_<run>_iter<7 位>）。算法照导出文件的
+# gaokao_subj_rows（对 461B 的 15 个 checkpoint 核过，三个分数和比例逐项相同）：空回答比例 = 没读出答案的比例 = 100 −"answered,judge"。
+# run -> (结果根目录, [(checkpoint 上的键 = pdc.JOB_TASKS 的键, 结果目录名的格式, job 清单, 清单里的类别, 作业名), …])
+EXTRA_GAOKAO = {"59B_v2": (f"{_UX}/runs/cosmos_eval_downstream/_runs",
+                           [("gaokao", "GAOKAO_ULTRA59B_MUONH_KD_QBK3_V2_iter{:07d}", f"{_UX}/tmp/nemo6_ladder/gaokao_59v2_jobs.tsv", "gaokao", "eval59v2_gk"),
+                            ("gaokao_subjective", "GAOKAOSUBJ_ULTRA59B_MUONH_KD_QBK3_V2_iter{:07d}", f"{_UX}/tmp/nemo6_ladder/gaokao_subj_59v2_jobs.tsv",
+                             "gaokao_subj", "eval59v2_gs")])}
+# GAOKAO 客观题的 careful 读法（12-04 起导出文件的主分数）：59B 和 Mimi S 的结果里没有（59B 的 harness 树不写；导出文件不给它们重读）。
+# 用户 12-10 "按第一个方案，careful 交给 AIME chat 补算"：那边用存下的答案在 CPU 上重读，每个结果目录写一个
+# <GK_CAREFUL>/<结果目录名>.json = {"reader_commit", "tasks": {任务: {"score_rate,careful": 0-1, "answered,careful": 0-1}}}；
+# 页面读结果时把它补进去（gaokao_raw_rows；结果文件自己有这个指标时用结果文件的）。交接说明：tmp/nemo6_ladder/handoff_gaokao_careful_1210.md
+GK_CAREFUL = f"{_UX}/runs/cosmos_eval_downstream/_gaokao_careful"
+_GK_LOGS = f"{_UX}/runs/cosmos_eval_downstream/_slurm"            # 这些 job 的日志：<作业名>_<job>.log
+_GK_CHAIN = {}                                                   # (作业名, job) -> (日志的修改时间, 它自己再提交的那一份)
+_GK_ALT = ("eval59v2_ds", "eval59v2_gk", "eval59v2_gs")           # 合并 job 的日志可能用的作业名（见 newest_copy）
+_GK_ROWS = {}                                                    # 结果目录 -> (文件和修改时间, 任务行)
+_GK_QUEUE = {"t": 0.0, "ids": None, "v": None}
+
+
+def gaokao_raw_rows(root, name, tasks):
+    """一个 GAOKAO 结果目录（root/name）的任务行，样子和导出文件 downstream.tasks 里的一样；tasks = {任务: [指标, …]}（第一个是主指标）。
+    只有出了结果的任务才有行；文件没变时用上次读的。"""
+    d = f"{root}/{name}"
+    files = sorted(glob.glob(f"{d}/{name}/results_*.json"), key=os.path.getmtime)
+    gh_p = f"{d}/gen_health.json"
+    ov_p = f"{GK_CAREFUL}/{name}.json"
+    sig = tuple((f, os.path.getmtime(f)) for f in files + [p for p in (gh_p, ov_p) if os.path.exists(p)])
+    if _GK_ROWS.get(d, (None, None))[0] == sig:
+        return _GK_ROWS[d][1]
+    best, gh = {}, {}
+    for f in files:                                              # 后写的文件盖掉先写的（一个任务一个文件；重跑时新的在后）
+        best.update((json.load(open(f)) or {}).get("results") or {})
+    if os.path.exists(ov_p):                                     # careful 读法（GK_CAREFUL）：结果文件里没有的指标补进去，有的不动
+        for alias, ms in ((json.load(open(ov_p)) or {}).get("tasks") or {}).items():
+            if isinstance(best.get(alias), dict) and isinstance(ms, dict):
+                for m, v in ms.items():
+                    if isinstance(v, (int, float)) and m not in best[alias]:
+                        best[alias][m] = v
+    if os.path.exists(gh_p):
+        gh = json.load(open(gh_p)) or {}
+    rows = []
+    for alias, ms in tasks.items():
+        r = best.get(alias)
+        rm = {f"{alias}:{m}": 100.0 * r[m] for m in ms if isinstance(r, dict) and isinstance(r.get(m), (int, float))}
+        if not rm:
+            continue
+        a, aj, e = r.get("answered,official-extract"), r.get("answered,judge"), (gh.get(alias) or {}).get("empty")
+        if isinstance(aj, (int, float)) and not isinstance(a, (int, float)):
+            # 主观题：空回答不送裁判、记 0 分；导出文件把 100 − answered,judge 同时当空回答比例和没读出答案的比例
+            empty = na = round(100 * (1 - aj), 2)
+        else:
+            na = round(100 * (1 - a), 2) if isinstance(a, (int, float)) else None
+            empty = 100.0 * e if isinstance(e, (int, float)) else 0.0
+        rows.append({"task": alias, "group": "aggregate", "metric": ms[0], "value": rm.get(f"{alias}:{ms[0]}"), "report_metrics": rm,
+                     "empty": empty, "no_answer": na, "responses": (gh.get(alias) or {}).get("responses"),
+                     "validity": "invalid" if (empty >= 20 or (na or 0) >= 20) else "flag" if (empty >= 5 or (na or 0) >= 10) else "ok",
+                     "from_run": name, "from_dir": root, "source": "raw run directory, read by the page"})
+    _GK_ROWS[d] = (sig, rows)
+    return rows
+
+
+def _queue_states(ids):
+    """{job id: Slurm 的状态} of the given jobs that are still in the queue，一次只读的 squeue，缓存 60 秒；squeue 没答复时是 None。"""
+    ids = sorted(str(i) for i in ids)
+    if _GK_QUEUE["ids"] == ids and time.time() - _GK_QUEUE["t"] < 60:
+        return _GK_QUEUE["v"]
+    v = {}
+    if ids:
+        try:
+            out = subprocess.run(["squeue", "-h", "-j", ",".join(ids), "-o", "%i|%T"], capture_output=True, text=True, timeout=15)
+            v = dict(l.strip().split("|")[:2] for l in out.stdout.splitlines() if "|" in l) if out.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            v = None
+    _GK_QUEUE.update(t=time.time(), ids=ids, v=v)
+    return v
+
+
+def newest_copy(jn, job):
+    """job 清单里的 job 撞上连不到 Lustre 的节点时不跑，自己再提交一份（日志末尾 "=== resubmitted as job N"），那一份不在清单里
+    （11-25：35,000 步的 GAOKAO 连着换了 5 次）。顺着日志找到最新的一份；没有日志或没再提交时就是它自己。"""
+    job = str(job)
+    for _ in range(12):
+        # 11-25 起一个 checkpoint 的 36 项 + GAOKAO 客观题 + 主观题是同一个 job（一次加载模型，tools/submit_all_59v2.sh），
+        # 日志按 job 里第一组任务的名字起（eval59v2_ds_<job>.log），所以这里几个名字都试
+        p = next((q for q in (f"{_GK_LOGS}/{n}_{job}.log" for n in dict.fromkeys((jn,) + _GK_ALT)) if os.path.exists(q)), None)
+        if not p:
+            break
+        try:
+            mt = os.path.getmtime(p)
+            hit = _GK_CHAIN.get((jn, job))
+            if not hit or hit[0] != mt:
+                with open(p, "rb") as f:
+                    f.seek(max(0, os.path.getsize(p) - 4000))
+                    m = re.findall(r"resubmitted as job (\d+)", f.read().decode("utf-8", "replace"))
+                hit = _GK_CHAIN[(jn, job)] = (mt, m[-1] if m else None)
+        except OSError:
+            break
+        if not hit[1] or hit[1] == job:
+            break
+        job = hit[1]
+    return job
+
+
+def add_gaokao(ex):
+    """把 EXTRA_GAOKAO 里的 GAOKAO 结果并进 ex：checkpoint 的 downstream.tasks 后面加任务行，checkpoint 上加 "gaokao" / "gaokao_subjective" =
+    {"job", "submissions", "run", "state"}（和导出文件给 461B 的一样；state：done / running / queued / stopped without a result /
+    submitted = 读不到队列）。job = 清单里最新的那个，它自己又提交过的话是最新的那一份（newest_copy）。"""
+    try:
+        import prod_downstream_charts as pdc
+        metrics = {e["alias"]: e["metrics"] for e in pdc.extra_tasks(ex)}
+    except Exception as e:
+        print(f"{time.strftime('%F %T')} GAOKAO 原始结果没并进来（{type(e).__name__}: {e}）", file=sys.stderr, flush=True)
+        return
+    todo = []                                                    # (checkpoints, 根目录, 键, 目录名格式, {任务: 指标}, {step: (job, 次数)}, {step: 跑完没有})
+    for xkey, (root, packs) in EXTRA_GAOKAO.items():
+        run = (ex.get("runs") or {}).get(xkey)
+        if not isinstance(run, dict):
+            continue
+        for ckey, pat, tsv, kind, jn in packs:
+            tasks = {a: metrics[a] for a in pdc.JOB_TASKS.get(ckey, ()) if a in metrics}
+            if not tasks:
+                continue
+            jobs = {}                                            # step -> (最新的 job, 提交过几次)
+            try:
+                for line in open(tsv, errors="replace"):
+                    f = line.rstrip("\n").split("\t")
+                    m = re.match(r"iter (\d+)$", f[3]) if len(f) > 3 else None
+                    if m and f[1].isdigit() and f[2] == kind:
+                        jobs[int(m.group(1))] = (f[1], jobs.get(int(m.group(1)), (None, 0))[1] + 1)
+            except OSError:
+                pass
+            done = {st: os.path.exists(f"{root}/{pat.format(st)}/gen_health.json") for st in jobs}
+            jobs = {st: (j if done[st] else newest_copy(jn, j), n) for st, (j, n) in jobs.items()}
+            todo.append((run.get("checkpoints") or {}, root, ckey, pat, tasks, jobs, done))
+    queue = _queue_states([j for _, _, _, _, _, jobs, done in todo for st, (j, _) in jobs.items() if not done[st]])    # 两个包一次 squeue
+    for cks, root, ckey, pat, tasks, jobs, done in todo:
+        for st_s, c in cks.items():
+            if not str(st_s).isdigit() or not isinstance(c, dict):
+                continue
+            st, name = int(st_s), pat.format(int(st_s))
+            ds = c.get("downstream")
+            if isinstance(ds, dict) and not any(t.get("task") in tasks for t in ds.get("tasks") or []):
+                try:
+                    rows = gaokao_raw_rows(root, name, tasks)
+                except (OSError, ValueError, TypeError, AttributeError) as e:
+                    print(f"{time.strftime('%F %T')} {name} 的 GAOKAO 结果读不了（{type(e).__name__}: {e}）", file=sys.stderr, flush=True)
+                    rows = []
+                if rows:
+                    ds["tasks"] = list(ds.get("tasks") or []) + rows
+            if st in jobs and not c.get(ckey):
+                q = None if queue is None else queue.get(jobs[st][0])
+                c[ckey] = {"job": int(jobs[st][0]), "submissions": jobs[st][1], "run": name,
+                           "state": "done" if done[st] else "submitted" if queue is None else
+                                    "running" if q in ("RUNNING", "COMPLETING", "CONFIGURING") else "queued" if q else "stopped without a result"}
+
+
 def load_export():
-    """evals_export.json，再并上 EXTRA_ISO 里的 iso-doc 结果：汇总文件里已经有 iso_doc 的 checkpoint 不动；没有的补上（新的 step 新建一条）。"""
+    """evals_export.json，再并上 EXTRA_ISO 里的 iso-doc 结果：汇总文件里已经有 iso_doc 的 checkpoint 不动；没有的补上（新的 step 新建一条）；
+    最后并上 EXTRA_GAOKAO 里的 GAOKAO 结果（add_gaokao）。"""
     ex = json.load(open(f"{SRC}/evals_export.json"))
     for xkey, (d, prefix) in EXTRA_ISO.items():
         run = (ex.get("runs") or {}).get(xkey)
@@ -1116,41 +2150,216 @@ def load_export():
         for st in sorted(found | set(jobs)):
             c = cks.setdefault(str(st), {})
             if c.get("iso_doc"):
+                # 12-26 fix (user "看板上怎么一个分都没有"): the export already has iso_doc for every 59B step, so the Code BPB keys
+                # (code_bpb = 2026-07 from our own iso output, unch2610 = 2026-10) are added to its windows here instead of being skipped
+                ew = c["iso_doc"].get("windows") or {}
+                for w, suf in (("8k", ""), ("32k", "_W32K")):
+                    if not isinstance(ew.get(w), dict):
+                        continue
+                    if "code_bpb" not in ew[w]:
+                        try:
+                            cb = code_bpb_2607(json.load(open(f"{d}/out/{prefix}{suf}_it{st}.json")))
+                        except (OSError, ValueError, AttributeError):
+                            cb = None
+                        if cb:
+                            ew[w]["code_bpb"] = cb
+                    uw = (unch_59(st) or {}).get(w)
+                    if uw and "unch2610" not in ew[w]:
+                        ew[w]["unch2610"] = {"cats": uw.get("cats"), "all": uw.get("all"), "code_mean": uw.get("code_mean")}
                 continue
             wins = {}
             for w, suf in (("8k", ""), ("32k", "_W32K")):
                 try:
-                    m = json.load(open(f"{d}/out/{prefix}{suf}_it{st}.json")).get("metrics") or {}
+                    jd = json.load(open(f"{d}/out/{prefix}{suf}_it{st}.json"))
+                    m = jd.get("metrics") or {}
                 except (OSError, ValueError, AttributeError):
                     continue
                 wins[w] = {"metrics": {k: v["loss"] for k, v in m.items() if isinstance(v, dict) and isinstance(v.get("loss"), (int, float))},
                            "metrics_bpb": {k: v["bpb"] for k, v in m.items() if isinstance(v, dict) and isinstance(v.get("bpb"), (int, float))}}
+                cb = code_bpb_2607(jd)
+                if cb:
+                    wins[w]["code_bpb"] = cb
+                uw = (unch_59(st) or {}).get(w)
+                if uw:
+                    wins[w]["unch2610"] = {"cats": uw.get("cats"), "all": uw.get("all"), "code_mean": uw.get("code_mean")}
             c["iso_doc"] = {"state": "done" if len(wins) == 2 else "submitted", "job": jobs.get(st), "windows": wins}
+    # 12-26（用户 "59B · step 370,000 … 停了 0 / 76 / 跑起来"）：导出文件更新慢，重提的 downstream 作业（submit_all_59v2.sh 记在
+    # tmp/eval461/jobs_59v2.tsv）还没进导出文件时，页面按旧作业的 sacct 写"停了"。这里取每一步最新的 downstream 作业号（比导出文件的新才换）。
+    try:
+        newest = {}
+        for line in open("/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx/tmp/eval461/jobs_59v2.tsv", errors="replace"):
+            f = line.rstrip("\n").split("\t")
+            m = re.match(r"iter (\d+)$", f[3]) if len(f) > 3 else None
+            if m and f[2] == "downstream" and f[1].isdigit():
+                newest[m.group(1)] = max(int(f[1]), newest.get(m.group(1), 0))
+        for st, c in (((ex.get("runs") or {}).get("59B_v2") or {}).get("checkpoints") or {}).items():
+            ds = c.get("downstream")
+            if isinstance(ds, dict) and str(ds.get("job") or "").isdigit() and newest.get(str(st), 0) > int(ds["job"]):
+                ds["job"] = str(newest[str(st)])
+                if not str(ds.get("state") or "").startswith("done"):
+                    ds["state"] = "queued or starting (no task finished)"
+    except (OSError, ValueError, IndexError):
+        pass
+    add_disk_refs(ex)
+    add_ref_gaokao_disk(ex)
+    add_gaokao(ex)
+    add_z0_disk(ex)
+    add_ap_disk(ex)
+    for xkey, sts in HIDE_CKPTS.items():                  # 页面整个不显示这几步（分数、进度行都不出；导出文件不动）
+        run = (ex.get("runs") or {}).get(xkey)
+        if isinstance(run, dict):
+            for st in sts:
+                (run.get("checkpoints") or {}).pop(str(st), None)
+            if isinstance(run.get("planned_steps"), list):
+                run["planned_steps"] = [x for x in run["planned_steps"] if str(x) not in {str(t) for t in sts}]
     return ex
 
 
-_SLURM = {"t": 0.0, "ids": None, "v": {}}
+# 用户 12-10："59B · step 8,000 / 59B · step 14,000 这个分数就不显示了吧"（导出文件里这两步有 iso / doc / downstream，不在每 5,000 步的测试里）
+HIDE_CKPTS = {"59B_v2": (8000, 14000)}
+
+
+# 参考模型的 GAOKAO：结果在盘上、导出文件没并进来的（12-10 用户 "mimi momo 是不是都测试了，或者别人测试过，分数要放在report里"：Mimi S 的 GAOKAO
+# 客观题 + 主观题 12-03 跑完（job 132234 / 132398，统一测试 会话提交的），导出文件里的 Mimi S 只有 36 项 + zero-shot AIME）。
+# 导出文件里的参考模型名 -> 结果目录名（不带 GAOKAO_ / GAOKAOSUBJ_ 前缀）。导出文件以后自己并了（任务行已经在）就不再动。算法同 59B（gaokao_raw_rows）。
+REF_GAOKAO_DISK = {"Mimi S": "NEMOTRON35_LIGHTNING_30B_A3B_BASE",
+                   "Inkling 2 Mini Base": "INKLING2_MINI_BASE",
+                   "HY4_BASE": "HY4_BASE", "HY4_FLASH_BASE": "HY4_FLASH_BASE",
+                   "NEMOTRON4_SUPER_MID_1M_ITER2000": "NEMOTRON4_SUPER_MID_1M_ITER2000", "NEMOTRON4_SUPER_SFT_V11_STEP50000": "NEMOTRON4_SUPER_SFT_V11_STEP50000",
+                   "NEMOTRON4_SUPER_VISION_RL_V18DSS_STEP50": "NEMOTRON4_SUPER_VISION_RL_V18DSS_STEP50", "GLM54": "GLM54"}   # 12-26 Momo post-pretraining + GLM-5.4     # 12-25 用户 "把 Hy4-base 和 Hy4-flash-base 都加上"       # 12-11 用户 "好了把分数加到页面上"（prod_downstream_charts.DISK_REFS）
+
+
+def add_disk_refs(ex):
+    """导出文件里没有的参考模型（prod_downstream_charts.DISK_REFS，盘上读的）并进 ex["references"]；导出文件自己有的不动。"""
+    try:
+        import prod_downstream_charts as pdc
+        ex["references"] = pdc.merge_disk_refs(ex.get("references") or {})     # 12-25: also fills a record without downstream (HY4_FLASH_BASE)
+    except Exception as e:
+        print(f"{time.strftime('%F %T')} 盘上的参考模型没并进来（{type(e).__name__}: {e}）", file=sys.stderr, flush=True)
+
+
+def add_ref_gaokao_disk(ex):
+    try:
+        import prod_downstream_charts as pdc
+        metrics = {e["alias"]: e["metrics"] for e in pdc.extra_tasks(ex)}
+    except Exception as e:
+        print(f"{time.strftime('%F %T')} 参考模型的 GAOKAO 原始结果没并进来（{type(e).__name__}: {e}）", file=sys.stderr, flush=True)
+        return
+    root = f"{_UX}/runs/cosmos_eval_downstream/_runs"
+    for rk, folder in REF_GAOKAO_DISK.items():
+        r = (ex.get("references") or {}).get(rk)
+        if not isinstance(r, dict):
+            continue
+        ds = r.setdefault("downstream", {})
+        have = {t.get("task") for t in ds.get("tasks") or []}
+        for ckey, pre in (("gaokao", "GAOKAO_"), ("gaokao_subjective", "GAOKAOSUBJ_")):
+            tasks = {a: metrics[a] for a in pdc.JOB_TASKS.get(ckey, ()) if a in metrics and a not in have}
+            if not tasks or not os.path.exists(f"{root}/{pre}{folder}/gen_health.json"):
+                continue
+            try:
+                rows = gaokao_raw_rows(root, pre + folder, tasks)
+            except (OSError, ValueError, TypeError, AttributeError) as e:
+                print(f"{time.strftime('%F %T')} {pre}{folder} 读不了（{type(e).__name__}: {e}）", file=sys.stderr, flush=True)
+                rows = []
+            ds["tasks"] = list(ds.get("tasks") or []) + rows
+
+
+def add_ap_disk(ex):
+    """AgenticPPL / ANPI white-box of our 59B checkpoints from their result files (12-10: the one-load jobs of submit_all_59v2.sh
+    write them; the export has these blocks only for the references and the 461B): _agppl/<model>_iter<step>/result.json and
+    _anpi/..., the "headline" block as the export carries it. V2 -> 59B_v2, the others -> 59B_first. A checkpoint whose export
+    entry already has the block keeps it."""
+    root = os.path.dirname(Z0_RUNS)
+    for key, sub in (("agentic_ppl", "_agppl"), ("anpi_bpb", "_anpi")):
+        for d in glob.glob(f"{root}/{sub}/ULTRA59B_MUONH_KD_QBK3*_iter*"):
+            m = re.search(r"/ULTRA59B_MUONH_KD_QBK3(_V2)?_iter(\d+)$", d)
+            run = m and (ex.get("runs") or {}).get("59B_v2" if m.group(1) else "59B_first")
+            if not isinstance(run, dict):
+                continue
+            try:
+                h = (json.load(open(f"{d}/result.json")) or {}).get("headline")
+            except (OSError, ValueError, AttributeError):
+                continue
+            if isinstance(h, dict):
+                c = run.setdefault("checkpoints", {}).setdefault(str(int(m.group(2))), {})
+                c.setdefault(key, {"headline": h})
+
+
+Z0_RUNS = "/scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx/runs/cosmos_eval_downstream/_runs"
+
+
+def add_z0_disk(ex):
+    """Zero-shot AIME of our 59B checkpoints straight from the result files (12-07, user: "我看我们测试checkpoint，一个 AIME zeroshot 分数
+    都没有"; the export has z0 only for the references and the 461B): _runs/AIMEZ0_<model>_iter<step>/AIMEZ0_*/results_*.json, the newest
+    file per task (each year can sit in its own file), strict@1[32],math_verify (the AIME chat's tree of record, no rescore). V2 runs go
+    to 59B_v2, the others to 59B_first (97,330 = the derisk). A checkpoint that already has the task's record keeps it."""
+    for d in glob.glob(f"{Z0_RUNS}/AIMEZ0_ULTRA59B_MUONH_KD_QBK3*_iter*"):
+        m = re.search(r"AIMEZ0_ULTRA59B_MUONH_KD_QBK3(_V2)?_iter(\d+)$", d)
+        if not m:
+            continue
+        run = ((ex.get("runs") or {}).get("59B_v2" if m.group(1) else "59B_first"))
+        if not isinstance(run, dict):
+            continue
+        got = {}
+        for fp in sorted(glob.glob(f"{d}/AIMEZ0_*/results_*.json")):      # sorted by the time stamp in the name: newer ones win
+            try:
+                res = json.load(open(fp)).get("results") or {}
+            except (OSError, ValueError, AttributeError):
+                continue
+            for a in ("aime24_z0", "aime25_z0"):
+                v = (res.get(a) or {}).get("strict@1[32],math_verify")
+                if isinstance(v, (int, float)):
+                    got[a] = 100.0 * v
+        if not got:
+            continue
+        c = run.setdefault("checkpoints", {}).setdefault(str(int(m.group(2))), {})
+        ds = c.setdefault("downstream", {})
+        tasks = ds.setdefault("tasks", [])
+        have = {t.get("task") for t in tasks}
+        for a, v in got.items():
+            if a not in have:
+                tasks.append({"task": a, "metric": "strict@1[32],math_verify", "strict": v, "report_metrics": {}})
+
+
+_SLURM = {"t": 0.0, "ids": None, "v": {}, "ok": False}
 
 
 def slurm_live(ex):
     """{job id: (state, reason, expected start)} of the evaluation jobs of the export that are still in Slurm's queue; one read-only squeue,
     cached 60 s (the zh and the en page of one round share it); {} when squeue does not answer."""
     ids = sorted({str(x["job"]) for r in (ex.get("runs") or {}).values() for c in (r.get("checkpoints") or {}).values()
-                  for x in (c.get("iso_doc"), c.get("downstream")) if isinstance(x, dict) and str(x.get("job") or "").isdigit()})
+                  for x in (c.get("iso_doc"), c.get("downstream"), c.get("gaokao"), c.get("gaokao_subjective")) if isinstance(x, dict) and str(x.get("job") or "").isdigit()})
     if _SLURM["ids"] == ids and time.time() - _SLURM["t"] < 60:
         return _SLURM["v"]
-    live = {}
+    live, ok = {}, False
     if ids:
         try:
-            out = subprocess.run(["squeue", "-h", "-j", ",".join(ids), "-o", "%i|%T|%r|%S"], capture_output=True, text=True, timeout=15).stdout
-            for line in out.splitlines():
+            # squeue -j with a job id it no longer knows answers with an error for the whole list: ask for this user's jobs and filter
+            pr = subprocess.run(["squeue", "-h", "-u", os.environ.get("USER", ""), "-o", "%i|%T|%r|%S"], capture_output=True, text=True, timeout=15)
+            ok = pr.returncode == 0
+            want = set(ids)
+            for line in pr.stdout.splitlines():
                 f = line.split("|")
-                if len(f) >= 4:
+                if len(f) >= 4 and f[0] in want:
                     live[f[0]] = (f[1], f[2], f[3])
         except (OSError, subprocess.SubprocessError):
-            live = {}
-    _SLURM.update(t=time.time(), ids=ids, v=live)
+            live, ok = {}, False
+    _SLURM.update(t=time.time(), ids=ids, v=live, ok=ok)
     return live
+
+
+_SACCT = {}
+
+
+def sacct_state(job):
+    """Slurm's final state of a job that left the queue (FAILED, CANCELLED, TIMEOUT, ...), or ""; cached."""
+    if job not in _SACCT:
+        try:
+            out = subprocess.run(["sacct", "-X", "-n", "-P", "-j", job, "-o", "State"], capture_output=True, text=True, timeout=15).stdout
+            _SACCT[job] = (out.split() or [""])[0]
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    return _SACCT[job]
 
 
 def live_tag(x, live):
@@ -1181,7 +2390,7 @@ def eval_panel(key):
     if not cks:
         return [(tx("val_loss 测试", "val_loss eval"), tx("<p>还没有测过的 checkpoint。</p>", "<p>No checkpoint has been evaluated yet.</p>"))]
     # 版式和顺序照 eval 报告的"59B val loss"页签：最上面一排按钮（窗口、视图）管下面的图和表；图 → 实验列表（勾选哪些 baseline 画在图上）→ 数据表
-    refs = [r for r in baselines(ex) if not (PUBLIC and r.get("derisk"))]        # 公开版不出 59B derisk
+    refs = [r for r in baselines(ex) if not (PUBLIC and (r.get("derisk") or PUBLIC_HIDE_REF.match((r.get("name") or {}).get("en", ""))))]   # 公开版不出 59B derisk、Mimi / Momo
     # "<另一个 run> Live"（用户 11-23 20:5x："在59B derisk 下面 挂多一个 461B/59B Live 只有右面的一个checkbox，default off，如果点击了，
     # 可以把val_loss和downstream，对应区间的 461B/59B live 也画出来，颜色选用明亮的绿色"）：另一个正在训的 run 自己的 checkpoint，
     # 落在这张图横轴范围里的那些；数据就是页面里另一个 run 的那一份（脚本里的 DS[run]），不另存。公开版没有。
@@ -1195,10 +2404,11 @@ def eval_panel(key):
     def metrics_of(c, w, mkey):
         return (((c.get("iso_doc") or {}).get("windows") or {}).get(w) or {}).get(mkey) or {}
 
-    def cells(m, fmt=".4f"):
-        return "".join(f"<td>{m[k]:{fmt}}</td>" if isinstance(m.get(k), (int, float)) else "<td>-</td>" for k, _ in ISO_COLS)
+    def vcells(m, cls=""):
+        """数据表一行的指标格子，每格带 data-v（页面脚本拿它算差）；cls = ' class="iv"'：checkpoint 的格子（脚本在数后面写出和选中的 baseline 的差、上色）。"""
+        return "".join(f'<td{cls} data-v="{m[k]:.6f}">{m[k]:.4f}</td>' if isinstance(m.get(k), (int, float)) else "<td>-</td>" for k, _ in ISO_COLS)
     # 图的数据放进页面，由页面的脚本画：换窗口 / 视图 / 指标、勾选 baseline 时重画，纵轴跟着勾选的走
-    data = {"short": short, "total": TOTAL, "phase1": PHASE1, "metrics": dict(ISO_MAIN), "grid": [list(x) for x in ISO_GRID],
+    data = {"short": short, "total": TOTAL, "phase1": PHASE1, "fc": forecast(key), "metrics": dict(ISO_CHART), "grid": [],
             "pts": {w: {v: {k: [[int(st), metrics_of(c, w, mkey)[k]] for st, c in cks if isinstance(metrics_of(c, w, mkey).get(k), (int, float))]
                             for k, _ in ISO_CHART} for v, mkey in (("loss", "metrics"), ("bpb", "metrics_bpb"))} for w in ("8k", "32k")},
             "live": ({"run": live[0], "name": live[1]} if live else None),
@@ -1206,54 +2416,80 @@ def eval_panel(key):
                       "curve": r.get("curve") or None, "cname": (r.get("cname") or {}).get(LANG),
                       "v": {w: {sec: {k: x for k, x in m.items() if k in dict(ISO_CHART)} for sec, m in d.items()} for w, d in r["v"].items()}} for r in refs]}
     o.append(f'<h3>{tx("val loss / bpb 随训练步数的变化", "val loss / bpb over training steps")}</h3>' + '<div class="tog">'
-             + "".join(f'<button class="sw" data-k="m" data-x="{k}">{lab}</button>' for k, lab in ISO_MAIN)
-             # 大图、小图各一个框（用户 11-23："这个 val_loss 大图和小图 两个box吧"）
-             + f'</div><div class="card"><div class="chart isochart" data-run="{key}"></div></div><div class="card"><div class="vgrid isogrid" data-run="{key}"></div></div>'
+             # 12-04 用户："val loss的不放小图了，全部放在tab里"：全部指标（3 个总指标 + 10 个集合）都是主图上面的按钮，没有小图了
+             + "".join(f'<button class="sw" data-k="m" data-x="{k}">{lab}</button>' for k, lab in ISO_CHART)
+             + f'</div><div class="card"><div class="chart isochart" data-run="{key}"></div></div>'
              + f'<script type="application/json" class="isodata" data-run="{key}">{json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")}</script>')
     # 实验列表：第一行是这个 run 自己（总是画），下面每个 baseline 一个勾选框
     sq = '<i class="sq" style="background:var({})"></i>'
     both = tx("val_loss、bpb", "val_loss, bpb")
     # 分成左右两张表（用户 11-23："这个表格挂两列吧，就是分成左右两个表格"）：前一半在左，后一半在右
     rows = ([f'<tr><td class="l"><input type="checkbox" checked disabled></td><td class="l">{sq.format("--fg")}</td><td class="l">{run_name}</td>'
-             f'<td class="l">{run_size}</td><td class="l">{both}</td></tr>']
+             f'<td class="l">{run_size}</td></tr>']
             + [f'<tr{" class=own" if r["own"] else ""}><td class="l"><input type="checkbox" class="rcb" value="{r["id"]}"{" checked" if r["on"] else ""}>'
                + (f' <input type="checkbox" class="ccb" value="{r["id"]}">' if r.get("curve") else "") + '</td>'
-               f'<td class="l">{sq.format("--r" + str(r["id"]))}</td><td class="l">{esc(rname(r))}</td><td class="l">{esc(r["size"] or "-")}</td>'
-               f'<td class="l">{"bpb" if r["own"] else both}</td></tr>' for r in refs])
+               f'<td class="l">{sq.format("--r" + str(r["id"]))}</td><td class="l">{esc(rname(r))}</td><td class="l">{esc(r["size"] or "-")}</td></tr>' for r in refs])
     if live:        # 排在 59B derisk 那一行下面；只有右边那个勾选框（左边留一个看不见的占位，和上一行对齐）
         at = 1 + next((i + 1 for i, r in enumerate(refs) if r.get("derisk")), 0)
         rows.insert(at, '<tr><td class="l"><input type="checkbox" disabled style="visibility:hidden"> <input type="checkbox" class="ccb" value="live"></td>'
-                        f'<td class="l">{sq.format("--live")}</td><td class="l">{esc(live[1])}</td><td class="l">{esc(live[2])}</td><td class="l">{both}</td></tr>')
-    head = "".join(f'<th class="l">{x}</th>' for x in tx(("显示", "颜色", "模型", "大小", "可比的指标"), ("Show", "Colour", "Model", "Size", "Comparable metrics")))
-    half = (len(rows) + 1) // 2
-    o.append(f'<h3>{tx("实验列表", "Experiment list")}</h3>' + '<div class="card"><div class="cols2">'
-             + "".join(f'<div class="scroll"><table class="full reflist"><thead><tr>{head}</tr></thead><tbody>{"".join(part)}</tbody></table></div>'
-                       for part in (rows[:half], rows[half:]) if part)
+                        f'<td class="l">{sq.format("--live")}</td><td class="l">{esc(live[1])}</td><td class="l">{esc(live[2])}</td></tr>')
+    head = "".join(f'<th class="l">{x}</th>' for x in tx(("显示", "颜色", "模型", "大小"), ("Show", "Colour", "Model", "Size")))   # "可比的指标"一列 12-04 用户要去掉
+    q = (len(rows) + 3) // 4      # 12-04 用户："实验列表 变4列，字体变小"：四张表并排（.cols4，字小一号）
+    o.append(f'<h3>{tx("实验列表", "Experiment list")}</h3>' + '<div class="card"><div class="cols4">'
+             + "".join(f'<div class="scroll"><table class="full reflist"><thead><tr>{head}</tr></thead><tbody>{"".join(rows[k * q:(k + 1) * q])}</tbody></table></div>'
+                       for k in range(4) if rows[k * q:(k + 1) * q])
              + "</div></div>")
-    # 数据表：这个 run 的 checkpoint（最新在上），然后是全部 baseline；不跟着勾选变。整个页面都不放 Δ（用户 11-23："全程不要delta"）
+    # 数据表：这个 run 的 checkpoint（最新在上），然后是一个 baseline（下拉框选）；不跟着实验列表的勾选变。
+    # 11-23 用户说过"全程不要delta"；11-26 对这张表改了口："val loss 数据表格，baseline 也折叠把，然后也像上张表格一样，搞个颜色和delta"
     o.append(f'<h3>{tx("数据表（最新在上）", "Data table (newest first)")}</h3>' + '<div class="card">')
     for w in ("8k", "32k"):
         for v, mkey in (("loss", "metrics"), ("bpb", "metrics_bpb")):
             o.append(f'<div class="iso scroll" data-w="{w}" data-v="{v}"{"" if (w, v) == ("32k", "loss") else " hidden"}><table class="full"><thead><tr>'
                      f'<th class="l">checkpoint</th><th>{tx("训练进度", "training progress")}</th><th>model size</th><th>vocab size</th>'
                      + "".join(f"<th>{lab}</th>" for _, lab in ISO_COLS) + "</tr></thead><tbody>")
-            for step, c in reversed(cks):
-                m = metrics_of(c, w, mkey)
-                first = step == cks[-1][0]
+            # 只出最近 4 个有数的 checkpoint（最新在上），更早的放进一个下拉框（用户 11-26："数据表格 只是展示最近的4个，其他的非baseline放在dropdown里"）：
+            # 下拉框那一行在这 4 行下面、参考行上面，默认是刚掉出这 4 个的那个；每个更早的 checkpoint 一行（tr.isopast[data-st]），只显示选中的
+            # 那一行。每张表只有一个下拉框，放在显示的那一行的第一格，换的时候页面脚本把它挪到新的那一行（别的行第一格是名字，data-lab）；
+            # 同一个 run 的 4 张表（8K / 32K × val_loss / bpb）一起换。
+            scored = [(step, c) for step, c in cks if any(isinstance(metrics_of(c, w, mkey).get(k), (int, float)) for k, _ in ISO_COLS)]
+            latest, past = scored[-4:], scored[:-4]
+            for n, (step, c) in enumerate(reversed(latest)):
                 o.append(f'<tr><td class="l">{short} · step {num(int(step))}</td><td>{100.0 * int(step) / TOTAL:.2f} %</td>'
-                         f'<td>{run_size if first else "-"}</td><td>{num(run_vocab) if first else "-"}</td>{cells(m)}</tr>')
-            for i, r in enumerate(refs):
-                o.append(f'<tr{" class=sep" if i == 0 else ""}><td class="l">{esc(rname(r))}</td><td>{tx("参考", "reference") if i == 0 else ""}</td><td>{esc(r["size"] or "-")}</td>'
-                         f'<td>{num(r["vocab"]) if r["vocab"] else "-"}</td>{cells(r["v"].get(w, {}).get(v) or {})}</tr>')
+                         f'<td>{run_size if n == 0 else "-"}</td><td>{num(run_vocab) if n == 0 else "-"}</td>{vcells(metrics_of(c, w, mkey), ' class="iv"')}</tr>')
+            dsel = (f'<select class="isopast">' + "".join(f'<option value="{int(s2)}"{" selected" if s2 == past[-1][0] else ""}>{short} · step {num(int(s2))}</option>'
+                                                         for s2, _ in reversed(past)) + "</select>") if past else ""
+            for step, c in reversed(past):
+                lab, on = f"{short} · step {num(int(step))}", step == past[-1][0]
+                o.append(f'<tr class="isopast" data-st="{int(step)}"{"" if on else " hidden"}><td class="l" data-lab="{lab}">{dsel if on else lab}</td>'
+                         f'<td>{100.0 * int(step) / TOTAL:.2f} %</td><td>-</td><td>-</td>{vcells(metrics_of(c, w, mkey), ' class="iv"')}</tr>')
+            # baseline 也折叠成一行（用户 11-26，见上）：和更早的 checkpoint 那一行同样的做法，每个 baseline 一行（tr.isobase[data-b=code]），只显示
+            # 选中的那一行，下拉框在它的第一格；默认 Qwen3-30B-A3B-Base（和 downstream 测试的表默认的一样）。val_loss 视图不列自己 tokenizer 的
+            # baseline：它们的 loss 和我们的不能比（实验列表"可比的指标"那一列也只写 bpb）。checkpoint 的每一格：数后面括号里是和这一行的差；
+            # 越低越好，低了绿、高了红，相对差 10 % 时颜色最深（页面脚本 isoPaint，颜色和 downstream 测试的表一样；5 % 的话现在 +0.06 / 1.28 就已经快到最深，看不出差距在缩小）。
+            brefs = [r for r in refs if (r["v"].get(w) or {}).get(v) and not (v == "loss" and r["own"])]
+            bdef = next((r["code"] for r in brefs if r["code"] == ISO_BASE_DEFAULT), brefs[0]["code"] if brefs else None)
+            bsel = ('<select class="isobase">' + "".join(f'<option value="{esc(r["code"])}"{" selected" if r["code"] == bdef else ""}>{esc(rname(r))}</option>'
+                                                         for r in brefs) + "</select>")
+            for r in brefs:
+                on = r["code"] == bdef
+                o.append(f'<tr class="isobase sep" data-b="{esc(r["code"])}"{"" if on else " hidden"}><td class="l" data-lab="{esc(rname(r))}">{bsel if on else esc(rname(r))}</td>'
+                         f'<td>{tx("参考", "reference")}</td><td>{esc(r["size"] or "-")}</td><td>{num(r["vocab"]) if r["vocab"] else "-"}</td>{vcells(r["v"][w][v])}</tr>')
             o.append("</tbody></table></div>")
     o.append("</div>")
+    # 代码细分（用户 12-12："就叫做代码细分，平常的是fold的，unfold就是个表格"，照 Runlong 比 MiMo-2.5 / 2.6 的表）：prod_code_breakdown.py；出错时不出，不影响别的
+    try:
+        import prod_code_breakdown
+        o.append(prod_code_breakdown.section(key, short, tx, esc, public=PUBLIC, hide=set(HIDE_CKPTS.get(xkey, ()))))
+    except Exception as e:
+        print(f"{time.strftime('%F %T')} 代码细分出错（{type(e).__name__}: {e}），这一块不出", file=sys.stderr, flush=True)
 
     out = [(tx("val_loss 测试", "val_loss eval"), "".join(o))]
-    # downstream 测试：照 eval 报告"各任务随训练步数的变化"（每个任务一张小图，4 张一排，按类别切换）+ 实验列表 + 数据表；
+    # downstream 测试：照 eval 报告"各任务随训练步数的变化"（每个任务一张小图，按类别切换；11-24 起 3 张一排，原来 4 张）+ 实验列表 + 数据表；
     # 代码在 prod_downstream_charts.py（用户 11-23："downstream的分数表格能否仿造 …qwen3_scaling_ladder_eval.html"、"就是 4 个 chart 一排"）
     try:
         import prod_downstream_charts
-        ds_html = prod_downstream_charts.downstream_tab(key, short, cks, LANG, TOTAL, derisk=not PUBLIC, live=live, extra=prod_downstream_charts.extra_tasks(ex))
+        ds_html = prod_downstream_charts.downstream_tab(key, short, cks, LANG, TOTAL, derisk=not PUBLIC, live=live, ex=ex, extra=prod_downstream_charts.extra_tasks(ex),
+                                                         facts=prod_downstream_charts.ref_facts(ex), on_disk=lambda s: ckpt_on_disk(key, s))
     except Exception as e:      # 出错时这个子 tab 不出，不影响别的
         print(f"{time.strftime('%F %T')} downstream 测试没生成（{type(e).__name__}: {e}）", file=sys.stderr, flush=True)
         ds_html = ""
@@ -1267,12 +2503,33 @@ def eval_panel(key):
 # 会话写的）：iso 和 downstream 两张表，每个 checkpoint 一行（步数从小到大），再加计划里还没存下 checkpoint 的步数。只写进度（状态、已出任务），
 # 不写具体分数和参考行（用户 11-23："这些具体数字，不用放在进度这里"；分数在 val_loss 测试 / downstream 测试两个子 tab 里）。数据来自 evals_export.json。
 PROG_STATE = {"done": ("跑完", "done"), "running": ("还在跑", "running"), "queued": ("在排队", "queued"), "pending": ("在排队", "queued"),
-              "failed": ("失败", "failed"), "stopped": ("停了", "stopped"), "incomplete": ("不完整", "incomplete"), "submitted": ("已提交", "submitted")}
+              "failed": ("失败", "failed"), "stopped": ("停了", "stopped"), "ended": ("没出结果", "ended without a result"), "incomplete": ("不完整", "incomplete"), "submitted": ("已提交", "submitted"),
+              "requeued": ("在排队", "queued")}
 
 
 # 测试进度里另外要跟踪的 checkpoint（用户 11-23："测试进度5000 和 10000 59B的要跟踪"）：导出文件里没有也列出来；
 # checkpoint 已经存下但没有人提交测试时写"没提交测试"（这里不提交测试）
 PROG_TRACK = {"59b": [5000, 10000]}
+
+
+def samples_panel(key):
+    """"downstream 测试样本"子 tab，[(子 tab 名, HTML)]（用户 11-24："另外downstream测试样本，准备一个新的tab … 几个dropdown，让我们选择哪个benchmark
+    哪个题，然后回答是什么 … 两列的形式，展示我们和baseline回答的区别"）。内容和脚本在 prod_samples_tab.py，样本文件由 gen_prod_samples.py 写到
+    reports_xx/prod_samples/（页面按当前选择去取）。样本文件还没有、或者这个 run 没有样本时不出这个子 tab；公开版不出。"""
+    if PUBLIC or key not in EVAL_RUNS:
+        return []
+    try:
+        import prod_samples_tab
+        body = prod_samples_tab.samples_tab(key, EVAL_RUNS[key][1], LANG)
+    except Exception as e:      # 出错时这个子 tab 不出，不影响别的
+        print(f"{time.strftime('%F %T')} downstream 测试样本没生成（{type(e).__name__}: {e}）", file=sys.stderr, flush=True)
+        body = ""
+    return [(tx("downstream 测试样本", "downstream samples"), body)] if body else []
+
+
+def ckpt_on_disk(key, st):
+    """这个 run 的 step st 的 checkpoint 还在不在盘上（分母 76 还是"测了多少算多少"，见 progress_panel）。"""
+    return os.path.isdir(f"{WANDB_RUN_DIRS.get(key, '')}/checkpoints/iter_{int(st):07d}")
 
 
 def progress_panel(key):
@@ -1288,6 +2545,8 @@ def progress_panel(key):
     planned = [st for st in planned if st not in {s for s, _ in cks}]
     track = [st for st in PROG_TRACK.get(key, []) if st not in {s for s, _ in cks} and st not in planned]
     total = run.get("total_steps") or TOTAL
+    # 分母（用户 11-26："所以到底全部测完，是多少，66 73 还是 76"，接着"有些checkpoint已经删除了，就测了66分母就是66 / 其他的要补齐76"）：
+    # checkpoint 还在盘上的一律 76（36 项 66 + GAOKAO 客观题 7 + 主观题 3，缺的去补测）；已经删掉的按它测了的算（下面这段原来的规则）。
     # 下游一个 checkpoint 测全了有多少个分数，按 checkpoint 算：36 个任务是 66 个分数（有的任务报 2 - 3 个指标）；这个 checkpoint 另外还测
     # GAOKAO 的（导出文件里它有 GAOKAO 的 job 或分数；461B 从 11-24 起）再加 GAOKAO 两个任务的 7 个，一共 73。不能取参考模型的个数，也不能
     # 整个 run 用一个数（用户 11-23："那你测试进度里面是73?"：当时 checkpoint 还不测 GAOKAO，分母被三个参考模型带成了 73）。
@@ -1295,30 +2554,68 @@ def progress_panel(key):
         import prod_downstream_charts as pdc
         _extra, _base = pdc.extra_tasks(ex), pdc.n_base()
 
-        def n_scores(c):
-            return pdc.n_expected(c, _base, _extra)
+        def n_scores(c, st):
+            return pdc.n_expected(c, _base, _extra, full=ckpt_on_disk(key, st))
     except Exception as e:
         print(f"{time.strftime('%F %T')} 测试进度：算不出分数个数，按 66 写（{type(e).__name__}: {e}）", file=sys.stderr, flush=True)
 
-        def n_scores(c):
+        def n_scores(c, st):
             return 66
+    try:
+        n_full = pdc.n_base()                                    # 36 个任务全出时的分数个数（66）
+    except Exception:
+        n_full = 66
 
     live = slurm_live(ex)
 
-    def state(x):
+    def missing_scores(c):
+        """一个 checkpoint 还缺的分数（"任务（指标, …）"的列表）：36 项按个数，额外任务（GAOKAO、zero-shot AIME）按指标。"""
+        try:
+            tasks = {t.get("task"): t for t in (c.get("downstream") or {}).get("tasks") or []}
+            ex_alias = {e["alias"] for e in _extra}
+            nb = sum(pdc.n_scores_of(t) for a, t in tasks.items() if a not in ex_alias)
+            out = [tx(f"36 项里 {n_full - nb} 个", f"{n_full - nb} of the 36 tasks")] if nb < n_full else []
+            for e in _extra:
+                t = tasks.get(e["alias"]) or {}
+                rm = t.get("report_metrics") or {}
+                if e["alias"].endswith("_z0"):
+                    miss = [] if (t and pdc.n_scores_of(t)) else e["metrics"]
+                else:
+                    miss = [m for m in e["metrics"] if f'{e["alias"]}:{m}' not in rm]
+                if miss:
+                    out.append(f'{e["alias"]}（{", ".join(miss)}）' if LANG == "zh" else f'{e["alias"]} ({", ".join(miss)})')
+            out += pdc.new_missing(pdc._new_recs(c))          # 12-26：新指标里算进分母的
+            return out
+        except Exception:
+            return []
+
+    def state(x, complete=True):
         """导出文件里的状态（"queued (…)"、"running"、"done, not merged yet (…)" …）-> 页面上的词；没有这一项时是空的。
-        job 还在 Slurm 队列里（排队 / 在跑）时按 Slurm 的状态显示，导出文件的原文放在悬停里（见 live_tag）。"""
+        job 还在 Slurm 队列里（排队 / 在跑）时按 Slurm 的状态显示，导出文件的原文放在悬停里（见 live_tag）。
+        导出文件写 "done" 时一般不看 Slurm（一个 job 测几包，跑完的那包在 job 结束前就是 done）；但 complete=False（这包的分数没出全）而 job
+        还在队列里时按 Slurm 显示：11-26 19:4x 59B 60,000 写成了"✓ 跑完 37 / 76"，其实 job 112643 被抢占后在排队（被打断的那次留下了 gen_health.json，导出文件当成了跑完）。"""
         raw = str((x or {}).get("state") or "")
         w = (re.match(r"[a-z]+", raw) or [""])[0]
-        lt = live_tag(x, live) if w != "done" else None
+        if raw.startswith("not planned"):                    # 导出文件：这一步不测这一项（原因在悬停里）；11-25 之前页面不认识，显示成了 "not"
+            return f'<span class="pill idle" title="{esc(raw)}">{tx("不测", "not planned")}</span>'
+        lt = live_tag(x, live) if (w != "done" or not complete) else None
         if lt:
             return f'<span class="pill {lt[0]}" title="{esc(lt[2])}">{lt[1]}</span>'
+        # 导出文件还写着排队 / 在跑，可 job 已经不在 Slurm 队列里了（squeue 答了话）：job 已经结束，没出结果。12-05 59B 125000：一个 job（130438，
+        # downstream + GAOKAO 两项）启动 30 分钟就失败了，GAOKAO 两列写"停了"、downstream 却还写"在排队"（导出文件没更新）。同一个 job 的几项写同一个状态
+        job = str((x or {}).get("job") or "")
+        if w in ("queued", "running", "pending", "requeued") and job.isdigit() and _SLURM.get("ok") and job not in live:
+            fin = sacct_state(job)
+            if fin == "COMPLETED":                     # 跑完了，导出文件还没跟上
+                return f'<span class="pill ok soft" title="sacct: COMPLETED; {esc(raw)}">✓ {tx("跑完，待汇总", "done, not merged yet")}</span>'
+            hover = tx(f"Slurm 队列里已经没有 job {job}", f"job {job} is no longer in Slurm's queue") + (f" (sacct: {fin})" if fin else "") + tx("；导出文件：", "; export: ") + raw
+            return f'<span class="pill bad" title="{esc(hover)}">{tx(*PROG_STATE["stopped"])}</span>'
         # 状态都写成彩色标签（用户 11-23："测试进度 跑完的放个醒目的green tab"，接着"在排队，在执行，也挂个tag，颜色你选择"）：
         # 跑完 = 绿，还在跑 = 蓝，在排队 = 琥珀色，失败 = 红；跑完但数还没汇进导出文件的 = 绿色描边
         if w == "done" and "not merged" in raw:              # job 跑完了，数还没汇进导出文件
             return f'<span class="pill ok soft">✓ {tx("跑完，待汇总", "done, not merged yet")}</span>'
         if w in PROG_STATE:
-            kind = {"done": "ok", "running": "run", "queued": "wait", "pending": "wait", "failed": "bad", "stopped": "bad"}.get(w, "idle")
+            kind = {"done": "ok", "running": "run", "queued": "wait", "pending": "wait", "requeued": "wait", "failed": "bad", "stopped": "bad", "ended": "bad"}.get(w, "idle")
             return f'<span class="pill {kind}" title="{esc(raw)}">{"✓ " if w == "done" else ""}{tx(*PROG_STATE[w])}</span>'
         return esc(raw.split(" ")[0])
 
@@ -1336,425 +2633,68 @@ def progress_panel(key):
         return wait
     steps = sorted([(st, c) for st, c in cks] + [(st, None) for st in track + planned], key=lambda x: x[0])
 
-    def table(title, heads, rows):
+    def done_ok(x):
+        """导出文件的这一项跑完了、数也汇进来了（或者这一步本来就不测这一项）。"""
+        raw = str((x or {}).get("state") or "")
+        return (raw.startswith("done") and "not merged" not in raw) or raw.startswith("not planned")
+
+    def table(title, heads, rows, ok=None):
+        """ok[i] = 第 i 行（step 从小到大）全部测完。从最早一步起连续测完的那一段收成一行（用户 12-04："测试进度，如果upto a number都测试了，那就folder"），
+        点它展开 / 收起；后面没测完的照常一行一行列出。"""
+        k = 0
+        while ok and k < len(ok) and ok[k]:
+            k += 1
+        if k >= 2:
+            first, last = steps[0][0], steps[k - 1][0]
+            head = (f'<tbody><tr class="fold" style="cursor:pointer" onclick="var b=this.parentNode.nextElementSibling;b.hidden=!b.hidden;'
+                    f'this.querySelector(\'.arr\').textContent=b.hidden?\'▸\':\'▾\'"><td class="l" colspan="{len(heads)}"><span class="arr">▸</span> '
+                    f'<span class="pill ok">✓ {tx("全部测完", "all done")}</span> {short} · step {num(first)} – {num(last)} '
+                    f'<span class="muted small">（{k} {tx("个 checkpoint，点开看每一个", "checkpoints, click to list them")}）</span></td></tr></tbody>')
+            body = head + '<tbody hidden>' + "".join(rows[:k]) + "</tbody><tbody>" + "".join(rows[k:]) + "</tbody>"
+        else:
+            body = "<tbody>" + "".join(rows) + "</tbody>"
         return (f"<h3>{title}</h3>" + '<div class="card"><div class="scroll"><table class="full even"><thead><tr>'      # even：各列等宽（用户 11-23）
                 + "".join(f'<th{"" if h == tx("训练进度", "training progress") else " class=l"}>{h}</th>' for h in heads)
-                + "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></div>")
+                + "</tr></thead>" + body + "</table></div></div>")
     heads = tx(["checkpoint", "训练进度", "状态"], ["checkpoint", "training progress", "state"])
     iso_rows = [f'<tr>{lead(st)}<td class="l">{state(c.get("iso_doc")) or "-"}</td></tr>' if c is not None and c.get("iso_doc") else f"<tr>{lead(st)}{no_eval(st, 'iso')}</tr>"
                 for st, c in steps]
-    ds_rows = []
+    iso_ok = [c is not None and done_ok(c.get("iso_doc")) for st, c in steps]
+    ds_rows, ds_ok = [], []
     for st, c in steps:
         if c is None or not c.get("downstream"):
             ds_rows.append(f'<tr>{lead(st)}{no_eval(st, "downstream")}<td class="l">-</td></tr>')
+            ds_ok.append(False)
             continue
         ds = c.get("downstream") or {}
-        n = sum(len(t.get("report_metrics") or {}) for t in ds.get("tasks") or [])      # 已出的分数个数（用户 11-23："我们downstream不是66个分数吗？为什么36?"）
-        # GAOKAO 是单独的 job：它还没跑完时在状态后面另挂一个标签，不然会出现"跑完"却是 66 / 73
-        gk = c.get("gaokao") or {}
-        gk_tag = f' <span class="muted small">GAOKAO</span> {state(gk)}' if gk and not str(gk.get("state") or "").startswith("done") else ""
-        ds_rows.append(f'<tr>{lead(st)}<td class="l">{state(ds) or "-"}{gk_tag}</td><td class="l">{f"{n} / {n_scores(c)}" if ds else "-"}</td></tr>')
+        n = sum(pdc.n_scores_of(t) for t in ds.get("tasks") or []) + pdc.n_new(pdc._new_recs(c))      # 12-26 起加上新指标里算数的 4 个（AgenticPPL / ANPI / Code BPB 2026-10 8K+32K，分母 80）；已出的分数个数（12-05 起不算 4-shot AIME）（用户 11-23："我们downstream不是66个分数吗？为什么36?"）
+        # GAOKAO（客观题）和 GAOKAO 主观题：11-25 起和 36 项是同一个 job，状态只写一个（用户 12-10："GAOKAO 在排队 GAOKAO 主观题 在排队 / 这个不用单独列了"）。
+        # 36 项跑完了、GAOKAO 还在单独的 job 里排队 / 在跑（老 checkpoint）时，这一格写 GAOKAO 那个 job 的状态
+        gk_pending, gk_live, off = False, None, str(ds.get("state") or "").startswith("not planned")      # off：这一步的 downstream 整个不测
+        for gkey in ("gaokao", "gaokao_subjective"):
+            gk = c.get(gkey) or {}
+            gst = str(gk.get("state") or "")
+            if gk and not gst.startswith("done") and not gst.startswith("not planned"):
+                gk_pending = True                                 # 没测完（折叠用）
+                gk_live = gk_live or gk
+        need = n_scores(c, st)
+        cell = state(ds, complete=n >= n_full) or "-"
+        if done_ok(ds) and gk_live:
+            cell = state(gk_live) or cell
+        elif done_ok(ds) and not off and n < need:
+            # 跑完了但分数不全（用户 12-10："70/76代表 "要补充"，tag下"）：悬停里写缺哪些
+            miss = missing_scores(c)
+            cell = (f'<span class="pill todo" title="{esc(tx("缺 ", "missing ") + str(need - n) + tx(" 个分数：", " scores: ") + "; ".join(miss))}">'
+                    f'{tx("要补充", "needs backfill")}</span>')
+        ds_rows.append(f'<tr>{lead(st)}<td class="l">{cell}</td><td class="l">{f"{n} / {need}" if ds and not (off and not n) else "-"}</td></tr>')
+        ds_ok.append(off or (done_ok(ds) and not gk_pending and n >= need))
     return [(tx("测试进度", "Eval progress"),
-             table(tx("iso 测试进度", "iso eval progress"), heads, iso_rows)
-             + table(tx("downstream 测试进度", "downstream eval progress"), heads + [tx("已出分数", "scores done")], ds_rows))]
+             table(tx("iso 测试进度", "iso eval progress"), heads, iso_rows, iso_ok)
+             + table(tx("downstream 测试进度", "downstream eval progress"), heads + [tx("已出分数", "scores done")], ds_rows, ds_ok))]
 
 
-CSS = """
-:root { color-scheme:light; --page:#f9f9f7; --surface:#fcfcfb; --fg:#0b0b0b; --fg2:#52514e; --muted:#898781; --grid:#e1e0d9; --axis:#c3c2b7;
-        --border:rgba(11,11,11,.10); --blue:#2a78d6; --live:#00c853; --track:#cde2fb; --seg:#eceae4; --chip:#fcfcfb; }
-@media (prefers-color-scheme: dark) {
-  :root { color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --fg:#f0efec; --fg2:#c3c2b7; --grid:#2c2c2a; --axis:#383835;
-          --border:rgba(255,255,255,.10); --blue:#3987e5; --live:#39e079; --track:#184f95; --seg:#1a1a19; --chip:#383835; }
-}
-/* hidden 属性必须盖过各个 class 自己的 display（11-23：downstream 测试的 6 个类别的图是 display:grid，hidden 不起作用，全部一起显示，类别按钮像是坏的） */
-[hidden] { display:none !important; }
-body { margin:0; background:var(--page); color:var(--fg); font:13px/1.55 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
-main { max-width:1500px; margin:0 auto; padding:16px 28px 56px; }
-h1 { font-size:20px; margin:6px 0 10px; } h3 { font-size:15px; margin:26px 0 6px; }
-.muted { color:var(--fg2); font-weight:400; } .small { font-size:12px; }
-/* 主 tab：和 eval 报告顶上那排一样，圆角按钮，选中的黑底 */
-.tabs { display:flex; gap:6px; padding:0 0 10px; margin:0 0 14px; border-bottom:1px solid var(--border); }
-.tab { font:inherit; padding:5px 14px; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--fg2); cursor:pointer; }
-.tab.on { background:var(--fg); color:var(--surface); } .tab.on .muted { color:inherit; opacity:.75; }
-/* 子 tab：一个圆角的槽，选中的那格是一块浮起来的小片，带一圈蓝边 */
-.subtabs { display:inline-flex; gap:2px; padding:3px; margin:0 0 4px; background:var(--seg); border-radius:9px; }
-.sub { border:1px solid transparent; background:none; color:var(--fg2); font:inherit; font-weight:500; padding:5px 18px; border-radius:7px; cursor:pointer; transition:background .12s, color .12s; }
-.sub:hover { color:var(--fg); }
-.sub.on { background:var(--chip); color:var(--fg); border-color:var(--blue); box-shadow:0 1px 3px rgba(0,0,0,.16); }
-.sub:focus-visible, .tab:focus-visible, .sw:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
-/* 一节 = 标题 + 卡片 */
-.card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin:8px 0; } .card p { margin:0; }
-/* 切换按钮（窗口、视图、指标）：圆角按钮，选中的黑底 */
-.ctl { display:flex; flex-wrap:wrap; gap:6px 18px; margin:10px 0 0; } .tog { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; } .ctl .tog { margin:0; }
-.sw, .zw { font:inherit; padding:4px 12px; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--fg2); cursor:pointer; }
-.sw.on, .zw.on { background:var(--fg); color:var(--surface); }
-/* 图：在卡片里居中 */
-.chart { max-width:960px; margin:0 auto; } .ct { font-weight:600; margin-bottom:2px; } .chart svg { display:block; }
-.chart svg text { fill:var(--fg2); font-size:11px; font-variant-numeric:tabular-nums; } .chart svg text.lbl { fill:var(--fg); font-size:12px; }
-.legend { display:flex; justify-content:center; flex-wrap:wrap; gap:16px; font-size:12px; color:var(--fg2); margin:2px 0 6px; }
-.legend i { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:6px; }
-.sq { display:inline-block; width:12px; height:12px; border-radius:2px; vertical-align:-1px; } .reflist.lossview tr.own td { color:var(--muted); font-style:italic; }
-/* 表：只有横线，数字靠右 */
-.scroll { overflow-x:auto; } table { border-collapse:collapse; font-size:12.5px; } table.full { width:100%; }
-th, td { border-bottom:1px solid var(--grid); padding:5px 9px; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
-th { color:var(--fg2); font-weight:600; border-bottom:1px solid var(--axis); vertical-align:bottom; } td.l, th.l { text-align:left; }
-tr.sep td { border-top:1px solid var(--axis); } tbody tr:last-child td { border-bottom:0; }
-/* 状态、警告、进度条 */
-.st { display:inline-block; width:16px; height:16px; line-height:16px; border-radius:50%; text-align:center; font-size:11px; font-weight:700; color:#fff; margin-right:8px; }
-.st.emoji { width:auto; height:auto; line-height:inherit; border-radius:0; background:none; font-size:14px; margin-right:6px; }
-.st.good { background:#0ca30c; } .st.warn { background:#fab219; color:#0b0b0b; } .st.bad { background:#d03b3b; }
-.stale { border-left:4px solid #d03b3b; padding-left:12px; }
-/* 测试进度的状态标签：ok 跑完（绿）、run 还在跑（蓝）、wait 在排队（琥珀）、bad 失败（红）、idle 等 checkpoint（灰描边）；ok soft = 跑完但还没汇总 */
-.pill { display:inline-block; padding:1px 10px; border-radius:999px; border:1px solid transparent; font-weight:600; font-size:12px; white-space:nowrap; }
-.pill.ok { background:#0ca30c; border-color:#0ca30c; color:#fff; } .pill.ok.soft { background:transparent; color:var(--fg); }
-.pill.run { background:var(--blue); border-color:var(--blue); color:#fff; }
-.pill.wait { background:#fab219; border-color:#fab219; color:#0b0b0b; }
-.pill.bad { background:#d03b3b; border-color:#d03b3b; color:#fff; }
-.pill.idle { border-color:var(--axis); color:var(--fg2); font-weight:500; }
-/* val_loss 测试：主图下面 7 个集合的小图，4 张一排 */
-.vgrid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px 18px; }
-@media (max-width:900px) { .vgrid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-@media (max-width:560px) { .vgrid { grid-template-columns:1fr; } }
-.vgrid.two { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:18px 26px; } .vgrid.boxes { gap:12px; margin:8px 0; } .vgrid.boxes .card { margin:0; } @media (max-width:900px) { .vgrid.two { grid-template-columns:1fr; } }
-/* 点击放大：盖在页面上的大窗口 */
-.zoomable { cursor:zoom-in; }
-.zoom { position:fixed; inset:0; z-index:20; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; padding:20px; }
-.zoombox { position:relative; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px 24px 12px; width:min(1400px, 96vw);
-           max-height:94vh; overflow:auto; box-shadow:0 10px 40px rgba(0,0,0,.35); }
-.zoombox .vt { font-size:14px; margin-bottom:6px; }
-/* 放大窗口里图被拉大了一倍多，字和线跟着变粗：压回接近正文的大小 */
-.zoombox svg text { font-size:5.5px !important; } .zoombox svg path { stroke-width:1px; } .zoombox svg line { stroke-width:.5px; }
-.zoomx { position:absolute; top:6px; right:12px; border:0; background:none; color:var(--fg2); font-size:26px; line-height:1; cursor:pointer; }
-.rnote { color:var(--fg2); font-size:11.5px; line-height:1.5; margin:2px 0 4px; }
-.rnote .k { display:inline-block; vertical-align:middle; margin-right:5px; } .rnote .k.line { width:16px; border-top:2px solid var(--blue); }
-.rnote .k.dot { width:8px; height:8px; border-radius:50%; background:var(--fg); }
-.zoombox .rnote { font-size:12.5px; }
-.cmpv { display:none; } .cmpon .cmpv { display:block; } .cmpon .ownv { display:none; }
-.clg { color:var(--fg2); font-size:11.5px; margin:2px 0; }
-.clg .k { display:inline-block; width:16px; border-top:2px solid var(--blue); vertical-align:middle; margin-right:5px; } .clg .k.g { border-top-color:var(--live); margin-left:14px; }
-.zoombox .clg { font-size:12.5px; }
-.rtabs { gap:4px; margin:6px 0 4px; }
-.rmb { font:inherit; font-size:11.5px; padding:2px 9px; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--fg2); cursor:pointer; }
-.rmb.on { background:var(--fg); color:var(--surface); }
-.zoombox .rmb { font-size:12.5px; padding:3px 11px; }
-.vt { font-size:12.5px; font-weight:600; line-height:1.3; } .vt span { font-weight:400; color:var(--fg2); } .vcell svg { display:block; }
-/* 左右两栏（实验列表分成两张表）；窄屏时上下排 */
-.cols2 { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 28px; align-items:start; }
-@media (max-width:900px) { .cols2 { grid-template-columns:1fr; } }
-/* 训练 tab 最上面的 W&B 链接 */
-.wblink { display:flex; align-items:center; gap:10px; margin:10px 0 0; }
-.wblink a { display:inline-block; padding:3px 12px; border-radius:999px; background:var(--fg); color:var(--surface); font-weight:600; text-decoration:none; }
-.wblink a:hover { opacity:.85; }
-/* 各列等宽的表（测试进度；用户 11-23："表格column能否平均分配"），都靠左 */
-table.even { table-layout:fixed; } table.even th, table.even td { text-align:left; overflow:hidden; text-overflow:ellipsis; }
-.warns { list-style:none; padding:0; margin:0; } .warns li + li { margin-top:10px; } .warns div { overflow-wrap:anywhere; }
-.bh { display:flex; justify-content:space-between; }
-.track { height:12px; border-radius:6px; background:var(--track); overflow:hidden; margin:4px 0 0; position:relative; }
-.mark { position:absolute; top:0; bottom:0; width:2px; background:var(--fg); }
-.ml { position:relative; height:18px; font-size:11px; color:var(--muted); } .ml span { position:absolute; top:1px; transform:translateX(-50%); white-space:nowrap; }
-.fill { height:100%; min-width:4px; border-radius:6px; background:var(--blue); }
-/* 进度条下面的两个预计时间框：左边一道蓝色粗边，日期大字 */
-.etas { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin-top:12px; }
-.eta { background:var(--page); border:1px solid var(--border); border-left:4px solid var(--blue); border-radius:10px; padding:12px 16px; }
-.eta .k { color:var(--fg2); font-size:12.5px; } .eta .v { font-size:24px; font-weight:600; margin:2px 0; } .eta .s { color:var(--fg2); font-size:12px; }
-"""
-
-JS = """
-var tabs = document.querySelectorAll('.tab');
-function show(id) {
-  tabs.forEach(function (b) { var on = b.dataset.t === id; b.classList.toggle('on', on); document.getElementById(b.dataset.t).hidden = !on; });
-}
-tabs.forEach(function (b) { b.onclick = function () { show(b.dataset.t); location.hash = b.dataset.t.slice(2); }; });
-if (document.getElementById('p-' + location.hash.slice(1))) show('p-' + location.hash.slice(1));
-// 子 tab（训练 / 测试）；选的是哪个记在浏览器里，页面自动刷新后不会跳回去
-var subsel = {};
-try { subsel = JSON.parse(sessionStorage.getItem('sub')) || {}; } catch (e) {}
-function showsub(b) {
-  b.parentNode.querySelectorAll('.sub').forEach(function (x) { x.classList.toggle('on', x === b); document.getElementById(x.dataset.s).hidden = x !== b; });
-}
-document.querySelectorAll('.sub').forEach(function (b) {
-  var run = b.parentNode.parentNode.id;
-  b.onclick = function () { showsub(b); subsel[run] = b.dataset.s; try { sessionStorage.setItem('sub', JSON.stringify(subsel)); } catch (e) {} };
-  if (subsel[run] === b.dataset.s) showsub(b);
-});
-// ---- val_loss 测试：窗口（8K / 32K）、视图（val_loss / bpb）、图的指标（默认 overall_tsqw）、实验列表的勾选，都记在浏览器里
-// 默认 32K、val_loss、overall_tsqw（用户 11-23："32K 是 default 选项"）。记选择的键名从 iso 换成 iso32：之前存下的 8K 选择作废，打开就是 32K
-// 每个有测试的 run 一份图的数据（DS[run]）；按钮和勾选两个 run 共用：在 461B 选了 8K，切到 59B 也是 8K
-var DS = {}, D = null, sel = {w: '32k', v: 'loss', m: '00_overall_tsqw', tc: 'l5k', rm: 'max', cmp: {}}, on = {};      // tc = 训练曲线看哪个视图：all / l1k（Latest 1000）/ l5k（Latest 5000，默认）
-document.querySelectorAll('.isodata').forEach(function (x) { try { DS[x.dataset.run] = JSON.parse(x.textContent); D = D || DS[x.dataset.run]; } catch (e) {} });
-// 页面每 2 分钟自己重新加载一次（下面的定时器）。只有这种自动刷新才恢复刚才选的窗口 / 视图 / 指标；手动打开或刷新一律回到默认
-// （用户 11-23 两次说"32K 是默认选项"：点过一次 8K 之后，刷新还是 8K，看起来像默认不是 32K）
-var AUTO = false;
-try { AUTO = sessionStorage.getItem('auto') === '1'; sessionStorage.removeItem('auto'); } catch (e) {}
-function autoReload() {
-  if (document.querySelector('.zoom')) { setTimeout(autoReload, 15000); return; }      // 放大窗口开着的时候不刷新，关掉以后再刷
-  try { sessionStorage.setItem('auto', '1'); } catch (e) {}
-  location.reload();
-}
-setTimeout(autoReload, 120000);
-// 点击放大（训练曲线）：把点到的那一格（标题 + 图）复制到一个盖在页面上的大窗口里；点窗口外面、右上角的 ×，或按 Esc 关掉
-function closeZoom() { var z = document.querySelector('.zoom'); if (z) z.parentNode.removeChild(z); }
-document.addEventListener('click', function (ev) {
-  if (!ev.target.closest) return;
-  // router 那一格里的指标按钮：页面上和放大窗口里都是这一处管（先于下面的放大逻辑，点按钮不开窗口、不关窗口）
-  var rb = ev.target.closest('.rmb');
-  if (rb) { sel.rm = rb.dataset.m; applyRm(); try { sessionStorage.setItem('iso32', JSON.stringify(sel)); } catch (e) {} return; }
-  var z = ev.target.closest('.zoom');
-  if (z) { if (ev.target === z || ev.target.closest('.zoomx')) closeZoom(); return; }
-  var cell = ev.target.closest('.zoomable');
-  if (!cell) return;
-  // 同一张图在每个视图（All / Latest 1000 / Latest 5000）里各有一格（几个 .tcgrid 里同一个位置）：放大窗口里可以切换，打开时是页面上正在看的那个
-  var grid = cell.parentNode, idx = Array.prototype.indexOf.call(grid.children, cell), views = {}, names = [], n = 0;
-  if (grid.classList.contains('tcgrid')) {
-    Array.prototype.forEach.call(grid.parentNode.querySelectorAll('.tcgrid'), function (g) {
-      if (g.children[idx]) { views[g.dataset.x] = g.children[idx]; names.push([g.dataset.x, g.dataset.n || g.dataset.x]); n++; }
-    });
-  }
-  var box = document.createElement('div');
-  box.className = 'zoom' + (cell.closest('.cmpon') ? ' cmpon' : '');      // 这个 run 勾了 Compare with：放大窗口里也是带对比线的那一份
-  box.innerHTML = '<div class="zoombox"><button class="zoomx" aria-label="close">×</button>'
-    + (n > 1 ? '<div class="tog">' + names.map(function (v) { return '<button class="zw" data-x="' + v[0] + '">' + escH(v[1]) + '</button>'; }).join('') + '</div>' : '')
-    + '<div class="zoombody"></div></div>';
-  document.body.appendChild(box);
-  function showView(v) {
-    box.querySelector('.zoombody').innerHTML = (views[v] || cell).innerHTML;
-    Array.prototype.forEach.call(box.querySelectorAll('.zw'), function (b) { b.classList.toggle('on', b.dataset.x === v); });
-  }
-  Array.prototype.forEach.call(box.querySelectorAll('.zw'), function (b) { b.onclick = function () { showView(b.dataset.x); }; });
-  showView(grid.dataset.x || 'all');
-});
-document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeZoom(); });
-try { var old = AUTO ? (JSON.parse(sessionStorage.getItem('iso32')) || {}) : {}; for (var k in old) sel[k] = old[k]; } catch (e) {}
-if (!sel.cmp || typeof sel.cmp !== 'object') sel.cmp = {};
-// "Compare with …" 勾选框（"现在的数字"那张表的第 4 列，默认不勾）：这个 run 的训练曲线换成带绿色对比线的那一份。每个 run 各记各的
-function applyCmp() {
-  document.querySelectorAll('.cmpcb').forEach(function (c) {
-    var onc = !!sel.cmp[c.dataset.run], sec = document.getElementById('p-' + c.dataset.run);
-    c.checked = onc;
-    if (sec) sec.classList.toggle('cmpon', onc);
-  });
-}
-document.querySelectorAll('.cmpcb').forEach(function (c) {
-  c.onchange = function () { sel.cmp[c.dataset.run] = c.checked; applyCmp(); try { sessionStorage.setItem('iso32', JSON.stringify(sel)); } catch (e) {} };
-});
-var rms = []; document.querySelectorAll('.rmb').forEach(function (b) { rms.push(b.dataset.m); });
-if (rms.length && rms.indexOf(sel.rm) < 0) sel.rm = 'max';       // 记住的 router 指标已经没有了：回到默认
-// router 那一格：只显示选中的指标（图、标题上的数、说明各一份，class rm + data-m）；两个 run、三个视图、放大窗口一起跟
-function applyRm() {
-  document.querySelectorAll('.rm').forEach(function (e) { e.hidden = e.dataset.m !== sel.rm; });
-  document.querySelectorAll('.rmb').forEach(function (b) { b.classList.toggle('on', b.dataset.m === sel.rm); });
-}
-var tcs = []; document.querySelectorAll('.tcgrid').forEach(function (g) { tcs.push(g.dataset.x); });
-if (tcs.length && tcs.indexOf(sel.tc) < 0) sel.tc = 'l5k';       // 记住的视图已经没有了（原来的 latest）：回到默认
-if (D && !(sel.m in D.metrics)) sel.m = '00_overall_tsqw';      // 记住的指标已经不在按钮里（比如去掉的 val_v2 分项）：回到默认
-if (D) D.refs.forEach(function (r) { on[r.id] = r.on; });
-try { var oldon = JSON.parse(sessionStorage.getItem('refs2')) || {}; for (var k2 in oldon) if (k2 in on) on[k2] = oldon[k2]; } catch (e) {}
-function escH(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-// 另一个 run 的曲线（59B derisk）只画和当前进度相近的点 = 落在这张图横轴范围里的点。横轴本来就比当前 run 的最新一步多留一截
-// （用户 11-23："我们不是有个range吗.... 就是图本身并不是exactly fit"），不为了曲线去放宽横轴。返回 {pts, xmax}
-function nearCurve(cpts, last, xmax) {
-  return {pts: cpts.filter(function (p) { return p[0] <= xmax; }), xmax: xmax};
-}
-// 一张图：pts = [[step, 值]]（这个 run 的各个 checkpoint），refs = [{name, col, v}]（画成水平虚线的 baseline），
-// curves = [{name, col, pts}]（另一个 run 相近步数的 checkpoint，画成细线 + 小点）；纵轴的范围容纳这些点和线
-function chartSVG(pts, refs, ylab, total, phase1, curves) {
-  var w = 872, h = 320, ml = 58, mr = 20, mt = 16, mb = 44, i, s, o = [];
-  var lastStep = Math.max.apply(null, pts.map(function (p) { return p[0]; }));
-  var xmax = Math.max(10000, Math.ceil(lastStep * 1.06 / 5000) * 5000);
-  curves = (curves || []).map(function (c) { var n = nearCurve(c.pts, lastStep, xmax); return {name: c.name, col: c.col, pts: n.pts, xmax: n.xmax}; });
-  curves.forEach(function (c) { xmax = Math.max(xmax, c.xmax); });
-  var tick = [1000, 2000, 5000, 10000, 20000, 50000, 100000].filter(function (t) { return xmax / t <= 10; })[0];
-  var ys = pts.map(function (p) { return p[1]; }).concat(refs.map(function (r) { return r.v; }));
-  curves.forEach(function (c) { c.pts.forEach(function (p) { ys.push(p[1]); }); });
-  var lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), pad = (hi - lo) * 0.06 || 0.01;
-  var raw = (hi - lo + 2 * pad) / 5, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10 + 1e-12));
-  var step = [1, 2, 2.5, 5, 10].map(function (m) { return m * mag; }).filter(function (x) { return x >= raw * (1 - 1e-9); })[0];
-  var a = Math.floor((lo - pad) / step + 1e-9) * step, b = Math.ceil((hi + pad) / step - 1e-9) * step, dec = 0;
-  while (dec < 6 && Math.abs(Number(step.toFixed(dec)) - step) > 1e-9) dec++;
-  function X(x) { return ml + x / xmax * (w - ml - mr); }
-  function Y(v) { return mt + (b - v) / (b - a) * (h - mt - mb); }
-  o.push('<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" role="img">');
-  for (i = 0; i <= Math.round((b - a) / step); i++) {
-    var yv = a + i * step, y = Y(yv).toFixed(1);
-    o.push('<line x1="' + ml + '" x2="' + (w - mr) + '" y1="' + y + '" y2="' + y + '" stroke="var(--grid)" stroke-width="1"/>'
-           + '<text x="' + (ml - 6) + '" y="' + (Y(yv) + 4).toFixed(1) + '" text-anchor="end">' + yv.toFixed(dec) + '</text>');
-  }
-  for (s = 0; s <= xmax; s += tick) {
-    o.push('<text x="' + X(s).toFixed(1) + '" y="' + (h - mb + 16) + '" text-anchor="middle">' + (s / 1000) + 'k</text>');
-    if (s) o.push('<text x="' + X(s).toFixed(1) + '" y="' + (h - mb + 29) + '" text-anchor="middle" style="fill:var(--muted)">' + (100 * s / total).toFixed(1) + ' %</text>');
-  }
-  var cy = ((h - mb + mt) / 2).toFixed(0);
-  o.push('<line x1="' + ml + '" x2="' + (w - mr) + '" y1="' + (h - mb) + '" y2="' + (h - mb) + '" stroke="var(--axis)"/>'
-         + '<text x="12" y="' + cy + '" transform="rotate(-90 12 ' + cy + ')" text-anchor="middle">' + escH(ylab) + '</text>');
-  if (phase1 < xmax) {
-    o.push('<line x1="' + X(phase1).toFixed(1) + '" x2="' + X(phase1).toFixed(1) + '" y1="' + mt + '" y2="' + (h - mb) + '" stroke="var(--muted)" stroke-dasharray="2 3"/>'
-           + '<text x="' + (X(phase1) + 5).toFixed(1) + '" y="' + (mt + 10) + '" style="fill:var(--muted);font-size:10.5px">' + escH(TXT.p1) + '</text>');
-  }
-  refs.forEach(function (r) {
-    o.push('<line x1="' + ml + '" x2="' + (w - mr) + '" y1="' + Y(r.v).toFixed(1) + '" y2="' + Y(r.v).toFixed(1) + '" stroke="var(' + r.col + ')" stroke-width="1.6" stroke-dasharray="5 4"/>');
-  });
-  curves.forEach(function (c) {
-    if (c.pts.length > 1) {
-      o.push('<path d="' + c.pts.map(function (p, j) { return (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' ')
-             + '" fill="none" stroke="var(' + c.col + ')" stroke-width="1.6" stroke-linejoin="round"/>');
-    }
-    c.pts.forEach(function (p) {
-      o.push('<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3.5" fill="var(' + c.col + ')" stroke="var(--surface)" stroke-width="1.5"><title>'
-             + escH(c.name) + ' · step ' + p[0].toLocaleString('en-US') + TXT.colon + p[1].toFixed(4) + '</title></circle>');
-    });
-  });
-  o.push('<path d="' + pts.map(function (p, j) { return (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' ')
-         + '" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/>');
-  pts.forEach(function (p) {
-    o.push('<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="4" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"><title>step '
-           + p[0].toLocaleString('en-US') + TXT.colon + p[1].toFixed(4) + '</title></circle>');
-  });
-  var last = pts[pts.length - 1];
-  o.push('<text class="lbl" x="' + X(last[0]).toFixed(1) + '" y="' + (Y(last[1]) - 10).toFixed(1) + '" text-anchor="middle">' + last[1].toFixed(4) + '</text></svg>');
-  return o.join('');
-}
-// 现在该画哪些 baseline：勾选了、这个窗口 / 视图 / 指标下有数、而且可比（自己 tokenizer 的模型只在 bpb 下画）
-function shownRefs(D, m) {
-  m = m || sel.m;
-  return D.refs.filter(function (r) {
-    var v = ((r.v[sel.w] || {})[sel.v] || {})[m];
-    return on[r.id] && typeof v === 'number' && !(r.own && sel.v === 'loss');
-  }).map(function (r) { return {name: r.name, col: '--r' + r.id, v: r.v[sel.w][sel.v][m]}; });
-}
-// 第二个勾选框（.ccb，默认不勾）勾上的 baseline（59B derisk）：这个窗口 / 视图 / 指标下它一路的全部 checkpoint（画的时候再挑相近的）。
-// 用户 11-23："59B derisk还有一个 checkbox，就放在现在checkbox旁边，不做说明"、"defaultly off，是看当时derisk的测试曲线的"
-var con = {};
-try { var oldc = JSON.parse(sessionStorage.getItem('crefs')) || {}; for (var k3 in oldc) con[k3] = !!oldc[k3]; } catch (e) {}
-function shownCurves(D, m) {
-  m = m || sel.m;
-  var out = D.refs.filter(function (r) { return con[r.id] && r.curve && ((((r.curve[sel.w] || {})[sel.v] || {})[m]) || []).length; })
-    .map(function (r) { return {name: r.cname || r.name, col: '--r' + r.id, pts: r.curve[sel.w][sel.v][m]}; });
-  // "<另一个 run> Live" 那一行勾上了：另一个 run 自己的 checkpoint（页面里它那一份数据），画的时候同样只留落在横轴范围里的
-  var L = D.live && con.live ? DS[D.live.run] : null, lp = L ? ((((L.pts || {})[sel.w] || {})[sel.v] || {})[m] || []) : [];
-  if (lp.length) out.push({name: D.live.name, col: '--live', pts: lp});
-  return out;
-}
-// Live 那个勾选框 val_loss 测试和 downstream 测试各有一个，是同一个开关：这边勾了那边也勾（downstream 那边的脚本调这个函数）
-window.__isoLive = function (v) {
-  con.live = !!v;
-  document.querySelectorAll('.ccb').forEach(function (x) { if (x.value === 'live') x.checked = con.live; });
-  try { sessionStorage.setItem('crefs', JSON.stringify(con)); } catch (e) {}
-  redraw();
-};
-function redraw() {
-  document.querySelectorAll('.isochart').forEach(function (box) { var D = DS[box.dataset.run]; if (D) drawOne(box, D); });
-  document.querySelectorAll('.isogrid').forEach(function (g) { var D = DS[g.dataset.run]; if (D) drawGrid(g, D); });
-}
-// 主图下面的小图：7 个集合各一张，4 张一排（照 downstream 测试的小图）；标题 = 集合名、最新值
-function miniSVG(pts, refs, xmax, curves) {
-  var w = 300, h = 178, ml = 40, mr = 14, mt = 10, mb = 22, o = [], i, x;
-  var vals = pts.map(function (p) { return p[1]; }).concat(refs.map(function (r) { return r.v; }));
-  curves = curves || [];
-  curves.forEach(function (c) { c.pts.forEach(function (p) { vals.push(p[1]); }); });
-  var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo) * 0.12 || 0.005;
-  var raw = (hi - lo + 2 * pad) / 3, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10 + 1e-12));
-  var st = [1, 2, 2.5, 5, 10].map(function (m) { return m * mag; }).filter(function (c) { return c >= raw * (1 - 1e-9); })[0];
-  var y0 = Math.floor((lo - pad) / st + 1e-9) * st, y1 = Math.ceil((hi + pad) / st - 1e-9) * st, dec = 0;
-  while (dec < 6 && Math.abs(Number(st.toFixed(dec)) - st) > 1e-9) dec++;
-  function X(v) { return ml + v / xmax * (w - ml - mr); }
-  function Y(v) { return mt + (y1 - v) / (y1 - y0) * (h - mt - mb); }
-  o.push('<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" role="img">');
-  for (i = 0; i <= Math.round((y1 - y0) / st); i++) {
-    var yv = y0 + st * i;
-    o.push('<line x1="' + ml + '" x2="' + (w - mr) + '" y1="' + Y(yv).toFixed(1) + '" y2="' + Y(yv).toFixed(1) + '" stroke="var(--grid)" stroke-width="1"/>'
-           + '<text x="' + (ml - 5) + '" y="' + (Y(yv) + 3.5).toFixed(1) + '" text-anchor="end" style="fill:var(--muted);font-size:10px">' + yv.toFixed(dec) + '</text>');
-  }
-  var tick = [1000, 2000, 5000, 10000, 20000, 50000, 100000].filter(function (c) { return xmax / c <= 5; })[0];
-  for (x = 0; x <= xmax; x += tick) {
-    o.push('<text x="' + X(x).toFixed(1) + '" y="' + (h - mb + 14) + '" text-anchor="middle" style="fill:var(--muted);font-size:10px">' + (x ? x / 1000 + 'k' : '0') + '</text>');
-  }
-  o.push('<line x1="' + ml + '" x2="' + (w - mr) + '" y1="' + (h - mb) + '" y2="' + (h - mb) + '" stroke="var(--axis)"/>');
-  refs.forEach(function (r) {
-    o.push('<line x1="' + ml + '" x2="' + (w - mr) + '" y1="' + Y(r.v).toFixed(1) + '" y2="' + Y(r.v).toFixed(1) + '" stroke="var(' + r.col + ')" stroke-width="1.6" stroke-dasharray="5 4"><title>'
-           + escH(r.name) + TXT.colon + r.v.toFixed(4) + '</title></line>');
-  });
-  curves.forEach(function (c) {
-    if (c.pts.length > 1) {
-      o.push('<path d="' + c.pts.map(function (p, j) { return (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join(' ')
-             + '" fill="none" stroke="var(' + c.col + ')" stroke-width="1.6" stroke-linejoin="round"/>');
-    }
-    c.pts.forEach(function (p) {
-      o.push('<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3.2" fill="var(' + c.col + ')" stroke="var(--surface)" stroke-width="1.5"><title>'
-             + escH(c.name) + ' · step ' + p[0].toLocaleString('en-US') + TXT.colon + p[1].toFixed(4) + '</title></circle>');
-    });
-  });
-  if (pts.length > 1) {
-    o.push('<path d="' + pts.map(function (p, j) { return (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join(' ')
-           + '" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>');
-  }
-  pts.forEach(function (p, j) {                 // 新的点更深，和 downstream 的小图一样
-    var pc = pts.length > 1 ? 30 + 70 * j / (pts.length - 1) : 100;
-    o.push('<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="4.5" style="fill:color-mix(in oklab, var(--fg) ' + pc.toFixed(0)
-           + '%, var(--surface))" stroke="var(--surface)" stroke-width="2"><title>step ' + p[0].toLocaleString('en-US') + TXT.colon + p[1].toFixed(4) + '</title></circle>');
-  });
-  var lp = pts[pts.length - 1], left = X(lp[0]) > w - mr - 44;
-  o.push('<text x="' + (X(lp[0]) + (left ? -8 : 8)).toFixed(1) + '" y="' + (Y(lp[1]) + (left ? -8 : 4)).toFixed(1) + '" text-anchor="' + (left ? 'end' : 'start')
-         + '" style="fill:var(--fg);font-size:11.5px;font-weight:600">' + lp[1].toFixed(4) + '</text></svg>');
-  return o.join('');
-}
-function drawGrid(g, D) {
-  var all = [], xmax;
-  D.grid.forEach(function (gm) { (((D.pts[sel.w] || {})[sel.v] || {})[gm[0]] || []).forEach(function (p) { all.push(p[0]); }); });
-  var lastStep = Math.max.apply(null, all.length ? all : [0]);
-  xmax = Math.max(10000, Math.ceil(lastStep * 1.06 / 5000) * 5000);
-  var near = {};                                 // 每个集合：另一个 run 相近步数的点；7 张小图用同一个横轴
-  D.grid.forEach(function (gm) {
-    near[gm[0]] = shownCurves(D, gm[0]).map(function (c) { var n = nearCurve(c.pts, lastStep, xmax); return {name: c.name, col: c.col, pts: n.pts, xmax: n.xmax}; });
-  });
-  D.grid.forEach(function (gm) { near[gm[0]].forEach(function (c) { xmax = Math.max(xmax, c.xmax); }); });
-  g.innerHTML = D.grid.map(function (gm) {
-    var pts = ((D.pts[sel.w] || {})[sel.v] || {})[gm[0]] || [], head = '';
-    if (pts.length) head = ' <b style="margin-left:4px">' + pts[pts.length - 1][1].toFixed(4) + '</b>';      // 标题只写最新值，不写和别的模型的差
-    return '<div class="vcell"><div class="vt">' + escH(gm[1]) + head + '</div>' + (pts.length ? miniSVG(pts, shownRefs(D, gm[0]), xmax, near[gm[0]]) : '') + '</div>';
-  }).join('');
-}
-function drawOne(box, D) {
-  var pts = ((D.pts[sel.w] || {})[sel.v] || {})[sel.m] || [], title = '<div class="ct">' + escH(D.metrics[sel.m] || sel.m) + ' · ' + sel.w.toUpperCase() + '</div>';
-  if (!pts.length) { box.innerHTML = title + '<p>' + escH(TXT.nodata) + '</p>'; return; }
-  var refs = shownRefs(D), curves = shownCurves(D);
-  box.innerHTML = title + '<div class="legend"><span><i style="background:var(--fg)"></i>' + escH(D.short) + '</span>' + curves.map(function (c) {
-    return '<span><i style="background:var(' + c.col + ')"></i>' + escH(c.name) + '</span>';
-  }).join('') + refs.map(function (r) {
-    return '<span><i style="background:repeating-linear-gradient(90deg,var(' + r.col + ') 0 4px,transparent 4px 7px)"></i>' + escH(r.name) + ' ' + r.v.toFixed(4) + '</span>';
-  }).join('') + '</div>' + chartSVG(pts, refs, sel.v === 'loss' ? 'val loss' : TXT.bpb, D.total, D.phase1, curves);
-}
-function pick() {
-  document.querySelectorAll('.iso').forEach(function (t) { t.hidden = t.dataset.w !== sel.w || t.dataset.v !== sel.v; });
-  document.querySelectorAll('.tcgrid').forEach(function (g) { g.hidden = g.dataset.x !== sel.tc; });
-  applyRm();
-  applyCmp();
-  document.querySelectorAll('.sw').forEach(function (b) { b.classList.toggle('on', sel[b.dataset.k] === b.dataset.x); });
-  document.querySelectorAll('.reflist').forEach(function (list) { list.classList.toggle('lossview', sel.v === 'loss'); });
-  try { sessionStorage.setItem('iso32', JSON.stringify(sel)); } catch (e) {}
-  redraw();
-}
-document.querySelectorAll('.ccb').forEach(function (c) {
-  c.checked = !!con[c.value];
-  c.onchange = function () {
-    con[c.value] = c.checked;
-    document.querySelectorAll('.ccb').forEach(function (x) { if (x.value === c.value) x.checked = c.checked; });   // 另一个 run 的同一个框也跟着
-    try { sessionStorage.setItem('crefs', JSON.stringify(con)); } catch (e) {}
-    if (c.value === 'live' && window.__ds && window.__ds.setLive) window.__ds.setLive(c.checked);      // downstream 测试那边的 Live 一起开关
-    redraw();
-  };
-});
-document.querySelectorAll('.rcb').forEach(function (c) {
-  c.checked = !!on[c.value];
-  c.onchange = function () {
-    on[c.value] = c.checked;
-    document.querySelectorAll('.rcb').forEach(function (x) { if (x.value === c.value) x.checked = c.checked; });   // 另一个 run 的同一行也跟着勾
-    try { sessionStorage.setItem('refs2', JSON.stringify(on)); } catch (e) {}
-    redraw();
-  };
-});
-document.querySelectorAll('.sw').forEach(function (b) { b.onclick = function () { sel[b.dataset.k] = b.dataset.x; pick(); }; });
-pick();
-"""
+# 页面的 CSS / JS 12-04 起是固定文件 prod_shell/prod.css、prod_shell/prod.js（用户："页面是reflect模型已经收集好的数据，而不是反复的生成"），
+# 直接改那两个文件，按 F5 就生效；这里只生成数据片段 prod_data/*.html。拆之前的整页版本：gen_prod_progress_monolithic_1204.py.bak
 
 
 JS_TXT = {"zh": {"p1": "Phase 1 结束", "colon": "：", "nodata": "这个窗口还没有数据。", "bpb": "bpb（bits / byte）"},
@@ -1780,29 +2720,27 @@ def build(lang="zh", public=False):
         return page
     # 公开版是被 cosmos-platform 的 LLM Training 页面内嵌的：加载好以后向父页面报到一句，那边据此确认框里真的是这一页
     # （那边看不到跨域框里的内容，服务器的 404 页面在框里也算"加载完成"）。单独打开时没有父页面，什么都不做。
-    hello = ('<script>try{if(window.parent!==window)window.parent.postMessage({type:"llm-training-frame",page:"report"},"*")}'
-             'catch(e){}</script>')
-    head, sep, tail = _no_comment_lines(page).rpartition("</body>")
-    return head + hello + sep + tail
+    # （父页面那句报到 12-04 起在公开版外壳里，见 SHELL）
+    return _no_comment_lines(page)
 
 
 def _build():
     lang = LANG
     title = tx("生产训练进度", "Production training progress")
     tabs, panels = [], []
+    _HV.clear()
     for key, tab, summary in RUNS:
         if PUBLIC and key in PUBLIC_HIDE:
             continue
         sh = read_share(key)
         pct = f' <span class="muted small">{100.0 * sh["it"] / TOTAL:.2f}%</span>' if sh else ""
         tabs.append((f"p-{key}", f"{tab}{pct}"))
-        extra = (list(eval_panel(key)) + progress_panel(key)) if key in EVAL_RUNS else ()                     # 测试是 run 的子 tab；最后一个是"测试进度"
+        extra = (list(eval_panel(key)) + samples_panel(key) + progress_panel(key)) if key in EVAL_RUNS else ()   # 测试是 run 的子 tab；最后一个是"测试进度"
         panels.append(panel(key, summary, sh, not panels, extra=extra))
     buttons = "".join(f'<button class="tab{"" if i else " on"}" data-t="{t}">{lab}</button>' for i, (t, lab) in enumerate(tabs))
-    return (f'<!doctype html>\n<html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-            f'<noscript><meta http-equiv="refresh" content="150"></noscript><title>{title}</title><style>{CSS}</style></head>\n<body><main>\n'
-            f'<h1>{title}</h1>\n<div class="tabs">{buttons}</div>\n' + "\n".join(panels) +
-            f"\n</main><script>var TXT = {json.dumps(JS_TXT[lang], ensure_ascii=False)};{JS}</script></body></html>\n")
+    # 数据片段（外壳把它放进 <main>）：标题、run 的 tab、各个面板、悬停数据，和脚本要的几句界面文字（#txt）
+    return (f'<h1>{title}</h1>\n<div class="tabs">{buttons}</div>\n' + "\n".join(panels) + hv_script()
+            + f'\n<script type="application/json" id="txt">{json.dumps(JS_TXT[lang], ensure_ascii=False)}</script>\n')
 
 
 def write_once():
@@ -1811,13 +2749,16 @@ def write_once():
     pages = [(out, build(lang)) for lang, out in OUT.items()]
     for lang, out in OUT_PUBLIC.items():
         page = build(lang, public=True)
-        leak = PUBLIC_WORD.search(page)
+        scan = PUBLIC_B64.sub(r"\1", page)                         # 只查人能读到的文字
+        leak = PUBLIC_WORD.search(scan)
         if leak:        # 宁可这一轮不更新公开版，也不把 59B 放出去
-            print(f"{time.strftime('%F %T')} 公开版里还有 59B 字样（…{page[max(0, leak.start() - 60):leak.end() + 60]!r}…），这一轮不发布 {out}",
+            print(f"{time.strftime('%F %T')} 公开版里还有 59B 字样（…{scan[max(0, leak.start() - 60):leak.end() + 60]!r}…），这一轮不发布 {out}",
                   file=sys.stderr, flush=True)
             continue
         pages.append((out, page))
-    for out, page in pages:
+    sync_public_js()
+    for shell, page in pages:
+        out = os.path.join(DATA_DIR, DATA_OUT[shell])
         try:
             if open(out, encoding="utf-8").read() == page:
                 continue
@@ -1831,7 +2772,79 @@ def write_once():
             f.write(page)
         os.replace(tmp, out)
         done.append(out)
+    write_shells()
     return done
+
+
+SHELL = """<!doctype html>
+<html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title><style id="prodcss"></style></head>
+<body><main id="main"><h1>{title}</h1><p class="muted">{loading}</p></main>
+<script>
+// 页面外壳（固定）：取后台收集好的数据片段放进 <main>，运行片段里的脚本，再加载页面脚本。样式 / 脚本改 prod_shell/ 里的文件
+window.__DATA = 'prod_data/{data}';{hello}
+(function () {{
+  // 样式用 fetch 取来放进 <style>：报告服务器给 .css 的 Content-Type 是 application/octet-stream，浏览器不认 <link>
+  fetch('prod_shell/prod.css', {{cache: 'no-cache'}}).then(function (r) {{ return r.text(); }}).then(function (t) {{ document.getElementById('prodcss').textContent = t; }});
+  var m = document.getElementById('main');
+  fetch(window.__DATA, {{cache: 'no-cache'}}).then(function (r) {{
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    window.__LM = r.headers.get('Last-Modified');
+    return r.text();
+  }}).then(function (t) {{
+    m.innerHTML = t;
+    Array.prototype.forEach.call(m.querySelectorAll('script'), function (s) {{
+      if (s.type && s.type !== 'text/javascript') return;
+      var n = document.createElement('script'); n.textContent = s.textContent; s.parentNode.replaceChild(n, s);
+    }});
+    var j = document.createElement('script'); j.src = 'prod_shell/{js}'; document.body.appendChild(j);
+  }}).catch(function (e) {{ m.innerHTML = '<h1>{title}</h1><p>{fail} (' + e.message + ')</p>'; }});
+}})();
+</script></body></html>
+"""
+HELLO = ("\ntry{if(window.parent!==window)window.parent.postMessage({type:\"llm-training-frame\",page:\"report\"},\"*\")}catch(e){}"
+         "   // 公开版被 cosmos-platform 内嵌：向父页面报到一句")
+
+
+def write_shells():
+    """三个外壳：没有、或者还是拆分以前的整页（大文件）时才写；之后不再动（要改就直接改文件）。"""
+    for shell, data in DATA_OUT.items():
+        try:
+            if os.path.getsize(shell) < 100_000:
+                continue
+        except OSError:
+            pass
+        public = data.startswith("public")
+        zh = data == "zh.html"
+        page = SHELL.format(lang="zh" if zh else "en", title="生产训练进度" if zh else "Production training progress", data=data,
+                            loading="加载中…" if zh else "Loading…", fail="数据读不到，过一会儿再刷新" if zh else "Could not load the data, try again shortly",
+                            js=PUBLIC_JS[1] if public else PUBLIC_JS[0], hello=HELLO if public else "")
+        tmp = f"{shell}.{socket.gethostname()}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(page)
+        os.replace(tmp, shell)
+        print(f"{time.strftime('%F %T')} 写了外壳 {shell}", flush=True)
+
+
+def sync_public_js():
+    """prod_shell/prod_public.js = prod.js 去掉整行 // 注释；prod.js 比它新时重写。去掉注释后还有 59B 字样就不写（并说一声）。"""
+    src, dst = (os.path.join(SHELL_DIR, f) for f in PUBLIC_JS)
+    try:
+        if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+            return
+        js = "\n".join(ln for ln in open(src, encoding="utf-8").read().split("\n") if not ln.lstrip().startswith("//"))
+    except OSError:
+        return
+    leak = PUBLIC_WORD.search(js)
+    if leak:
+        print(f"{time.strftime('%F %T')} prod.js 去掉注释后还有 59B 字样（…{js[max(0, leak.start() - 60):leak.end() + 60]!r}…），公开版脚本不更新",
+              file=sys.stderr, flush=True)
+        return
+    tmp = f"{dst}.{socket.gethostname()}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(js)
+    os.replace(tmp, dst)
+    print(f"{time.strftime('%F %T')} 更新了公开版脚本 {dst}", flush=True)
 
 
 def main():
@@ -1840,11 +2853,37 @@ def main():
     a = ap.parse_args()
     me = os.path.abspath(__file__)
     # 这些文件一改，刷新进程就用新代码重启：本脚本，和它 import 的、这个页面自己的模块（别的会话的报告模块不在里面）
-    watch = [me] + [os.path.join(HERE, f) for f in ("prod_downstream_charts.py",)]
+    watch = [me] + [os.path.join(HERE, f) for f in ("prod_downstream_charts.py", "prod_samples_tab.py", "prod_code_breakdown.py")]
 
     def stamp():
         return tuple(os.path.getmtime(f) if os.path.exists(f) else 0 for f in watch)
     born = stamp()
+    if a.loop:
+        # 改了代码立刻换新代码（用户 12-01："你能让页面立刻更新吗"）：一个后台线程每 5 秒看一次这些文件，变了、能编译就马上用新代码重启自己，
+        # 不等手上这一轮生成完（页面是写临时文件再换名，半路重启不会留下半截页面）。编译不过就接着用旧代码，并说一声
+        def watch_code():
+            seen = born
+            while True:
+                time.sleep(5)
+                try:
+                    sync_public_js()           # prod.js 改了，公开版脚本 5 秒内跟上
+                except Exception:
+                    pass
+                try:
+                    now = stamp()
+                    if now == seen:
+                        continue
+                    seen = now
+                    for f in watch:
+                        if os.path.exists(f):
+                            compile(open(f, encoding="utf-8").read(), f, "exec")
+                    print(f"{time.strftime('%F %T')} 脚本有更新，立刻用新代码重启", flush=True)
+                    os.execv(sys.executable, [sys.executable, me] + sys.argv[1:])
+                except SyntaxError as e:
+                    print(f"{time.strftime('%F %T')} 脚本有更新但编译不过（{e}），继续用旧代码", file=sys.stderr, flush=True)
+                except OSError:
+                    pass
+        threading.Thread(target=watch_code, daemon=True).start()
     while True:
         try:
             for out in write_once():

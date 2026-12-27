@@ -1,0 +1,761 @@
+diff --git a/dpl/data/pack_plan_32k.py b/dpl/data/pack_plan_32k.py
+index ede584f..cfc4a57 100644
+--- a/dpl/data/pack_plan_32k.py
++++ b/dpl/data/pack_plan_32k.py
+@@ -60,11 +60,51 @@ from typing import Any, Optional, Sequence
+ 
+ import numpy as np
+ 
+-__all__ = ["FORMAT", "BLOCK_DTYPE", "CORE_DTYPE", "NO_TEACHER", "FLAG_LAST", "FLAG_FULL", "ALGOS", "pass_seed",
++__all__ = ["FORMAT", "FORMAT_2", "parse_prefixes_v2", "BLOCK_DTYPE", "CORE_DTYPE", "NO_TEACHER", "FLAG_LAST", "FLAG_FULL", "ALGOS", "pass_seed",
+            "cache_prefix_key", "read_idx", "Corpus", "load_corpus", "cache_doc_map", "teacher_layout", "plan", "verify",
+            "dump_rows", "PackPlan"]
+ 
+ FORMAT = "dpl.pack_plan_32k/1"
++# /2 (2026-11-21, written by dpl.data.pack_plan_32k_par; the planners of this module and of pack_plan_32k_prepack still
++# write /1): manifest.json holds only what the dataloader reads (format, created_at, blend, params W / n_rows /
++# rows_per_shard, shards name / row_lo / row_hi); prefixes.json = {"root": {id: dir}, "prefix": {prefix id: {key,
++# tk: {idx, path}, tc: {path, unit_lo, parts}}}} with paths written "<$id>/rest" = root[id]/rest (tk.path = the token
++# file, tk.idx = the index the plan's documents come from, tc.path = the prefix's teacher-cache directory, unit u of the
++# prefix = tc.path/parts/b[j]-b[j+1] with j = u - unit_lo, parts null = tc.path itself); no teacher_units.json; per-prefix statistics in prefixes_stats.json, everything else (code, inputs,
++# parameters, statistics, shard sizes and sha256) in manifest_details.json. Row shards are unchanged.
++FORMAT_2 = "dpl.pack_plan_32k/2"
++
++
++def parse_prefixes_v2(raw: dict) -> list[dict]:
++    """prefixes.json of a format /2 plan -> prefixes in id order, paths resolved:
++    {key, tk_path (token file), tk_idx, tc_path, tc_idx, tc_unit_lo, tc_parts (["parts/b0-b1", ...] or [""])}."""
++    if not (isinstance(raw, dict) and isinstance(raw.get("root"), dict) and isinstance(raw.get("prefix"), dict)):
++        raise ValueError("prefixes.json has no root / prefix tables")
++    roots, table = raw["root"], raw["prefix"]
++    if set(table) != {str(i) for i in range(len(table))}:
++        raise ValueError("prefixes.json: the prefix keys are not the prefix ids 0 .. n - 1")
++
++    def path(x: str) -> str:
++        if x.startswith("<$"):
++            rid, sep, rest = x[2:].partition(">/")
++            if not sep or rid not in roots:
++                raise ValueError(f"{x}: no root {rid!r} in the root table")
++            return f"{roots[rid]}/{rest}"
++        return x
++
++    out = []
++    for i in range(len(table)):
++        p = table[str(i)]
++        tk, tc = p["tk"], p["tc"]
++        q = {"key": p["key"], "tk_path": path(tk["path"]), "tk_idx": path(tk["idx"])}
++        if tc is None:
++            q.update(tc_path=None, tc_idx=None, tc_unit_lo=None, tc_parts=[])
++        else:
++            b = tc["parts"]
++            q.update(tc_path=path(tc["path"]), tc_idx=path(tc["idx"]) if "idx" in tc else None, tc_unit_lo=int(tc["unit_lo"]),
++                     tc_parts=[""] if b is None else [f"parts/{x}-{y}" for x, y in zip(b, b[1:])])
++        out.append(q)
++    return out
+ W_DEFAULT = 32768
+ ROWS_PER_SHARD = 1_000_000
+ FLAG_LAST, FLAG_FULL = 1, 2
+@@ -786,11 +826,31 @@ class PackPlan:
+     def __init__(self, root: str | os.PathLike):
+         self.root = Path(root)
+         self.manifest = json.load(open(self.root / "manifest.json"))
+-        if self.manifest.get("format") != FORMAT:
+-            raise ValueError(f"{root}: format {self.manifest.get('format')!r} != {FORMAT!r}")
+-        self.prefixes = json.load(open(self.root / "prefixes.json"))
+-        tu = self.root / "teacher_units.json"
+-        self.teacher_units: list[str] = json.load(open(tu))["units"] if tu.exists() else []
++        self.format = self.manifest.get("format")
++        if self.format not in (FORMAT, FORMAT_2):
++            raise ValueError(f"{root}: format {self.format!r} is neither {FORMAT!r} nor {FORMAT_2!r}")
++        raw = json.load(open(self.root / "prefixes.json"))
++        if self.format == FORMAT_2:
++            # prefixes[i] = prefix i with its paths resolved (parse_prefixes_v2); the statistics and the plan's details
++            # are files of their own; the teacher units come from every prefix's tc.unit_lo / tc.parts
++            self.prefixes = parse_prefixes_v2(raw)
++            ps, md = self.root / "prefixes_stats.json", self.root / "manifest_details.json"
++            st = json.load(open(ps)) if ps.exists() else {}
++            self.prefix_stats = [st.get(str(i), {}) for i in range(len(self.prefixes))]
++            self.details = json.load(open(md)) if md.exists() else {}
++            n_units = max([p["tc_unit_lo"] + len(p["tc_parts"]) for p in self.prefixes if p["tc_path"]], default=0)
++            self.teacher_units: list = [None] * n_units
++            for p in self.prefixes:
++                if p["tc_path"]:
++                    name = os.path.basename(p["tc_path"].rstrip("/"))
++                    for j, part in enumerate(p["tc_parts"]):
++                        self.teacher_units[p["tc_unit_lo"] + j] = f"{name}/{part}" if part else name
++        else:
++            self.prefixes = raw
++            self.prefix_stats = raw
++            self.details = self.manifest
++            tu = self.root / "teacher_units.json"
++            self.teacher_units = json.load(open(tu))["units"] if tu.exists() else []
+         self.W = int(self.manifest["params"]["W"])
+         self.n_rows = int(self.manifest["params"]["n_rows"])
+         self.rows_per_shard = int(self.manifest["params"]["rows_per_shard"])
+@@ -825,7 +885,8 @@ class PackPlan:
+ 
+     def token_file(self, prefix: int) -> np.ndarray:
+         if prefix not in self._bins:
+-            self._bins[prefix] = np.memmap(self.prefixes[prefix]["path"] + ".bin", np.int32, "r")
++            p = self.prefixes[prefix]
++            self._bins[prefix] = np.memmap(p["tk_path"] if self.format == FORMAT_2 else p["path"] + ".bin", np.int32, "r")
+         return self._bins[prefix]
+ 
+     def tokens(self, b, label: bool = False) -> np.ndarray:
+@@ -843,6 +904,19 @@ class PackPlan:
+         r = int(b["tc_row"])
+         return self.teacher_units[int(b["tc_unit"])], r, r + int(b["len"]) - (int(b["flags"]) & FLAG_LAST)
+ 
++    def teacher_dir(self, b) -> str:
++        """Format /2: the directory of block ``b``'s teacher rows = its prefix's tc.path / parts[tc_unit - unit_lo] (the
++        way the dataloader finds it); a tc_unit outside the prefix's units is an error."""
++        if self.format != FORMAT_2:
++            raise ValueError("teacher_dir needs a format /2 plan (a /1 plan names units relative to a teacher root)")
++        if int(b["tc_unit"]) == NO_TEACHER:
++            raise ValueError("plan built without a teacher cache")
++        p = self.prefixes[int(b["prefix"])]
++        j = int(b["tc_unit"]) - p["tc_unit_lo"]
++        if not (p["tc_path"] and 0 <= j < len(p["tc_parts"])):
++            raise ValueError(f"tc_unit {int(b['tc_unit'])} is not a unit of prefix {int(b['prefix'])}")
++        return f"{p['tc_path']}/{p['tc_parts'][j]}" if p["tc_parts"][j] else p["tc_path"]
++
+     def describe(self, i: int) -> str:
+         sg = self.segments(i)
+         parts = [f"row {i}"]
+diff --git a/dpl/data/pack_plan_32k_par.py b/dpl/data/pack_plan_32k_par.py
+index 353b0cb..8922f98 100644
+--- a/dpl/data/pack_plan_32k_par.py
++++ b/dpl/data/pack_plan_32k_par.py
+@@ -1,5 +1,8 @@
+ """dpl.data.pack_plan_32k_par - PARALLEL offline pack plan over the documents a teacher cache holds (in progress or
+-finished). Same plan format as dpl.data.pack_plan_32k (PackPlan reads it unchanged), same data rules as
++finished). Writes plan format dpl.pack_plan_32k/2 (2026-11-21: manifest.json = what the dataloader reads,
++manifest_details.json = everything else, prefixes.json = {root: {id: dir}, prefix: {id: {key, tk: {idx, path}, tc: {path,
++unit_lo, parts}}}} with paths "<$id>/rest", prefixes_stats.json, no teacher_units.json; row shards as in /1;
++PackPlan reads both formats), same data rules as
+ dpl.data.pack_plan_32k_prepack (user 2026-11-05: what we train on is decided by the corpus data.idx; only documents the
+ cache already holds, from a snapshot = the "index"; prefixes without any are skipped), but every stage runs in parallel
+ and in bounded memory (user 2026-11-09: "写个新的packing parallel的代码，别再傻傻单线程了"; next target 25T tokens).
+@@ -34,8 +37,8 @@ Stages (work directory <out>.work by default; every stage is resumable: finished
+             carried across segments) -> rows/c<s>.order.npy (stream index of every placed block, row order),
+             rows/c<s>.nblocks.npy, rows/c<s>.state.npz (buffer after the segment)
+   assemble  per shard (parallel): the rows' records gathered from the streams, rows_per_shard rows per shard, the first
+-            n_rows rows; manifest, prefixes.json, teacher_units.json, snapshot copy; written to <out>.building and
+-            renamed to <out>
++            n_rows rows; manifest.json, manifest_details.json, prefixes.json, prefixes_stats.json, snapshot copy;
++            written to <out>.building and renamed to <out>
+   verify    independent parallel checks (see verify()).
+ """
+ from __future__ import annotations
+@@ -47,6 +50,7 @@ import json
+ import math
+ import os
+ import platform
++import re
+ import shutil
+ import subprocess
+ import sys
+@@ -58,9 +62,9 @@ from typing import Any, Optional, Sequence
+ 
+ import numpy as np
+ 
+-from dpl.data.pack_plan_32k import (BLOCK_DTYPE, FLAG_FULL, FLAG_LAST, FORMAT, NO_TEACHER, ROWS_PER_SHARD, W_DEFAULT,
+-                                    PackPlan, _code_info, _now, _row_stats, _shard_name, cache_prefix_key, read_idx,
+-                                    sha_file)
++from dpl.data.pack_plan_32k import (BLOCK_DTYPE, FLAG_FULL, FLAG_LAST, FORMAT, FORMAT_2, NO_TEACHER, ROWS_PER_SHARD,
++                                    W_DEFAULT, PackPlan, _code_info, _now, _row_stats, _shard_name, cache_prefix_key,
++                                    parse_prefixes_v2, read_idx, sha_file)
+ from dpl.data.pack_plan_32k_prepack import (_cache_idx_path, _idx_arrays, _load_snapshot, _removed_pre_ids,
+                                             _resolve_unit)
+ 
+@@ -228,6 +232,71 @@ def _save_json(path: Path, obj: Any, indent: Optional[int] = None) -> None:
+     os.replace(tmp, path)
+ 
+ 
++def _prefix_list(raw) -> list:
++    """prefixes.json of a plan in id order (each entry has "key"): a list in format /1, {"root", "prefix"} in format /2
++    (paths resolved by parse_prefixes_v2); {"<id>": entry} of the first /2 draft of 2026-11-21 is read too."""
++    if isinstance(raw, list):
++        return list(raw)
++    if isinstance(raw, dict) and "prefix" in raw and "root" in raw:
++        return parse_prefixes_v2(raw)
++    return [raw[str(i)] for i in range(len(raw))]
++
++
++def _dumps_prefixes(obj: Any) -> str:
++    """JSON text of a format /2 prefixes.json: json.dumps(indent=4) with every list of integers on one line
++    ("parts": [0, 75351, 152970])."""
++    s = json.dumps(obj, indent=4)
++    return re.sub(r"\[\n\s+(-?\d+(?:,\n\s+-?\d+)*)\n\s*\]",
++                  lambda m: "[" + ", ".join(x.strip() for x in m.group(1).split(",")) + "]", s)
++
++
++def _save_text(path: Path, text: str) -> None:
++    tmp = path.with_name(f"{path.name}.tmp{os.getpid()}")
++    with open(tmp, "w") as f:
++        f.write(text)
++    os.replace(tmp, path)
++
++
++def _tc_units(unit_rel: Sequence[str], ix: np.ndarray, name: str) -> tuple[int, Optional[list]]:
++    """(unit_lo, parts) of a prefix whose teacher units are unit_rel[ix] (sorted): the units must be consecutive in the
++    teacher-pass plan, all in directory ``name``, and either one unit ``name`` (parts None) or the chain
++    ``name/parts/b0-b1``, ``name/parts/b1-b2``, ... (parts [b0, b1, ...])."""
++    ix = np.asarray(ix, np.int64)
++    if not len(ix) or (np.diff(ix) != 1).any():
++        raise RuntimeError(f"{name}: its teacher units are not consecutive in the teacher-pass plan")
++    units = [unit_rel[int(i)] for i in ix]
++    if units == [name]:
++        return int(ix[0]), None
++    b = []
++    for u in units:
++        d, sep, rest = u.partition("/parts/")
++        lo, dash, hi = rest.partition("-")
++        if d != name or not sep or not dash or not (lo.isdigit() and hi.isdigit()) or (b and int(lo) != b[-1]):
++            raise RuntimeError(f"{name}: teacher unit {u} is not the next part of {name}")
++        b = b or [int(lo)]
++        b.append(int(hi))
++    return int(ix[0]), b
++
++
++def _plan_meta(root: str) -> dict:
++    """A plan's metadata in one shape for both formats: man (manifest.json), det (the details: manifest_details.json in
++    /2, the manifest itself in /1), prefixes and stats (lists in id order), shards (name, row_lo, row_hi + sizes, sha256
++    and counts)."""
++    man = json.load(open(os.path.join(root, "manifest.json")))
++    raw = json.load(open(os.path.join(root, "prefixes.json")))
++    pre = _prefix_list(raw)
++    if man.get("format") == FORMAT_2:
++        det = json.load(open(os.path.join(root, "manifest_details.json")))
++        stats = _prefix_list(json.load(open(os.path.join(root, "prefixes_stats.json"))))
++        by_name = {r["name"]: r for r in det.get("shards", [])}
++        shards = [{**by_name.get(r["name"], {}), **r} for r in man["shards"]]
++    elif man.get("format") == FORMAT:
++        det, stats, shards = man, pre, man["shards"]
++    else:
++        raise ValueError(f"{root}: format {man.get('format')!r} is neither {FORMAT!r} nor {FORMAT_2!r}")
++    return {"man": man, "det": det, "prefixes": pre, "stats": stats, "shards": shards, "raw_prefixes": raw}
++
++
+ def _parts(n_jobs: int, part: tuple[int, int]) -> list[int]:
+     i, n = part
+     if not (n >= 1 and 0 <= i < n):
+@@ -375,7 +444,7 @@ def excl(work: str, procs: int = 16, log=_log_default) -> None:
+         if sha_file(os.path.join(ent["path"], "manifest.json")) != ent["manifest_sha256"]:
+             raise ValueError(f"{ent['path']}: manifest changed since init")
+         man = json.load(open(os.path.join(ent["path"], "manifest.json")))
+-        old = json.load(open(os.path.join(ent["path"], "prefixes.json")))
++        old = _prefix_list(json.load(open(os.path.join(ent["path"], "prefixes.json"))))
+         newid = np.array([kid.get(p["key"], -1) for p in old], np.int64)     # old prefix id -> new id / -1
+         for s in man["shards"]:
+             jobs.append((work, c, ent["path"], s["name"], newid, len(cfg["prefixes"])))
+@@ -801,7 +870,7 @@ def _write_shard(a) -> dict:
+ def assemble(work: str, out: str, procs: int = 16, log=_log_default) -> dict:
+     t0 = time.time()
+     C = _cfg(work)
+-    cfg, smeta = C["cfg"], C["smeta"]
++    cfg, smeta, su = C["cfg"], C["smeta"], C["su"]
+     out = str(out).rstrip("/")
+     if os.path.exists(out):
+         raise FileExistsError(out)
+@@ -833,28 +902,51 @@ def assemble(work: str, out: str, procs: int = 16, log=_log_default) -> dict:
+             agg[kx] = max(agg[kx], r[kx]) if kx in ("blocks_per_row_max", "pad_max") else agg[kx] + r[kx]
+     infos = [json.load(open(Path(work) / "draws" / f"p{j:05d}.json")) for j in range(P)]
+     share = placed_t / max(placed_t.sum(), 1)
+-    prefixes = []
++    # prefixes.json: where every prefix's data is, paths written "<$id>/rest" with the root table in order of first use
++    # (tk.idx, tk.path, tc.path of prefix 0, then prefix 1, ...); the teacher units of a prefix are the
++    # consecutive range [unit_lo, unit_lo + len(parts) - 1) of the teacher-pass plan (a block's tc_unit)
++    roots: dict[str, str] = {}
++
++    def rel(path: str, depth: int) -> str:
++        r, rest = path, []
++        for _ in range(depth):
++            r, tail = os.path.split(r)
++            rest.insert(0, tail)
++        if r not in roots:
++            roots[r] = str(len(roots))
++        return f"<${roots[r]}>/" + "/".join(rest)
++
++    table, pstats = {}, {}
+     for j, p in enumerate(cfg["prefixes"]):
+         x = infos[j]
+-        prefixes.append({"id": j, "key": p["key"], "path": p["path"], "weight": p["weight"],
+-                         "weight_blend": p["weight_blend"], "cache_path": p["path"],
+-                         "cache_dir_key": cache_prefix_key(p["path"]), "cache_numbering_idx": x["cache_numbering_idx"],
+-                         "index_idx": x.get("index_idx", p["path"] + ".idx"),
+-                         "cache_renumbered": x["cache_renumbered"], "avail_docs": x["avail_docs"],
+-                         "avail_blocks": x["avail_blocks"], "avail_tokens": x["avail_tokens"],
+-                         "excluded_blocks": x["excluded_blocks"], "draws_to_t_max": x["draws"],
+-                         "passes_to_t_max": x["passes"], "blocks_placed": int(placed_b[j]),
+-                         "tokens_placed": int(placed_t[j]),
+-                         "epochs_over_available": placed_t[j] / x["avail_tokens"] if x["avail_tokens"] else 0.0,
+-                         "share_placed": float(share[j])})
+-    _save_json(Path(build) / "prefixes.json", prefixes, indent=1)
+-    _save_json(Path(build) / "teacher_units.json",
+-               {"roots": [smeta["cache_root"]], "units": smeta["unit_rel"],
+-                "note": "tc_unit = unit index of the teacher-pass plan"})
++        tk_idx = x.get("index_idx", p["path"] + ".idx")
++        name = cache_prefix_key(p["path"])
++        tc_path = os.path.join(smeta["cache_root"], name)
++        unit_lo, parts = _tc_units(smeta["unit_rel"], _unit_ix(su, p["snapshot_prefix_id"]), name)
++        # tk.path = the blend prefix's token file (tok addresses), tk.idx = the index the plan's documents come from
++        # (doc numbers), tc.path = the prefix's teacher-cache directory (keyed by the blend path); cache_doc numbers are
++        # the cache's own (its parts/*/docs.idx), so the cache numbering idx is not written
++        table[str(j)] = {"key": p["key"],
++                         "tk": {"idx": rel(tk_idx, 2), "path": rel(p["path"] + ".bin", 2)},
++                         "tc": {"path": rel(tc_path, 1), "unit_lo": unit_lo, "parts": parts}}
++        pstats[str(j)] = {"key": p["key"], "weight": p["weight"], "weight_blend": p["weight_blend"],
++                          "avail_docs": x["avail_docs"], "avail_blocks": x["avail_blocks"],
++                          "avail_tokens": x["avail_tokens"], "excluded_blocks": x["excluded_blocks"],
++                          "draws_to_t_max": x["draws"], "passes_to_t_max": x["passes"],
++                          "blocks_placed": int(placed_b[j]), "tokens_placed": int(placed_t[j]),
++                          "epochs_over_available": placed_t[j] / x["avail_tokens"] if x["avail_tokens"] else 0.0,
++                          "share_placed": float(share[j])}
++    prefixes = {"root": {i: r for r, i in roots.items()}, "prefix": table}
++    flat = parse_prefixes_v2(prefixes)
++    for j, (q, p) in enumerate(zip(flat, cfg["prefixes"])):
++        if not (q["tk_path"] == p["path"] + ".bin" and q["tk_idx"] == infos[j].get("index_idx", p["path"] + ".idx")):
++            raise RuntimeError(f"{p['key']}: prefixes.json paths do not resolve back")
++    _save_text(Path(build) / "prefixes.json", _dumps_prefixes(prefixes))
++    _save_json(Path(build) / "prefixes_stats.json", pstats, indent=4)
+     os.makedirs(Path(build) / "snapshot")
+     for f in ("units.npz", "snapshot.json"):
+         shutil.copy2(os.path.join(cfg["snapshot"], f), Path(build) / "snapshot" / f)
+-    ep = np.array([p["epochs_over_available"] for p in prefixes])
++    ep = np.array([pstats[str(j)]["epochs_over_available"] for j in range(P)])
+     w = np.array([p["weight"] for p in cfg["prefixes"]])
+     stats = {**agg, "pad_fraction": agg["pad_tokens"] / (agg["rows"] * W),
+              "blocks_per_row_mean": agg["blocks"] / agg["rows"],
+@@ -862,8 +954,34 @@ def assemble(work: str, out: str, procs: int = 16, log=_log_default) -> dict:
+              "epochs_over_available": {"p50": float(np.median(ep)), "p99": float(np.quantile(ep, 0.99)),
+                                        "max": float(ep.max())},
+              "blend_share_max_abs_dev": float(np.abs(share - w).max()), "seconds": round(time.time() - t0, 1)}
+-    manifest = {
+-        "format": FORMAT, "mode": MODE, "created_at": _now(),
++    created = _now()
++    # manifest.json: only what the dataloader reads
++    manifest = {"format": FORMAT_2, "created_at": created, "blend": cfg["blend"],
++                "params": {"W": W, "n_rows": n_rows, "rows_per_shard": rps},
++                "shards": [{"name": r["name"], "row_lo": r["row_lo"], "row_hi": r["row_hi"]} for r in shards]}
++    rows_of_block = ("[tc_row, tc_row + len - (flags & 1)) of every row file in "
++                     "prefixes[prefix].tc_path / tc_parts[tc_unit - tc_unit_lo]")
++    shard_keys = ("name", "rows", "blocks", "tokens", "pad_tokens", "pad_fraction", "full_block_rows", "blocks_per_row_max",
++                  "pad_max", "rows_pad_gt_1024", "rows_pad_gt_half", "blocks_bytes", "nblocks_bytes", "blocks_sha256",
++                  "nblocks_sha256")
++    details = {
++        "note": "everything about the plan the dataloader does not read; manifest.json holds what it reads",
++        "history": [f"{created[:10]} written as {FORMAT_2} by the code below"],
++        "files": {
++            "prefixes.json": "{root: {id: directory}, prefix: {prefix id: {key, tk: {idx, path}, tc: {path, unit_lo, "
++                             "parts}}}}: a path '<$id>/rest' is root[id]/rest; tk.path = the token file (.bin), tk.idx = "
++                             "the index the plan's documents come from, tc.path = the prefix's teacher-cache directory, "
++                             "tc.unit_lo / tc.parts = its teacher units: unit u (a block's tc_unit) is "
++                             "tc.path/parts/b[j]-b[j+1], j = u - unit_lo (parts null: tc.path itself)",
++            "prefixes_stats.json": "{prefix id: {key, weight, weight_blend, avail_*, draws/passes, *_placed, ...}}",
++            "rows_<lo>-<hi>.nblocks.npy": "uint16[rows]: blocks of each row",
++            "rows_<lo>-<hi>.blocks.npy": "block_dtype[blocks]: the blocks of the shard's rows, in row order",
++            "manifest_details.json": "everything else about the plan: history, file descriptions, the generator's code, "
++                                     "inputs, parameters, format notes, statistics, shard sizes and sha256",
++            "snapshot/": "the teacher-cache snapshot the plan was packed against",
++            "manifest.json": "what the dataloader reads: format, created_at, blend, params (W, n_rows, rows_per_shard), "
++                             "shards (name, row_lo, row_hi)"},
++        "mode": MODE,
+         "code": {**_code_info(), "par_module": __file__, "par_module_sha256": sha_file(__file__),
+                  "par_core": str(_SRC), "par_core_sha256": sha_file(_SRC)},
+         "inputs": {"blend": cfg["blend"], "blend_sha256": cfg["blend_sha256"], "split": "train",
+@@ -874,7 +992,7 @@ def assemble(work: str, out: str, procs: int = 16, log=_log_default) -> dict:
+                    "snapshot": {k: smeta[k] for k in ("created_at", "tc_plan", "tc_plan_sha256", "units", "complete",
+                                                        "partial", "missing", "committed_docs", "committed_rows")},
+                    "work": os.path.abspath(work)},
+-        "params": {"W": W, "n_rows": n_rows, "rows_per_shard": rps, "seed": cfg["seed"], "algo": "first_fit",
++        "params": {"seed": cfg["seed"], "algo": "first_fit",
+                    "buffer_tokens": cfg["buffer_tokens"], "segment_rows": cfg["segment_rows"],
+                    "n_segments": S, "t_max": cfg["t_max"], "time_margin": cfg["time_margin"],
+                    "draw_unit": "block; per prefix pass 0 = permutation of the available blocks minus those of the "
+@@ -886,18 +1004,21 @@ def assemble(work: str, out: str, procs: int = 16, log=_log_default) -> dict:
+                                "first-fit pass packs the whole stream with the buffer carried across segments "
+                                "(rows == the sequential planner's on the same draws)"},
+         "training": cfg["training"],
+-        "teacher": {"roots": [smeta["cache_root"]], "units": len(smeta["unit_rel"]), "units_file": "teacher_units.json",
+-                    "rows_of_block": "[tc_row, tc_row + len - (flags & 1)) of every row file in <root>/units[tc_unit]"},
++        "teacher": {"units": len(smeta["unit_rel"]), "rows_of_block": rows_of_block},
+         "row_rule": "row i = the i-th training sample consumed (Megatron consumed_samples order)",
+         "block_dtype": {n: str(BLOCK_DTYPE.fields[n][0]) for n in BLOCK_DTYPE.names},
+-        "read": {"tokens": "int32 tokens [tok, tok + len) of prefixes[prefix].path + '.bin'",
+-                 "teacher": "rows [tc_row, tc_row + len - (flags & 1)) of <teacher root>/units[tc_unit]/<row file>",
+-                 "doc": "number in the plan's document index (prefixes[].index_idx: the corpus data.idx, or "
+-                        "<inputs.index_root>/<key>/data.idx when an index root is set); cache_doc: number in the teacher "
+-                        "cache's numbering"},
++        "read": {"tokens": "int32 tokens [tok, tok + len) of prefix[prefix].tk.path",
++                 "teacher": "rows [tc_row, tc_row + len - (flags & 1)) of every row file in teacher unit tc_unit: "
++                            "prefix[prefix].tc.path/parts/b[j]-b[j+1], j = tc_unit - tc.unit_lo",
++                 "doc": "number in prefix[prefix].tk.idx; cache_doc: the teacher cache's own document number (doc_idx "
++                        "in its parts/*/docs.idx; " + (f"the unfiltered numbering of {os.path.basename(cfg['numbering_root'])})"
++                                                       if cfg.get("numbering_root") else
++                                                       "the numbering of the blend prefix's data.idx)")},
+         "flags": {"1": "last block of the document (ends with EOD)", "2": "len == W"},
+-        "shards": shards, "stats": stats}
+-    _save_json(Path(build) / "manifest.json", manifest, indent=1)
++        "stats": stats,
++        "shards": [{k: r[k] for k in shard_keys} for r in shards]}
++    _save_json(Path(build) / "manifest_details.json", details, indent=4)
++    _save_json(Path(build) / "manifest.json", manifest, indent=4)
+     os.rename(build, out)
+     log(f"[assemble] wrote {out}: {agg['rows']:,} rows, {agg['tokens']:,} tokens, pad {stats['pad_fraction']:.4%}, "
+         f"epochs over available p50 {stats['epochs_over_available']['p50']:.4f} max "
+@@ -1121,44 +1242,92 @@ def verify(root: str, work: Optional[str] = None, procs: int = 16, e2e_rows: int
+     sampled rows (teacher next token == corpus next token)."""
+     t0 = time.time()
+     root = str(root).rstrip("/")
+-    man = json.load(open(os.path.join(root, "manifest.json")))
+-    work = work or man["inputs"]["work"]
++    meta = _plan_meta(root)
++    man, det, shard_recs = meta["man"], meta["det"], meta["shards"]
++    work = work or det["inputs"]["work"]
+     C = _cfg(work)
+-    cfg, smeta = C["cfg"], C["smeta"]
++    cfg, smeta, su = C["cfg"], C["smeta"], C["su"]
+     problems: list[str] = []
+ 
+     def bad(m):
+         problems.append(m)
+         log(f"[verify] PROBLEM {m}")
+ 
+-    if man.get("mode") != MODE:
++    if det.get("mode") != MODE:
+         bad("not a plan of dpl.data.pack_plan_32k_par")
+     if sha_file(cfg["blend"]) != cfg["blend_sha256"]:
+         bad("blend changed since planning")
+-    pre = json.load(open(os.path.join(root, "prefixes.json")))
++    pre, pstats = meta["prefixes"], meta["stats"]
+     P, W, n_rows = len(pre), int(man["params"]["W"]), int(man["params"]["n_rows"])
+-    if [p["key"] for p in pre] != [p["key"] for p in cfg["prefixes"]]:
+-        bad("prefixes.json != the work directory's prefixes")
++    if [p["key"] for p in pre] != [p["key"] for p in cfg["prefixes"]] or len(pstats) != P or \
++            [p.get("key") for p in pstats] != [p["key"] for p in pre]:
++        bad("prefixes.json / prefixes_stats.json != the work directory's prefixes")
++    elif man.get("format") == FORMAT_2:
++        # manifest.json holds exactly what the dataloader reads; every prefix's paths are the ones the plan was built on
++        if list(man) != ["format", "created_at", "blend", "params", "shards"] or man["blend"] != cfg["blend"] or \
++                list(man["params"]) != ["W", "n_rows", "rows_per_shard"] or \
++                any(list(r) != ["name", "row_lo", "row_hi"] for r in man["shards"]):
++            bad("manifest.json is not the format /2 manifest of this plan (fields or blend)")
++        if [r["name"] for r in det.get("shards", [])] != [r["name"] for r in man["shards"]]:
++            bad("manifest_details.json shards != manifest.json shards")
++        if os.path.exists(os.path.join(root, "teacher_units.json")):
++            bad("teacher_units.json in a format /2 plan (the units are in prefixes.json)")
++        raw = meta["raw_prefixes"]
++        if list(raw) != ["root", "prefix"] or not raw["root"] or list(raw["root"]) != [str(i) for i in range(len(raw["root"]))]:
++            bad("prefixes.json: not {root: {0, 1, ...}, prefix: {...}}")
++        if open(os.path.join(root, "prefixes.json")).read() != _dumps_prefixes(raw):
++            bad("prefixes.json: not in the written JSON form (indent 4, integer lists on one line)")
++        used = {v[part][f].split(">/")[0][2:] for v in raw["prefix"].values() for part, f in
++                (("tk", "idx"), ("tk", "path"), ("tc", "path")) if v[part][f].startswith("<$")}
++        if used != set(raw["root"]):
++            bad(f"prefixes.json: roots used {sorted(used)} != roots listed {sorted(raw['root'])}")
++        covered = []
++        n_bad = 0
++        for j, (p, c) in enumerate(zip(pre, cfg["prefixes"])):
++            info = json.load(open(Path(work) / "draws" / f"p{j:05d}.json"))
++            v = raw["prefix"][str(j)]
++            tc_path = os.path.join(smeta["cache_root"], cache_prefix_key(c["path"]))
++            ix = _unit_ix(su, c["snapshot_prefix_id"])
++            units = [p["tc_path"] + ("/" + q if q else "") for q in p["tc_parts"]]
++            want = [os.path.join(smeta["cache_root"], smeta["unit_rel"][int(u)]) for u in ix]
++            ok = (list(v) == ["key", "tk", "tc"] and list(v["tk"]) == ["idx", "path"]
++                  and list(v["tc"]) == ["path", "unit_lo", "parts"]
++                  and p["tk_path"] == c["path"] + ".bin" and os.path.exists(p["tk_path"])
++                  and p["tk_idx"] == info.get("index_idx", c["path"] + ".idx")
++                  and p["tc_path"] == tc_path and os.path.isdir(tc_path)
++                  and p["tc_unit_lo"] == int(ix[0]) and units == want
++                  # a unit with committed rows exists (an in-progress cache may lack the others; no block names them)
++                  and all(os.path.isdir(u) for u, g in zip(units, ix) if int(su["n_committed"][g]) > 0))
++            covered += list(range(p["tc_unit_lo"], p["tc_unit_lo"] + len(p["tc_parts"])))
++            if not ok:
++                n_bad += 1
++                if n_bad <= 5:
++                    bad(f"prefixes.json entry {j} ({p.get('key')}): fields, paths or teacher units differ from what the "
++                        f"plan was built on")
++        if len(covered) != len(set(covered)):
++            bad("prefixes.json: two prefixes own the same teacher unit")
++        if n_bad > 5:
++            bad(f"prefixes.json: {n_bad} entries with wrong fields or paths")
+     S = cfg["n_segments"]
+     max_pad = W // 2 if max_pad is None else int(max_pad)
+     chunk_rows = _chunk_rows(work, S)
+     base = _stream_base(work, S)
+     row_off = np.zeros(S + 1, np.int64)
+     np.cumsum(chunk_rows, out=row_off[1:])
+-    if sum(r["row_hi"] - r["row_lo"] for r in man["shards"]) != n_rows or man["shards"][0]["row_lo"] != 0 or any(
+-            a["row_hi"] != b["row_lo"] for a, b in zip(man["shards"], man["shards"][1:])):
++    if sum(r["row_hi"] - r["row_lo"] for r in shard_recs) != n_rows or shard_recs[0]["row_lo"] != 0 or any(
++            a["row_hi"] != b["row_lo"] for a, b in zip(shard_recs, shard_recs[1:])):
+         bad("shards do not cover [0, n_rows)")
+     _lib()
+     pad_max = n_sparse = 0
+     with _pool(procs) as pool:
+         for msgs, pm, ns in pool.imap(_v_shard, [(root, r, W, P, work, row_off, chunk_rows, base, max_pad)
+-                                                 for r in man["shards"]]):
++                                                 for r in shard_recs]):
+             for m in msgs:
+                 bad(m)
+             pad_max, n_sparse = max(pad_max, pm), n_sparse + ns
+         if n_sparse:
+             bad(f"{n_sparse} rows with more than {max_pad} padding tokens (largest {pad_max})")
+-        log(f"[verify] {len(man['shards'])} shards checked, largest padding of a row {pad_max} ({time.time() - t0:.0f}s)")
++        log(f"[verify] {len(shard_recs)} shards checked, largest padding of a row {pad_max} ({time.time() - t0:.0f}s)")
+         for msgs in pool.imap_unordered(_v_stream, [(work, s) for s in range(S)]):
+             for m in msgs:
+                 bad(m)
+@@ -1172,13 +1341,12 @@ def verify(root: str, work: Optional[str] = None, procs: int = 16, e2e_rows: int
+             for m in msgs:
+                 bad(m)
+         log(f"[verify] {P} prefixes' draws checked ({time.time() - t0:.0f}s)")
+-    placed = np.zeros(P, np.int64)
+-    for p in pre:
+-        placed[p["id"]] = p["tokens_placed"]
+-    if int(placed.sum()) != int(man["stats"]["tokens"]):
+-        bad("prefixes.json placed tokens != manifest tokens")
+-    summary = {"rows": n_rows, "blocks": man["stats"]["blocks"], "tokens": man["stats"]["tokens"],
+-               "pad_fraction": man["stats"]["pad_fraction"], "pad_max_row": pad_max,
++    placed = np.array([int(p["tokens_placed"]) for p in pstats], np.int64)
++    if int(placed.sum()) != int(det["stats"]["tokens"]) or \
++            int(placed.sum()) != sum(int(r["tokens"]) for r in shard_recs):
++        bad("per-prefix placed tokens != the plan's tokens")
++    summary = {"format": man.get("format"), "rows": n_rows, "blocks": det["stats"]["blocks"], "tokens": det["stats"]["tokens"],
++               "pad_fraction": det["stats"]["pad_fraction"], "pad_max_row": pad_max,
+                "rows_pad_gt_max_pad": n_sparse, "max_pad": max_pad, "segments_checked": S, "prefixes_checked": P}
+     if e2e_rows:
+         rd = PackPlan(root)
+@@ -1190,7 +1358,9 @@ def verify(root: str, work: Optional[str] = None, procs: int = 16, e2e_rows: int
+                 unit, r0, r1 = rd.teacher_rows(b)
+                 u = int(b["tc_unit"])
+                 if u not in nt:
+-                    nt[u] = np.memmap(os.path.join(smeta["cache_root"], unit, "next_token_id_and_rank.bin"), np.uint32, "r")
++                    # /2: the directory the dataloader reads (prefixes[prefix].tc_path + the unit's part)
++                    ud = rd.teacher_dir(b) if rd.format == FORMAT_2 else os.path.join(smeta["cache_root"], unit)
++                    nt[u] = np.memmap(os.path.join(ud, "next_token_id_and_rank.bin"), np.uint32, "r")
+                 got = (np.asarray(nt[u][r0:r1]) >> 8).astype(np.int64)
+                 checked += len(got)
+                 mism += int((got != toks[1:1 + len(got)]).sum())
+diff --git a/tests/test_pack_plan_32k_par.py b/tests/test_pack_plan_32k_par.py
+index b2ed723..41d34ff 100644
+--- a/tests/test_pack_plan_32k_par.py
++++ b/tests/test_pack_plan_32k_par.py
+@@ -213,9 +213,12 @@ def _build(env, name, rows=120, skip=(), cont=(), seg_rows=8, procs=2, blend=Non
+     return out, work
+ 
+ 
++def _details(out):
++    return json.load(open(os.path.join(out, "manifest_details.json")))
++
++
+ def _shas(out):
+-    m = json.load(open(os.path.join(out, "manifest.json")))
+-    return [(s["blocks_sha256"], s["nblocks_sha256"]) for s in m["shards"]]
++    return [(s["blocks_sha256"], s["nblocks_sha256"]) for s in _details(out)["shards"]]
+ 
+ 
+ def _check_addresses(env, out):
+@@ -232,6 +235,7 @@ def _check_addresses(env, out):
+             k, ln = int(b["k"]), int(b["len"])
+             assert plan.tokens(b).tolist() == d[k * W:k * W + ln]
+             unit, r0, r1 = plan.teacher_rows(b)
++            assert plan.teacher_dir(b) == str(env["tc"] / unit)      # format /2: tc_path of the prefix + the unit's part
+             nt = (np.fromfile(env["tc"] / unit / "next_token_id_and_rank.bin", "<u4") >> 8).tolist()
+             assert nt[r0:r1] == d[k * W + 1:k * W + 1 + (r1 - r0)]
+     return plan
+@@ -239,13 +243,13 @@ def _check_addresses(env, out):
+ 
+ def test_build_verify_addresses(env):
+     out, work = _build(env, "plan")
+-    man = json.load(open(os.path.join(out, "manifest.json")))
++    man = _details(out)
+     assert {s["key"][0]: s["reason"] for s in man["inputs"]["skipped"]} == {"C": "no committed teacher rows"}
+     assert man["stats"]["rows"] == 120 and man["stats"]["chunks_used"] > 3
+     s = par.verify(out, procs=2, e2e_rows=40, max_pad=W, log=lambda *a: None)
+     assert s["problems"] == [] and s["e2e"]["positions_checked"] > 1000
+     plan = _check_addresses(env, out)
+-    pre = {p["key"][0]: p for p in plan.prefixes}
++    pre = {p["key"][0]: p for p in plan.prefix_stats}
+     assert pre["E"]["epochs_over_available"] > 1 and pre["E"]["passes_to_t_max"] > 1
+     # no block twice before the prefix's pass is complete (draw table, pass by pass)
+     for j, p in enumerate(plan.prefixes):
+@@ -299,7 +303,7 @@ def test_plan_does_not_depend_on_the_segmentation(env):
+     for sr in (3, 8, 50):
+         out, _ = _build(env, f"seg_{sr}", seg_rows=sr)
+         assert _shas(out) == _shas(ref)
+-        a, b = (json.load(open(os.path.join(o, "manifest.json")))["stats"] for o in (out, ref))
++        a, b = (_details(o)["stats"] for o in (out, ref))
+         assert a["pad_max"] == b["pad_max"] and a["pad_tokens"] == b["pad_tokens"]
+ 
+ 
+@@ -338,6 +342,15 @@ def test_continue_from_avoids_phase1_blocks(env):
+         assert info["excluded_blocks"] == len(u1.get(key, ()))
+         if len(info["pass_starts"]) == 1:              # phase 2 stayed in its pass 0 -> nothing of phase 1 repeated
+             assert not (u1.get(key, set()) & u2[key])
++    # an earlier plan in format /1 (prefixes.json a list, one manifest) is continued the same way
++    old = str(env["tmp"] / "phase1_as_v1")
++    shutil.copytree(out1, old)
++    m1 = json.load(open(os.path.join(old, "manifest.json")))
++    json.dump({"format": "dpl.pack_plan_32k/1", "params": m1["params"], "shards": m1["shards"]},
++              open(os.path.join(old, "manifest.json"), "w"))
++    json.dump([{"id": j, "key": p["key"]} for j, p in enumerate(p1.prefixes)], open(os.path.join(old, "prefixes.json"), "w"))
++    out3, _ = _build(env, "phase2_from_v1", rows=20, skip=["E.jsonl-00000005", "D.jsonl-00000004"], cont=[old])
++    assert _shas(out3) == _shas(out2)
+ 
+ 
+ def test_subset_blend_continues_phase1(env):
+@@ -352,8 +365,9 @@ def test_subset_blend_continues_phase1(env):
+     assert par.verify(out2, procs=2, e2e_rows=10, max_pad=W, log=lambda *a: None)["problems"] == []
+     p1, p2 = pp.PackPlan(out1), _check_addresses(env, out2)
+     assert [p["key"][0] for p in p2.prefixes] == ["B", "A"] and [p["key"][0] for p in p1.prefixes][:2] == ["A", "B"]
+-    man = json.load(open(os.path.join(out2, "manifest.json")))
++    man = _details(out2)
+     assert man["inputs"]["prefixes_in_blend"] == 2 and man["inputs"]["blend"] == str(sub)
++    assert json.load(open(os.path.join(out2, "manifest.json")))["blend"] == str(sub)
+ 
+     def used(plan):
+         u = {}
+@@ -381,7 +395,7 @@ def test_subset_blend_continues_phase1(env):
+         _build(env, "p2_dup", rows=20, blend=dup)
+ 
+ 
+-def _index_tree(env, name, drop, shift=None):
++def _index_tree(env, name, drop, shift=None, bin_link=True):
+     """An idx-only tree over the corpus data.bin (the layout of ultra_v3_phase1_full_rtf500): per prefix a data.idx
+     without the documents ``drop[first letter of the key]`` (numbers of the cache numbering = data.bin order)."""
+     root = env["tmp"] / name
+@@ -399,6 +413,8 @@ def _index_tree(env, name, drop, shift=None):
+         if shift == key[0]:
+             pk_[1] += 4                                    # not the start of a document
+         _idx(root / key / "data.idx", lens[keep], pk_)
++        if bin_link:                                       # the tree's data.bin is the corpus data.bin (a link)
++            os.symlink(str(env["full"] / key / "data.bin"), str(root / key / "data.bin"))
+     return root, kept
+ 
+ 
+@@ -411,14 +427,15 @@ def test_index_root_decides_the_documents(env):
+     out, work = _build(env, "plan_index", rows=400, index=root)
+     assert par.verify(out, procs=2, e2e_rows=20, max_pad=W, log=lambda *a: None)["problems"] == []
+     plan = pp.PackPlan(out)
+-    man = json.load(open(os.path.join(out, "manifest.json")))
+-    assert man["inputs"]["index_root"] == str(root)
++    assert _details(out)["inputs"]["index_root"] == str(root)
+     seen = {}
+     for i in range(len(plan)):
+         for b in plan.row(i):
+             pr = plan.prefixes[int(b["prefix"])]
+             key, c, k, ln = pr["key"], int(b["cache_doc"]), int(b["k"]), int(b["len"])
+-            assert pr["index_idx"] == str(root / key / "data.idx")
++            # tk.idx = the index tree's idx (doc numbers), tk.path = the blend prefix's token file, tc keyed by the blend path
++            assert pr["tk_idx"] == str(root / key / "data.idx") and pr["tk_path"] == str(env["full"] / key / "data.bin")
++            assert pr["tc_path"] == str(env["tc"] / pp.cache_prefix_key(str(env["full"] / key / "data")))
+             assert kept[key][int(b["doc"])] == c           # doc = the number in the index tree's idx
+             d = env["docs"][key][c]
+             assert plan.tokens(b).tolist() == d[k * W:k * W + ln]
+@@ -429,7 +446,7 @@ def test_index_root_decides_the_documents(env):
+     # every prefix is drawn for more than one pass at 400 rows: exactly the cached documents the index tree keeps
+     assert seen == {"A": set(range(60)) - {3, 40}, "B": (set(range(15)) - {5, 7}) | {15, 17, 18}, "D": {0, 1},
+                     "E": set(range(6))}
+-    assert {p["key"][0]: p["avail_docs"] for p in plan.prefixes} == {"A": 58, "B": 16, "D": 2, "E": 6}
++    assert {p["key"][0]: p["avail_docs"] for p in plan.prefix_stats} == {"A": 58, "B": 16, "D": 2, "E": 6}
+     # without the index tree the corpus idx decides: B 2 is not drawn, A 3 and 40 are
+     out0, _ = _build(env, "plan_noindex", rows=400)
+     p0 = pp.PackPlan(out0)
+@@ -448,6 +465,94 @@ def test_index_root_decides_the_documents(env):
+         _build(env, "plan_index_shift", rows=400, index=root3)
+     with pytest.raises(ValueError, match="no <key>/data.idx"):
+         _build(env, "plan_index_missing", rows=400, index=env["tmp"] / "nowhere")
++    # tokens are read from the blend prefix's data.bin (tk.path), so an index tree needs no data.bin of its own
++    root4, _ = _index_tree(env, "rtf_nobin", drop, bin_link=False)
++    out4, _ = _build(env, "plan_index_nobin", rows=400, index=root4)
++    assert par.verify(out4, procs=2, e2e_rows=10, max_pad=W, log=lambda *a: None)["problems"] == []
++
++
++def test_format_2_layout(env):
++    """The plan is written as dpl.pack_plan_32k/2 (layout of 2026-11-21 13:30): manifest.json holds only what the
++    dataloader reads, everything else is in manifest_details.json; prefixes.json = {root: {id: dir}, prefix: {id: {key,
++    tk: {idx, path}, tc: {idx, path, unit_lo, parts}}}} with paths "<$id>/rest"; no teacher_units.json; the statistics
++    are in prefixes_stats.json; JSON = json.dumps(indent=4) without a trailing newline (prefixes.json: integer lists on one
++    line)."""
++    out, work = _build(env, "plan_f2")
++    names = ("manifest.json", "manifest_details.json", "prefixes.json", "prefixes_stats.json")
++    raw = {f: open(os.path.join(out, f)).read() for f in names}
++    man, det, pre, st = (json.loads(raw[f]) for f in names)
++    assert all(raw[f] == json.dumps(json.loads(raw[f]), indent=4) for f in names if f != "prefixes.json")
++    assert raw["prefixes.json"] == par._dumps_prefixes(pre) and '"parts": [' in raw["prefixes.json"]
++    assert sorted(os.listdir(out)) == sorted(list(names) + ["snapshot"] + [f"{s['name']}.{x}.npy" for s in man["shards"]
++                                                                          for x in ("blocks", "nblocks")])
++    assert list(man) == ["format", "created_at", "blend", "params", "shards"] and man["format"] == "dpl.pack_plan_32k/2"
++    assert man["blend"] == str(env["full"] / "blend.json") and man["params"] == {"W": W, "n_rows": 120, "rows_per_shard": 32}
++    assert all(list(s) == ["name", "row_lo", "row_hi"] for s in man["shards"])
++    assert [(s["row_lo"], s["row_hi"]) for s in man["shards"]] == [(0, 32), (32, 64), (64, 96), (96, 120)]
++    assert list(det) == ["note", "history", "files", "mode", "code", "inputs", "params", "training", "teacher", "row_rule",
++                         "block_dtype", "read", "flags", "stats", "shards"]
++    assert det["mode"] == "prepack_par" and det["history"] == [f"{man['created_at'][:10]} written as dpl.pack_plan_32k/2 "
++                                                               f"by the code below"]
++    assert list(det["files"]) == ["prefixes.json", "prefixes_stats.json", "rows_<lo>-<hi>.nblocks.npy",
++                                  "rows_<lo>-<hi>.blocks.npy", "manifest_details.json", "snapshot/", "manifest.json"]
++    assert list(det["inputs"]) == ["blend", "blend_sha256", "split", "prefixes_in_blend", "prefixes", "skipped", "cache_root",
++                                   "numbering_root", "index_root", "continue_from", "snapshot", "work"]
++    assert det["inputs"]["blend"] == man["blend"]
++    assert list(det["params"]) == ["seed", "algo", "buffer_tokens", "segment_rows", "n_segments", "t_max", "time_margin",
++                                   "draw_unit", "interleave", "segments"]
++    assert list(det["teacher"]) == ["units", "rows_of_block"] and list(det["read"]) == ["tokens", "teacher", "doc"]
++    assert [s["name"] for s in det["shards"]] == [s["name"] for s in man["shards"]]
++    assert all(list(s) == ["name", "rows", "blocks", "tokens", "pad_tokens", "pad_fraction", "full_block_rows",
++                           "blocks_per_row_max", "pad_max", "rows_pad_gt_1024", "rows_pad_gt_half", "blocks_bytes",
++                           "nblocks_bytes", "blocks_sha256", "nblocks_sha256"] for s in det["shards"])
++    assert sum(s["rows"] for s in det["shards"]) == det["stats"]["rows"] == 120
++    # prefixes.json: the root table in order of first use (the corpus tree for tk.idx / tk.path, then the cache)
++    assert list(pre) == ["root", "prefix"]
++    assert pre["root"] == {"0": str(env["full"]), "1": str(env["tc"])}
++    snap = json.load(open(env["snap"] / "snapshot.json"))
++    assert list(pre["prefix"]) == [str(i) for i in range(4)] == list(st)
++    units = []
++    for i, v in pre["prefix"].items():
++        key = v["key"]
++        assert list(v) == ["key", "tk", "tc"] and list(v["tk"]) == ["idx", "path"]
++        assert list(v["tc"]) == ["path", "unit_lo", "parts"]
++        assert v["tk"] == {"idx": f"<$0>/{key}/data.idx", "path": f"<$0>/{key}/data.bin"}
++        name = pp.cache_prefix_key(str(env["full"] / key / "data"))
++        assert v["tc"]["path"] == f"<$1>/{name}"
++        b = v["tc"]["parts"]
++        mine = [f"{name}/parts/{x}-{y}" for x, y in zip(b, b[1:])]
++        assert snap["unit_rel"][v["tc"]["unit_lo"]:v["tc"]["unit_lo"] + len(mine)] == mine
++        units += mine
++        assert list(st[i]) == ["key", "weight", "weight_blend", "avail_docs", "avail_blocks", "avail_tokens",
++                               "excluded_blocks", "draws_to_t_max", "passes_to_t_max", "blocks_placed", "tokens_placed",
++                               "epochs_over_available", "share_placed"] and st[i]["key"] == key
++    assert sorted(units) == sorted(u for u in snap["unit_rel"] if not u.startswith(pp.cache_prefix_key(
++        str(env["full"] / "C.jsonl-00000003" / "data"))))          # C (no committed rows) is not in the plan
++    assert sum(x["tokens_placed"] for x in st.values()) == det["stats"]["tokens"]
++    plan = pp.PackPlan(out)
++    assert plan.format == pp.FORMAT_2 and plan.details["mode"] == "prepack_par" and len(plan.prefix_stats) == 4
++    assert [p["tk_path"] for p in plan.prefixes] == [str(env["full"] / v["key"] / "data.bin") for v in pre["prefix"].values()]
++    # a unit that is the cache directory itself has parts null
++    assert par._tc_units(["x/parts/0-5", "y", "z/parts/0-2", "z/parts/2-9"], np.array([1]), "y") == (1, None)
++    assert par._tc_units(["x/parts/0-5", "y", "z/parts/0-2", "z/parts/2-9"], np.array([2, 3]), "z") == (2, [0, 2, 9])
++    with pytest.raises(RuntimeError, match="not consecutive"):
++        par._tc_units(["z/parts/0-2", "y", "z/parts/2-9"], np.array([0, 2]), "z")
++    with pytest.raises(RuntimeError, match="not the next part"):
++        par._tc_units(["z/parts/0-2", "z/parts/3-9"], np.array([0, 1]), "z")
++    # verify reads the /2 files: a wrong path in prefixes.json, a manifest with a field too many and a teacher_units.json
++    # are problems
++    quiet = dict(procs=2, e2e_rows=0, max_pad=W, log=lambda *a: None)
++    assert par.verify(out, **quiet)["problems"] == []
++    bad = json.loads(raw["prefixes.json"])
++    bad["prefix"]["1"]["tc"]["unit_lo"] += 1
++    open(os.path.join(out, "prefixes.json"), "w").write(par._dumps_prefixes(bad))
++    assert any("prefixes.json entry 1" in x for x in par.verify(out, **quiet)["problems"])
++    open(os.path.join(out, "prefixes.json"), "w").write(raw["prefixes.json"])
++    open(os.path.join(out, "manifest.json"), "w").write(json.dumps({**man, "mode": "prepack_par"}, indent=4))
++    assert any("format /2 manifest" in x for x in par.verify(out, **quiet)["problems"])
++    open(os.path.join(out, "manifest.json"), "w").write(raw["manifest.json"])
++    open(os.path.join(out, "teacher_units.json"), "w").write("{}")
++    assert any("teacher_units.json" in x for x in par.verify(out, **quiet)["problems"])
+ 
+ 
+ def test_verify_detects_corruption_and_sparse_rows(env):

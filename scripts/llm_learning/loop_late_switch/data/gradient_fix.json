@@ -1,0 +1,63 @@
+{
+ "source": {
+  "written": "2026-12-01 22:25",
+  "from": [
+   "lp/review/qknorm/RESULT.json (two agents: measurement + adversarial verification, CPU only)",
+   "lp/review/qknorm/FIX_RESULT.json (implementation, adversarial review, fix phase)",
+   "lp/review/qknorm/gpu_out/kernel_7ae2ad67a_129849.json and kernel_3affeaaed_129849.json (one GPU, the real compiled kernels)",
+   "runbook lp/WATCH.md, notes of 12-01 13:14, 20:28, 20:30",
+   "code: megatron/core/transformer/loop_gate.py at HEAD 3affeaaed: docstring lines 425-461; pass_operation line 2956; LoopAttention._find_operations line 3079; LoopAttention.in_place lines 3144-3187"
+  ]
+ },
+ "what": "a gradient defect of the looped range with attention parameters per pass, and its fix",
+ "defect": {
+  "where": "the norm of the queries and the norm of the keys inside the attention (RMS norms with one trained weight per channel), in passes 2 and 3 of every looped layer",
+  "cause": "for the call of a later pass the pass's Parameter objects are put into the ONE attention module and the module's own (pass 1's) are put back when the call returns. The library's RMS norm saves its input in the forward but reads its weight from the module when its BACKWARD runs, i.e. after the swap was undone: the gradient of the norm's input was computed with pass 1's weight",
+  "effect": "the incoming gradient at that norm is multiplied per channel by w_1 / w_p. The forward is exact (losses and evaluations are true readings of the models as trained); the gradient of the norm weight itself is right and lands on the per-pass tensor; the projections and the attention sink are not affected",
+  "exact_at_the_switch": "at the switch the per-pass sets are exact copies (w_p = w_1), so the error is zero there and grows as the copies drift",
+  "who_was_affected": "every ladder row with attention parameters per pass (they ran without activation checkpoints); NOT the 59B fork arms (the two-pass arm has one set of attention parameters; the three-pass arm runs with an activation checkpoint per attention call, which holds the pass's parameters through the backward of the call)",
+  "which_parameters_receive_it": "the query and key rows of that pass's own projection (the whole error), the shared pre-attention norm weight, and through the residual stream every parameter used earlier in the forward (a share that cannot be read from weights)"
+ },
+ "size_in_trained_rows": {
+  "measure": "||w_p - w_1|| / ||w_1|| of the query / key norm weights in the final checkpoints: median layer (worst layer)",
+  "rows": [
+   {"row": "18-layer rung, layers 1-18 (18 of 18) x 3 passes, switched on at 25.3 %", "median_layer": "0.108-0.128", "worst_layer": "0.23-0.31"},
+   {"row": "18-layer rung, layers 1-18 (18 of 18) x 3 passes, switched on at 50.6 %", "median_layer": "0.070-0.090", "worst_layer": "0.14-0.19"},
+   {"row": "24-layer rung, layers 1-24 (24 of 24) x 3 passes, switched on at 49.2 %", "median_layer": "0.086-0.093", "worst_layer": "0.17-0.24"},
+   {"row": "24-layer rung, layers 1-24 (24 of 24) x 3 passes, switched on at 73.8 %", "median_layer": "0.046-0.057", "worst_layer": "0.10-0.12"},
+   {"row": "30-layer rung, layers 8-22 (15 of 30) x 3 passes, switched on at 75.0 %", "median_layer": "0.033-0.036", "worst_layer": "0.06-0.08"}
+  ],
+  "per_norm_gradient_error": "3-12 % in the median layer, 6-25 % in the worst, of the gradient that passes ONE affected norm; mostly a change of direction per channel (16 of 20 cells), not of scale",
+  "channels": "90 % of the channels have w_1 / w_p within [0.77, 1.17] in the widest row; 1-13 channels per row have the opposite sign or a near-zero pass weight, so no worst-case bound exists",
+  "time_course": "the drift is front-loaded: the 18-layer row switched on at 25.3 % reached 82 % of its final drift 4,000 steps after the switch",
+  "not_measured": "the error of a WHOLE gradient (the share of the gradient that runs through the query / key path), and whether it changed what the rows reached"
+ },
+ "fix": {
+  "what": "for the call of a later pass, each such norm is replaced, for that call, by a light instance of its class that shares every attribute of the layer's norm but holds the pass's Parameter objects; the instance stays in the graph of the call, so the backward reads the pass's weight. The layer's own norm is put back when the call returns",
+  "unchanged": "no new parameter name, state-dict key, buffer or optimizer group; a checkpoint of the old code loads strictly with bit-equal logits; the forward is the same number for number",
+  "refused": "a norm of that kind that cannot be given an instance (part of a fused sequence, a forward of its own, sub-modules or buffers of its own) is refused when the per-pass sets are built",
+  "tests": "CPU suite at the tip: 38 files, 2,425 PASS, 0 FAIL, 4 SKIP; the new gradient test (31 checks against a float64 reference with per-pass weights that differ) is red on the old code (16 of 31 rows) and green on the new; adversarial review: no blocker, no major finding, 4 minor (all handled); 7 mutants of the fix all caught",
+  "other_route": "an activation checkpoint per attention call or per layer execution also gives exact gradients (it holds the pass's parameters around the recomputed call and its backward)"
+ },
+ "real_kernel_check": {
+  "measured_on": "one GPU, the real compiled norm kernels, synthetic per-pass weights that differ from pass 1's by 0.19-0.27 (relative l2)",
+  "scenario_A": "forward of the later pass inside the swap, backward after it = a training step without activation checkpoints",
+  "old_code": {
+   "float32": {"query_norm_dx_rel_err_vs_right": 0.18471455483621677, "key_norm_dx_rel_err_vs_right": 0.2318400181592937,
+               "query_norm_dx_rel_err_vs_closed_form_with_pass1_weight": 6.588198393657101e-08, "key_norm_dx_rel_err_vs_closed_form_with_pass1_weight": 6.267859215409098e-08},
+   "bfloat16": {"query_norm_dx_rel_err_vs_right": 0.2138655089193545, "key_norm_dx_rel_err_vs_right": 0.22104220099932376},
+   "relative_distance_of_the_test_weights_from_pass_1": {"float32_query": 0.18747246006291765, "float32_key": 0.21641933967479507, "bfloat16_query": 0.2142135607368081, "bfloat16_key": 0.24080915576792553},
+   "verdict": "A FAILS for both norms and both dtypes: the gradient equals the closed form with pass 1's weight"
+  },
+  "new_code": {
+   "float32": {"query_norm_dx_rel_err_vs_right": 6.519179766975823e-08, "key_norm_dx_rel_err_vs_right": 6.314243876075091e-08},
+   "bfloat16": {"query_norm_dx_rel_err_vs_right": 0.0016644250080908199, "key_norm_dx_rel_err_vs_right": 0.0016714041292255203, "note": "the bf16 rounding floor (the scenarios that were always right read 0.0016-0.0017 too)"},
+   "verdict": "A PASSES; a control with the norm left in its place reproduces the old wrong gradient (float32: 0.2353056563023638 query, 0.23395275175105656 key), so the instance is what makes it right"
+  },
+  "both": "the weight's own gradient is right and on the right parameter in every scenario (relative error about 1e-07 in float32)"
+ },
+ "still_open": [
+  "the size of the error in a whole gradient of a trained row: a 16-node comparison at learning rate 0 on the final checkpoint of the 18-layer row switched on at 25.3 % is built, not run",
+  "one ladder row re-run with exact gradients: does the gain of attention parameters per pass (0.002 to 0.005) move"
+ ]
+}

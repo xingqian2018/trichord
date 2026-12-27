@@ -165,20 +165,28 @@ tr:last-child td { border-bottom: 0; }
 </div>
 
 <script>
-const UPDATED = "2026-12-11 PST";
+const UPDATED = "2026-12-14 PST";
 
 const START_SCORES = {
   v1p7: [
     { bench: "qk19 960²", ckpt: "iter 348032", value: 53.61, arena: 55.33, ocr: 58.26, noocr: 53.76, c500: 50.16,
       out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_r1029" },
     { bench: "qk19 960² cfg=1", ckpt: "iter 348032", value: 50.61, arena: 51.92, ocr: 51.69, noocr: 52.04, c500: 48.00,
-      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_960_cfg1" }
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_960_cfg1" },
+    { bench: "qk19 960²→1024² 缩放打分", ckpt: "iter 348032", value: 53.67, arena: 55.43, ocr: 58.74, noocr: 53.64, c500: 50.15,
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_r1029/qimagebench_result_resize1024.json" },
+    { bench: "qk19 960²→1024² 缩放打分 cfg=1", ckpt: "iter 348032", value: 50.99, arena: 52.30, ocr: 52.07, noocr: 52.43, c500: 48.36,
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_960_cfg1/qimagebench_result_resize1024.json" }
   ],
   v1p8: [
     { bench: "qk19 960²", ckpt: "iter 382208", value: 54.78, arena: 56.10, ocr: 58.52, noocr: 54.80, c500: 52.15,
       out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960" },
     { bench: "qk19 960² cfg=1", ckpt: "iter 382208", value: 52.35, arena: 53.41, ocr: 53.35, noocr: 53.44, c500: 50.22,
-      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960_cfg1" }
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960_cfg1" },
+    { bench: "qk19 960²→1024² 缩放打分", ckpt: "iter 382208", value: 54.42, arena: 56.09, ocr: 58.87, noocr: 54.59, c500: 51.08,
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960/qimagebench_result_resize1024.json" },
+    { bench: "qk19 960²→1024² 缩放打分 cfg=1", ckpt: "iter 382208", value: 51.83, arena: 53.06, ocr: 53.14, noocr: 53.01, c500: 49.38,
+      out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960_cfg1/qimagebench_result_resize1024.json" }
   ]
 };
 const startRows = (ver, id) => START_SCORES[ver].map(e => ({ id, ...e }));
@@ -189,6 +197,10 @@ const L1_SCORES = {
   "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_960_cfg1": [51.43, 54.57, 51.25, 43.61, 46.82],
   "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960": [53.53, 58.68, 55.49, 47.47, 55.96],
   "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960_cfg1": [52.51, 57.41, 52.55, 44.21, 49.21],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_r1029/qimagebench_result_resize1024.json": [52.35, 58.59, 54.21, 44.92, 55.15],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7mid_iter348032_960_cfg1/qimagebench_result_resize1024.json": [51.43, 55.57, 51.63, 43.70, 46.82],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960/qimagebench_result_resize1024.json": [53.23, 58.28, 54.99, 46.74, 56.04],
+  "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p8mid_iter382208_960_cfg1/qimagebench_result_resize1024.json": [51.79, 56.35, 52.44, 43.92, 48.91],
   "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000": [53.96, 59.51, 55.92, 46.97, 58.35],
   "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter20000": [53.95, 60.33, 56.34, 47.53, 57.77],
   "qimagebench/c4dense_qk19_sq/c4_470b_exp000_000_iter10000": [52.76, 58.67, 54.58, 45.17, 55.33],
@@ -203,6 +215,9 @@ const L1_SCORES = {
   "qimagebench/c4dense_qk19_sq/c4_470b_exp000_004_iter10000_cfg1": [50.82, 53.63, 50.31, 43.38, 45.08],
   "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000": [52.09, 57.71, 54.43, 44.96, 54.00],
   "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg1": [50.44, 54.18, 49.98, 43.07, 45.21],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg3": [52.51, 57.98, 54.28, 44.87, 54.42],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg2": [52.64, 57.35, 54.06, 45.37, 53.73],
+  "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg1p5": [52.58, 57.59, 53.38, 45.00, 52.18],
   "qimagebench/c4dense_qk19_sq/c4_470b_exp001_002_iter10000": [51.00, 56.80, 53.52, 44.14, 50.83],
   "qimagebench/c4dense_qk19_sq/c4_470b_exp001_002_iter10000_cfg1": [50.42, 53.87, 50.14, 43.17, 44.54],
   "qimagebench/c4dense_qk19_sq/c4_470b_exp001_004_iter10000": [52.01, 58.50, 54.20, 45.02, 54.98],
@@ -241,6 +256,7 @@ const L1_SCORES = {
 const GROUPS = [
   {
     id: "exp000", desc: "base lr",
+    cfgs: ["4", "3", "2", "1.5", "1"],
     start: startRows("v1p7", "v1p7 348k（起点）")
   },
   {
@@ -265,6 +281,8 @@ const GROUPS = [
     id: "oracle", desc: "参照（ruofanl 的 v1p7 348k 图像 SFT）：GPT oracle = T20 10k 后 100% GPT-image 数据再训 10k，noGPT oracle = T20 20k 后 75% UHQ1M 再训 10k；cfg 扫 1 / 1.5 / 2 / 3 / 4",
     cfgs: ["4", "3", "2", "1.5", "1"],
     start: [
+      ...startRows("v1p7", "v1p7 348k（参考）"),
+      ...startRows("v1p8", "v1p8 382k（参考）"),
       { id: "T20 10k（GPT oracle 起点）", bench: "qk19 960²", ckpt: "iter 10000", value: 55.47, arena: 56.86, ocr: 59.70, noocr: 55.34, c500: 52.67,
         out: "qimagebench/c4dense_qk19_sq/c3p5_ultra_v1p7_348k_poster20_iter10000" },
       { id: "T20 20k（noGPT oracle 起点）", bench: "qk19 960²", ckpt: "iter 20000", value: 55.75, arena: 57.03, ocr: 59.95, noocr: 55.46, c500: 53.17,
@@ -372,6 +390,12 @@ const ARMS = [
     evals: [
       { bench: "qk19 1024²", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3926952", score: "3926953", value: 53.38, arena: 54.86, ocr: 57.83, noocr: 53.26, c500: 50.43,
         out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000" },
+      { bench: "qk19 1024² cfg=3", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3999086", score: "3999087", value: 53.50, arena: 54.99, ocr: 58.07, noocr: 53.32, c500: 50.52,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg3" },
+      { bench: "qk19 1024² cfg=2", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3999083", score: "3999084", value: 53.36, arena: 54.81, ocr: 57.36, noocr: 53.44, c500: 50.47,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg2" },
+      { bench: "qk19 1024² cfg=1.5", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3999081", score: "3999082", value: 53.03, arena: 54.36, ocr: 55.91, noocr: 53.52, c500: 50.37,
+        out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg1p5" },
       { bench: "qk19 1024² cfg=1", ckpt: "iter 10000", state: "ok", label: "已打分", gen: "3926954", score: "3926955", value: 49.74, arena: 50.66, ocr: 50.63, noocr: 50.67, c500: 47.91,
         out: "qimagebench/c4dense_qk19_sq/c4_470b_exp000_005_iter10000_cfg1" }
     ]

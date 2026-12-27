@@ -1,0 +1,94 @@
+{
+ "source": {
+  "written": "2026-12-01 22:20",
+  "from": [
+   "runbook lp/WATCH.md, notes of 12-01 01:55, 02:05, 02:11, 02:36, 02:57, 03:17, 05:18, 05:37, 05:56, 06:17, 06:37, 06:58, 07:20 (16-node measurements at step 14,001+), 11:16, 11:36, 11:56, 12:04, 12:19 (16-node measurements at step 82,001+), 12:38, 12:57, 13:58, 15:09, 18:55 (the arms)",
+   "the fork tools' outputs saved in facts/raw (f85_l1_48x3a.txt, f85_l1_48x2t.txt, f59_l1_48x2t.txt) and data/fork*.json",
+   "lp/stack/table.py --tsv of 2026-12-01 (ladder ratios; in data/ladder_key_rows.json)",
+   "lp/fork85/README.txt (the run itself: 3.39 s per step on 256 nodes)"
+  ],
+  "note": "every number is a measurement quoted from those notes; nothing here is a projection unless the field says so"
+ },
+ "what": "what a looped range costs: the forward-equivalent factor, measured step time and measured GPU memory, with the configuration each number was measured on",
+ "factor_formula": "1 + (K - 1) * n / N  forward-equivalents of a step (K passes over n of N layers)",
+ "model_59b": "48 layers (layer 1 dense, layers 2-48 mixture of experts with 512 experts, 16 per token), hidden 2048, 58.81 B parameters, 33,554,432 tokens per step (1,024 sequences of 32,768), bf16, selective recompute of the MoE sub-layer and the norms in every arm",
+ "gpu_memory_limit_note": "one GPU holds about 277 thousand MB (the notes quote 276.62 GiB as the device capacity in the out-of-memory messages)",
+ "smoke_16_nodes_at_step_14001": {
+  "measured_on": "16 scattered nodes = 64 GPUs, all-to-all expert exchange, 16 micro-batches per GPU and step, 2-10 steps per configuration, fork of the 59B run at step 14,000 (14.38 %)",
+  "rows": [
+   {"configuration": "no range (plain model)", "layer_executions": 48, "factor": 1.0, "max_allocated_mb": 156955, "seconds_per_step": "112.7 (median of 9 steps; 113-117)", "step_time_x_plain": 1.0, "fits": true},
+   {"configuration": "layers 13-36 (24 of 48) x 1 pass (one-pass twin)", "layer_executions": 48, "factor": 1.0, "max_allocated_mb": 163107, "seconds_per_step": "118.6 (114-122)", "step_time_x_plain": null, "fits": true, "note": "+6,152 MB on the plain model"},
+   {"configuration": "layers 1-48 (48 of 48) x 2 passes, attention parameters per pass, no activation checkpoint in the range", "layer_executions": 96, "factor": 2.0, "max_allocated_mb": 248577, "seconds_per_step": "283.0 / 275.3", "step_time_x_plain": 2.42, "fits": true},
+   {"configuration": "layers 1-48 (48 of 48) x 2 passes, one set of attention parameters, no activation checkpoint in the range", "layer_executions": 96, "factor": 2.0, "max_allocated_mb": 243273, "seconds_per_step": "274.5-284.6", "step_time_x_plain": null, "fits": true},
+   {"configuration": "layers 13-36 (24 of 48) x 3 passes, attention parameters per pass, no activation checkpoint in the range", "layer_executions": 96, "factor": 2.0, "max_allocated_mb": 240942, "seconds_per_step": "236.6 (228-237)", "step_time_x_plain": 2.08, "fits": true},
+   {"configuration": "layers 13-36 (24 of 48) x 3 passes, one set of attention parameters, the stock recompute of the core attention added", "layer_executions": 96, "factor": 2.0, "max_allocated_mb": 262894, "seconds_per_step": "264.9", "step_time_x_plain": 2.33, "fits": true, "note": "recomputing the core attention costs about +22 thousand MB and +12 % step time instead of saving: never used with a range"},
+   {"configuration": "layers 13-36 (24 of 48) x 3 passes, attention parameters per pass, activation checkpoint per attention call", "layer_executions": 96, "factor": 2.0, "max_allocated_mb": 168912, "seconds_per_step": "264.3-268.6", "step_time_x_plain": 2.33, "fits": true, "note": "the same losses as without the checkpoint to 2e-6 over three steps; 72 thousand MB less; +14-15 % step time"},
+   {"configuration": "layers 1-48 (48 of 48) x 3 passes, attention parameters per pass, activation checkpoint per attention call (the arm that runs)", "layer_executions": 144, "factor": 3.0, "max_allocated_mb": 183792, "seconds_per_step": "457.9-464.2", "step_time_x_plain": 4.05, "fits": true},
+   {"configuration": "layers 1-48 (48 of 48) x 3 passes, one set of attention parameters, activation checkpoint per attention call", "layer_executions": 144, "factor": 3.0, "max_allocated_mb": 173252, "seconds_per_step": "456.9-463.0", "step_time_x_plain": null, "fits": true},
+   {"configuration": "layers 1-48 (48 of 48) x 3 passes, attention parameters per pass, activation checkpoint per layer execution", "layer_executions": 144, "factor": 3.0, "max_allocated_mb": null, "seconds_per_step": null, "step_time_x_plain": null, "fits": false, "note": "out of memory (271 GiB allocated) in the first backward; not understood (on the 12-layer rung this level had the lowest peak)"},
+   {"configuration": "layers 9-40 (32 of 48) x 3 passes, attention parameters per pass, no activation checkpoint in the range", "layer_executions": 112, "factor": 2.33, "max_allocated_mb": null, "seconds_per_step": null, "step_time_x_plain": null, "fits": false, "note": "the GPU was full to the last byte at the end of the first step"},
+   {"configuration": "layers 1-48 (48 of 48) x 3 passes, no activation checkpoint in the range", "layer_executions": 144, "factor": 3.0, "max_allocated_mb": null, "seconds_per_step": null, "step_time_x_plain": null, "fits": false, "note": "out of memory (266 GiB allocated of 276.62)"}
+  ],
+  "per_execution": {
+   "without_activation_checkpoint": "1.75 thousand MB per extra layer execution ((240,942 - 156,955) / 48)",
+   "checkpoint_per_attention_call": "saves about 1.0 thousand MB per execution of a range layer (240,984 -> 168,841 MB for 72 executions)"
+  }
+ },
+ "smoke_16_nodes_at_step_82001": {
+  "measured_on": "16 scattered nodes = 64 GPUs, all-to-all expert exchange, 16 micro-batches per GPU and step, fork of the 59B run at step 82,000 (84.25 %)",
+  "rows": [
+   {"configuration": "no range (plain model)", "max_allocated_mb": 156972, "seconds_per_step": "111.1 (median of 9)", "step_time_x_plain": 1.0, "note": "reproduces the run's 10-step mean at 82,010: CE 0.901235 against 0.901237"},
+   {"configuration": "layers 1-48 (48 of 48) x 1 pass (one-pass twin)", "max_allocated_mb": 169279, "seconds_per_step": "130.9-134.4", "step_time_x_plain": null, "note": "+12,315 MB and +18-21 % step time for the readers of 48 layers; CE equal to the plain arm step by step (largest difference 0.000036 over 10 steps)"},
+   {"configuration": "layers 1-48 (48 of 48) x 1 pass, activation checkpoint per attention call", "max_allocated_mb": 121244, "seconds_per_step": "165", "step_time_x_plain": null, "note": "+49 % step time; the checkpoints save 36 thousand MB even with one pass; CE equal to the plain arm (largest difference 0.00005 over 10 steps)"},
+   {"configuration": "layers 1-48 (48 of 48) x 3 passes, attention parameters per pass, activation checkpoint per attention call", "max_allocated_mb": 183836, "seconds_per_step": "447-454", "step_time_x_plain": 4.09}
+  ]
+ },
+ "arms_on_more_nodes": {
+  "note": "seconds per step depend on the node count and on the placement; the global batch is always 1,024 sequences",
+  "rows": [
+   {"run": "the 59B run itself (plain model)", "nodes": 256, "layout": "rack groups, rack-local expert exchange, 1 micro-batch per GPU", "seconds_per_step": "3.39 (3.7-4.5 at 14 %)", "max_allocated_mb": 144643},
+   {"run": "fork at 14.38 %: layers 1-48 x 2 passes, one set of attention parameters", "nodes": 128, "layout": "scattered, all-to-all, 2 micro-batches per GPU", "seconds_per_step": "34.4-37.0 (35.2 typical)", "max_allocated_mb": 237250},
+   {"run": "fork at 14.38 %: layers 1-48 x 3 passes, recipe, checkpoint per attention call", "nodes": 128, "layout": "scattered, all-to-all, 2 micro-batches per GPU", "seconds_per_step": "57.4-59.1 (median 57.7)", "max_allocated_mb": 177472},
+   {"run": "fork at 84.25 %: layers 1-48 x 2 passes, one set of attention parameters", "nodes": 64, "layout": "scattered, all-to-all, 4 micro-batches per GPU", "seconds_per_step": "66.1-71.0 (median 68.1)", "max_allocated_mb": 238163},
+   {"run": "fork at 84.25 %: layers 1-48 x 3 passes, recipe, checkpoint per attention call", "nodes": 64, "layout": "16 rack groups of 4 nodes, rack-local expert exchange", "seconds_per_step": "73.3-78.8", "max_allocated_mb": 172672},
+   {"run": "fork at 84.25 %: layers 1-48 x 3 passes, recipe, checkpoint per attention call", "nodes": 128, "layout": "scattered, all-to-all, 2 micro-batches per GPU", "seconds_per_step": "55.9-59.1", "max_allocated_mb": 177564},
+   {"run": "fork at 84.25 %: layers 1-48 x 3 passes, recipe, checkpoint per attention call", "nodes": 64, "layout": "scattered, all-to-all, 4 micro-batches per GPU", "seconds_per_step": "108.2-114.4", "max_allocated_mb": 178483}
+  ],
+  "placement_probe_plain_model": "8 nodes, seconds per micro-batch: scattered all-to-all 7.1-7.3; rack groups all-to-all 4.5; rack groups with rack-local exchange 4.0-4.1 (the same losses to 1e-5)",
+  "time_to_the_end_of_the_run": "15,330 steps (82,000 -> 97,330) on 128 scattered nodes: 3 passes at 58 s per step = about 247 h; 2 passes at 35 s = about 149 h; in rack groups about 1.8 x faster (the run itself needed 16.6 h on 256 nodes)"
+ },
+ "ladder_ratios_recipe_rows": {
+  "measured_on": "the ladder rows switched on at about 75 % of the run, recipe (attention parameters per pass, readout start 1 / 0.1 (/ 0.1), scalars at 16 x LR), no activation checkpoint; step time = median of 200 logged iterations, memory = largest max allocated; both as ratios to the plain row of the rung",
+  "rows": [
+   {"rung_layers": 18, "configuration": "layers 1-18 (18 of 18) x 3 passes", "factor": 3.0, "step_time_x_plain": 2.993, "memory_x_plain": 2.083},
+   {"rung_layers": 18, "configuration": "layers 4-15 (12 of 18) x 3 passes", "factor": 2.333, "step_time_x_plain": 2.218, "memory_x_plain": 1.732},
+   {"rung_layers": 18, "configuration": "layers 5-13 (9 of 18) x 3 passes", "factor": 2.0, "step_time_x_plain": 1.826, "memory_x_plain": 1.55},
+   {"rung_layers": 18, "configuration": "layers 1-18 (18 of 18) x 2 passes", "factor": 2.0, "step_time_x_plain": 2.097, "memory_x_plain": 1.557},
+   {"rung_layers": 24, "configuration": "layers 1-24 (24 of 24) x 3 passes", "factor": 3.0, "step_time_x_plain": 2.983, "memory_x_plain": 2.319},
+   {"rung_layers": 24, "configuration": "layers 5-20 (16 of 24) x 3 passes", "factor": 2.333, "step_time_x_plain": 2.269, "memory_x_plain": 1.894},
+   {"rung_layers": 24, "configuration": "layers 7-18 (12 of 24) x 3 passes", "factor": 2.0, "step_time_x_plain": 1.943, "memory_x_plain": 1.673},
+   {"rung_layers": 24, "configuration": "layers 1-24 (24 of 24) x 2 passes", "factor": 2.0, "step_time_x_plain": 2.161, "memory_x_plain": 1.664},
+   {"rung_layers": 30, "configuration": "layers 8-22 (15 of 30) x 3 passes", "factor": 2.0, "step_time_x_plain": 1.978, "memory_x_plain": 1.745},
+   {"rung_layers": 30, "configuration": "layers 1-30 (30 of 30) x 2 passes", "factor": 2.0, "step_time_x_plain": 2.333, "memory_x_plain": 1.744}
+  ],
+  "one_pass_twins": "the read structure alone (one pass): step time x 1.03-1.18, memory x 0.99-1.03 of the plain row",
+  "content_term": "the content term in the reader weights (18-layer rung, layers 1-18 x 3): step time x 4.58-4.70, memory x 2.22-2.23 (not kept)",
+  "limit": "on the 30-layer rung layers 1-30 x 3 passes do not fit in GPU memory without activation checkpoints (overview of 11-30)"
+ },
+ "activation_checkpoint_on_the_12_layer_rung": {
+  "measured_on": "12 layers, hidden 512, layers 1-12 (12 of 12) x 3 passes, 32 GPUs, 3-step and 40-step runs",
+  "peak_memory_mb": {"none": 51909, "per_attention_call": 40294, "per_layer_execution": 35800},
+  "peak_memory_change": {"per_attention_call": "-22 %", "per_layer_execution": "-31 %"},
+  "seconds_per_step": {"none": "9.0-9.1", "per_attention_call": "12.6-12.7 (+39 %)", "per_layer_execution": "12.7 (+40 %)"},
+  "gradients": "per-parameter gradient norms at step 1 against the run without the option: median relative difference 4.67e-5 (per attention call), 1.48e-4 (per layer execution); 40-step losses inside the run-to-run noise"
+ },
+ "learning_rate_at_the_switch": {
+  "run_59b_step_14010": 0.00677422,
+  "run_59b_step_82010": 0.001310046,
+  "ratio": "5.17 (written 5.2 x in the notes)",
+  "run_59b_share_of_peak": {"step_14010": 0.8575, "step_82010": 0.1658},
+  "ladder_24_layers_step_27010": 0.002281768,
+  "ladder_24_layers_share_of_peak": 0.2695,
+  "ladder_over_59b_at_the_late_switch": "1.74 x (2.28e-3 against 1.31e-3)"
+ }
+}

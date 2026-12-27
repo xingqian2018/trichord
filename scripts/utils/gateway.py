@@ -139,6 +139,7 @@ MODEL_CHOICE = {
     "gemini-3.1-pro@nvidiak":    "gcp/google/gemini-3.1-pro-preview",
     "gemini-3.1-pro@nvidiabx":   "gcp/google/gemini-3.1-pro-preview",
     "qwen-235b":                 "nvidia/qwen/qwen-235b",
+    "kimi-k3.1-pro@nvidia":      "nvidia/moonshotai/kimi-k3.1-pro",
     "kimi-k3@nvidia":            "nvidia/moonshotai/kimi-k3",
     "kimi-k3@nvidiak":           "nvidia/moonshotai/kimi-k3",
     "kimi-k3@nvidiabx":          "nvidia/moonshotai/kimi-k3",

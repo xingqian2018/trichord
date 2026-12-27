@@ -1,0 +1,1556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>General VLM Tasks: Data, Models, Benchmarks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Serif:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #fcfcfb; --ink: #111418; --ink-2: #4b535d; --muted: #78808a; --rule: #e2e6eb;
+  --ok: #1f8a4c; --ok-bg: #e3f4ea;
+  --pending: #a86b00; --pending-bg: #fbefd2;
+  --record: #5b6470; --record-bg: #e9ecf0;
+  --accent: #2a78d6; --accent-bg: #e3eefb;
+  --f-display: "IBM Plex Serif", Georgia, serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --surface: #1a1b1c; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30;
+    --ok: #6fd69a; --ok-bg: #173524;
+    --pending: #f0c060; --pending-bg: #3a2e12;
+    --record: #b3bac4; --record-bg: #2a2d31;
+    --accent: #6da7ec; --accent-bg: #18283b; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.65; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 40px 16px 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .04em; color: var(--muted); }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw, 38px); line-height: 1.2; margin: 6px 0 10px; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 21px; margin: 0; }
+h3 { font-size: 15px; font-weight: 700; margin: 0; }
+p { margin: 0; }
+.lede { color: var(--ink-2); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13.5px; color: var(--ink-2); margin-top: 12px; }
+.meta b { color: var(--ink); font-weight: 500; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; display: grid; gap: 14px; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+.kpi .label { font-size: 13px; color: var(--ink-2); }
+.kpi .value { font-family: var(--f-display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .sub { font-size: 12.5px; color: var(--muted); }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+code { font-family: var(--f-mono); font-size: 13px; background: var(--record-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+.callout { border-left: 3px solid var(--pending); background: var(--pending-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 14px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 500; color: var(--ink-2); font-size: 13px; }
+td.k { font-weight: 500; white-space: nowrap; }
+.chip { font-family: var(--f-body); display: inline-block; font-size: 11.5px; font-weight: 500; padding: 0 7px; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.chip.q { color: var(--pending); background: var(--pending-bg); }
+.chip.p { color: var(--record); background: var(--record-bg); }
+.chip.o { color: var(--ok); background: var(--ok-bg); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--ink-2); }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.pane { border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; }
+.pane .tag { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.phases { display: grid; grid-template-columns: 7.5rem repeat(4, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+.phases > div { padding: 10px 12px; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); min-width: 0; }
+.phases > .h { background: var(--bg); border-top: 0; font-weight: 500; }
+.phases > .h .when { display: block; font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.phases > .row { background: var(--bg); color: var(--ink-2); font-weight: 500; border-left: 0; }
+.phases > .corner { border-left: 0; }
+.phases ul { padding-left: 1.1em; gap: 3px; }
+.phases .empty { color: var(--muted); }
+pre { margin: 0; font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+mark { background: var(--pending-bg); color: var(--pending); font-weight: 700; padding: 1px 4px; border-radius: 4px; }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--rule); }
+.tabs button { font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; margin-bottom: -1px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabpanel { display: grid; gap: 24px; min-width: 0; }
+.tabpanel[hidden] { display: none; }
+.figwrap { overflow-x: auto; }
+svg.arch { width: 100%; min-width: 720px; height: auto; display: block; }
+svg.arch .frz { fill: var(--surface); stroke: var(--muted); stroke-width: 1.2; }
+svg.arch .trn { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.6; }
+svg.arch .stripe { stroke: var(--rule); stroke-width: 1; }
+svg.arch .tap { stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 4 3; }
+svg.arch .t { font-family: var(--f-body); font-size: 13px; font-weight: 500; fill: var(--ink); text-anchor: middle; }
+svg.arch .s { font-family: var(--f-body); font-size: 11px; fill: var(--ink-2); text-anchor: middle; }
+svg.arch text.acct { fill: var(--accent); text-anchor: start; }
+svg.arch .ar { fill: none; stroke: var(--ink-2); stroke-width: 1.4; marker-end: url(#ah); }
+svg.arch .ar.acc { stroke: var(--accent); stroke-width: 1.8; }
+svg.arch .m { font-family: var(--f-mono); font-size: 11.5px; fill: var(--accent); text-anchor: middle; }
+svg.arch .ar2 { fill: none; stroke: var(--ink-2); stroke-width: 1.4; marker-end: url(#ah2); }
+svg.arch .plus { fill: var(--surface); stroke: var(--accent); stroke-width: 1.6; }
+svg.arch .pl { font-family: var(--f-mono); font-size: 15px; font-weight: 500; fill: var(--accent); text-anchor: middle; }
+.sw { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.n4 { color: var(--ok); font-weight: 500; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rule); }
+.subtabs button { font: inherit; white-space: nowrap; font-size: 13.5px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; margin-bottom: -1px; cursor: pointer; }
+.subtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.subpanel { display: grid; gap: 12px; min-width: 0; }
+.subpanel[hidden] { display: none; }
+footer { font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) {
+  .phases { grid-template-columns: minmax(0, 1fr); }
+  .phases > .corner { display: none; }
+  .phases > div { border-left: 0; }
+}
+.xg th:nth-child(1), .xg td:nth-child(1), .xg th:nth-child(2), .xg td:nth-child(2) { width: 1%; white-space: nowrap; }
+.xd td.c, .xd td.b { width: 1%; white-space: nowrap; vertical-align: top; }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 2px 16px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header>
+  <div class="eyebrow">2026-12-16</div>
+  <h1>General VLM Tasks: Data, Models, Benchmarks</h1>
+  <p class="lede">Fine-tune the C4 LLM so it has strong basic visual ability, where general knowledge includes specialized skills from counting, smaller regions and OCR up to 3D and robotics. This doc covers only this month (through ~mid-January 2027): build the three data types (captions, interleaved image-text, VQA) from data we already have, get a VLM training stage working on the C4 LLM and run ablations, and set up benchmarks and a caption spec.</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="tab-doc" aria-selected="true">Document</button>
+  <button role="tab" data-tab="tab-arch" aria-selected="false">Model wiring</button>
+  <button role="tab" data-tab="tab-engine" aria-selected="false">Image data engine</button>
+  <button role="tab" data-tab="tab-yt" aria-selected="false">Interleaved and video</button>
+  <button role="tab" data-tab="tab-skill" aria-selected="false">Skill deep dives</button>
+</nav>
+
+<div class="tabpanel" id="tab-doc" role="tabpanel">
+
+<section class="card">
+  <h2>TL;DR</h2>
+  <ul>
+    <li><b>Design doc:</b> <a href="https://docs.google.com/document/d/1vF4czttXE2u1CS4PsMI53j8UgLgFBjc_iPUxfkFQdSA/edit">Design Doc: Cosmos4 Multimodal VL Pre-training</a> (2026-12)</li>
+    <li><b>Benchmarks (priority):</b> basic captioning plus frontier/general VLM benchmarks (no Metropolis), a caption spec, and an overall study.</li>
+    <li><b>Goal:</b> fine-tune the C4 LLM so it has strong basic visual ability. General knowledge includes the other specialized skills (counting → smaller regions → OCR → … → 3D → robot).</li>
+    <li><b>General data:</b> three types: captions, interleaved image-text, and VQA.</li>
+    <li><b>Models:</b> attach a ViT to the C4 LLM and add a VLM training stage aligned with pretraining, and use it for data ablations.</li>
+    <li><b>Owners so far:</b> <span class="chip o">@Xingqian Xu</span> (caption data), <span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span> (interleaved and video caption), <span class="chip o">@Haotian Zhang</span> (VQA), <span class="chip o">@Boxiang Wang</span> et al. (benchmarks); full split in §5.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>1. Motivation and goals</h2>
+  <p>The two areas of a VLM:</p>
+  <div class="split">
+    <div class="pane">
+      <div class="tag">PART 1</div>
+      <h3>General knowledge</h3>
+      <p>Broad knowledge of the visual world, learned from large-scale captions, interleaved documents and VQA. <mark>But our current data volume is severely insufficient.</mark></p>
+    </div>
+    <div class="pane">
+      <div class="tag">PART 2</div>
+      <h3>Specialized skills</h3>
+      <p>Specific abilities, taught mainly through targeted VQA data: counting, smaller regions, OCR, …, 3D, robot.</p>
+    </div>
+  </div>
+  <p><b>Purpose:</b> fill in and expand general VLM data, set up benchmarks, verify the gains through experiments, and compare rigorously against N4-Super-VL.</p>
+</section>
+
+<section class="card">
+  <h2>2. Data</h2>
+  <h3>2.1 Data types and target scale</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Data type</th><th>Sources</th><th>Target scale</th><th>Owner</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Interleaved image-text</td><td>webpages, arXiv papers, video</td><td>~20T tokens</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td class="k">VQA (incl. OCR)</td><td>distillation on existing images; skill-specific data (§2.2)</td><td>~4T tokens</td><td><span class="chip o">@Haotian Zhang</span></td></tr>
+      <tr><td class="k">Captions</td><td>existing image corpus (re-captioned and resampled)</td><td>500M + 500M pairs, ~0.3T tokens</td><td><span class="chip o">@Xingqian Xu</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.2 Specialized skills (VQA coverage)</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Skill</th><th>What it covers</th><th>First data route <span class="chip p">proposal</span></th></tr></thead>
+    <tbody>
+      <tr><td class="k">Counting</td><td>how many objects of a kind</td><td>distill counting QA on existing images, checked against detector counts</td></tr>
+      <tr><td class="k">Smaller region</td><td>region-level understanding: a box or crop, referring expressions, small objects</td><td>region captions and QA generated from crops and boxes</td></tr>
+      <tr><td class="k">OCR</td><td>reading scene text and documents, then reasoning over it</td><td>text-dense images found by the taxonomy's scene-text tags; rendered arXiv pages</td></tr>
+      <tr><td class="k">3D</td><td>depth, spatial layout, multi-view consistency</td><td>TBD</td></tr>
+      <tr><td class="k">Robot</td><td>embodied understanding: affordances, actions, trajectories</td><td>TBD</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.3 Possible data sources</h3>
+  <p>This month uses only data we already have:</p>
+  <ul>
+    <li><b>Distillation:</b> label images we already have with a strong teacher VLM to produce captions and VQA. The teacher's license has to allow this.</li>
+    <li><b>Resampling:</b> reselect from the existing corpus by category, generalization, semantics, scenes, size/quality, using the existing taxonomy (<code>taxonomy_tag_v0_subcategory</code>) and quality scores (Q-Judger, aesthetic score).</li>
+    <li><b>SOP:</b> use the template.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>3. Model study and training</h2>
+  <p>Tune on top of the C4 LLM. Choose and attach a ViT. Add a VLM training stage after the C4 LLM checkpoint, with a recipe aligned to pretraining. Use it as the proxy model for data ablations.</p>
+
+  <h3>3.1 Existing work: two-stage multimodal midtraining (<span class="chip o">@Shijie Wang</span>, <span class="chip o">@Xuan Li</span>)</h3>
+  <p>Doc: <a href="https://docs.google.com/document/d/1SSan9v7BvcFMUwHW_rUt4zYTXHbQZ7LqYhG8NJzyXFk/edit">Design Doc: Two-stage training of multi-modal midtraining</a> (2026-12)</p>
+  <p>Starts from <code>cosmos4_super_reasoner_init</code>: a 1,000-step alignment stage, then a short-context and a long-context stage. Each stage inherits only the previous stage's weights. 512 nodes, 2,048 GPUs, 22,896 steps, about 1.12T tokens in total.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Stage</th><th>What trains</th><th>Optimizer and LR</th><th>Data</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Alignment (1,000 steps)</td><td>Vision merger, deepstack mergers, audio projector only; decoder and encoders frozen</td><td>AdamW 5e-4</td><td>030_101 vision-audio mixture</td><td>Val 2.06 → 0.84; next stage starts at 0.62 (0.95 without alignment)</td></tr>
+      <tr><td class="k">Short context (17,672 steps)</td><td>All parameters; 16k packs, CP1</td><td>Decoder MuonH 1e-3; vision and audio towers AdamW 1e-4</td><td>240.8M conversations, 565.9B tokens; vision is 69% of tokens</td><td>No loss spikes; val 0.44 → 0.353</td></tr>
+      <tr><td class="k">Long context (4,224 steps)</td><td>All parameters; 256k packs, CP4</td><td>Half the LR (5e-4 / 5e-5)</td><td>41.9M samples, 553.8B tokens; new long data : short-context replay = 2 : 1</td><td>Val 0.69 → 0.585, no spikes</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Main findings:</strong></p>
+  <ul>
+    <li><strong>Alignment is needed.</strong> Before training the decoder cannot read media: loss 1.27 on text-only, 3.28 on images, 6.33 on video. Training the adapters alone first puts both loss step-downs in a frozen-decoder stage, so later stages start clean.</li>
+    <li><strong>The decoder needs MuonH.</strong> The C4 decoder was pretrained norm-preserving; AdamW is stable only at 2e-5. At equal data and steps, MuonH 1e-3 is about 0.04 lower in val.</li>
+    <li><strong>Stratified packing for long context.</strong> Every step gets the same length mix: train-loss jitter drops about 4.5x, 7% fewer steps, equal or better val.</li>
+    <li><strong>Benchmarks:</strong> mean of 15 goes from 49.3 (Cosmos3.5 Super 231_lc) to 54.8 after short context and 55.2 after long context, ahead on 14 of 15. Most of the gain is already there after short context. The long-context checkpoint was released as Cosmos4-Super-Reasoner-1130.</li>
+    <li><strong>Limits:</strong> backbone, data and optimizer all differ from the baseline, so the gain is not attributed to one factor; one evaluation per cell, no noise estimate.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>4. Benchmarks</h2>
+  <p>Benchmark panels are owned by <span class="chip o">@Boxiang Wang</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span>, with reference to the N4 test sets and harness; baseline comparison by <span class="chip o">@Ke Ding</span> <span class="chip o">@Shumian Xin</span>.</p>
+  <nav class="subtabs" role="tablist">
+    <button role="tab" data-sub="bench-xuang" aria-selected="true">VLM general</button>
+    <button role="tab" data-sub="bench-vlmp1" aria-selected="false">VLM general P1</button>
+    <button role="tab" data-sub="bench-n4" aria-selected="false">N4 eval</button>
+    <button role="tab" data-sub="bench-xuanG" aria-selected="false">Xuan general</button>
+    <button role="tab" data-sub="bench-xuan0" aria-selected="false">Xuan specialized P0</button>
+    <button role="tab" data-sub="bench-xuan1" aria-selected="false">Xuan specialized P1</button>
+  </nav>
+  <div class="subpanel" id="bench-xuang" role="tabpanel">
+    <div class="tablewrap"><table class="xd">
+      <thead><tr><th>Category</th><th>Benchmark</th><th>Description</th></tr></thead>
+      <tbody>
+      <tr><td class="k c" rowspan="5">General understanding</td><td class="b">MMBench_DEV_EN_V11 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Shanghai AI Lab multiple-choice suite over about 20 ability dimensions (perception, reasoning, etc.), scored with CircularEval (shuffled options) to stop lucky guesses; English dev split v1.1.</td></tr>
+      <tr><td class="b">RealWorldQA <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Released by xAI: real-world photos (many from vehicle cameras), testing spatial understanding and common sense in real scenes.</td></tr>
+      <tr><td class="b">CVBench <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>From Cambrian-1, built from COCO, ADE20K, Omni3D annotations: 2D (spatial relation, counting) and 3D (depth order, relative distance).</td></tr>
+      <tr><td class="b">MMMU_Pro_10c <span class="chip p">Xuan</span></td><td>Harder MMMU: college-level multi-discipline questions, text-only-answerable ones removed, options expanded to 10 (10c).</td></tr>
+      <tr><td class="b">HallusionBench <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Hallucination: language-prior hallucination and visual illusion, mostly yes/no, often paired original vs edited images.</td></tr>
+      <tr><td class="k c" rowspan="3">Math and reasoning</td><td class="b">MathVision <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>MATH-Vision: problems with figures from real math competitions, graded by subject and difficulty.</td></tr>
+      <tr><td class="b">LogicVista <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Logical reasoning in visual contexts: inductive, deductive, numerical, spatial, mechanical, etc.</td></tr>
+      <tr><td class="b">BabyVision_avg3 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Basic language-free visual skills (fine-grained discrimination, tracking, spatial, patterns) that young children have and models often miss; avg3 is likely a 3-run average (to confirm).</td></tr>
+      <tr><td class="k c" rowspan="1">Counting</td><td class="b">CountBenchQA <span class="chip p">Xuan</span></td><td>From CountBench ("Teaching CLIP to Count"): count objects in natural images, counts 2–10.</td></tr>
+      <tr><td class="k c" rowspan="3">OCR, documents and charts</td><td class="b">OCRBench_v2 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Comprehensive OCR suite, English and Chinese: text recognition, text localization, document parsing, text-centric reasoning, etc.</td></tr>
+      <tr><td class="b">InfoVQA_VAL <span class="chip p">Xuan</span></td><td>InfographicVQA: QA on infographics (mixed text, charts, layout), scored with ANLS; val split.</td></tr>
+      <tr><td class="b">AI2D_TEST <span class="chip p">Xuan</span></td><td>AI2 grade-school science diagrams (food chains, life cycles, etc.), multiple choice; test split.</td></tr>
+      <tr><td class="k c" rowspan="2">Grounding and detection</td><td class="b">gRefCOCO</td><td>Extension of RefCOCO (GRES/GREC, Henghui Ding's group at NTU): an expression may refer to several objects (output a set of boxes) or to none (output nothing, i.e. reject), testing multi-target grounding and hallucination.</td></tr>
+      <tr><td class="b">ODinW13 <span class="chip p">Xuan</span></td><td>Object Detection in the Wild (from GLIP): 13 Roboflow detection datasets, mAP per dataset then averaged.</td></tr>
+      <tr><td class="k c" rowspan="3">Perception</td><td class="b">PerceptionBench <span class="chip p">Xuan</span></td><td>Fine-grained visual perception, grouped by tag (Grid, Table, Bar Chart, Dot, Cube Stack, Arrows, Intersection Points, etc.), with a 330-question counting subset; official judge is GPT-oss-120B.</td></tr>
+      <tr><td class="b">SparBench <span class="chip p">Xuan</span></td><td>SPAR-Bench ("From Flatland to Space"): single- and multi-view spatial perception and reasoning: depth, distance, object relations, camera pose, etc.</td></tr>
+      <tr><td class="b">TimeLens <span class="chip p">Xuan</span></td><td>Video temporal grounding: given a description, output its start/end time; re-annotated Charades-STA, ActivityNet Captions, QVHighlights, averaged.</td></tr>
+      <tr><td class="k c" rowspan="1">Robotics and embodied reasoning</td><td class="b">ERQA <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Embodied reasoning multiple-choice set released by Google DeepMind with Gemini Robotics, about 400 questions: spatial relations, trajectory, action, state estimation, task reasoning, pointing, multi-view, etc.</td></tr>
+      </tbody>
+    </table></div>
+    <p><span class="chip p">Xuan</span> means it comes from Xuan's sheet; <span class="chip o">N4</span> means it is also on the N4 list (see the N4 eval tab).</p>
+    <p>The grouping is ours, by capability; in Xuan's sheet all 23 sit under a single General category. SparBench and TimeLens were added later by Xuan; his Leaderboard puts them under Perception. ERQA sits under Robotics in Xuan's sheet. gRefCOCO is our choice: it replaces RefCOCO from Xuan's sheet and is on neither Xuan's nor the N4 list.</p>
+    <p><span>Green <span class="chip o">N4</span></span> means it is also on the N4 list (see the N4 eval tab).</p>
+  </div>
+  <div class="subpanel" id="bench-vlmp1" role="tabpanel" hidden>
+    <div class="tablewrap"><table class="xg">
+      <thead><tr><th>Category</th><th>Count</th><th>Benchmarks</th></tr></thead>
+      <tbody>
+      <tr><td class="k">Spatial, depth and 3D</td><td>4</td><td><div class="bgrid"><span>BlinkSpatial <span class="chip p">Xuan</span></span><span>BlinkDepth <span class="chip p">Xuan</span></span><span>MetricDepthMini10p <span class="chip p">Xuan</span></span><span>WildDet3D_Bench <span class="chip p">Xuan</span></span></div></td></tr>
+      <tr><td class="k">Video and temporal grounding</td><td>1</td><td><div class="bgrid"><span>MVBench_2fps64f <span class="chip p">Xuan</span></span></div></td></tr>
+      </tbody>
+    </table></div>
+    <p><span class="chip p">Xuan</span> means it comes from Xuan's sheet; <span class="chip o">N4</span> means it is also on the N4 list (see the N4 eval tab).</p>
+    <p>The grouping is ours, by capability; in Xuan's sheet all 23 sit under a single General category.</p>
+    <p><span>Green <span class="chip o">N4</span></span> means it is also on the N4 list (see the N4 eval tab).</p>
+  </div>
+  <div class="subpanel" id="bench-n4" role="tabpanel" hidden>
+    <p>Nemotron keeps its own benchmark list, tiered P0 / P1. The N4 Super VL list was not found; the latest public release is Nemotron 3.5 Super VL (120B-A12B), and the table below is taken from the "P0 Benchmarks" tab of its <a href="https://docs.google.com/spreadsheets/d/1i6VAaub-JSDAZvLpyI8w8kKGYM1nUNBYcl-AxcAg-Ls/edit">Nemotron 3.5 Super VL Overall Tracker</a>, vision items only. For N4, what exists is the N4 Ultra P0 multimodal set in <a href="https://docs.google.com/document/d/1nXNbk_GtWdP5rmOjx2eIkQkusQmTMSGZdoFS3C-Ufrs/edit">Measuring the Right Capabilities for Nemotron</a>: Chart2Code, ChartQA-Pro, MMMU-Pro, OCRBenchV2, VideoMME2.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Capability</th><th>P0 (optimized)</th><th>P1 (measured only)</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Overall understanding</td><td>MMStar, <span class="n4">RealWorldQA</span>, <span class="n4">CVBench</span></td><td><span class="n4">MMBenchEN-DEV-v1.1</span>, MMMU, MMMU Pro, <span class="n4">HallusionBench</span>, CV-Bench 2D</td></tr>
+        <tr><td class="k">Math and reasoning</td><td><span class="n4">MathVision</span>, <span class="n4">LogicVista</span>, <span class="n4">BabyVision</span></td><td>MathVista-Mini, DynaMath</td></tr>
+        <tr><td class="k">Counting</td><td>—</td><td>CountBench</td></tr>
+        <tr><td class="k">OCR and documents</td><td><span class="n4">OCRBenchV2</span>, OCR reasoning, MMLongBench-Doc</td><td>OCRBench, CC-OCR, DocVQA, InfoVQA</td></tr>
+        <tr><td class="k">Charts</td><td>CharXiv (RQ / DQ), ChartMuseum, ChartQA Pro</td><td>ChartQA</td></tr>
+        <tr><td class="k">High resolution and detail</td><td>HRBench-8K, V* (without code), Dense200</td><td>—</td></tr>
+        <tr><td class="k">Grounding and spatial</td><td>—</td><td>RefCOCO, RefDrone, RefSpatialBench, EmbSpatialBench</td></tr>
+        <tr><td class="k">Robotics and embodied reasoning</td><td>—</td><td><span class="n4">ERQA</span></td></tr>
+        <tr><td class="k">Video</td><td>VideoMME (w/o subtitles), VideoMME2</td><td>LVBench, MLVU, VideoMMMU</td></tr>
+        <tr><td class="k">GUI and visual agents</td><td>OSWorld-Verified, ScreenSpot Pro, WebArena, WebVoyager</td><td>VisualWebArena, VideoWebArena, Vision2Web, SWE Bench Multimodal, ClawMultimodal-101</td></tr>
+        <tr><td class="k">VL safety</td><td>Dehumanization, RTVLM, VLGuard</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <p><span class="n4">Green</span> marks benchmarks that are also in the VLM general or Xuan specialized P0 tab (same name after normalization).</p>
+    <p>Compared with the VLM general tab: 8 of our 23 are the same benchmark as on the Nemotron list (MMBench, MathVision, RealWorldQA, CVBench, OCRBench_v2, LogicVista, HallusionBench, BabyVision; ignoring only case, spaces and underscores). Nemotron's P0 weight is on charts, long documents, high resolution, video and GUI agents, which our General list barely covers.</p>
+  </div>
+  <div class="subpanel" id="bench-xuanG" role="tabpanel" hidden>
+    <p>Source: <a href="https://docs.google.com/spreadsheets/d/1fiHYX2My6FUG-UjUqxqY2KAJ41R55htacNoSVOfaZqs/edit">Cosmos 4 Experiment</a>, maintained by <span class="chip o">@Xuan Li</span></p>
+    <div class="tablewrap"><table class="xg">
+      <thead><tr><th>Category</th><th>Count</th><th>Benchmarks</th></tr></thead>
+      <tbody>
+      <tr><td class="k">General understanding</td><td>5</td><td><div class="bgrid"><span class="n4">MMBench_DEV_EN_V11</span><span class="n4">RealWorldQA</span><span class="n4">CVBench</span><span>MMMU_Pro_10c</span><span class="n4">HallusionBench</span></div></td></tr>
+      <tr><td class="k">Math and reasoning</td><td>3</td><td><div class="bgrid"><span class="n4">MathVision</span><span class="n4">LogicVista</span><span class="n4">BabyVision_avg3</span></div></td></tr>
+      <tr><td class="k">Counting</td><td>1</td><td><div class="bgrid"><span>CountBenchQA</span></div></td></tr>
+      <tr><td class="k">OCR, documents and charts</td><td>3</td><td><div class="bgrid"><span class="n4">OCRBench_v2</span><span>InfoVQA_VAL</span><span>AI2D_TEST</span></div></td></tr>
+      <tr><td class="k">Grounding and detection</td><td>2</td><td><div class="bgrid"><span class="n4">RefCOCO</span><span>ODinW13</span></div></td></tr>
+      <tr><td class="k">Spatial, depth and 3D</td><td>4</td><td><div class="bgrid"><span>BlinkSpatial</span><span>BlinkDepth</span><span>MetricDepthMini10p</span><span>WildDet3D_Bench</span></div></td></tr>
+      <tr><td class="k">Video and temporal grounding</td><td>4</td><td><div class="bgrid"><span>MVBench_2fps64f</span><span>TimeLens_Charades</span><span>TimeLens_ActivityNet</span><span>TimeLens_QVHighlights</span></div></td></tr>
+      <tr><td class="k">Perception</td><td>1</td><td><div class="bgrid"><span>PerceptionBench</span></div></td></tr>
+      </tbody>
+    </table></div>
+    <p>The grouping is ours, by capability; in Xuan's sheet all 23 sit under a single General category.</p>
+    <p><span class="n4">Green</span> means it is also on the N4 list (see the N4 eval tab).</p>
+  </div>
+  <div class="subpanel" id="bench-xuan0" role="tabpanel" hidden>
+    <p>Source: <a href="https://docs.google.com/spreadsheets/d/1fiHYX2My6FUG-UjUqxqY2KAJ41R55htacNoSVOfaZqs/edit">Cosmos 4 Experiment</a>, maintained by <span class="chip o">@Xuan Li</span></p>
+    <div class="tablewrap"><table class="xg">
+      <thead><tr><th>Category</th><th>Count</th><th>Benchmarks</th></tr></thead>
+      <tbody>
+      <tr><td class="k">Perception</td><td>4</td><td><div class="bgrid"><span>PerceptionBench</span><span>WildDet3D_Bench</span><span>SparBench</span><span>TimeLens(average)</span></div></td></tr>
+      <tr><td class="k">Robotics</td><td>3</td><td><div class="bgrid"><span class="n4">ERQA</span><span>RoboRewardBench</span><span>WGO-Bench(average)</span></div></td></tr>
+      <tr><td class="k">Smart Infrastructure</td><td>4</td><td><div class="bgrid"><span>VANTAGE(average)</span><span>IndustrialAOI(average)</span><span>IndustryASM(average)</span><span>RoboflowDet</span></div></td></tr>
+      <tr><td class="k">Driving</td><td>2</td><td><div class="bgrid"><span>LingoQA</span><span>AVMVR(average)</span></div></td></tr>
+      <tr><td class="k">Multi-view understanding</td><td>2</td><td><div class="bgrid"><span>Multi-view (AllAngle)</span><span>Multi-view (MMSI)</span></div></td></tr>
+      </tbody>
+    </table></div>
+    <p><span class="n4">Green</span> means it is also on the N4 list (see the N4 eval tab).</p>
+  </div>
+  <div class="subpanel" id="bench-xuan1" role="tabpanel" hidden>
+    <p>Source: <a href="https://docs.google.com/spreadsheets/d/1fiHYX2My6FUG-UjUqxqY2KAJ41R55htacNoSVOfaZqs/edit">Cosmos 4 Experiment</a>, maintained by <span class="chip o">@Xuan Li</span></p>
+    <div class="tablewrap"><table class="xg">
+      <thead><tr><th>Category</th><th>Count</th><th>Benchmarks</th></tr></thead>
+      <tbody>
+      <tr><td class="k">Multi-media gen</td><td>18</td><td><div class="bgrid"><span>Open Loop Image upsampler</span><span>Open loop image generation with visual coding</span><span>Close loop image upsampler</span><span>video upsampler</span><span>Vision - semantic seg. (Cityscapes mIoU)</span><span>Vision - referring seg. (RefCOCOg cIoU)</span><span>Vision - instance seg. (SA-Co/Gold cgF1)</span><span>Open Loop Image Editing — PBenchEdit</span><span>Open Loop Image Editing — GEditBench v2</span><span>Open Loop Image Editing — ImgEdit</span><span>Close Loop Image Editing — PBenchEdit</span><span>Close Loop Image Editing — GEditBench v2</span><span>Close Loop Image Editing — ImgEdit</span><span>Close Loop Image Editing — Artificial Analysis v2</span><span>Open-loop Video Editing — Edit success</span><span>Open-loop Video Editing — Content preservation</span><span>Open-loop Video Editing — Temporal consistency</span><span>Open-loop Video Editing — Visual quality</span></div></td></tr>
+      <tr><td class="k">3D coding</td><td>6</td><td><div class="bgrid"><span>AA3D Local</span><span>BpyBench (blender text-to-3D)</span><span>Video-to-3D BVB (20 videos) ↑</span><span>Video-to-3D BlenderWorld (15 videos) ↑</span><span>Video-to-3D PhysCodeGym (20 videos) ↑</span><span>Video-to-3D 4DCodeBench (20 videos) ↑</span></div></td></tr>
+      <tr><td class="k">Robotics</td><td>5</td><td><div class="bgrid"><span>AA-Robotics Mockup</span><span>LIBERO-Pro</span><span>RoboLab</span><span>RoboDojo</span><span>RoboLab YAM</span></div></td></tr>
+      <tr><td class="k">Multiview AV generation</td><td>2</td><td><div class="bgrid"><span>I2V DOVER ↑</span><span>I2V CSE% ↓</span></div></td></tr>
+      <tr><td class="k">Multiview non-AV generation</td><td>2</td><td><div class="bgrid"><span>I2V DOVER ↑</span><span>I2V CSE% ↓</span></div></td></tr>
+      <tr><td class="k">Multiview AV WSM transfer</td><td>4</td><td><div class="bgrid"><span>WSM I2V DOVER ↑</span><span>WSM I2V CSE% ↓</span><span>WSM T2V DOVER ↑</span><span>WSM T2V CSE% ↓</span></div></td></tr>
+      <tr><td class="k">Multiview non-AV transfer</td><td>16</td><td><div class="bgrid"><span>Depth I2V DOVER ↑</span><span>Depth I2V CSE% ↓</span><span>Depth T2V DOVER ↑</span><span>Depth T2V CSE% ↓</span><span>Seg I2V DOVER ↑</span><span>Seg I2V CSE% ↓</span><span>Seg T2V DOVER ↑</span><span>Seg T2V CSE% ↓</span><span>Edge I2V DOVER ↑</span><span>Edge I2V CSE% ↓</span><span>Edge T2V DOVER ↑</span><span>Edge T2V CSE% ↓</span><span>Blur I2V DOVER ↑</span><span>Blur I2V CSE% ↓</span><span>Blur T2V DOVER ↑</span><span>Blur T2V CSE% ↓</span></div></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>5. Named owners</h2>
+  <p>Per <a href="https://docs.google.com/document/d/1vF4czttXE2u1CS4PsMI53j8UgLgFBjc_iPUxfkFQdSA/edit">Design Doc: Cosmos4 Multimodal VL Pre-training</a> (2026-12).</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Area</th><th>Owner</th></tr></thead>
+    <tbody>
+      <tr><td>Image caption data</td><td><span class="chip o">@Xingqian Xu</span></td></tr>
+      <tr><td>Interleaved image-text and video caption data</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td>VQA and specialized skills</td><td><span class="chip o">@Haotian Zhang</span></td></tr>
+      <tr><td>Data volume and mixture</td><td><span class="chip o">@Yatian Pang</span> <span class="chip o">@Ruipu Luo</span> <span class="chip o">@Xuan Li</span></td></tr>
+      <tr><td>Vision encoder selection</td><td><span class="chip o">@Xuan Li</span></td></tr>
+      <tr><td>Attention and visual token efficiency</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Haotian Zhang</span></td></tr>
+      <tr><td>Training stages</td><td><span class="chip o">@Boxiang Wang</span> <span class="chip o">@Runlong Liao</span> <span class="chip o">@Yatian Pang</span> <span class="chip o">@Ruipu Luo</span></td></tr>
+      <tr><td>Benchmark panels</td><td><span class="chip o">@Boxiang Wang</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td>Baseline comparison</td><td><span class="chip o">@Ke Ding</span> <span class="chip o">@Shumian Xin</span></td></tr>
+      <tr><td>Resource allocation</td><td><span class="chip o">@Daniel Li</span> <span class="chip o">@Tsung-Yi Lin</span> <span class="chip o">@Ming-Yu Liu</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</div>
+
+<div class="tabpanel" id="tab-arch" role="tabpanel" hidden>
+<section class="card">
+  <h2>How vision and audio connect to the LLM</h2>
+  <p>Drawn from the Qwen3-VL implementation and default config in the local imaginaire4 repo (ViT with 27 blocks; deepstack taps blocks 8 / 16 / 24, 0-indexed). Five projectors in total: four for vision, one for audio. The alignment stage of the two-stage training trains only these five; the ViT, audio encoder and LLM are frozen.</p>
+  <div class="legend"><span><i class="sw" style="background:var(--accent-bg);border:1.5px solid var(--accent)"></i>Trained in alignment</span><span><i class="sw" style="background:var(--surface);border:1.5px solid var(--muted)"></i>Frozen in alignment</span></div>
+  <div class="figwrap">
+<svg class="arch" viewBox="0 0 960 760" role="img" aria-label="How vision and audio connect to the LLM">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>
+<rect class="frz" x="60" y="20" width="240" height="40" rx="8"/><text class="t" x="180.0" y="45.0">Image / video</text><path class="ar" d="M180 60 V83"/><rect class="frz" x="60" y="85" width="240" height="50" rx="8"/><text class="t" x="180.0" y="107.0">Patch embed</text><text class="s" x="180.0" y="123.0">3D conv: 2 frames × 16 × 16</text><path class="ar" d="M180 135 V163"/><rect class="frz" x="60" y="165" width="240" height="455" rx="8"/><line class="stripe" x1="72" x2="288" y1="181.9" y2="181.9"/><line class="stripe" x1="72" x2="288" y1="198.7" y2="198.7"/><line class="stripe" x1="72" x2="288" y1="215.6" y2="215.6"/><line class="stripe" x1="72" x2="288" y1="232.4" y2="232.4"/><line class="stripe" x1="72" x2="288" y1="249.3" y2="249.3"/><line class="stripe" x1="72" x2="288" y1="266.1" y2="266.1"/><line class="stripe" x1="72" x2="288" y1="283.0" y2="283.0"/><line class="stripe" x1="72" x2="288" y1="299.8" y2="299.8"/><line class="stripe" x1="72" x2="288" y1="316.7" y2="316.7"/><line class="stripe" x1="72" x2="288" y1="333.5" y2="333.5"/><line class="stripe" x1="72" x2="288" y1="350.4" y2="350.4"/><line class="stripe" x1="72" x2="288" y1="367.2" y2="367.2"/><line class="stripe" x1="72" x2="288" y1="384.1" y2="384.1"/><line class="stripe" x1="72" x2="288" y1="400.9" y2="400.9"/><line class="stripe" x1="72" x2="288" y1="417.8" y2="417.8"/><line class="stripe" x1="72" x2="288" y1="434.6" y2="434.6"/><line class="stripe" x1="72" x2="288" y1="451.5" y2="451.5"/><line class="stripe" x1="72" x2="288" y1="468.3" y2="468.3"/><line class="stripe" x1="72" x2="288" y1="485.2" y2="485.2"/><line class="stripe" x1="72" x2="288" y1="502.0" y2="502.0"/><line class="stripe" x1="72" x2="288" y1="518.9" y2="518.9"/><line class="stripe" x1="72" x2="288" y1="535.7" y2="535.7"/><line class="stripe" x1="72" x2="288" y1="552.6" y2="552.6"/><line class="stripe" x1="72" x2="288" y1="569.4" y2="569.4"/><line class="stripe" x1="72" x2="288" y1="586.3" y2="586.3"/><line class="stripe" x1="72" x2="288" y1="603.1" y2="603.1"/><text class="t" x="180" y="190">ViT (27 blocks)</text><line class="tap" x1="60" x2="300" y1="317" y2="317"/><text class="s" x="180" y="311">block 8</text><path class="ar acc" d="M300 317 H358"/><rect class="trn" x="360" y="291" width="200" height="52" rx="8"/><text class="t" x="460.0" y="314.0">deepstack projector 1</text><text class="s" x="460.0" y="330.0">2×2 merge, then LN → MLP</text><path class="ar acc" d="M560 317 H727"/><rect class="frz" x="620" y="262" width="240" height="36" rx="8"/><text class="t" x="740.0" y="285.0">LLM layer 0</text><circle class="plus" cx="740" cy="317" r="11"/><text class="pl" x="740" y="322">+</text><text class="s acct" x="574" y="308">added at image-token positions</text><line class="tap" x1="60" x2="300" y1="452" y2="452"/><text class="s" x="180" y="446">block 16</text><path class="ar acc" d="M300 452 H358"/><rect class="trn" x="360" y="426" width="200" height="52" rx="8"/><text class="t" x="460.0" y="449.0">deepstack projector 2</text><text class="s" x="460.0" y="465.0">2×2 merge, then LN → MLP</text><path class="ar acc" d="M560 452 H727"/><rect class="frz" x="620" y="397" width="240" height="36" rx="8"/><text class="t" x="740.0" y="420.0">LLM layer 1</text><circle class="plus" cx="740" cy="452" r="11"/><text class="pl" x="740" y="457">+</text><line class="tap" x1="60" x2="300" y1="586" y2="586"/><text class="s" x="180" y="580">block 24</text><path class="ar acc" d="M300 586 H358"/><rect class="trn" x="360" y="560" width="200" height="52" rx="8"/><text class="t" x="460.0" y="583.0">deepstack projector 3</text><text class="s" x="460.0" y="599.0">2×2 merge, then LN → MLP</text><path class="ar acc" d="M560 586 H727"/><rect class="frz" x="620" y="531" width="240" height="36" rx="8"/><text class="t" x="740.0" y="554.0">LLM layer 2</text><circle class="plus" cx="740" cy="586" r="11"/><text class="pl" x="740" y="591">+</text><text class="s" x="180" y="612">block 26</text><path class="ar" d="M740 215 V260"/><path class="ar" d="M740 298 V304"/><path class="ar" d="M740 328 V395"/><path class="ar" d="M740 433 V439"/><path class="ar" d="M740 463 V529"/><path class="ar" d="M740 567 V573"/><path class="ar" d="M740 597 V604"/><path class="ar" d="M740 624 V632"/><text class="t" x="740" y="619">⋮</text><rect class="frz" x="620" y="634" width="240" height="36" rx="8"/><text class="t" x="740.0" y="657.0">Last LLM layer</text><rect class="frz" x="620" y="20" width="110" height="40" rx="8"/><text class="t" x="675.0" y="45.0">Text</text><rect class="frz" x="620" y="85" width="110" height="50" rx="8"/><text class="t" x="675.0" y="115.0">Text embedding</text><rect class="frz" x="750" y="20" width="110" height="40" rx="8"/><text class="t" x="805.0" y="45.0">Audio encoder</text><rect class="trn" x="750" y="85" width="110" height="50" rx="8"/><text class="t" x="805.0" y="115.0">Audio projector</text><path class="ar" d="M675 60 V83"/><path class="ar" d="M805 60 V83"/><path class="ar" d="M675 135 V163"/><path class="ar acc" d="M805 135 V163"/><rect class="frz" x="620" y="165" width="240" height="50" rx="8"/><text class="t" x="740.0" y="187.0">LLM input sequence</text><text class="s" x="740.0" y="203.0">text / image / audio tokens</text><path class="ar acc" d="M180 620 V715 H358"/><rect class="trn" x="360" y="690" width="200" height="52" rx="8"/><text class="t" x="460.0" y="713.0">Main vision projector (merger)</text><text class="s" x="460.0" y="729.0">2×2 merge → LN → MLP</text><path class="ar acc" d="M560 716 H920 V190 H862"/><text class="s acct" x="925" y="450" transform="rotate(90 925 450)">image-token embeddings</text>
+</svg>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Projector</th><th>Input</th><th>Output goes to</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Main vision projector (merger)</td><td>Output of the last ViT block (block 26)</td><td>Image-token embeddings in the LLM input sequence</td></tr>
+      <tr><td class="k">deepstack projector 1</td><td>Output of ViT block 8</td><td>Added at image-token positions after LLM layer 0</td></tr>
+      <tr><td class="k">deepstack projector 2</td><td>Output of ViT block 16</td><td>Added after LLM layer 1</td></tr>
+      <tr><td class="k">deepstack projector 3</td><td>Output of ViT block 24</td><td>Added after LLM layer 2</td></tr>
+      <tr><td class="k">Audio projector</td><td>Audio encoder output</td><td>Audio-token embeddings in the LLM input sequence</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Images and video take the same path.</b> Video merges every 2 frames into one temporal patch; an image is duplicated into 2 frames. Both then share the same ViT and projectors.</li>
+    <li><b>Deepstack adds, it does not concatenate.</b> Mid-layer features are added only at image-token positions, so the sequence length does not change. The first LLM layers get fine detail from shallow ViT layers (edges, texture, small text).</li>
+    <li><b>All four vision projectors share one structure:</b> 2×2 merge (4x fewer tokens) → LayerNorm → two-layer MLP into the LLM hidden size. The only difference: deepstack applies LayerNorm after the merge.</li>
+    <li><b>Not verified:</b> whether C4 uses the same deepstack taps 8 / 16 / 24, and the exact audio projector structure.</li>
+  </ul>
+  <p class="lede" style="font-size:13px">Code: imaginaire4/projects/cosmos3/vfm/models/vlm/qwen3_vl/qwen3_vl.py (merger line 99, mid-layer taps line 785, addition in the LLM lines 915 / 942).</p>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-engine" role="tabpanel" hidden>
+<section class="card">
+  <h2>Existing work: image data engine (<span class="chip o">@Haotian Zhang</span>)</h2>
+  <p>Doc: <a href="https://docs.google.com/document/d/1Qls4O4vgDP42il_kxEEv1Y6m54fCMsyHHBts9-k29Rs/edit">Design Doc: Image Taxonomy Classifier</a> (2026-01)</p>
+</section>
+
+<section class="card">
+  <h2>1. Taxonomy system (old version)</h2>
+  <ul>
+    <li><b>Sources:</b> web images such as COYO-700M, LAION-5B and DataComp-1B, plus existing SFT sets such as Eagle and Nemotron VLM.</li>
+    <li><b>Two-level taxonomy:</b> 5 top-level categories, 27 subcategories. Each image also gets metadata: text density, entities, semantic tags, routing, quality tier, rebalancing weight.</li>
+    <li><b>Used for:</b> dropping low-value images, routing each category to its own pipeline, and long-tail rebalancing (cap common categories, upsample rare ones).</li>
+    <li><b>How:</b> Gemini 3 Flash tagged about 150K images as a golden set, extended to 250–300K after filling the long tail, distilled into Qwen3-VL-8B, then run at scale through SILA. The <code>taxonomy_tag_v0_subcategory</code> we use today comes from it.</li>
+  </ul>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Category</th><th>Example subcategories</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Natural images</td><td>People, landscapes, animals, objects, food, architecture, vehicles</td></tr>
+      <tr><td class="k">Text-rich and data visualizations</td><td>Infographics, charts, tables, documents, receipts, diagrams, slides</td></tr>
+      <tr><td class="k">Screenshots and UI</td><td>Mobile apps, desktop apps, web pages, code and terminals</td></tr>
+      <tr><td class="k">Art, science and knowledge</td><td>Illustrations, scientific imagery (microscopy, medical, satellite), maps, educational content, archives</td></tr>
+      <tr><td class="k">Math and geometry</td><td>Formulas, geometric figures, graphs and coordinate systems</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>2. Recaption and QA system</h2>
+  <p>The doc states that "recaption" covers both caption format and QA format, and both are essential for pretraining.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Image type</th><th>Processing</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Natural images</td><td>Dense captions, keeping the original alt-text as a hint</td></tr>
+      <tr><td class="k">Charts and infographics</td><td>5–8 QA pairs each: lookup, comparison, superlative, reasoning, trend</td></tr>
+      <tr><td class="k">Documents and tables</td><td>Structural parsing first (Markdown / HTML / LaTeX), then QA from the parsed content</td></tr>
+      <tr><td class="k">Scientific figures</td><td>A 15-point extraction framework: figure type, axes, data series, trends, statistics, etc.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>QA pipeline (<span class="chip o">@Sameer Dharur</span>)</h3>
+<div class="figwrap"><svg class="arch" viewBox="0 0 1030 335" role="img" aria-label="QA pipeline flow">
+<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>
+<rect class="frz" x="10" y="70" width="140" height="60" rx="8"/><text class="t" x="80" y="96">Image corpus</text><text class="s" x="80" y="114">with taxonomy labels</text><rect class="frz" x="185" y="30" width="180" height="150" rx="8"/><text class="t" x="275.0" y="54">① Teacher data</text><text class="m" x="275.0" y="76">Qwen3-VL-235B</text><text class="s" x="275.0" y="102">Taxonomy-balanced sample</text><text class="s" x="275.0" y="121">~10M QA pairs</text><text class="s" x="275.0" y="140">with reasoning traces</text><rect class="frz" x="395" y="30" width="180" height="150" rx="8"/><text class="t" x="485.0" y="54">② Distilled labeler</text><text class="m" x="485.0" y="76">Qwen3-VL-8B</text><text class="s" x="485.0" y="102">Learns: reason, then ask</text><text class="s" x="485.0" y="121">Gate: 20% over base model</text><text class="s" x="485.0" y="140">and 90% of the teacher</text><rect class="frz" x="605" y="30" width="180" height="150" rx="8"/><text class="t" x="695.0" y="54">③ Annotation at scale</text><text class="m" x="695.0" y="76">Distilled Qwen3-VL-8B</text><text class="s" x="695.0" y="102">~200–400M images</text><text class="s" x="695.0" y="121">QA generated in bulk</text><rect class="frz" x="815" y="30" width="180" height="150" rx="8"/><text class="t" x="905.0" y="54">④ Text polishing</text><text class="m" x="905.0" y="76">Qwen3-32B (text only)</text><text class="s" x="905.0" y="102">Rewrite questions</text><text class="s" x="905.0" y="121">Plausible distractors</text><text class="s" x="905.0" y="140">Balance answer positions</text><text class="s" x="905.0" y="159">Normalize length</text><path class="ar2" d="M150 100 H183"/><path class="ar2" d="M365 105 H393"/><path class="ar2" d="M575 105 H603"/><path class="ar2" d="M785 105 H813"/><text class="s" x="380" y="97"></text><rect class="frz" x="195" y="215" width="160" height="50" rx="8" style="stroke-dasharray:4 3"/><text class="t" x="275" y="236">Gemini 3 Pro</text><text class="s" x="275" y="254">verifies QA and reasoning</text><path class="ar2" d="M275 215 V182" style="stroke-dasharray:4 3"/><path class="ar2" d="M80 130 V295 H695 V182"/><text class="s" x="440" y="288">full corpus</text><rect class="trn" x="790" y="215" width="230" height="110" rx="8"/><text class="t" x="905" y="238">Output: 8–12 four-option MCQs per image</text><text class="s" x="905" y="260">Grounded in visible content</text><text class="s" x="905" y="278">Each has: visual evidence, reasoning</text><text class="s" x="905" y="296">confidence (1–3), difficulty</text><text class="s" x="905" y="314">grounding type, question type</text><path class="ar2" d="M905 180 V213"/>
+</svg></div>
+</section>
+
+<section class="card">
+  <h2>3. Lessons from <span class="chip o">@Haotian Zhang</span></h2>
+  <ul>
+    <li><b>Pretraining data quality matters more than the mixture.</b> Moderate mixture changes make little difference, and the best mixture for a small model is not always best for a large one.</li>
+    <li><b>Do not split training stages by caption vs QA.</b> Captioning is the most effective task for cross-modal alignment but does not necessarily add knowledge; treat it as one kind of QA.</li>
+    <li><b>Evaluation:</b> since pretraining uses QA format, SFT benchmarks can be run with VLMEvalKit right after pretraining, with no few-shot evaluation.</li>
+  </ul>
+</section>
+
+</div>
+
+<div class="tabpanel" id="tab-yt" role="tabpanel" hidden>
+<section class="card">
+  <h2>Existing work: interleaved and video data (<span class="chip o">@Yatian Pang</span>, <span class="chip o">@Min Shi</span>)</h2>
+  <p>Doc: <a href="https://docs.google.com/document/d/1xzmO7aMH33IKw2llIAsehWsUlfI5qD1LpdgTCDINUGA/edit">Design Doc: Interleave and Video</a> (2026-01)</p>
+</section>
+
+<section class="card">
+  <h2>1. Interleaved: web data pipeline (based on OmniCorpus-CC)</h2>
+  <ol>
+    <li><b>Extract main content from HTML:</b> keep text and images, drop text-only documents.</li>
+    <li><b>Text pre-filter:</b> a light LLM scores ads, political, toxic and NSFW content and fluency.</li>
+    <li><b>Dedup:</b> minhash on text.</li>
+    <li><b>Image filter:</b> drop failed downloads and URLs containing icon / widget; width and height in 150–20000, aspect ratio in 1/2–2; drop blurry images; drop document-style images with over 100 OCR tokens; drop low CLIP relevance; keep documents with 3–8 images.</li>
+    <li><b>Optional:</b> compress long text with an LLM; caption each image with a VLM and insert it before the image.</li>
+    <li><b>Scoring:</b> 4 dimensions, 1–5 each: text quality, image-text relevance, image-text complementarity, layout balance; plus 28 subcategories aligned with <span class="chip o">@Haotian Zhang</span>'s image taxonomy.</li>
+  </ol>
+  <h3>Progress</h3>
+  <ul>
+    <li>Over 65% of OmniCorpus-CC-210M has been crawled. Actual flow: raw parquet (210M docs) → Lance table → CLIP scoring → image filter (delete below 0.18, at least 2 images ≥ 0.22 to continue) → VLM scoring.</li>
+    <li>Gemini labeled a 300K golden set, then Qwen3-VL-8B was fine-tuned as the scorer. Score error drops 2–3x, exact match rises 20–40 points per dimension, subcategory top-1 goes from 0.85 to 0.98.</li>
+    <li>4.18M documents scored, mean of the 4 scores 3.95. A threshold of 4.0 keeps 63.1%; 4.5 keeps 30.9%.</li>
+    <li>Aligned with the NeMo team (Dan Su): similar pipeline. The key missing step is rewriting text with a VLM.</li>
+  </ul>
+  <h3>Results (2.6M post-training, 100k budget, 12 benchmarks)</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Data</th><th>Mean</th><th>Largest gains</th><th>Largest drops</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Baseline</td><td>64.2</td><td>—</td><td>—</td></tr>
+      <tr><td class="k">+ OmniCorpus interleaved</td><td>64.7 (+0.5)</td><td>MathVision +3.8, CountBench +3.7, InfoVQA +2.5</td><td>DocVQA −2.1, MMMU −1.4</td></tr>
+      <tr><td class="k">+ cleaned interleaved</td><td>65.8 (+1.6)</td><td>CountBench +12.5, MathVision +6.4, InfoVQA +4.1, MathVista +3.4</td><td>HallusionBench −3.3, ERQA −2.1, DocVQA −1.6</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Interleaved data from video:</b> a prototype samples frames and describes the change between them. The doc's view is that understanding pretraining should use the raw video directly and this format suits interleaved generation better, so it is deprioritized.</p>
+</section>
+
+<section class="card">
+  <h2>2. Video data</h2>
+  <ul>
+    <li><b>Sources:</b> P0 is open-source data plus in-house video generation data (and physical AI data such as CR2); P1 is external acquisition.</li>
+    <li><b>Caption and QA used differently:</b> mostly captions in alignment and early pretraining, then a rising QA share in late pretraining and SFT.</li>
+    <li><b>Text quality:</b> old open-source text is poor, so regenerate it with a VLM using the original text; then filter hallucinations with a stronger VLM.</li>
+    <li><b>ViT design:</b> the doc argues that Qwen's 2x temporal compression in the patch embed (2 frames into 1, see the Model wiring tab) hurts fine temporal understanding, and recommends no temporal compression as in Seed-VL.</li>
+    <li><b>Evaluation:</b> P0 VideoMME, MVBench; P0.5 Video-MMMU, MLVU, MMVU, PerceptionTest; P1 Charades-STA, EgoSchema, LVBench.</li>
+    <li><b>Status:</b> under 0.5M videos in iter0 pretraining, 2M added in iter1, still under 10% of samples; the target is 15–20%.</li>
+    <li><b>Engineering:</b> offline sequence packing, deterministic data order (so ablations are comparable), ViT load balancing, cached video decoding.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>3. Lessons from <span class="chip o">@Yatian Pang</span></h2>
+  <ul>
+    <li><b>Pretraining and SFT data differ mainly in quality.</b> SFT data is usually pretraining data after several strict filters; the pipelines are nearly the same.</li>
+    <li><b>Cover the target benchmark:</b> study its sources, question types and video lengths, collect and generate to match, then find weak subcategories and add data for them.</li>
+    <li><b>Validate before tuning ratios:</b> first confirm new data lifts the target benchmark without hurting general ones, then tune the new : old ratio.</li>
+  </ul>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-skill" role="tabpanel" hidden>
+<nav class="subtabs" role="tablist">
+  <button role="tab" data-sub="skill-counting" aria-selected="true">Counting</button>
+  <button role="tab" data-sub="skill-grounding2d" aria-selected="false">2D Grounding</button>
+  <button role="tab" data-sub="skill-referring" aria-selected="false">Referring expressions</button>
+  <button role="tab" data-sub="skill-3d" aria-selected="false">3D and depth</button>
+  <button role="tab" data-sub="skill-ocr" aria-selected="false">OCR</button>
+  <button role="tab" data-sub="skill-stem" aria-selected="false">STEM math</button>
+  <button role="tab" data-sub="skill-chart" aria-selected="false">Charts and tables</button>
+  <button role="tab" data-sub="skill-spatial" aria-selected="false">Spatial perception</button>
+  <button role="tab" data-sub="skill-vprompt" aria-selected="false">Visual prompts</button>
+  <button role="tab" data-sub="skill-vgrounding" aria-selected="false">Video spatio-temporal grounding</button>
+  <button role="tab" data-sub="skill-tracking" aria-selected="false">Multiview and tracking</button>
+  <button role="tab" data-sub="skill-longvideo" aria-selected="false">Long video</button>
+  <button role="tab" data-sub="skill-sop" aria-selected="false">SOP understanding</button>
+</nav>
+<div class="subpanel" id="skill-counting" role="tabpanel">
+<section class="card">
+<h2>Counting</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/13L3RR9yKCz070OfDhLj4pGdQS0-SMY_Sm_rz5_Qovzc/edit">Design Doc: Cosmos 3.5 2D Grounding: Counting with thinking</a> (2026-09)</p>
+<p>Doc: <a href="https://docs.google.com/document/d/1ZknSO1DcTOV7RaxNHia24842KNNiuR7ku166RKXvzDQ/edit">Design Doc: Internal Counting Benchmark Hill-Climbing</a> (2026-12)</p>
+<p>Author: <span class="chip o">@Eric Chen</span>. The first is the main doc (Work In Progress, 18+ tabs). The second is a plan doc opened on Dec 4; so far it has only the motivation and the benchmark description, and the baseline table and hill-climbing directions are still empty.</p>
+</section>
+<section class="card">
+<h2>Goal and benchmarks</h2>
+<p>The approach follows DeepSeek's Thinking with Visual Primitives: first box every target object (<code>[x1,y1,x2,y2]</code> normalized to 0–1000), then add up the boxes to get the count. Instruct mode outputs only the integer; in thinking mode the trace states the target category and all boxes.</p>
+<ul>
+<li><b>Two difficulty axes</b>: L1 direct enumeration (how many red pandas), L2 filtered enumeration by attribute or position (how many are eating); L3 compositional reasoning is out of scope for now. Ground-truth counts are bucketed into 0, 1–10, 11–20, 21+.</li>
+<li><b>Primary benchmark</b>: the 330-question counting subset of PerceptionBench, scored with the official GPT-oss-120B judge (evaluation use needs legal approval). Secondary: CountBenchQA (487), PixMo-Count Test (522), CountQA, HoloCount, TallyQA.</li>
+<li><b>Internal counting benchmark</b> (built by Chia-Wen, later called MarkTally): 193 conditions with about 50 questions each, all graded by code with no judge model. It tests Mark (one point per object), Tally (count the points in a list), Check/Repair/Decide and the end-to-end count. About 85% are real photos from public datasets; Claude, Gemini and GPT reviews removed 379 disputable image-question pairs. Motivation: the 1110 SOP already scores about 91% on CountBenchQA, yet the model counts objects in a picture correctly only 34% of the time, and a single score does not say where it fails.</li>
+<li><b>Starting point</b>: on PerceptionBench Count, Cosmos3 Super instruct 23.33%, reasoning 21.52%; Kimi high 53.94%; Astra high 75.45%. On a self-built 800-question balanced L1/L2 set, Cosmos3-Nano scored 31.50% instruct and 26.13% thinking, with only 56.88% thinking format compliance and almost nothing right in the 21+ buckets.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Data</h2>
+<ul>
+<li><b>Three source types</b>: count + boxes, count only, boxes only; the latter two are completed with pseudo-labels.
+<ul>
+<li>Commercial use okay: MixCount (CC BY 4.0, 58.1k synthetic 3D scenes with boxes and masks), CLEVR (CC BY 4.0), NuCLS (CC0, pathology nuclei).</li>
+<li>Check with Legal: OmniCount-191 (Open RAIL++-S), TallyQA (287k QA), PixMo-Count (36.9k), PixMo-Points (about 223k images), FSC-147, Open Images, PACO-Ego4D.</li>
+</ul></li>
+<li><b>Reasoning traces</b>: mainly unconditioned generation from Kimi K3 / K3.1, 4 samples per question, wrong answers dropped, then a concise complete one selected; questions where all 4 fail go to instruct only. Following the ERQA result, count-only ground truth and traces are mixed roughly 3:1. A v2 pipeline has Kimi write a trace, revise it with the reference answer and box hints, and keeps it after Astra review.</li>
+<li><b>0908 combined set</b>: 31,780 rows, 18,013 instruct and 13,767 reasoning traces; 4,925 v2/v3 traces (MixCount 3,054, TallyQA 848, VLMDB 801, PixMo-Points 222).</li>
+<li><b>PerceptionBench-targeted data</b>: synthetic training data per tag (Grid, Table, Bar Chart, Dot, Cube Stack, Arrows, Intersection Points, etc.), with an initial target of 20,000 instruct questions per tag. Later Roboflow data was added: Gemini sees numbered boxes, writes a question and selects boxes, a second Gemini call verifies, and code counts the boxes for the answer (example image CC BY 4.0).</li>
+</ul>
+</section>
+<section class="card">
+<h2>How the method evolved</h2>
+<ol>
+<li><b>Sep–Oct: distill Kimi</b>. Gap analysis found invented answer-bearing descriptions in 63.5% of Cosmos's PerceptionBench misses, and Kimi rescues 50.6% of them. Plan: distill Kimi counting traces first (Phase 1), then use Astra-right/Kimi-wrong questions to go beyond Kimi (Phase 2, no result yet).</li>
+<li><b>Nov: pivot to perception</b>. On the 1110 SOP the reasoning issues had largely disappeared, counting traces gave less than on 0908, and PerceptionBench barely moved, so the focus moved to measuring and fixing perception first.</li>
+<li><b>Tags + subquestions</b>: the 330 questions were tagged and split into 519 detection/pointing subquestions, each run 5 times; the 1110 control gets 16.6% of subquestions in instruct and 9.1% in thinking. Data is added per tag round by round (Round 1 to R11), instruct first, then thinking traces at 3:1.</li>
+<li><b>Dec: pair counting with grounding</b>. On the Cosmos 4 SOP104 base, compared count-heavy, grounding-heavy and 1:1 paired mixtures, and tested high-count data and point labels on the internal benchmark.</li>
+</ol>
+</section>
+<section class="card">
+<h2>Results</h2>
+<div class="tablewrap"><table><thead><tr><th>Experiment</th><th>Before</th><th>After</th><th>Delta</th></tr></thead><tbody>
+<tr><td class="k">0908 combined set, PerceptionBench Count instruct</td><td>Base</td><td>23.94%</td><td>+2.12 (vs Kimi K3 −13.64)</td></tr>
+<tr><td class="k">0908 combined set, PerceptionBench Count thinking</td><td>Base</td><td>23.64%</td><td>+4.55 (vs Kimi K3 −29.70)</td></tr>
+<tr><td class="k">0908 combined set, CountBenchQA thinking</td><td>Base</td><td>91.38%</td><td>+10.68</td></tr>
+<tr><td class="k">0908 combined set, PixMo-Count Test thinking</td><td>Base</td><td>82.57%</td><td>+27.39</td></tr>
+<tr><td class="k">SOP104 paired 1:1, official Count /330 (I / T)</td><td>101 / 105</td><td>118 / 133</td><td>+17 / +28</td></tr>
+<tr><td class="k">SOP104 paired 1:1, grounding /2,340 (I / T)</td><td>503 / 272</td><td>972 / 454</td><td>+469 / +182</td></tr>
+<tr><td class="k">MarkTally final count thinking, +2k high-count</td><td>114/220</td><td>124/220</td><td>+10</td></tr>
+<tr><td class="k">Roboflow exact points (point model vs box model)</td><td>711/2,500</td><td>1,428/2,500</td><td>+717</td></tr>
+<tr><td class="k">Roboflow box requests correct (point model vs box model)</td><td>1,872/2,500</td><td>550/2,500</td><td>−1,322</td></tr>
+</tbody></table></div>
+<ul>
+<li>The 0908 combined set closed more than two thirds of the gap to Kimi/Astra on CountBenchQA and PixMo-Count, but not on PerceptionBench; with an explicit-box prompt PerceptionBench thinking reached 27.58%.</li>
+<li>The combined model writes boxes even when not asked: box-like reasoning on PerceptionBench went from 2/330 to 138/330, but this is a syntax rate, not box correctness.</li>
+<li>Per-tag specialists: Grid +17.9pp over control (R4A, 121/425), Table +33.3pp (R5A, 15/30), Cube Stack +33.3pp (R4B, 45/120); Bar Chart stayed at 0/45 for many rounds and exact line-intersection placement stayed at 0/155.</li>
+<li>Paired 1:1 was the best of the three mixtures for both counting and grounding; thinking across three seeds was 133, 129, 122 (mean 128/330). Ten SOP104 thinking controls average 32.18% ± 1.93 on Count.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Conclusions, issues and next steps</h2>
+<ul>
+<li><b>Correct answer does not mean correct boxes</b>: several examples are right with boxes on the wrong region or no boxes at all; grounding-only data (grounding-heavy, +282 exact instruct placements) added zero official counts.</li>
+<li><b>Kimi trace quality</b>: of 240 K3 traces (60 images × 4), 105 (43.8%) appeal to remembered dataset answers; K3.1 raises reference agreement from 29/59 to 45/59, but strict Astra Keeps are only 2/34. Teacher accuracy limits supply: on Dec 11 only 3,578 of 10,089 K3.1 questions qualified, Cube Stack 0/499.</li>
+<li><b>Mixtures interfere</b>: random 100k mixture B scored 932 vs 957 for control in instruct on 3,000 questions, losing 10 on Count, 11 on depth/3D and 9 on OCR; removing related Cell/Table practice dropped Bar from 5/45 to 0/45.</li>
+<li><b>Points vs boxes</b>: point training made centers more precise, but 1,689 of 2,500 explicit box requests got points back, with little gain on final counting. High-count data still scored 5/20 at 51–60 objects and still undercounted 59 of 117 high-count questions.</li>
+<li><b>Internal benchmark finding</b>: Cosmos 3.5 Super mainly fails at Mark (marking objects); review found many 2D grounding training sets are mislabeled. Plan: first remove mislabeled datasets, then fix them.</li>
+<li><b>Next</b>: swap direct grounding answers for verified traces on the same questions and exposure to test transfer; run a controlled test of same-image row/column practice. Open questions listed in the second doc: how much 2D grounding training data exists today, how to generate QAs that target this benchmark, and how to run evaluation on it.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-grounding2d" role="tabpanel" hidden>
+<section class="card">
+<h2>2D Grounding</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/1pu_p28e7QNFczc9GxuHxz6og20nwM6Wd7-eIwL-08wM/edit">Design Doc: 2D Grounding Dataset Rinse</a> (2026-11)</p>
+<p>Author: <span class="chip o">@Paris Zhang</span></p>
+<p>The 2D grounding data in the Cosmos 3.5 training set teaches one way to answer: integers on a 0 to 1000 grid, a JSON list with <code>bbox_2d</code>/<code>point_2d</code> and <code>label</code>. The model then cannot follow requests for pixels, tables or sentences, and uses the format where it does not belong (an Ultra model answered a temporal-localization question with <code>point_2d</code> JSON). The fix is a <b>rinse</b>: keep the images, rewrite the conversations. Two kinds: the <b>format rinse</b> (annotations kept, prompts and answer formats rewritten) and the <b>quality rinse</b> (an AI reviewer checks, repairs or flags bad boxes).</p>
+<ul>
+<li>Scope: 82 source datasets, about <b>29.7M</b> conversations in the full set (core 25.5M, embodied pointing 1.85M, hand pose 2.31M).</li>
+<li>Dev slice: 81 streams in the 500k SOP base mixture, <b>93,661</b> conversations (18.7%), so each change is tested with a three-hour run.</li>
+<li>Goal: no capability drops; the model scores the same under any requested format. Tracked on ODinW13, RoboflowDet, RefCOCO/gRefCOCO, the VANTAGE suite, RefSpatial, Where2Place and others, 48 benchmark columns in total.</li>
+</ul>
+</section>
+<section class="card">
+<h2>The data today</h2>
+<div class="tablewrap"><table><thead><tr><th>Group (500k slice)</th><th>Streams</th><th>Conversations</th><th>Content</th></tr></thead><tbody>
+<tr><td class="k">Core, already rinsed_v6</td><td>47</td><td>50,120</td><td>detection, referring expressions, phrase grounding, pointing, layout and text detection</td></tr>
+<tr><td class="k">Core, still _0611</td><td>24</td><td>31,602</td><td>same tasks, older generation; the rinsed_v6 version of the same samples is used</td></tr>
+<tr><td class="k">Embodied pointing</td><td>9</td><td>4,322</td><td>ERQA conversions, in-house pointing, embodied traces</td></tr>
+<tr><td class="k">Hand pose (Vitra)</td><td>1</td><td>7,617</td><td>hand keypoints</td></tr>
+<tr><td class="k">Total</td><td>81</td><td>93,661</td><td>18.7% of the 500k</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>One format only</b>: all ~2M boxes are 0 to 1000 integers, x1,y1,x2,y2, in JSON. rinsed_v6 varied the question wording, not the answer form.</li>
+<li><b>Unprompted null</b>: classes absent from the image still get <code>"bbox_2d": null</code>. Affects 47% of core conversations (~12.7M in the full set); in affected streams 4.3M null entries vs 1.6M real boxes; one answer in five is absent classes only; class lists often exceed 100 names.</li>
+<li><b>Two defaults</b>: in rinsed_v6 about 1 turn in 11 has no format instruction and is answered in a code fence, while instructed turns are answered bare.</li>
+<li>Minor: one pointing dataset asks for the label "unknown" in 217/1,893 conversations; ~1 box in 180 covers the whole image, 1 in 50 is smaller than 1/10,000 of it.</li>
+<li>Out of scope: tracking, AOI inspection data, visual prompts, OCR/document boxes.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Method: format rinse and quality rinse</h2>
+<h3>Format rinse: reduce, then render</h3>
+<ul>
+<li>Each conversation is reduced to a canonical record (image size, task type, per-turn query and its boxes on the 0 to 1000 grid), then prompt and answer are written from scratch. Every answer is parsed back and must match within one grid unit, else dropped (7 of 93,661 in the latest build).</li>
+<li><b>35%</b> keep the benchmark prompt and format (copied from the eval kit: bare JSON, no code fence, no system prompt), so scores cannot drop from seeing the test format less.</li>
+<li>The other 65% draw independently, seeded by conversation id: wording (5 styles), answer format (JSON list, other keys, grouped by label, plain list, one per line, sentences, table, tagged text, etc.; v8 adds YAML, XML, corner points), coordinate system (0 to 1000, 0 to 1, pixels, percent, y-first, xywh, center), absent-class policy, output order. 57,345 distinct first prompts among 58,990 randomized conversations.</li>
+<li>Rules: anything non-default is stated in the prompt (~10% state no format and use one fixed default); pixels always come with the image size; since v9, 10% of non-pixel prompts also state the size; code fence only on request; Roboflow data is rinsed format-only.</li>
+<li>Cleaning on the way: absent classes dropped by default (null 4.3M → ~52K, under 2K in detection answers since v9); class lists capped at 40; empty turns ≤10% per stream (16% → under 5%); consistent case; "unknown" conversations dropped. Text is less than half as long.</li>
+<li>Versions: v7 (Nov 19) → v8 (Nov 23, more formats, percent) → v9 (Nov 24, explicit null 8% → 3%, size in non-pixel prompts) → v10 (Nov 24, hand-pose placeholder). Production code: imaginaire4 MR !17149 (<code>pipelines/sila/conversation/grounding_2d_rinse</code>).</li>
+</ul>
+<h3>Quality rinse: review, revise, review again</h3>
+<ul>
+<li>A reviewer (GPT-6 Astra) sees the image with boxes drawn and checks class, extent and completeness; on failure a reviser (Kimi-K3) proposes corrected boxes from the written feedback; the reviewer checks again. Two reviews per step, at most two rounds. Reviewer boxes are never used as training answers.</li>
+</ul>
+<h3>How it is tested</h3>
+<p><b>Swap run</b>: the 500k mixture with only the 81 streams swapped for rinsed versions (same images and annotations, 90,638 rewritten), 3,072 steps, read against the min–max band of 10 Controls. One run per version, so 1–2 points on a small benchmark may be noise; IndustrialAOI is excluded.</p>
+</section>
+<section class="card">
+<h2>Results</h2>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>Control band</th><th>v7</th><th>v8</th><th>Reading</th></tr></thead><tbody>
+<tr><td class="k">ODinW13</td><td>19.0–37.5</td><td>41.5</td><td>41.1</td><td>above every Control (+4.0 over the best)</td></tr>
+<tr><td class="k">RoboflowDet</td><td>27.6–32.9</td><td>33.1</td><td>34.0</td><td>above every Control</td></tr>
+<tr><td class="k">VANTAGE_2DGrounding</td><td>in band</td><td>74.8</td><td>75.6</td><td>unchanged</td></tr>
+<tr><td class="k">VANTAGE_2DPointing</td><td>lowest 75.7</td><td>76.3</td><td>77.6</td><td>unchanged</td></tr>
+<tr><td class="k">CountBenchQA</td><td>in band</td><td>92.0</td><td>92.8</td><td>unchanged</td></tr>
+<tr><td class="k">RefSpatial</td><td>lowest 53.1</td><td>52.4</td><td>52.0</td><td>below band, inside site Controls (51.3–56.7)</td></tr>
+<tr><td class="k">VANTAGE_Astro2D</td><td>lowest 81.2</td><td>78.2</td><td>77.9</td><td>about 3 points below</td></tr>
+<tr><td class="k">VLADBench</td><td>lowest 66.9</td><td>66.8</td><td>64.4</td><td>dropped, cause found</td></tr>
+<tr><td class="k">AVPromptFollowingBench</td><td>lowest 65.0</td><td>63.8</td><td>60.1</td><td>dropped, cause found</td></tr>
+<tr><td class="k">VSI-Bench</td><td>lowest 49.0</td><td>48.2</td><td>47.1</td><td>read as single-run noise</td></tr>
+</tbody></table></div>
+<ul>
+<li>All columns: v7 has 15 above the band, 23 inside, 8 less than a point below, 2 more than a point below; v8 (without IndustrialAOI) 10 / 22 / 3 / 5.</li>
+<li><b>Where the ODinW13 gain comes from</b>: multi-class subsets. PascalVOC 10.7 → 41.2, VehiclesOpenImages 19.6 → 35.8; single-class subsets do not move. The Control answers for every listed class in 84% of multi-class images, with more nulls than boxes and loose boxes. The gain is removing the null habit, not new knowledge.</li>
+<li><b>Unseen-format check</b> (533 ODinW13 images, 9 prompt variants): benchmark prompt F1 43.6 → 59.9; <code>box_2d</code> + y-first + new wording, in-format 37.7% → 99.4%, F1 8.9 → 56.9; percent is 99.4% in format but F1 0.0 (right structure, still 0 to 1000 numbers); XML mostly fails. The model transfers to new wordings of trained format families, not to unseen scales or syntax.</li>
+<li><b>Roboflow data</b> (87,367 conversations): not rinsed RoboflowDet 69.0 / ODinW13 46.5; format-only 68.2 / 45.3; instruction also redrawn 66.6 / 44.8, with the drop almost all in label-printing (42.5 → 13.7). Format-only was chosen. Rinsed 500k + format-only Roboflow: RoboflowDet 66.5, ODinW13 44.3.</li>
+<li><b>Quality rinse trial</b> (4,620 conversations, 61 box datasets): pass as labeled 2,097 (45%), pass after revision 1,113 (24%), fail 1,405 (30%). Referring expressions fail 5%; detection 32% (Objects365 dense fails in over 40 of 50, CrowdHuman in half); text detection 67%, but the rubric does not fit (labels are transcriptions). In detection the reviser raised the box count from 17,741 to 25,047, partly real missing instances, partly sources that never labeled every instance.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Conclusions, issues and next steps</h2>
+<ul>
+<li><b>VLADBench drop</b>: 112 questions state the image size and ask for 0 to 1000 boxes; the v8 model answers 72 in pixels (Control: 1). In the rinsed data the size appeared only with pixel prompts, so it became the cue for pixels. Fixed in v9, training.</li>
+<li><b>AVPromptFollowingBench drop</b>: the model writes null into fields with no null option (mostly the traffic light); ~210 of 2,000 samples fail only for this, twice the Control. Source is the explicit-null form; share cut and form changed in v9.</li>
+<li>Shared lesson: a cue that appears in only one context is learned as a rule and applied outside grounding; every cue must appear in several contexts.</li>
+<li><b>VANTAGE_Astro2D</b>: crowded scenes (10–30 people) get ~6.5 boxes vs ~8 for a Control; cause open; set aside because the benchmark has known issues.</li>
+<li>Whether and where to run the quality rinse at scale is not decided; text detection needs its own rubric; the MR pipeline has only run locally on four rows.</li>
+<li>Next: read v9/v10 swap runs (VLADBench and AVPromptFollowingBench first); if confirmed, push v8–v10 to MR !17149; rerun the unseen-format check with held-out formats (four-corner polygon, 0 to 255, TOML); per-dataset config for all 82 datasets, pilot on two, then full run through Sila into a twin table and publish to the VLM DB; bring the 5 uncovered streams (~3,000 conversations) into the renderer.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-referring" role="tabpanel" hidden>
+<section class="card">
+<h2>Referring expressions</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/13YJHNTSaHswmF92Z2dN_uMu54u3SJZonw_4-jilmvlY/edit">Design Doc: 2D Referring Expression Data &amp; Capability for Smart Space</a> (2026-09)</p>
+<p>Authors: <span class="chip o">@Yu Wang</span></p>
+</section>
+
+<section class="card">
+<h3>Goal</h3>
+<ul>
+<li>Extend the existing person detection in smart space to <b>referring expressions + grounding</b>: given a description (e.g. "a person wearing white shirt and black pants walking in the parking lot"), the model outputs the box of that person.</li>
+<li>Delivered to Cosmos 3.5 in September 2026. Data prepared per the Reasoner Capability Dataset Preparation SOP.</li>
+<li>Evaluation uses an in-house Astro RE benchmark (627 images), wired into a separate VLMEvalKit branch.</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>Artifact</th><th>Location</th><th>Volume</th><th>Date</th></tr></thead><tbody>
+<tr><td class="k">Training set astro_re/v0</td><td><code>s3://cosmos_understanding/data/astro_re/v0/</code></td><td>172,354 images, 705,688 conversations, 22 GB</td><td>2026-09-19</td></tr>
+<tr><td class="k">Benchmark astro_re_bench/v0</td><td><code>s3://cosmos_understanding/benchmark/astro_re_bench/v0/</code> (to be uploaded)</td><td>627 images, 18,502 conversations</td><td>2026-09-23</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card">
+<h3>Data: sources and statistics</h3>
+<ul>
+<li>Source: internal IVA surveillance-style image/video directories, 44 in total, in 8 scene groups: conference venues (9), office/lab (7), retail (6), cafeteria (5), studio (5), parking lot (4), airport (4), street/driving (4, incl. KITTI and dashcam).</li>
+<li>Target geometry (median): 1.41% of image area, width 61, height 226, aspect ratio 0.26 — mostly upright people. Size split: tiny (&lt;0.1%) 4.6%, small (0.1–1%) 36.1%, medium (1–5%) 45.9%, large (&gt;5%) 13.4%.</li>
+<li>Cameras are mostly fixed and look across the room; target centers sit slightly above the vertical midline.</li>
+<li>Expressions: median 8 words / 44 characters; median 3 per image, p95 10, max 39.</li>
+<li>Of 705,688 expressions, 318,464 are distinct (45.1%), from a 2,373-word vocabulary; the most repeated, "person in blue shirt seated at table", appears 1,311 times.</li>
+<li>Low crowding: 62.7% of targets overlap no other target in the image; only 0.52% exceed IoU 0.5 with a neighbor.</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>Scene</th><th>Expressions</th><th>Per image</th></tr></thead><tbody>
+<tr><td class="k">Conference venues</td><td>148,577</td><td>5.8</td></tr>
+<tr><td class="k">Retail</td><td>109,330</td><td>4.6</td></tr>
+<tr><td class="k">Office/lab</td><td>105,150</td><td>3.4</td></tr>
+<tr><td class="k">Cafeteria</td><td>103,971</td><td>4.7</td></tr>
+<tr><td class="k">Airport</td><td>94,934</td><td>5.8</td></tr>
+<tr><td class="k">Studio</td><td>66,957</td><td>2.7</td></tr>
+<tr><td class="k">Parking lot</td><td>39,637</td><td>2.1</td></tr>
+<tr><td class="k">Street/driving</td><td>37,132</td><td>3.4</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card">
+<h3>Generation pipeline and format</h3>
+<p>Both auto-labeling pipelines live under <code>nvidia_tao_ds/auto_label</code>; the training data here comes from the second one.</p>
+<ul>
+<li><b>image_grounding</b> (caption → box): Step 0 has a VLM clean the caption and extract noun phrases with spatial context; Step 1 makes one VLM call per image to localize all phrases at once, up to 10 pixel boxes with confidence each, with a regex fallback for truncated output. This is the high-volume general grounding path.</li>
+<li><b>image_referring_expression</b> (from existing 2D detection labels):
+<ol>
+<li>Step 0: the VLM sees the KITTI boxes and writes one &lt;15-word discriminative description per object (color + type + exactly one distinguishing detail: position, relation to a neighbor, or action).</li>
+<li>Step 1: a global image caption, no speculation about capture location.</li>
+<li>Step 2: merge steps 0 and 1; the VLM groups objects by shared attributes and emits one phrase covering multiple boxes.</li>
+<li>Step 3 (optional): VLM verification that only KEEPs / REMOVEs / UPDATEs boxes, never adds boxes or rewrites phrases; expressions with all boxes rejected are dropped.</li>
+<li>Step 4: disambiguation. A group of expressions that could describe the same person is dropped as a whole; expressions whose main cue is frame position ("top right", "second from the left") are dropped; non-groundable ones ("person", "tiny figure, barely visible") are dropped.</li>
+</ol></li>
+<li><b>Format</b>: <code>astro_re/v0/texts/{uid}.json</code> + <code>media/{uid}_image_0.jpg</code>. One JSON holds all QA for an image, each as a separate conversation; on average 4 share one image.</li>
+<li>System prompt is fixed to "You are a helpful assistant."; the user prompt template is "Locate the person that fits the description: &lt;RE&gt;. Report bbox coordinates in JSON format…", coordinates normalized to 0–1000; the answer is <code>[{"bbox_2d": [x1,y1,x2,y2]}]</code>.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Results, limitations and next steps</h3>
+<ul>
+<li><b>The doc contains no before/after scores.</b> The "Fine-tuning on the delivered corpus" section has a heading but no content, so there is no before / after / delta to report.</li>
+<li>The 627 benchmark images were pseudo-labeled by Astra and sent to DF for human correction (batch_4), ETA 09/30; eval code is on VLMEvalKit branch <code>yuw/astro_re</code>.</li>
+<li>Limitations: covers only the "person" class; scenes come from older fixed-camera IVA data (2018–2022) with low crowding and fairly templated expressions (45.1% distinct, 2,373-word vocabulary); tiny + small targets are about 40%.</li>
+<li>Next steps: upload the benchmark to S3, finish human correction, run fine-tuning on Cosmos 3.5 and fill in results.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-3d" role="tabpanel" hidden>
+<section class="card">
+<h2>3D and depth</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/1bf_XNhHNzWPaGqqsck1pxH5r0unraxf5w2UlENbjHgY/edit">Design Doc: 3D Grounding and Metric Depth Rinsing for Cosmos Reasoner</a> (2026-12)</p>
+<p>Author: <span class="chip o">@Yang Fu</span></p>
+<p><b>Bottom line:</b> both rinsed datasets are kept for training, but neither study produced a checkpoint to promote. The models learned the new output formats, but their 3D values did not get more accurate.</p>
+</section>
+<section class="card">
+<h2>Goal and evaluation</h2>
+<ul>
+<li><b>What rinsing is:</b> keep the image and source annotations fixed and change only the prompt and answer format (wording, units, precision, schema and how camera intrinsics K are written). The aim is for the model to give correct 3D values even in formats it has not seen.</li>
+<li><b>Two tasks:</b> 3D grounding (MR !17606, policy <code>g3d_fmt_v2</code>) and metric depth (MR !17830, policy <code>md_fmt_v1</code>).</li>
+<li><b>Three evaluation axes:</b> (1) in-domain accuracy in the canonical format: WildDet3D-Bench AP3D-dist, Omni3D ARKitScenes AP15/25/50 and MetricDepthMini10p five-source δ₁ / AbsRel; (2) cross-task regression, checking depth when grounding text changes and vice versa; (3) locked format probes that score format compliance and physical accuracy separately.</li>
+<li><b>Principle:</b> every numeric conversion uses deterministic arithmetic with explicit precision rules, and no LLM rewrites a 3D label. Each rewrite must invert back to the source values. If it does not, the source text is kept.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Data</h2>
+<h3>3D grounding (g3d_fmt_v2, published Dec 3)</h3>
+<ul>
+<li>9 sources: Coohom (2 parts), Omni3D, WildDet3D essential (box / category / referring) and WildDet3D synthetic (box / category / referring). <b>4,031,210</b> rows in 403,126 text shards; the weighted mix is 952,972 conversations.</li>
+<li>35.03% (1,411,972) kept byte-identical and 64.97% (2,619,238) rewritten: 402,383 do not state the format and 2,216,855 state it explicitly. Zero round-trip failures.</li>
+<li>Rewrite axes: prompt style (instruction / question / terse / contextual); container (standard JSON / alternate keys / grouped JSON / labeled lines / CSV); depth and size units m 70% / cm 30%; angles radpi 50% / degrees 35% / radians 15%; K as a normalized matrix, a list or in pixels; conditioning box as xyxy or xywh.</li>
+<li>Projected centers can fall outside the image and are never clamped. Pixel K must invert exactly to source precision. Otherwise it falls back to normalized K.</li>
+</ul>
+<h3>Metric depth (md_fmt_v1, adopted Dec 7)</h3>
+<ul>
+<li>1,040,000 inputs: top-up has 676,692 Z rows and 347,308 measured-distance rows; clean Arm C v2 has 10,493 Z rows and 5,507 distance rows.</li>
+<li>50% are planned keeps (519,049). Another 5,164 (0.4965%) fail a guard and keep the source text. 515,787 are rewritten, and 37,369 of them are split into two exchanges.</li>
+<li>Rewrite axes: task Z / ray range R / camera XYZ / derived distance between points / ordinal nearer-farther (80/6/5/5/4); coordinates uv / n1000 / n1 / rc; units m / cm / mm / ft / in; containers records / values / map / tsv / wrapped; 1–10 points.</li>
+<li>Each conversation uses one quantization grid. Derived values must stay within 5% error or the row keeps its source text. Most fallbacks are in the ordinal task: 13,687 intended, 10,272 delivered.</li>
+<li>Publication readback: all 104,003 text TARs matched their SHA-256 digests, and no media had to be re-uploaded.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Training setup</h2>
+<ul>
+<li>Warm start from <code>iter_000064981</code>, then 4,560 steps on 8 nodes × 4 GB300 with LR 5e-6 and 300 warmup steps. Two seed pairs: 0/1993 and 1/1994.</li>
+<li>Grounding study: replace the canonical grounding text in the SOP mixture with v2. Only req1 seed 0 has a matched control.</li>
+<li>Depth study: both arms use v2 grounding. Only the top-up and Arm C v2 text changes to md_fmt_v1.</li>
+<li>Format probes: image first, greedy decoding. The grounding probe has three sets, A/B/C. The depth probe uses 1,000 questions on 900 images from DDAD, ETH3D, iBims-1, nuScenes and SUN RGB-D, with 4,992 presentations in total.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Results</h2>
+<div class="tablewrap"><table><thead><tr><th>Metric</th><th>Before rinse</th><th>After rinse</th><th>Delta</th></tr></thead><tbody>
+<tr><td class="k">Grounding s0 · WildDet3D AP3D-dist (primary)</td><td>29.60</td><td>29.56</td><td>−0.04 (90% interval [−2.81, +2.73])</td></tr>
+<tr><td class="k">Grounding s0 · per-annotation AP3D-dist</td><td>29.57</td><td>30.38</td><td>+0.81</td></tr>
+<tr><td class="k">Grounding s0 · ARKitScenes AP3D@15</td><td>65.46</td><td>66.49</td><td>+1.03</td></tr>
+<tr><td class="k">Grounding s0 · five-source depth δ₁</td><td>79.08</td><td>82.74</td><td>+3.66</td></tr>
+<tr><td class="k">Grounding probe B · follows unseen wording</td><td>153 / 2,100</td><td>1,277 / 2,100</td><td>+1,124</td></tr>
+<tr><td class="k">Grounding probe C · near annotation (long / compact / brief, 600 each)</td><td>6 / 8 / 6</td><td>71 / 69 / 74</td><td>All 600/600 parse, but only 69–74 are near the annotation</td></tr>
+<tr><td class="k">Depth · five-source δ₁ (s0 / s1)</td><td>84.73 / 85.40</td><td>85.39 / 84.30</td><td>+0.66 / −1.10</td></tr>
+<tr><td class="k">Depth · ARKitScenes AP15 (s0 / s1)</td><td>67.1188 / 66.9310</td><td>66.7100 / 66.0928</td><td>Lower on both seeds</td></tr>
+<tr><td class="k">Depth probe M-B · strict ten-value array % (s0 / s1)</td><td>0 / 0</td><td>100 / 100</td><td>+100</td></tr>
+<tr><td class="k">Depth probe M-C/Z · strict % (s0 / s1)</td><td>0 / 0</td><td>83.5 / 88.0</td><td>+83.5 / +88.0</td></tr>
+<tr><td class="k">Depth probe M-C/R · strict % (s0 / s1)</td><td>0 / 0</td><td>98.8 / 97.1</td><td>+98.8 / +97.1</td></tr>
+<tr><td class="k">v1 · δ₁, M-A to M-B (s0 / s1)</td><td>85.38 / 84.38</td><td>82.90 / 82.56</td><td>−2.48 / −1.82 (limit −1)</td></tr>
+<tr><td class="k">v1 · M-C/span δ₁ (s0 / s1)</td><td>—</td><td>23.19 / 20.67</td><td>AbsRel 47.80 / 50.50</td></tr>
+</tbody></table></div>
+<p>The depth candidate passed only 29 of 60 registered checks and failed 31. M-C/Z semantic coverage was 83.5% / 88.2%, short of the 99% floor. After the format change, physical error exceeded its budget in all three presentations.</p>
+<p>The v1.1 redesign did worse: its five-source mean δ₁ was 83.955 (v1 84.845, clean 85.065), and M-C/R strict compliance fell to 0 / 15.1%. v1.1 changed several things at once (for example "Return" became "Emit" and the single-turn range examples were removed), so the cause cannot be pinned down.</p>
+</section>
+<section class="card">
+<h2>Conclusions, issues and next steps</h2>
+<ul>
+<li><b>Conclusion:</b> format following improved a lot, but 3D accuracy did not. The grounding primary AP changed by −0.04, which is essentially flat. Depth δ₁ went up on one seed and down on the other, and AP15 fell on both. Both datasets are kept, and neither checkpoint is promoted.</li>
+<li><b>Evaluation validity issues:</b> the two depth candidate seeds resubmitted 2,492 and 1,724 questions they had already answered, which breaks the single-attempt rule and alone rules out promotion. The grounding study has a matched control for only one seed, and its training text predates the final wording changes.</li>
+<li><b>Over-diversification risk:</b> changing too many rewrite axes at once can tie certain wording to a container or drop useful combinations. Change one axis at a time.</li>
+<li><b>Data limitations:</b> the ordinal task loses many rows to fallbacks. With coarse unit conversions, 174 direct Z values and 392 measured distances exceeded 5% error. Probe and training images may share nearby frames or scenes.</li>
+<li><b>Next steps:</b> rerun the depth comparison with write-once first-answer journals and duplicate-dispatch prevention. Score grounding controls and candidates in the same request on both seeds, and evaluate the final polished text. Report guard attrition by family, task, unit and grid. Extract the journal, fragment selector and publication checks the two packages share, but keep a separate physical decoder for each task. Then pilot multi-view pose.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-ocr" role="tabpanel" hidden>
+<section class="card">
+<h2>OCR</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/1LIeX4mAdSLKyG9Vb_0wsWLdZ55-r-ot2xrMZX12OJXw/edit">Design Doc : OCR Dataset Construction and OCRBench_v2 Improvement</a> (2026-05)</p>
+<p>Author: <span class="chip o">@Ruipu Luo</span>. Status: Work In Progress (created 2026-05-21; reviewer Tsung-Yi commented on Jun 11, the other reviewers have not reviewed yet)</p>
+<p>In one line: a "data flywheel" turns STVQA into OCRBench_v2-style data and lifts OCRBench_v2 En Overall from <b>54.54 to 58.34 (+3.80 pp)</b>.</p>
+</section>
+<section class="card">
+<h2>Goal and benchmark</h2>
+<ul>
+<li>Build an OCR sub-mixture for Valley-stage2 that matches OCRBench_v2 in image domain and task types, and check whether it lifts OCRBench_v2 English Overall over the pre-exp019-003 baseline (54.54).</li>
+<li>Set up a reusable data flywheel: domain-similarity selection → GPT-5.5 per-image task construction → OCR-specialist verification. Raw task-specific data goes through a separate AI-judge ≥4 filter. The aim is to scale both quantity and quality without writing a new pipeline for each dataset.</li>
+<li>Similarity is used only for domain alignment and a leakage audit, not as evidence of leakage. Exact source / media / image-question-answer overlap is 0 / 0 / 0 for all five candidates.</li>
+</ul>
+</section>
+<section class="card">
+<h2>Data and flywheel loop</h2>
+<p><b>Selection</b>: <code>combined_score = 0.5 × media_score + 0.5 × task_score</code>. The two terms are weighted by OCRBench_v2 scene counts and task counts.</p>
+<div class="tablewrap"><table><thead><tr><th>Dataset</th><th>media</th><th>task</th><th>combined</th><th>Note</th></tr></thead><tbody>
+<tr><td class="k">STVQA_31k</td><td>0.691</td><td>0.537</td><td><b>0.614</b></td><td>Highest; chosen for the construction path</td></tr>
+<tr><td class="k">olmOCR-mix-documents</td><td>0.688</td><td>0.528</td><td>0.608</td><td>Best-aligned full-page document set</td></tr>
+<tr><td class="k">DoclingMatix</td><td>0.690</td><td>0.518</td><td>0.604</td><td>Tasks lean toward page / table parsing</td></tr>
+<tr><td class="k">Bentham</td><td>0.655</td><td>0.528</td><td>0.591</td><td>Handwritten manuscripts, weak alignment</td></tr>
+<tr><td class="k">latex_ocr_236k</td><td>0.657</td><td>0.513</td><td>0.585</td><td>Formula OCR only</td></tr>
+</tbody></table></div>
+<p><b>The three flywheel steps</b>:</p>
+<ol>
+<li>Domain-similarity selection: take the candidate with the highest combined_score in the table above.</li>
+<li>GPT-5.5 per-image construction: STVQA only has short-answer recognition QA. GPT-5.5 looks at each image and adds the OCRBench task types STVQA lacks: text grounding (normalized 0–1000 (x1,y1,x2,y2)), text spotting (word-level xmin,ymin,xmax,ymax,text), fine-grained recognition inside a given box, VQA with position ({"answer","bbox"} JSON) and KIE. The output is strict JSON (sample_is_usable, scene, visible_text_summary, synthesis_potential, qa_pairs), with tasks and scenes picked from an allowlist. A GPT verifier also checks that each answer is visible in the image and that boxes are tight. The original STVQA conversation is used only as secondary context.</li>
+<li>OCR-specialist verification: PaddleOCR-VL checks the tasks that carry positions. For grounding / VQA-with-position, the box is replaced when a better match is found; otherwise the original QA is kept. For spotting, only matched or corrected rows are kept and unmatched rows are dropped. Other task types pass through unchanged.</li>
+</ol>
+<div class="tablewrap"><table><thead><tr><th>Item</th><th>Value</th></tr></thead><tbody>
+<tr><td class="k">STVQA samples / usable</td><td>29,869 / 29,190</td></tr>
+<tr><td class="k">QA pairs (624 → 625)</td><td>102,287 → 99,654</td></tr>
+<tr><td class="k">Task mix (624)</td><td>text recognition 28.00%, fine-grained 15.34%, grounding 14.32%, VQA with position 13.69%, counting 12.87%, KIE 8.00%, spotting 5.58%, reasoning VQA 1.21%</td></tr>
+<tr><td class="k">Grounding / VQA sent to check (conf &lt; 0.9 or box flagged)</td><td>24,349: 13,269 corrected, 11,080 unmatched and kept</td></tr>
+<tr><td class="k">Low-confidence spotting rows</td><td>4,813: 3,078 kept, 1,735 dropped (spotting drops from 5,711 to 3,078 rows)</td></tr>
+</tbody></table></div>
+<p>Typical error: for the "UBS" sign, GPT gave the grounding box (944,101,996,132), which has IoU = 0 with the real text. PaddleOCR-VL matched it with match_score 1.0 and changed it to (938,183,990,218).</p>
+</section>
+<section class="card">
+<h2>Results (OCRBench_v2 En Overall, baseline 003 = 54.54)</h2>
+<div class="tablewrap"><table><thead><tr><th>Exp / data</th><th>Before (003)</th><th>After</th><th>Δ</th></tr></thead><tbody>
+<tr><td class="k">622 raw STVQA_31k</td><td>54.54</td><td>54.28</td><td>−0.26</td></tr>
+<tr><td class="k">624 GPT-5.5 construction</td><td>54.54</td><td>57.07</td><td>+2.53</td></tr>
+<tr><td class="k">625 624 + PaddleOCR-VL verification</td><td>54.54</td><td><b>58.34</b></td><td><b>+3.80</b></td></tr>
+<tr><td class="k">619 olmocr_mix raw → 629 filtered</td><td>54.54</td><td>54.30 → 54.61</td><td>−0.24 → +0.07</td></tr>
+<tr><td class="k">606 DoclingMatix raw → 627 filtered</td><td>54.54</td><td>53.94 → 54.10</td><td>−0.60 → −0.44</td></tr>
+<tr><td class="k">614 latex_ocr_236k raw → 628 filtered</td><td>54.54</td><td>53.75 → 54.85</td><td>−0.79 → +0.31</td></tr>
+<tr><td class="k">609 Bentham (no filtered run)</td><td>54.54</td><td>53.79</td><td>−0.75</td></tr>
+</tbody></table></div>
+<h3>Per-category Δ on the main path (vs 003, pp)</h3>
+<div class="tablewrap"><table><thead><tr><th>Category</th><th>622</th><th>624</th><th>625</th></tr></thead><tbody>
+<tr><td class="k">text spotting</td><td>−3.68</td><td>+10.53</td><td><b>+15.40</b></td></tr>
+<tr><td class="k">text grounding</td><td>−1.03</td><td>+6.91</td><td><b>+12.61</b></td></tr>
+<tr><td class="k">fine-grained text recognition</td><td>+4.30</td><td>+8.72</td><td>+9.68</td></tr>
+<tr><td class="k">text counting</td><td>+8.90</td><td>+13.41</td><td>+11.66</td></tr>
+<tr><td class="k">chart parsing</td><td>−2.23</td><td>+15.22</td><td>+11.74</td></tr>
+<tr><td class="k">formula recognition</td><td>+0.25</td><td>+0.50</td><td>+3.00</td></tr>
+<tr><td class="k">full-page OCR</td><td>−4.23</td><td>−5.67</td><td>+0.96</td></tr>
+</tbody></table></div>
+<p>Largest single-category lifts after filtering: 629 full-page OCR 55.34 → 72.95 (+17.61; raw 619 was +10.81; the Qwen3-VL-8B-Instruct upper bound is +29.51). 628 formula recognition goes from +4.50 to +6.75, and chart parsing from +0.75 to +11.61.</p>
+</section>
+<section class="card">
+<h2>Conclusions, problems and next steps</h2>
+<ul>
+<li>The three steps stack. Raw STVQA only shows that the image domain is right. GPT construction adds the missing task types (+2.79 vs 622). Verification fixes localization and turns full-page OCR from a regression into a small gain (625 is another +1.27 over 624). In 625, 6+ categories rise by 10 pp or more, and no other category drops by more than about 1 pp.</li>
+<li>The broad regressions of raw task-specific data (606 / 614 / 619 / 609) come mainly from data noise, not domain mismatch: with the AI-judge ≥4 filter, all three re-runs beat their raw runs, and 629 and 628 clear the baseline.</li>
+<li>What filtering does not fix: 629 text spotting stays at −4.39 (the data has no word-level boxes), and math QA gets worse, from −2.34 to −7.31. 628 table parsing deepens from −4.11 to −7.68. 627 filters away DoclingMatix's raw chart / counting / math gains (chart +12.09 → +7.08, counting +8.73 → +0.43). It is the only filtered run that stays below baseline, and its table parsing at −4.83 cannot be explained by noise alone.</li>
+<li>At 624, full-page OCR was −5.67 and table parsing −4.53. Even with the right format, localization and reading-order quality still need verification.</li>
+<li>Next: apply the flywheel to olmOCR-mix-documents (0.608) and DoclingMatix (0.604). Bentham had no filtered re-run in this batch. The author expects filtering to shrink its regressions, but because its alignment score ranks 4th of 5, it is unlikely to clear the baseline on its own.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-stem" role="tabpanel" hidden>
+<section class="card">
+<h2>STEM Math</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/198AcN3DGgKt_1EZCwmbo8C3_8mVKYSn2Ov4V4GFiU1g/edit">[Report] Cosmos VLM Pre-training Domain Improvements: STEM - Iter 1</a> (2026-03)</p>
+<p>Doc: <a href="https://docs.google.com/document/d/1F1Ggk8PWwCvRm9V2aVniuEy1lznyLWoAExQ1iztzBMk/edit">Design Doc: Game Plan for improving STEM scores on VLM pre-training [Sameer Dharur]</a> (2026-04)</p>
+<p>Author: <span class="chip o">@Yufan Huang</span> <span class="chip o">@Sameer Dharur</span></p>
+<p>In one line: text-only math data (MuMath) lifts MathVerse-Mini <b>41.5 → 55.2 (+13.7)</b> and MathVision <b>31.6 → 42.6 (+11.0)</b>; procedural Mathgen-v1 helps only with reasoning-trace supervision, raising the 4-benchmark STEM average under /no_think Instruct from <b>46.42 to 49.64</b>.</p>
+</section>
+
+<section class="card">
+<h3>Goal and benchmarks</h3>
+<ul>
+<li>Motivation: the 2B Cosmos-Nemotron VLM regressed most on math-reasoning benchmarks (MathVision, MathVista), roughly 8 points below the Qwen baseline.</li>
+<li>Yufan's Iter 1 targets: MMMU, MMMU-Pro, MathVistaMini, MathVision, MathVerse-Mini, LogicVista; general metrics such as AI2D, DocVQA and OCRBench_v2 are tracked too. Baseline is pre_exp019_002.</li>
+<li>Sameer's plan follows the Reasoner data SOP: add 100k targeted math samples to a 1M-sample Cosmos 8B post-training recipe, evaluated mainly on MathVista Mini and MathVision, later on a 15-benchmark sweep.</li>
+<li>Eval setting: temperature=0, presence_penalty=1.5, max_tokens=4096, enable_thinking=false, plus a "/no_think Answer directly and concisely…" system prompt. It was needed because served checkpoints ignore enable_thinking=false, which otherwise caused many timeouts and truncations.</li>
+<li>Sanity check: an 8B model trained only on MathVista (or MathVision) almost perfectly overfits that benchmark, confirming the eval setting and VLMEvalKit work.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Data</h3>
+<p><b>Iter 1 (tal_stem, Yufan)</b></p>
+<div class="tablewrap"><table><thead><tr><th>Data mix</th><th>Content</th><th>Samples</th></tr></thead><tbody>
+<tr><td class="k">Mix 1 (best)</td><td>The two largest math sets in tal_stem: tal_stem_mumath + tal_stem_mumath_code (text-only)</td><td>1,350,499</td></tr>
+<tr><td class="k">Mix 2</td><td>All 12 tal_stem subsets (ck12, cmmath, handwriting/textbook OCR, scq5k, solidgeo, mumath, etc.)</td><td>1,559,284</td></tr>
+<tr><td class="k">Mix 3</td><td>Multimodal subsets only: cmmath, ocr_chn_hw_train, ocr_k12_textbook, ocr_math_hw_digpen</td><td>107,282</td></tr>
+</tbody></table></div>
+<p>MuMath gives several solutions and reasoning traces for the same problem; MuMath-Code solves problems in Python, with the math reasoning spelled out in the code, giving the model another view.</p>
+<p><b>Game Plan (Sameer)</b>: three routes are open-source data, procedural generation, and Rinse/augmentation of existing data (the third pushed to P2).</p>
+<div class="tablewrap"><table><thead><tr><th>Dataset</th><th>Source</th><th>Size</th><th>Notes</th></tr></thead><tbody>
+<tr><td class="k">MultiMath</td><td>Public</td><td>1.19M</td><td>K-12 image-text math with captions and step-by-step solutions; 100k stratified subsample used</td></tr>
+<tr><td class="k">MathNet</td><td>Public</td><td>30.6K (image 3,740 / text 24,282)</td><td>Olympiad-level problems, 47 countries, 17 languages, multi-step reasoning</td></tr>
+<tr><td class="k">Mathgen-v0</td><td>Procedural</td><td>10M</td><td>46 math-reasoning categories; figures rendered in Python, template QA with programmatic ground truth</td></tr>
+<tr><td class="k">Mathgen-Paraphrased</td><td>Procedural + LLM paraphrase</td><td>100k</td><td>Questions rewritten by the text part of Qwen3-VL-30B-A3B; zero answers changed; mean word-level Jaccard 0.54; templates grow from ~1.1–1.2k to ~3.6–4.0k</td></tr>
+<tr><td class="k">Mathgen-v1</td><td>Procedural</td><td>100k (full 10M generated)</td><td>One question per image; targets become &lt;think&gt; Step 1… &lt;/think&gt; + answer, with steps from solver metadata; mixed MCQ and open-ended; paraphrased with Qwen3.6-35B-A3B; geometry and angle-label rendering fixes</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card">
+<h3>Results</h3>
+<p><b>Iter 1: vs baseline pre_exp019_002 (STEM-related rows)</b></p>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>Baseline</th><th>Mix 1</th><th>Mix 2</th><th>Mix 3</th></tr></thead><tbody>
+<tr><td class="k">MathVision</td><td>31.6</td><td><b>42.6 (+11.0)</b></td><td>40.0 (+8.4)</td><td>33.7 (+2.1)</td></tr>
+<tr><td class="k">MathVerse-Mini</td><td>41.5</td><td><b>55.2 (+13.7)</b></td><td>46.1 (+4.6)</td><td>43.9 (+2.4)</td></tr>
+<tr><td class="k">LogicVista</td><td>39.6</td><td>46.1 (+6.5)</td><td>45.4 (+5.8)</td><td>43.9 (+4.3)</td></tr>
+<tr><td class="k">MathVistaMini</td><td>68.1</td><td>70.0 (+1.9)</td><td>69.2 (+1.1)</td><td>68.4 (+0.3)</td></tr>
+<tr><td class="k">MMMU-Pro-V</td><td>33.2</td><td>36.9 (+3.7)</td><td>36.7 (+3.5)</td><td>32.7 (−0.5)</td></tr>
+<tr><td class="k">MMMU-Pro-10c</td><td>33.6</td><td>33.8 (+0.2)</td><td>34.9 (+1.3)</td><td>35.6 (+2.0)</td></tr>
+<tr><td class="k">MMMU</td><td>61.4</td><td>59.8 (−1.6)</td><td>60.7 (−0.7)</td><td>61.3 (−0.1)</td></tr>
+<tr><td class="k">HallusionBench</td><td>47.0</td><td>50.1 (+3.1)</td><td>46.6 (−0.4)</td><td>49.0 (+2.0)</td></tr>
+<tr><td class="k">DocVQA_VAL</td><td>89.9</td><td>88.8 (−1.1)</td><td>87.8 (−2.1)</td><td>88.6 (−1.3)</td></tr>
+</tbody></table></div>
+<p><b>Game Plan: 100k targeted-data ablations (vs the 1M baseline)</b></p>
+<ul>
+<li>Only MathNet improves both benchmarks: MathVision overall +2.5 (combinatorics +6.5, combinatorial geometry +6.2, metric geometry-length +4.7); small gains across MathVista Mini categories (numeric commonsense +2.8, logical reasoning +2.7, geometry problem solving +1.9). The overall-score charts are images in the doc and are not given in text.</li>
+<li>MultiMath: on MathVista, logical reasoning +5.4, but geometry reasoning −9.2 and geometry problem solving −10.1.</li>
+<li>Mathgen-v0 is a negative result, e.g. on MathVision statistics −19.0, logic −16.0, arithmetic −14.3. The paraphrased version gains on MathVista VQA +3.9 and figure QA +3.7 but loses geometry problem solving −6.7 and algebraic reasoning −5.3, and still does not beat the baseline.</li>
+</ul>
+<p><b>Mathgen-v1 (15-benchmark sweep, STEM rows)</b></p>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>Before</th><th>After</th></tr></thead><tbody>
+<tr><td class="k">MathVista Mini</td><td>69.9</td><td>71.3</td></tr>
+<tr><td class="k">MathVision</td><td>39.4</td><td>42.0</td></tr>
+<tr><td class="k">MathVerse Mini</td><td>39.0</td><td><b>45.9</b></td></tr>
+<tr><td class="k">LogicVista</td><td>37.4</td><td>39.4</td></tr>
+</tbody></table></div>
+<p><b>Training format × eval mode (4-benchmark STEM average)</b></p>
+<div class="tablewrap"><table><thead><tr><th>Training format</th><th>Regular Instruct</th><th>/no_think Instruct</th><th>Thinking</th></tr></thead><tbody>
+<tr><td class="k">Base</td><td>46.06</td><td>46.42</td><td>47.03</td></tr>
+<tr><td class="k">Mathgen-v1 Reasoning</td><td>46.82</td><td><b>49.64</b></td><td>46.81</td></tr>
+<tr><td class="k">Mathgen-v1 Mixed</td><td>44.57</td><td>39.04</td><td>45.34</td></tr>
+<tr><td class="k">Mathgen-v1 Instruct</td><td>44.73</td><td>39.70</td><td>44.84</td></tr>
+</tbody></table></div>
+<p>Prompt effects (Reasoning checkpoint, average Δ vs Base): benchmark custom prompts raise the gain from +1.69 to +3.22; the /no_think system prompt raises it from +0.40 to +3.22, positive on all four benchmarks. Truncation changes (e.g. MathVision /no_think 21.6% → 25.8%) are not the main driver.</p>
+</section>
+
+<section class="card">
+<h3>Conclusions and next steps</h3>
+<ul>
+<li>Iter 1: text-only math problems help math benchmarks most; the model already understands the images but lacks problem-solving skill. Math-only data slightly hurts MMMU (−1.6). Adding the multi-domain ck12 data (Mix 2) helps MMMU a bit but shrinks the math gains. Multimodal-only data (Mix 3) is the worst of the three, likely because it is small and less useful than text-only data.</li>
+<li>Game Plan: data source and category alignment matter more than nominal math content. The small, multi-hop-rich MathNet (~28k) gives broad gains; Mathgen-v0 teaches local visual reading and counting but loses theorem selection, algebra setup and multi-step geometric reasoning.</li>
+<li>Mathgen-v1 works only with reasoning supervision; answer-only (/no_think Δ −7.38) and 50/50 Mixed (/no_think Δ −8.04) are clearly worse.</li>
+<li>Next: scale Mathgen-v1 to 10M and include it in the next large pre-training run (matching Qwen3-VL's synthetic math scale); improve reasoning-trace quality with dedup and AI-judge filtering; standardize the eval setting across benchmarks; cover long-tail visual categories from MathVision and similar benchmarks.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-chart" role="tabpanel" hidden>
+<section class="card">
+<h2>Charts and Tables</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/1iNhIDxPDF_3pV6nYoPG0NMPEnnq4Ssd5_my2VIpoyKI/edit">Design Doc: ChartVerse/SA-RxnDiagram Data Ablation Experiment-exp739-744-HaoYuan</a> (2026-06)</p>
+<p>Doc: <a href="https://docs.google.com/document/d/1ASIxMODbGP7HXO9BgV0g6fYzjqj7m7hfA1AiciGv7cs/edit">Design Doc: Table Media and QA Data Generation via a Code-Based Pipeline-HaoYuan</a> (2026-06)</p>
+<p>Doc: <a href="https://docs.google.com/document/d/1B1n3ztEXGTW2T_-aEch6-IAf1VT3v15yoai8VSuoQ5g/edit">Design Doc: Analysis about pretrain data ocr bench drop a lot</a> (2026-09)</p>
+<p>Author: <span class="chip o">@Hao Yuan</span></p>
+</section>
+
+<section class="card">
+<h3>Goal and benchmarks</h3>
+<ul>
+<li><b>ChartVerse</b>: check whether ChartVerse chart-QA data helps, and which answer format (short answer, summary, full CoT, condensed CoT, mixed) helps most. A companion SA-RxnDiagram (chemical reaction diagram) ablation adds a capability the pretrain mix did not cover at all.</li>
+<li><b>Tables</b>: the existing data has 1–2M chart samples but only 120k table samples. Code computes the ground truth, then table images and QA are rendered from it, raising the table share with hallucination-free labels.</li>
+<li><b>OCR drop analysis</b>: six datasets (table QA table_v1 and table_v2_no_zhcount, table parsing, formula QA, formula parsing, ChartVerse; about <b>5.58M</b> samples) each improved Level 3 post-training, but merged into Level 1 pretraining they dropped OCRBench v2 by about 6 pp. The goal is to separate evaluator parsing issues from real capability loss.</li>
+<li>All runs use the 13-benchmark SOP: MMMU, MathVista, MathVision, MMB-EN, MMB-CN, HallBench, InfoVQA, DocVQA, AI2D, CountBench, ERQA, OCRBench (v2), plus Mean. The SOP V1 baseline is 003; the SOP V2 baseline is 0611.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Data and method</h3>
+<p><b>ChartVerse</b> (public HF sets ChartVerse-SFT-600K / 1.8M): 600k samples per run, varying the answer format.</p>
+<div class="tablewrap"><table><thead><tr><th>Run</th><th>Answer format</th><th>Size</th></tr></thead><tbody>
+<tr><td class="k">739</td><td>Short Answer</td><td>600k</td></tr>
+<tr><td class="k">740</td><td>Summary + Short Answer</td><td>600k</td></tr>
+<tr><td class="k">741</td><td>Full Answer (CoT + Summary + Short Answer)</td><td>600k</td></tr>
+<tr><td class="k">744</td><td>Rewritten shorter (condensed) CoT</td><td>600k</td></tr>
+<tr><td class="k">745</td><td>Short answer and condensed CoT mixed 50:50</td><td>600k</td></tr>
+<tr><td class="k">746</td><td>Same as 745, with a mode signal in the question</td><td>600k</td></tr>
+<tr><td class="k">1.8M</td><td>Short answers of all of ChartVerse 1.8M (hard + easy)</td><td>1.8M</td></tr>
+</tbody></table></div>
+<p>746 signals: short answers get "Answer with the final value only."; condensed CoT gets "Briefly work out the answer, then state it." The delivered set is the short-answer version: 605,967 images / 605,967 conversations.</p>
+<p><b>SA-RxnDiagram</b> (public HF set SA-RxnDiagram-15k): 15,400 literature reaction figures with dense COCO-style labels (48,255 reactions, about 165K regions), converted to direct-answer (no-CoT) QA. Seven task families, 103,052 rows in total: count reactions, count structures, aggregate count, full parse, product grounding (xyxy normalized to 0–1000), list conditions, condition lookup. Each task has 5 paraphrase templates, chosen deterministically by sha256.</p>
+<p><b>Code-generated tables</b>: code computes the answer first, then the table image and QA are rendered.</p>
+<div class="tablewrap"><table><thead><tr><th>Stage</th><th>Images</th><th>QA</th></tr></thead><tbody>
+<tr><td class="k">Raw synthesized (EN / ZH)</td><td>500,044 (374,356 / 124,336)</td><td>2.4M (1.8M / 0.6M)</td></tr>
+<tr><td class="k">After verification (EN / ZH)</td><td>453,170 (339,420 / 113,750)</td><td>1.8M (1.3M / 0.4M)</td></tr>
+</tbody></table></div>
+<ul>
+<li>Harness V1 fixes: phase 1 and phase 2 re-execution disagreed (phase 1 now saves a pkl), code execution success was only 33% (sandbox bugs fixed), answers did not match table values (number normalization).</li>
+<li>Harness V2 fixes: too many files per folder (bucketing), full-directory scans (a queue), endless retries on failed images (skip them), infinite loops in code (exec timeout), chunks killed by the monitor (smaller chunks).</li>
+<li>Three deliveries: table_v1 (805,095 images / 805,095 conversations), table_v2_no_zhcount (805,095 / 1,019,618), table_parse_v1 (476,514 / 476,514).</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Results</h3>
+<p><b>ChartVerse, SOP V1 (baseline 003)</b></p>
+<div class="tablewrap"><table><thead><tr><th>Run</th><th>Mean</th><th>MMMU</th><th>HallBench</th><th>InfoVQA</th><th>CountBench</th><th>ERQA</th><th>OCRBench</th></tr></thead><tbody>
+<tr><td class="k">003 baseline</td><td>63.7</td><td>59.3</td><td>47.9</td><td>71.1</td><td>65.5</td><td>37.8</td><td>54.5</td></tr>
+<tr><td class="k">739 short answer</td><td>65.6 (+1.9)</td><td>63.6 (+4.3)</td><td>49.5 (+1.6)</td><td>73.7 (+2.6)</td><td>73.7 (+8.2)</td><td>40.0 (+2.2)</td><td>55.2 (+0.7)</td></tr>
+<tr><td class="k">740 summary</td><td>64.7 (+1.0)</td><td>54.2 (−5.1)</td><td>46.6 (−1.3)</td><td>72.9 (+1.8)</td><td>74.1 (+8.6)</td><td>38.8 (+1.0)</td><td>-</td></tr>
+<tr><td class="k">741 full CoT</td><td>65.1 (+1.4)</td><td>61.7 (+2.4)</td><td>45.3 (−2.6)</td><td>73.3 (+2.2)</td><td>75.2 (+9.7)</td><td>41.5 (+3.7)</td><td>54.6 (+0.1)</td></tr>
+<tr><td class="k">744 condensed CoT</td><td>65.4 (+1.7)</td><td>67.0 (+7.7)</td><td>47.9 (0.0)</td><td>72.3 (+1.2)</td><td>72.5 (+7.0)</td><td>42.0 (+4.2)</td><td>54.2 (−0.3)</td></tr>
+<tr><td class="k">746 mixed + signal</td><td><b>65.7 (+2.0)</b></td><td>66.9 (+7.6)</td><td>45.7 (−2.2)</td><td>74.1 (+3.0)</td><td>77.2 (+11.7)</td><td>38.2 (+0.4)</td><td>54.3 (−0.2)</td></tr>
+</tbody></table></div>
+<p>745 (50:50 mix without a signal) collapsed on every benchmark with truncated outputs, caused by &lt;think&gt; tokens at inference even though the training data has none. HallBench falls steadily as training answers get longer: 739 mean output length 11 → 49.5, 744 1,205 → 47.9, 740 2,804 → 46.6, 741 16,371 → 45.3.</p>
+
+<p><b>SOP V2 (baseline 0611): ChartVerse, SA-RxnDiagram, tables</b></p>
+<div class="tablewrap"><table><thead><tr><th>Run</th><th>Mean</th><th>MMMU</th><th>InfoVQA</th><th>CountBench</th><th>OCRBench</th></tr></thead><tbody>
+<tr><td class="k">0611 baseline</td><td>60.8</td><td>48.7</td><td>68.4</td><td>87.9</td><td>50.0</td></tr>
+<tr><td class="k">ChartVerse short (600k)</td><td>61.4 (+0.6)</td><td>48.6 (−0.1)</td><td>70.6 (+2.2)</td><td>87.5 (−0.4)</td><td>51.3 (+1.3)</td></tr>
+<tr><td class="k">ChartVerse short-cot</td><td>61.2 (+0.4)</td><td>48.9 (+0.2)</td><td>69.8 (+1.4)</td><td>88.9 (+1.0)</td><td>51.3 (+1.3)</td></tr>
+<tr><td class="k">ChartVerse mixed</td><td>61.0 (+0.2)</td><td>47.8 (−0.9)</td><td>69.8 (+1.4)</td><td>88.5 (+0.6)</td><td>52.2 (+2.2)</td></tr>
+<tr><td class="k">ChartVerse 1.8M</td><td>61.1 (+0.3)</td><td>47.3 (−1.4)</td><td>69.3 (+0.9)</td><td>87.5 (−0.4)</td><td>52.0 (+2.0)</td></tr>
+<tr><td class="k">SA-RxnDiagram 100k</td><td>61.3 (+0.5)</td><td>47.1 (−1.6)</td><td>70.3 (+1.9)</td><td>87.5 (−0.4)</td><td>53.1 (+3.1)</td></tr>
+<tr><td class="k">table-v1</td><td>61.4 (+0.6)</td><td>47.7 (−1.0)</td><td>70.2 (+1.8)</td><td>88.3 (+0.4)</td><td>52.2 (+2.2)</td></tr>
+<tr><td class="k">table-v2</td><td><b>61.7 (+0.9)</b></td><td>48.4 (−0.3)</td><td>70.4 (+2.0)</td><td>84.2 (−3.7)</td><td>53.1 (+3.1)</td></tr>
+<tr><td class="k">table-v2-no-howmany</td><td>61.2 (+0.4)</td><td>46.1 (−2.6)</td><td>70.3 (+1.9)</td><td>87.5 (−0.4)</td><td>52.9 (+2.9)</td></tr>
+<tr><td class="k">table-v2-nozhcount</td><td>61.2 (+0.4)</td><td>47.9 (−0.8)</td><td>69.8 (+1.4)</td><td>87.5 (−0.4)</td><td>52.7 (+2.7)</td></tr>
+<tr><td class="k">table-v2-zh-tallqa</td><td>61.4 (+0.6)</td><td>45.7 (−3.0)</td><td>70.6 (+2.2)</td><td>89.3 (+1.4)</td><td>53.7 (+3.0)</td></tr>
+<tr><td class="k">table-parsing</td><td>61.5 (+0.7)</td><td>48.9 (+0.2)</td><td>69.8 (+1.4)</td><td>87.7 (−0.2)</td><td>52.8 (+2.8)</td></tr>
+</tbody></table></div>
+<p>table-v2 lost 3.7 on CountBench: on 27 samples (about 4 pp) the model consistently answered one more than the ground truth. Removing "how many" and Chinese counting questions (196,223 samples, 18.4%) cut +1 errors from 40 to 17; removing only the Chinese counting questions also gave 17.</p>
+
+<p><b>OCR drop after the pretraining merge (Level 1: nst vs nst-hao)</b></p>
+<div class="tablewrap"><table><thead><tr><th>Metric</th><th>nst</th><th>nst-hao (with six datasets)</th><th>Δ</th></tr></thead><tbody>
+<tr><td class="k">Avg (13)</td><td>57.1</td><td>55.6</td><td>−1.4</td></tr>
+<tr><td class="k">HallBench</td><td>39.3</td><td>35.8</td><td>−3.5</td></tr>
+<tr><td class="k">ERQA</td><td>39.5</td><td>37.0</td><td>−2.5</td></tr>
+<tr><td class="k">CountBench</td><td>86.9</td><td>87.9</td><td>+1.0</td></tr>
+<tr><td class="k">OCRBench</td><td>57.0</td><td>50.9</td><td><b>−6.1</b></td></tr>
+</tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>OCRBench v2 EN gap breakdown</th><th>Gap vs nst</th><th>Recovered</th></tr></thead><tbody>
+<tr><td class="k">Raw evaluator</td><td>−6.03 pp</td><td>0</td></tr>
+<tr><td class="k">Symmetric bbox parser fix</td><td>≈−4.63 pp</td><td>+1.40 pp</td></tr>
+<tr><td class="k">Plus schema normalization</td><td>≈−3.34 pp</td><td>+2.69 pp total</td></tr>
+</tbody></table></div>
+<ul>
+<li>Of the 4.60 pp gap left after the parser fix, Relationship Extraction contributes 2.84; within it, Field Mapping fell from 72.76 to 32.47 (300 questions, 76.1% of that regression). Key/value format errors contribute +1.43.</li>
+<li>By image appearance: photo/scan gap −7.16, digitally rendered −1.85.</li>
+<li>The same six datasets mixed in SOP2.1 post-training: uniform sampling Mean 61.16 (+0.61), OCRv2 54.82 (+3.64); data-proportional sampling Mean 61.43 (+0.88), OCRv2 53.78 (+2.6).</li>
+<li>Short answers (≤20 chars): 6.8% of base data vs 52.0% of the six new datasets; 99.97% of the new short answers carry no brevity constraint in the prompt (74.0% in base data).</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Conclusions and next steps</h3>
+<ul>
+<li>ChartVerse works, mainly on InfoVQA and CountBench. Only the 600k hard samples are kept; going to 1.8M with easy samples adds little. The short-answer format is chosen for later training: best on SOP V2, more stable, less hallucination. Short answers help perception/OCR; condensed CoT helps reasoning (MMMU, ERQA).</li>
+<li>Mixing the two formats without a signal makes generation unstable (745 collapsed). 746 with a mode signal has the best SOP V1 Mean but regresses on HallBench, DocVQA and MMB-CN. &lt;think&gt; tokens appear at inference despite none in training, more often on hard tasks (MathVision 8–11%).</li>
+<li>SA-RxnDiagram: Mean +0.5, OCRBench +3.1, InfoVQA +1.9, MathVista +1.5; the main regression is MMMU −1.6.</li>
+<li>Tables: Chinese counting questions appear only on tables, with no natural-image counting (147,600 English natural counting samples vs 0 Chinese), which skews counting toward grid enumeration and causes systematic +1 errors on natural images. Translating TallyQA to Chinese (about 5k, 5% of training) and training it with table v2 turned CountBench into +1.4.</li>
+<li>OCR drop: about 2.69 pp comes from evaluator parsing and schema handling; the remaining ≈3.34 pp is real and selective (Element parsing stays positive). The most likely cause is that the six-way merge shifts task routing and output policy (many unconstrained short answers), possibly plus a synthetic-to-real domain shift. No single Level 3 run reproduces it, so no single dataset is to blame.</li>
+<li>Caveats: Level 1 used table_v2 and formula_v1, while Level 3 used table_v2_no_zhcount and formula_v3_en, a recipe-version confound. The nst-hao checkpoint was deleted under quota rules, blocking the prompt-clarification and real-to-synthetic checks.</li>
+<li>Proposed SOP2.1 changes: Level 3 keeps the benefit gate and adds a safety gate (protected benchmark slices, raw / robust / schema-normalized scores, length and schema telemetry, synthetic/real domain buckets, multi-model risk consensus); before Level 1, run an exact-union, trajectory-aligned Level 2 check.</li>
+<li>Validation plan: P0 evaluate the fixed six-dataset Level 1 checkpoint under one protocol and split OCRBench into synthetic/real/noisy/dense buckets; P1 run the aligned Level 2 union with early, middle and final checkpoints; P2 run table/formula/chart family-level leave-one-out ablations, then tune ratios or curriculum.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-spatial" role="tabpanel" hidden>
+<section class="card">
+<h2>Spatial Perception</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/1c5EEH9nLbLZv-8CdeZ0RhunyfdZ_GbtI_QXR_0gIQAg/edit">Design: Evaluating and Improving Spatial Perception with S-Space</a> (2026-09)</p>
+<p>Doc: <a href="https://docs.google.com/document/d/1WlERSjtM00i0XaRcy79w63ldIJOGxZKuRyu4ORHXpqg/edit">Design Doc: Cosmos Reasoner Spatial Intelligence SDG</a> (2026-03)</p>
+<p>Author: <span class="chip o">@Ruipu Luo</span> <span class="chip o">@Hao Yuan</span> <span class="chip o">@Sameer Dharur</span> (S-Space); <span class="chip o">@Shun Zhang</span> <span class="chip o">@Jingyi Jin</span> (SDG)</p>
+<p>In one line: S-Space linear probes diagnose spatial perception. Our baseline scores <b>88.11%</b> on COCO-1800, <b>5.29 pp</b> behind Molmo2-ER (93.4%), with the weakness concentrated on the distance (near/far) axis. Among seven Molmo2-ER source datasets, RefSpatial lifts COCO-1800 to <b>90.67% (+2.56)</b>.</p>
+</section>
+<section class="card">
+<h3>Goal and benchmarks</h3>
+<ul>
+<li>S-Space freezes the model and trains only a linear classifier on each layer's hidden states, asking whether spatial relations are linearly recoverable, at which layer they peak, and whether they survive into later layers. It is a diagnostic signal, not a substitute for task benchmarks.</li>
+<li>Three axes: horizontal (left/right), vertical (above/below), distance (near/far). Each relation uses 5 prompt templates × 2 object orders to reduce wording and order shortcuts.</li>
+<li>Decisions requested: adopt the exact-data COCO-6000 → COCO-1800 reproduction as the spatial diagnostic baseline; approve a small embodied-reasoning (ER) data pilot focused on depth, occlusion and perspective-sensitive supervision; gate expansion on held-out S-Space gains, consistent downstream benchmarks and no material regression in general VLM quality.</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>Component</th><th>Setting</th></tr></thead><tbody>
+<tr><td class="k">Probe training set</td><td>COCO-6000: 2,000 pairs per axis; 20,000 probe samples per axis, 60,000 total</td></tr>
+<tr><td class="k">Held-out test</td><td>COCO-1800: 600 pairs per axis</td></tr>
+<tr><td class="k">Leakage control</td><td>Zero train/validation image overlap</td></tr>
+<tr><td class="k">Layer selection</td><td>Accuracy first, then worst axis, ties go to the shallower layer</td></tr>
+<tr><td class="k">External transfer readouts</td><td>SpatialTunnel-1200, EmbSpatial-1200, CV-Bench-1250</td></tr>
+</tbody></table></div>
+</section>
+<section class="card">
+<h3>Data and method</h3>
+<ul>
+<li><b>Reference recipe, Molmo2-ER</b> (about 4B, initialized from Molmo2-4B mid-training): ER stage 1 uses the new ER corpus + 8% Tulu-3 for 20K steps; stage 2 uses 46% ER + 46% original Molmo2 + 8% Tulu-3 for 1.5K steps. The official corpus totals 12.5M; the ER part includes image embodied QA 1.3M, pointing 780K, video embodied QA 703K, multi-image / ego–exo 700K, abstract reasoning 150K and detection 100K.</li>
+<li>MolmoAct2-Pretrain and MolmoAct2 both score about 92.2% on COCO-1800, below Molmo2-ER. The doc concludes the spatial gain comes mainly from the ER stage, not the action stages, so ER data should be reproduced before adding an action expert.</li>
+<li><b>Seven-dataset ablation</b>: GRiD-3D, SAT, CLEVR, VSI, RoboPoint, SenseNova and RefSpatial were each curated into about 100K conversations and added separately to the same post-training recipe, 8,500 steps each. Evaluation covers 12 Cosmos Core benchmarks, 4 S-Space readouts and 27 spatial/video tasks (216 registered results).</li>
+<li><b>Error-driven data needs</b>: overlapping/elongated boxes → pointing plus box-aware relation QA; occlusion → occlusion-heavy detection and pointing; perspective verticality → camera-frame vs world-frame contrast pairs; near/far confusion → depth-order QA with hard negatives; small-margin pairs → curriculum by geometric margin.</li>
+<li><b>Real-photo spatial QA pilot (300 images)</b>: SigLIP2 coarse filter → Qwen2.5-VL-7B fine filter and candidate objects → SenseNova-Vision-7B-MoT detection, segmentation and relative depth → rule-based 2.5D relation graph → Qwen descriptions. It stops at QA-ready output and generates no QA. 200 images for threshold tuning, 100 frozen for acceptance; suggested gates are ≥98% recall of useful images at the coarse filter and ≥95% precision on accepted relations. The SenseNova weight license needs separate clearance.</li>
+<li><b>Simulation SDG (Shun Zhang, Jingyi Jin)</b>: renders 10,210 indoor scenes in Isaac Sim (SAGE 10,000 + SceneSmith 210) and auto-generates spatial QA with exact geometry-derived answers (closest object, depth/distance estimation, relative direction, depth ordering, object/room size, camera motion, grounding, etc.), estimated at about 10.6M questions. Target benchmarks are RynnBrain-Bench and SPAR-Bench.</li>
+</ul>
+</section>
+<section class="card">
+<h3>Results</h3>
+<p><b>COCO-1800 model comparison</b> (external scores from the S-Space report; baseline is our exact-data run):</p>
+<div class="tablewrap"><table><thead><tr><th>Model</th><th>Best accuracy</th><th>Correct / 1,800</th><th>vs baseline</th></tr></thead><tbody>
+<tr><td class="k">Molmo2-ER</td><td>93.4%</td><td>1,681</td><td>+5.29 pp</td></tr>
+<tr><td class="k">MolmoAct2</td><td>92.2%</td><td>1,659</td><td>+4.09 pp</td></tr>
+<tr><td class="k">MolmoAct2-Pretrain</td><td>92.2%</td><td>1,660</td><td>+4.09 pp</td></tr>
+<tr><td class="k">Qwen3.6-27B</td><td>91.8%</td><td>1,652</td><td>+3.69 pp</td></tr>
+<tr><td class="k">Qwen3.5-4B</td><td>88.8%</td><td>1,599</td><td>+0.69 pp</td></tr>
+<tr><td class="k">Our baseline (L30)</td><td>88.11%</td><td>1,586</td><td>—</td></tr>
+</tbody></table></div>
+<p><b>Baseline per axis (L30)</b>: horizontal 97.67% (586/600), vertical 92.17% (553/600), distance <b>74.50%</b> (447/600); final layer L53 is only 50.17% (903/1,800), near chance.</p>
+<p><b>Seven-dataset ablation, S-Space readouts</b> (score %, pp change vs the 0611 baseline in parentheses):</p>
+<div class="tablewrap"><table><thead><tr><th>Dataset</th><th>COCO-1800</th><th>SpatialTunnel</th><th>EmbSpatial</th><th>CV-Bench-1250</th></tr></thead><tbody>
+<tr><td class="k">0611 baseline</td><td>88.11</td><td>84.00</td><td>83.33</td><td>83.84</td></tr>
+<tr><td class="k">GRiD-3D</td><td>87.39 (−0.72)</td><td>85.42 (+1.42)</td><td>84.58 (+1.25)</td><td>81.76 (−2.08)</td></tr>
+<tr><td class="k">SAT</td><td>88.00 (−0.11)</td><td>85.42 (+1.42)</td><td>85.50 (+2.17)</td><td>82.32 (−1.52)</td></tr>
+<tr><td class="k">CLEVR</td><td>88.11 (0.00)</td><td>85.17 (+1.17)</td><td>85.00 (+1.67)</td><td>82.00 (−1.84)</td></tr>
+<tr><td class="k">VSI</td><td>87.72 (−0.39)</td><td>88.33 (+4.33)</td><td><b>88.00 (+4.67)</b></td><td>84.96 (+1.12)</td></tr>
+<tr><td class="k">RoboPoint</td><td>86.94 (−1.17)</td><td>85.75 (+1.75)</td><td>85.75 (+2.42)</td><td>83.28 (−0.56)</td></tr>
+<tr><td class="k">SenseNova</td><td>87.44 (−0.67)</td><td>84.42 (+0.42)</td><td>86.75 (+3.42)</td><td>85.12 (+1.28)</td></tr>
+<tr><td class="k">RefSpatial</td><td><b>90.67 (+2.56)</b></td><td><b>92.75 (+8.75)</b></td><td>85.58 (+2.25)</td><td><b>88.40 (+4.56)</b></td></tr>
+</tbody></table></div>
+<p>On the direct-answer spatial suite, RefSpatial leads CVBench (84.42%), BlinkDepth (80.65%) and RoboSpatialHome (59.71%); SenseNova leads CosmosERQA (42.25%), SparBench (44.41%) and MindCube tiny (49.62%). The simulation SDG doc has no real before/after scores yet (the gains in its timeline are template examples).</p>
+</section>
+<section class="card">
+<h3>Conclusions and next steps</h3>
+<ul>
+<li>The baseline is not globally weak (only 13 pairs behind Qwen3.5-4B); the real gap is to the ER model family. The main bottleneck is the distance axis, and the strongest representation sits in middle layers, so looking only at the final layer badly underestimates it.</li>
+<li>Ablation priority: RefSpatial-style geometric supervision and SenseNova-style spatial reasoning for follow-up mixtures.</li>
+<li>Validity caveat: S-Space uses a historical 0611 step-7800 baseline, while Cosmos Core and the spatial/video suite use a historical 0903 baseline; no same-initialization no-added-data control was rerun. Some 3D/video results have truncation or parsing issues, and the all-zero RefSpatial benchmark needs a raw-output audit. Treat differences as directional, not causal gains.</li>
+<li>Planned ablations: A0 exact rerun → A1 depth-order QA only → A2 + pointing and detection → A3 + multi-image / ego–exo → A4 all combined + rehearsal → A5 A4 with a late-layer auxiliary loss. Suggested pilot mix: 30–40% new ER, 50–60% existing multimodal, 8–10% text rehearsal, overweighting distance/depth within ER at first.</li>
+<li>Gates: G1 best-layer overall +2.0 pp minimum; G2 distance axis +5.0 pp minimum with no horizontal/vertical regression above 1 pp; G3 at least 5 adjacent layers within 1 pp of best; G4 directionally consistent gains on the three external readouts (measured, review pending); G5 no material regression on the general VLM suite.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-vprompt" role="tabpanel" hidden>
+<section class="card">
+<h2>Visual Prompts</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/1YkR5zG0rcX1pQt4o8jv8FX9Pf_jmdH0J4AOuE3Rzff8/edit">Design Doc: Cosmos 3.5 2D Grounding: Visual Prompts</a> (2026-09)</p>
+<p>Author: <span class="chip o">@Paris Zhang</span></p>
+<p>In one line: public VP data was judge-filtered and re-rendered, then delivered to the October 1 Cosmos 3.5 batch (751,468 images, 864,743 conversations); on the local SOP the internal VP probe gains <b>+8.9 pp</b> and VP-Bench Stage 1 <b>+3.8 pp</b>.</p>
+</section>
+
+<section class="card">
+<h3>Goal and benchmarks</h3>
+<ul>
+<li>A visual prompt is a mark drawn on the image (point, circle, box, mask, arrow, scribble, trajectory, or numbered set-of-marks) that tells the model what the question is about. It is the inverse of referring expressions: region to text. The target is to have this capability in Cosmos 3.5 by 2026-11-15.</li>
+<li>The capability is organized on two axes: <b>level</b> drives the benchmark tiers, and <b>marker type</b> (8 types) is a coverage checklist for training data.
+<ol>
+<li>L1 mark perception: the question is about the mark itself (how many, which color/shape, endpoint coordinate).</li>
+<li>L2 mark-referenced understanding: the mark selects a region and the answer is about it (localized description, localized VQA, multi-mark relations, SoM-ID grounding).</li>
+<li>L3 mark-assisted reasoning: the mark is an input to spatial/embodied reasoning (feasible trajectory, which marked point is closer/brighter, cross-view correspondence).</li>
+</ol></li>
+<li>Benchmarks: L1 uses internal probes (built on Angie Hu's ERQA code, programmatically verifiable); L2 headline is VPBench, VP-Bench, MDVP-Bench, PointQA, ViP-Bench, SoM-Bench; L3 transfer uses the marked subtasks of ERQA and BLINK, reported with a marked vs. unmarked split.</li>
+<li>VPBench shows marker color, shape, size and font can reorder leaderboards by several points, so rendering is randomized in training while evaluation keeps each benchmark's own style.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Data and method</h3>
+<ul>
+<li>Marks are always drawn into the image (new media key) and the text refers to them by appearance ("the red box", "marker 2"); coordinate answers use <code>bbox_2d</code> / <code>point_2d</code> normalized to 0–1000. 12 prompt templates per task.</li>
+<li><b>P0</b>: ingest commercially licensed public VP datasets (SoM-LLaVA, PixMo-Points, Visual Genome, Pix2Cap-COCO, GranD-f, AS-V2, PointQA, etc.) and re-inspect data already in the VLM DB, re-rendering coordinate-only regions as drawn marks or re-tasking them as VP questions (e.g. refspatial, paco_lvis, ERQA factory trajectories, DROID/molmo trajectories).</li>
+<li><b>P1</b>: invert existing detection/referring datasets (draw the box, ask for the text, no new annotation); then reuse images for auto-labeling of open-ended L2/L3 tasks.</li>
+<li><b>P2</b>: non-commercial datasets (Osprey, MDVP-Instruct, etc.), only after legal clearance.</li>
+<li>Round 1 (Sep 14): SoM-LLaVA, PointQA, Describe Anything, 446,152 conversations. Round 2 (Sep 16): Visual Genome, Pix2Cap-COCO, Molmo tracks, PixMo-Points, DAM PACO-LVIS, erqa_robopoint, ERQA factory trajectories, about 1.3M conversations.</li>
+<li>Internal probe expanded to probe_v2: 330 images, 2–4 questions each, 10 color classes; task types include colors, count, shape, number, relation, direction, size, point_in, endpoint.</li>
+<li>Quality filtering: AI judges GPT-6 Astra and GPT-6.1 Sol check answer correctness, target visibility, mark identifiability and question clarity. Only <b>32.2%</b> of SoM-LLaVA QAs passed; 5,515 of 40,573 auxiliary mark tasks were removed; 65,664 cleaned rows of the original DAM were ingested into the DB.</li>
+<li>Final delivery: eight datasets with equal weighting (SoM-LLaVA, DAM, PointQA, Visual Genome, PixMo points, molmo trajectories, DAM-PACO, PixMo explanations), judge-filtered QAs plus auxiliary mark-count/mark-type tasks; RoboPoint, Pix2Cap and the unchanged ERQA factory export are excluded. After the October 6 cleanup: 751,468 images, 864,743 conversations.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Results</h3>
+<p>Local SOP (Oct 2): controls train 3,200 iterations; candidates add 20,480 samples to the baseline mix and train 3,840; exact-match, thinking off, 2,048 tokens per image. JP = judge-filtered QAs only; JPS = plus auxiliary mark tasks (the delivered configuration). These ablations used the early judge-filtered pools and precede the October 6 cleanup.</p>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>Before (control, mean ± std over 10)</th><th>JP (seed 0 / 1)</th><th>After: JPS (seed 0 / 1)</th><th>Δ (JPS mean)</th></tr></thead><tbody>
+<tr><td class="k">Internal VP probe v2.4</td><td>80.2 ± 0.9</td><td>85.7 / 88.8</td><td>90.0 / 88.2</td><td><b>+8.9</b></td></tr>
+<tr><td class="k">Probe held-out task families</td><td>82.1 ± 0.7</td><td>89.7 / 90.6</td><td>88.3 / 89.7</td><td><b>+6.9</b></td></tr>
+<tr><td class="k">VP-Bench Stage 1</td><td>82.8 ± 0.7</td><td>86.7 / 86.4</td><td>87.4 / 85.7</td><td><b>+3.8</b></td></tr>
+<tr><td class="k">VPBench overall</td><td>68.8 ± 0.6</td><td>69.9 / 70.4</td><td>69.8 / 70.0</td><td>+1.1</td></tr>
+<tr><td class="k">VPBench semantic correspondence</td><td>49.1 ± 1.1</td><td>52.8 / 52.3</td><td>52.7 / 52.2</td><td>+3.4</td></tr>
+<tr><td class="k">VPBench relative depth</td><td>80.4 ± 0.5</td><td>80.0 / 81.1</td><td>79.9 / 80.6</td><td>−0.2</td></tr>
+<tr><td class="k">ERQA</td><td>46.2 ± 1.0</td><td>47.5 / 48.5</td><td>47.2 / 47.2</td><td>+1.0</td></tr>
+<tr><td class="k">BLINK (with visual prompts)</td><td>68.0 ± 0.8</td><td>71.2 / 68.2</td><td>68.1 / 68.7</td><td>+0.4</td></tr>
+</tbody></table></div>
+<p>Held-out task families = eight families excluding count and shape, which have direct auxiliary-task supervision.</p>
+<p>Broader BenchService evaluation (JPS seed 0, single seed against 10 controls):</p>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>Control mean</th><th>JPS seed 0</th><th>Δ</th></tr></thead><tbody>
+<tr><td class="k">CosmosERQA</td><td>46.95</td><td>49.50</td><td>+2.55</td></tr>
+<tr><td class="k">HallusionBench</td><td>50.73</td><td>54.45</td><td>+3.72</td></tr>
+<tr><td class="k">LingoQA</td><td>70.14</td><td>73.60</td><td>+3.46</td></tr>
+</tbody></table></div>
+<p>In the earlier Round 1+2 per-dataset ablation (Sep 17), ERQA probe bench (57 Q) was 53.9 ± 2.5 for controls and 70.2 for the 11-dataset volume mix; the best single dataset was Molmo trajectories (70.2). Reference models: Gemini-3.8-flash 94.7, GPT-6-astra 82.5.</p>
+</section>
+
+<section class="card">
+<h3>Conclusions and next steps</h3>
+<ul>
+<li>Judge filtering preserves the public VP benchmark gains; the largest are VP-Bench Stage 1 and semantic correspondence, while relative depth is essentially unchanged.</li>
+<li>Auxiliary mark tasks help mark-type recognition: probe shape scores are 99.1 / 95.5 with them versus 79.3 / 90.1 without, so they stay in the delivery.</li>
+<li>Gains extend to the probe's held-out task families; ERQA and BLINK transfer gains are smaller and the author cautions against overstating them.</li>
+<li>Neither JPS seed falls below control mean minus two std on the four regression benchmarks (CV-Bench, RoboSpatial-Home, Where2Place, BLINK without visual prompts). Some residual regressions remain in the BenchService sweep.</li>
+<li>The gap to external reference models is still large (Sep 17 table, VPBench SC: Gemini-3.8-flash 88.9, GPT-6-astra 86.0, candidate arms between 45.1 and 55.4). Licensing for some datasets is still under legal review.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-vgrounding" role="tabpanel" hidden>
+<section class="card">
+<h2>Video Spatio-Temporal Grounding</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/1f8-k1-_7jcjHLKMjoeAt24_1Bcv6ZiSxAmwwt2LxaOA/edit">Design Doc: Cosmos 3.5 Video Spatial-Temporal Grounding for Cosmos</a> (2026-08)</p>
+<p>Author: <span class="chip o">@Yu Wang</span> <span class="chip o">@Yatian Pang</span></p>
+</section>
+
+<section class="card">
+<h3>Goal and benchmarks</h3>
+<ul>
+<li>Cosmos understands video content but cannot reliably ground its answers in space and time: it struggles to say <b>when</b> something happened (time spans) or <b>where</b> (boxes and trajectories). This doc adds video spatio-temporal grounding (STG) to Cosmos in two phases.</li>
+<li><b>Phase 1</b>: retail and warehouse training data and benchmarks, 60K QAs in total (separate Phase 1 doc). <b>Phase 2</b>: general STG capabilities.</li>
+<li>Evaluation runs on a dedicated VLMEvalKit branch that integrates AnyGroundBench, V-STaR and an internal STG bench. Preliminary results live in separate slides; the doc itself has no scores.</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>Level</th><th>Capability</th><th>What the model can do</th><th>Example benchmark</th></tr></thead><tbody>
+<tr><td class="k">L1</td><td>Temporal localization</td><td>Returns one correct span on short clips</td><td>Charades-STA</td></tr>
+<tr><td class="k">L2</td><td>Spatial localization</td><td>Returns a correct box at a given time</td><td>V-STaR (where)</td></tr>
+<tr><td class="k">L3</td><td>Spatio-temporal tube</td><td>Span + per-frame boxes, disambiguating same-class instances</td><td>HC-STVG v2</td></tr>
+<tr><td class="k">L4</td><td>Multi-entity and relational</td><td>Grounds interaction pairs / sets from compositional queries with ordering</td><td>VidSTG, MeViS v2</td></tr>
+<tr><td class="k">L5</td><td>Grounded reasoning</td><td>Answers why / what-next with a minimal decisive evidence chain (boxes + times)</td><td>V-STaR, CG-Bench</td></tr>
+<tr><td class="k">L6</td><td>Long-horizon, streaming, reliable</td><td>All of the above on long or live video; abstains on absent targets; survives occlusion</td><td>TimeLens2-93K (train); no public streaming / abstention benchmark</td></tr>
+</tbody></table></div>
+<p>Main benchmark sizes: internal Vaidio (high-resolution retail video) with 1,118 videos and about 5,900 Data Factory verified events (DF v2 correction in progress); AnyGroundBench with 3,522 queries over 5 domains, including 752 safety + 254 industry source clips; V-STaR with 2,094 test records over 732 videos; Know-Show with 2.5K human-written questions; SVCBench with 406 videos and 1,000 streaming QAs. Phase 2 adds CaST-Bench and ST-Evidence-Bench (about 1,300 videos).</p>
+</section>
+
+<section class="card">
+<h3>Capability taxonomy and roadmap</h3>
+<ul>
+<li>The taxonomy appendix uses 7 ordered difficulty axes: A output space (recognition → span → box at a time → tube → mask), B temporal structure (instant → single span → multi-span → ordering → counting/duration), C spatial granularity (point → box → mask → small objects → 3D/BEV), D entity structure, E reasoning depth, F horizon and access (short clip → long video → streaming → multi-camera), G robustness (distractors → occlusion re-ID → abstention on absent targets → counterfactual pairs).</li>
+<li>Work is split into 4 workstreams with 3 phases each: WS1 temporal, WS2 spatial / spatio-temporal, WS3 semantics, WS4 reliability. Phase 1 uses only public benchmarks; Phase 3 mints in-house data for gaps with no public data.</li>
+<li>Gaps with no public benchmark, in suggested priority: G3 abstention (cheapest, mint by swapping queries across videos), B4 grounded counting, B3 grounded ordering, G2 re-ID across occlusion, C3 small objects, F3 streaming, F4 multi-camera, E5 intent and risk inference, C4 3D grounding.</li>
+<li>Domain priorities: event localization and single-object tubes for warehouse and retail are P0; public safety (WIP) centers on event localization, carried-object verification and causal QA; ITS / smart city is P2.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Data engine and data SOP</h3>
+<p>The core is the video pipeline <code>spatial_temporal_grounding</code>, vendored from the sam3 production pipeline, with warehouse and retail profiles selected by use_case. 8 steps:</p>
+<ol>
+<li>Scene ledger: 4 VLM passes (SKIM → INSPECT → CENSUS → DISTILL) produce a frame-cited change ledger and SAM3 prompt candidates.</li>
+<li>SAM3 concept-prompt tracking with stable track IDs per frame (retail adds a step 2b mannequin filter so static mannequins do not become fake loitering events).</li>
+<li>Set-of-Marks VLM event analysis: events with severity, time spans and frame-cited evidence.</li>
+<li>Event-review video render for human audit.</li>
+<li>Appearance description per track; event captions rewritten with descriptions in place of track IDs.</li>
+<li>Cross-pass event dedup: union-find clustering + one VLM adjudication per video. The retail rubric is validated on 4 corpora / 1,611 clips, about 50% dedup and zero high-severity losses; the warehouse rubric still needs a full-corpus run.</li>
+<li>Deterministic grounding QA (schema 2.6) across temporal, spatial and multi-object families; model-facing text has only time spans and normalized xyxy, never track IDs or frame indices.</li>
+<li>SFT conversation export, aggregated per split.</li>
+</ol>
+<p><b>Data SOP</b> (ingesting external temporal grounding data): annotations and media must both allow commercial use; one QA per row, full video kept untrimmed; prompt states the JSON <code>[start, end]</code> output in seconds; before upload, check <code>0 &lt;= start &lt; end &lt;= video duration</code> and quarantine failing rows with reasons; test on a small sample in isolation before production, with overwrite off by default.</p>
+</section>
+
+<section class="card">
+<h3>Results, limits and next steps</h3>
+<ul>
+<li><b>The doc has no before / after model scores.</b> The benchmark section only links preliminary results in external slides, so there is no before / after / Δ to report. The doc gives data-processing numbers instead:</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>Item</th><th>Value</th></tr></thead><tbody>
+<tr><td class="k">Phase 1 retail + warehouse QAs</td><td>60K</td></tr>
+<tr><td class="k">TimeLens2-93K QA pairs prepared</td><td>93,232</td></tr>
+<tr><td class="k">Zero-duration pairs quarantined</td><td>79</td></tr>
+<tr><td class="k">QA pairs ingested / videos referenced</td><td>93,153 / 23,788</td></tr>
+<tr><td class="k">Isolation testing</td><td>34 QAs / 8 videos; scale test 16 QAs / 6 large videos (largest 2.027 GiB)</td></tr>
+<tr><td class="k">Retail event dedup validation</td><td>4 corpora / 1,611 clips, about 50% dedup</td></tr>
+</tbody></table></div>
+<ul>
+<li>Status: the internal warehouse STG QA benchmark is marked Rejected; retail STG QA (from Vaidio labels) is marked Done; public safety is still WIP.</li>
+<li>TimeLens2-93K has a license conflict; the doc notes it is not commercially cleared.</li>
+<li>Next: Phase 2 builds general STG, clearing public benchmarks per workstream first, then minting data for gaps such as abstention, counting, occlusion and streaming; unify the output contract (0–1000 xyxy, seconds) and metric library, and report a per-axis radar for each model.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-tracking" role="tabpanel" hidden>
+<section class="card">
+<h2>Multiview and Tracking</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/10ILSeuYTfC-ICvsR_bleAZR_GNhww_UO37ph8EnZjO8/edit">Design Doc: Cosmos3.5 Reasoner Multiview and Tracking Capability</a> (2026-08)</p>
+<p>Author: <span class="chip o">@Yang Fu</span> <span class="chip o">@Yin Cui</span></p>
+<p>In one line: MindCube data lifts MindCubeBench from about 40 to <b>77.60</b>; MMSI-style data generated from Coohom improves 6 of 10 multiview benchmarks; SA-V single-object tracking data lifts VANTAGE_SOT from <b>33.54 to 67.52 (v1) / 67.89 (v2)</b>.</p>
+</section>
+
+<section class="card">
+<h3>Goal and benchmarks</h3>
+<ul>
+<li>Part of the Cosmos 3.5 2D grounding effort. Improves two Cosmos3.5 Reasoner capabilities: <b>multiview spatial reasoning</b> (semantic, cross-view correspondence) and <b>spatial-temporal understanding (tracking)</b>.</li>
+<li>Existing multiview benchmarks: ERQA, VSI-Bench, SPAR-Bench, MMSI-Bench, MMSI-Video-Bench, the 3D-spatial subset of MMIU, MVBench. New: MindCube (tiny training split; data from DL3DV-10K must be excluded), integrated into evaluation and validated.</li>
+<li>Existing tracking benchmark: Vantage Bench. New: Metropolis SOT (frames interleaved with timestamps), not ready yet.</li>
+<li>CrossPoint-Bench, Ego3D-Bench and NuPlanQA are classed as specialist. Other candidates (VSTI-Bench, MV-RoboBench, OmniSpatial, etc.) are not used for Cosmos 3.5 for reasons such as licensing, no released training data, or only partly multiview.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Data and method</h3>
+<p><b>Multiview training data</b>: XVR, MindCube, OmniSpatial and Imaginative Perception Token are all approved and ingested; Coohom vendor data is used to generate MMSI-style QA.</p>
+<p><b>Tracking training data</b>: Perception Test (approved, ready to ingest) and SA-V (ingested). SA-V is turned into single-object box-tracking (SOT) conversations in the cosmos35_temporal collection (atomic capability = tracking):</p>
+<ul>
+<li><code>sav_boxtrack_train_20260731</code> (v1): crop / drawn_box variants, 50/50.</li>
+<li><code>sav_boxtrack_train_20260731_v2</code> (v2): crop / drawn_box / both, 1/3 each.</li>
+</ul>
+<p><b>Conversation format</b> (Qwen3-VL multi-frame): one conversation = one masklet track, single turn; 8 chronological JPEG frames sampled from a 6 fps SA-V video, each preceded by a <code>&lt;t seconds&gt;</code> timestamp (1 decimal, real video time). The first frame is the reference frame.</p>
+<ul>
+<li><b>crop</b>: an extra crop image of the target, reference box coordinates in text.</li>
+<li><b>drawn_box</b>: a green rectangle burned into the first frame, coordinates also in text.</li>
+<li><b>both</b> (v2 only, VANTAGE_SOT-style): crop image and green rectangle together.</li>
+<li>Coordinates are 0–1000 normalized integers [x1, y1, x2, y2]. crop / drawn_box answers are a time-keyed JSON array that skips frames where the target is absent; both answers are a JSON object with a key for every frame_1 to frame_7, null when the object has fully exited.</li>
+<li>Each variant has 3–4 paraphrased instruction templates, plus 4 crop intros and 4 frame intros sampled at random.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Results</h3>
+<p><b>Multiview: public-data mix ablation</b> (baseline MindCubeBench 40.3 is marked as a Cosmos3-Nano non-SOP result)</p>
+<div class="tablewrap"><table><thead><tr><th>benchmark</th><th>baseline</th><th>mix-v1 xio</th><th>mix-v2 xim</th><th>mix-v3 xiom</th></tr></thead><tbody>
+<tr><td class="k">BlinkDepth</td><td>80.65</td><td>88.71</td><td>85.48</td><td>83.87</td></tr>
+<tr><td class="k">BlinkSpatial</td><td>78.32</td><td>78.32</td><td>72.73</td><td>81.12</td></tr>
+<tr><td class="k">CosmosERQA</td><td>44.00</td><td>42.50</td><td>43.75</td><td>40.75</td></tr>
+<tr><td class="k">MMSIBench</td><td>28.30</td><td>26.10</td><td>29.50</td><td>28.30</td></tr>
+<tr><td class="k">MMSIVideoBench</td><td>24.23</td><td>24.77</td><td>24.32</td><td>25.95</td></tr>
+<tr><td class="k">RefSpatial</td><td>31.05</td><td>32.49</td><td>27.80</td><td>28.70</td></tr>
+<tr><td class="k">RoboSpatialHome</td><td>50.43</td><td>53.00</td><td>54.38</td><td>55.14</td></tr>
+<tr><td class="k">VSI-Bench</td><td>50.48</td><td>51.03</td><td>51.67</td><td>50.48</td></tr>
+<tr><td class="k">MindCubeBench</td><td>40.3</td><td>37.50</td><td><b>76.63</b></td><td><b>71.83</b></td></tr>
+<tr><td class="k">SparBench</td><td>39.83</td><td>41.59</td><td>40.04</td><td>40.17</td></tr>
+</tbody></table></div>
+<p><b>Multiview: single-dataset arms (incl. Coohom)</b></p>
+<div class="tablewrap"><table><thead><tr><th>benchmark</th><th>baseline</th><th>xvr</th><th>ipt-ans</th><th>omni</th><th>mcube</th><th>coohom</th><th>mmsi-arkit</th></tr></thead><tbody>
+<tr><td class="k">BlinkDepth</td><td>80.65</td><td>84.68</td><td>86.29</td><td>83.06</td><td>80.65</td><td><b>87.10</b></td><td>78.23</td></tr>
+<tr><td class="k">BlinkSpatial</td><td>78.32</td><td>80.42</td><td>76.22</td><td><b>85.31</b></td><td>69.93</td><td>76.22</td><td>76.92</td></tr>
+<tr><td class="k">CosmosERQA</td><td>44.00</td><td>45.75</td><td>44.25</td><td>42.00</td><td>45.25</td><td><b>48.75</b></td><td>45.50</td></tr>
+<tr><td class="k">MMSIBench</td><td>28.30</td><td>29.70</td><td>28.60</td><td>25.00</td><td>29.20</td><td><b>33.50</b></td><td>32.30</td></tr>
+<tr><td class="k">MMSIVideoBench</td><td>24.23</td><td>24.59</td><td><b>25.86</b></td><td>23.60</td><td>25.77</td><td>23.60</td><td>22.78</td></tr>
+<tr><td class="k">RefSpatial</td><td>31.05</td><td>28.34</td><td>32.49</td><td>31.77</td><td>30.51</td><td><b>33.21</b></td><td>31.41</td></tr>
+<tr><td class="k">RoboSpatialHome</td><td>50.43</td><td>49.24</td><td>53.07</td><td>46.61</td><td>50.62</td><td><b>56.38</b></td><td>53.43</td></tr>
+<tr><td class="k">VSI-Bench</td><td>50.48</td><td>50.57</td><td>50.43</td><td>50.77</td><td>50.97</td><td><b>52.35</b></td><td>50.45</td></tr>
+<tr><td class="k">MindCubeBench</td><td>40.58</td><td>39.42</td><td>44.04</td><td>38.46</td><td><b>77.60</b></td><td>34.23</td><td>42.50</td></tr>
+<tr><td class="k">SparBench</td><td>39.74</td><td>39.68</td><td>39.73</td><td>40.09</td><td>39.74</td><td>43.17</td><td><b>43.60</b></td></tr>
+</tbody></table></div>
+<p><b>Tracking: VANTAGE_SOT</b> (10,240 SA-V tracking conversations added on top of the 102,400-sample SOP mix)</p>
+<div class="tablewrap"><table><thead><tr><th>Data</th><th>Before</th><th>After</th></tr></thead><tbody>
+<tr><td class="k">SA-V boxtrack v1</td><td>33.54</td><td><b>67.52</b></td></tr>
+<tr><td class="k">SA-V boxtrack v2</td><td>33.54</td><td><b>67.89</b></td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card">
+<h3>Conclusions and next steps</h3>
+<ul>
+<li>MindCube training data is key for MindCubeBench (77.60 on its own); XVR and OmniSpatial help BlinkSpatial; the other public datasets bring no significant gain.</li>
+<li>MMSI-style data from Coohom improves 6 of 10 benchmarks, but MindCubeBench drops to 34.23.</li>
+<li>SA-V single-object tracking data roughly doubles VANTAGE_SOT; v2 with the added both variant is slightly above v1 (67.89 vs 67.52).</li>
+<li>Doc status is Completed. Open items: ingest Perception Test; the Metropolis SOT benchmark is not ready yet.</li>
+<li>Note: the two multiview tables report different baselines for MindCubeBench (40.3 / 40.58) and SparBench (39.83 / 39.74); values are copied as written.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-longvideo" role="tabpanel" hidden>
+<section class="card">
+<h2>Long Video</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/10xLdnqrW8qsmrJX3ovKSAL2M954QEIsdpWu5Wdq2lGE/edit">Cosmos 3.5 Agentic Long Video Q&amp;A</a> (2026-10)</p>
+<p>Doc: <a href="https://docs.google.com/document/d/1tkJMLz4_3LF-biJP-0c4Jb5jwH7eX8gorkLq4GGEXaA/edit">Agentic video QA, search and summary: design and results</a> (2026-10)</p>
+<p>Author: <span class="chip o">@Ashwani Agarwal</span> <span class="chip o">@Yatian Pang</span></p>
+</section>
+
+<section class="card">
+<h3>Goal and benchmarks</h3>
+<ul>
+<li>Following the Cosmos agentic SOP: first get the open model Kimi-K3 (self-served on vLLM, 4 GB200 nodes, TP16), run as an agent, to match GPT-6-Astra / Gemini 4 on long-video tasks; then turn Kimi's correct trajectories (tool calls, returned evidence, final answer) into SFT data for Cosmos and test whether LongVideoBench and LVBench improve.</li>
+<li>Evaluation: LongVideoBench (with subtitles; full val 1,337 questions, plus a 134-question val 10% split) and LVBench (vision only; 1,549 questions on 103 videos of 30–140 min).</li>
+<li>BDP (Benchmark Discriminative Power) = (SOTA − best score of the last public Cosmos) / (UB − LB): LongVideoBench (88.3 − 62.2)/100 = <b>0.261</b>, LVBench (91.7 − 46.9)/100 = <b>0.448</b>.</li>
+<li>The second doc widens the scope to three tasks: long-video multiple-choice QA, one-video clip search, and coarse-to-fine video summary.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Method: agent harness, tools and workflows</h3>
+<ul>
+<li><b>Harness</b>: Kimi-K3 runs in dsh, Astra in Codex. Each question gets its own workspace: video.mp4, TASK.md (request and output contract), an optional TASKFLOW.md (procedure) and tools/. The "direct" baseline is one call on 256 timestamped frames at 768 px.</li>
+<li><b>Model-free tools only</b>: frames.py renders timestamped contact sheets (any fps, window, tiles up to 1,024 px), scenes.py lists shot cuts, plus subtitles. The agent can crop with bash / ffmpeg. No web; answer sources and other questions' workspaces are sealed; videos are re-muxed without audio or metadata. The budget is stated in TASK.md: 2 hours, 300 tool calls, 40 viewed images (stated, not enforced).</li>
+<li><b>QA workflow</b>: the seven-step LVB_SCAN TaskFlow v1.1–v1.5 (parse the question → coarse pass of about 48 frames → bound scenes by shot cuts → localise 1–3 candidates → inspect densely → eliminate options → check and answer) never reliably beat Kimi's own approach, so the recommendation is <b>no TaskFlow</b>: Kimi writes its own ffmpeg commands and views the frames.</li>
+<li><b>Search workflow (VSEARCH_v5)</b>: split the description into frame-checkable criteria → one 8x6 overview sheet of the whole video → zoom around the best candidate (≤240 s, one frame every 5 s) → verify with a 12 s sheet of 512 px tiles plus one 1024 px frame → return 20–30 s clips bounded by shot cuts. The change from v2 is mainly giving the agent pixels comparable to Astra direct.</li>
+<li><b>Summary workflow (earlier design, reused)</b>: one call returns an overview and at most 12 chapters → chapters over 60 s are subdivided (depth ≤2) → each window of ≤60 s gets a local summary and timestamped events → once coverage is complete, a summary citing window ids is written. The window memory also serves as a search index.</li>
+<li><b>Training data plan</b>: Kimi generates trajectories on a separate training-video pool; only correct trajectories whose evidence supports the answer are kept, split into full trajectories and atomic examples (next tool call / answer from the returned image). Training data carries no subtitles and excludes every LongVideoBench, LVBench and Video-MME video. The current distillation source is molmo2-longQA (2–30 min, with GT); other candidate sets are pending approval or confirmation.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Results</h3>
+<p><b>Direct vs. with tools</b> (accuracy %, local runs):</p>
+<div class="tablewrap"><table><thead><tr><th>Setup</th><th>LongVideoBench val 10% (134)</th><th>LongVideoBench full val (1,337)</th><th>LVBench (1,549)</th></tr></thead><tbody>
+<tr><td class="k">GPT-6-Astra direct</td><td>83.6</td><td>84.0</td><td>Pending</td></tr>
+<tr><td class="k">Gemini 4 direct</td><td>Pending</td><td>88.3</td><td>Pending (official 91.7)</td></tr>
+<tr><td class="k">Kimi-K3 direct</td><td>82.8</td><td>79.4</td><td>67.7 (256 frames); 69.2 (2 fps, up to 8,192 frames)</td></tr>
+<tr><td class="k">Kimi-K3 with tools (dsh)</td><td>82.8</td><td><b>84.7</b></td><td><b>77.5</b></td></tr>
+<tr><td class="k">Cosmos3-Super direct</td><td>63.4</td><td>62.2</td><td>46.9 (256 frames)</td></tr>
+</tbody></table></div>
+<p><b>Full runs on the shared evaluation service</b> (accuracy %):</p>
+<div class="tablewrap"><table><thead><tr><th>Model</th><th>LVBench 64 frames (no tools)</th><th>LVBench with tools</th><th>LongVideoBench with tools</th></tr></thead><tbody>
+<tr><td class="k">Gemini-4-Argon</td><td>72.7</td><td>88.7</td><td>89.1</td></tr>
+<tr><td class="k">GPT-6-Astra</td><td>69.0</td><td>87.0</td><td>87.7</td></tr>
+<tr><td class="k">Kimi-K3</td><td>58.8</td><td>74.1</td><td>74.2 (82.0 with the letter read correctly)</td></tr>
+<tr><td class="k">Qwen3-VL-30B-A3B-Thinking</td><td>44.2</td><td>33.1</td><td>52.4</td></tr>
+<tr><td class="k">Cosmos3.5-Super-Reasoner</td><td>47.1</td><td>Not run</td><td>Not run</td></tr>
+</tbody></table></div>
+<p>Tools vs. 64 frames on LVBench: Gemini +16.0, GPT-6 +18.0, Kimi-K3 +15.3, Qwen3-VL −11.0. Kimi's 74.2 on LongVideoBench is low because about 21% of its replies give reasoning before the letter and the scorer takes the first capital letter.</p>
+<p><b>LongVideoBench full val by video length</b> (%):</p>
+<div class="tablewrap"><table><thead><tr><th>Length</th><th>Questions</th><th>Kimi + tools</th><th>Astra direct</th><th>Kimi direct</th><th>Cosmos3-Super direct</th></tr></thead><tbody>
+<tr><td class="k">8–15 s</td><td>189</td><td>85.2</td><td>83.6</td><td>85.7</td><td>70.9</td></tr>
+<tr><td class="k">15–60 s</td><td>172</td><td>83.1</td><td>86.0</td><td>83.1</td><td>73.3</td></tr>
+<tr><td class="k">3–10 min</td><td>412</td><td>85.4</td><td>87.4</td><td>80.8</td><td>64.6</td></tr>
+<tr><td class="k">15–60 min</td><td>564</td><td>84.4</td><td>81.0</td><td>75.0</td><td>54.1</td></tr>
+</tbody></table></div>
+<p><b>Dev-set results from the second doc</b>:</p>
+<div class="tablewrap"><table><thead><tr><th>Task / arm</th><th>Score</th><th>Reads</th></tr></thead><tbody>
+<tr><td class="k">QA dev100: Astra direct</td><td>88.3</td><td>3</td></tr>
+<tr><td class="k">QA dev100: Codex + Astra (no TaskFlow)</td><td>86.0</td><td>3</td></tr>
+<tr><td class="k">QA dev100: Kimi dsh (no TaskFlow)</td><td>86.0</td><td>1</td></tr>
+<tr><td class="k">QA dev100: Kimi direct</td><td>76.0</td><td>3</td></tr>
+<tr><td class="k">Search dev40 R@1: Kimi dsh + VSEARCH_v5</td><td><b>0.80</b> (short 16/20, long 16/20)</td><td>1</td></tr>
+<tr><td class="k">Search dev40 R@1: Astra direct</td><td>0.79 (short 17, long 14)</td><td>3</td></tr>
+<tr><td class="k">Search dev40 R@1: Codex + Astra</td><td>0.775 (short 14, long 16)</td><td>3</td></tr>
+<tr><td class="k">Search dev40 R@1: Kimi dsh (no TaskFlow, no tools)</td><td>0.75</td><td>1</td></tr>
+<tr><td class="k">Search dev40 R@1: Kimi dsh + VSEARCH_v2 (small tiles)</td><td>0.68 (37 items)</td><td>1</td></tr>
+<tr><td class="k">Search dev40 R@1: Kimi direct</td><td>0.45 (short 13, long 5)</td><td>1</td></tr>
+</tbody></table></div>
+<p>R@1 is the share of items whose top clip lies within ±5 s of a marked moment; chance is 0.10. Summary was run once, on a 300 s video with cosmos3-super-reasoner: 12/12 windows, 0–300 s fully covered, 47 timestamped events, 15 model calls; there is no summary benchmark, so accuracy is not measured.</p>
+<p><b>No Cosmos training scores yet</b>: unchanged Cosmos scores 63.4 on LongVideoBench val 10%, 62.2 on full val and 46.9 on LVBench; the answer-only, full-trajectory, atomic-only and full + atomic SFT variants are all Pending, so there is no before / after / Δ.</p>
+</section>
+
+<section class="card">
+<h3>Conclusions and next steps</h3>
+<ul>
+<li>With tools, Kimi-K3 scores 84.7 on LongVideoBench full val, matching Astra direct (84.0). Tools help more as videos get longer: +9.4 over Kimi direct on 15–60 min videos, almost no change on clips under 15 s. Per question, tools fix 138 answers and break 67.</li>
+<li>Kimi plans step by step from the evidence: with an anchor in the question (a quoted subtitle or a timestamp) it jumps straight there; without one it surveys the whole video at about one frame a minute, then zooms in two or three tiers. More calls means lost, not thorough: on LongVideoBench 85% at ≤4 calls vs. 69.6% at ≥12; on LVBench 81.5% vs. 57.9%.</li>
+<li>On LongVideoBench, search is mostly not the problem (117 of 134 pilot runs looked at the labelled moment); errors come from accepting weak evidence: near matches, unchecked options, changes read from frames 2–5 s apart. On LVBench's hour-long videos, not finding the moment is the main failure: when no sampled frame came within 15 s of the evidence, accuracy falls from 76.7% to 60.9%.</li>
+<li>Of the 22 errors in the 134-question pilot, 8 have a doubtful key or are unanswerable. The current tools are mostly sufficient; what needs changing is defaults: fix subtitle durations (66% of entries last 0.01 s), a single large frame, one thumbnail per shot, and an enforced image limit.</li>
+<li>Search: VSEARCH_v5 brings Kimi level with Astra direct, and agents clearly beat one-call direct on long videos (16 vs. 5). On the training pool 60 of 153 items are done, 41 correct; 28 of them share no video with QA dev100 and are SFT candidates.</li>
+<li>Next: settle the trajectory source and keep evaluation videos out; generate and filter trajectories (keep only runs whose frames reached the evidence window); run the four-way SFT comparison; finish the harness fixes. The summary workflow is not yet ported to dsh + Kimi, and long videos need a larger window budget.</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-sop" role="tabpanel" hidden>
+<section class="card">
+<h2>SOP Understanding</h2>
+<p>Doc: <a href="https://docs.google.com/document/d/1MUzLdYxg0En3vWdTc4w46IwlwuNg1DHkRsZ7Ak8h-3U/edit">Design Doc: Cosmos 3.5 SOP Understanding</a> (2026-09)</p>
+<p>Author: <span class="chip o">@Kiwi Wang</span> <span class="chip o">@Hamid Eghbalzadeh</span> <span class="chip o">@Tsung-Yi Lin</span> <span class="chip o">@Leo Liou</span> <span class="chip o">@Tim Chou</span> <span class="chip o">@HJ Chen</span></p>
+<p>In one line: given an SOP step catalog, the model finds which steps happen in a video and when. CAP-058 v002 (delivered 2026-12-14) raises IndustryASM v2 localize F1 from the Control mean of <b>37.41 to 42.65 (+5.24)</b>.</p>
+</section>
+
+<section class="card">
+<h3>Goal and benchmarks</h3>
+<ul>
+<li>An SOP is a written sequence of steps a worker is expected to perform. Manufacturing, field-service and assembly customers record the work and want to know one thing: <b>did the required steps happen, and when?</b> The aim is one model that generalises (zero-shot, in-context learning, a harness), not a fine-tuned checkpoint per customer.</li>
+<li>Two tasks: <b>Action Recognition</b> (given a video and a step catalog, return the set of step IDs that occur, possibly empty) and <b>Temporal Localization</b> (return step ID plus start/end seconds for every occurrence, repeated and overlapping events listed separately). Sparse vs dense and ego vs exo views are video properties, not separate capabilities.</li>
+<li>Since 2026-10-28 the target benchmark is <b>IndustryASM v2</b>: 128 reviewed videos, 9 procedures, 6 task variants (TL_30s, TL_20s, localize_step, single_span, AR golden, AR uniform), evaluation only, in VLMEvalKit and BenchService. Customer sets (ASSY17, C310, HMC, TP302, TP303, Server Fan, Foxconn C210, TSMC FAC Cylinder) are a watch-only reference and never enter training.</li>
+<li>Metrics: AR uses micro-F1; TL uses Avg-F1@tIoU (mean of F1 at 0.3 / 0.5 / 0.7). Since 2026-12-11 localize_step is also scored as localize F1 (every answered span counts), because hit_avg gave no penalty for spans on steps that do not happen. IASM average = (localize F1 + TL_30s + AR) / 3.</li>
+<li>Success: beat the SOP Controls with no general-benchmark regression and reach Qwen3.5-397B FP8; GPT-6 Astra and Gemini-4-Argon are the high bar.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Data and method</h3>
+<ul>
+<li><b>Sources</b>: Mecka (contract data: daily work, repair, assembly, logistics video with global and timestamped dense captions) plus industrial-like web clips retrieved from the Cosmos database by SILA similarity search. In the initial search, 1,827 SOP-action query clips returned 3,781 distinct clips, of which only 435 (11.5%) had a caption, so the rest need captioning.</li>
+<li><b>Pipeline</b>: normalize Mecka dense captions into per-video step catalogs and timestamped events (Qwen3.8-27B writes catalog wording and merges paraphrases), then generate TL, localize and AR QA from the same annotations. Answers are rule-based; no model writes an answer.</li>
+<li><b>v002 size</b>: <code>sop_monitoring_tl_ar_cap058/v002</code>, 219,408 conversations (Mecka 198,151, web 21,257), 144,366 media files (2.97 TB), uploaded and verified 2026-12-14. v002 replaces v001 (243,545 conversations); a mix uses one or the other.</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>v001</th><th>Problem seen on IndustryASM v2</th><th>v002</th></tr></thead><tbody>
+<tr><td class="k">"Does not happen" lines borrowed from other videos</td><td>Unfamiliar wording teaches the model to deny</td><td>Absent lines come from the same recording (a step outside the clip)</td></tr>
+<tr><td class="k">Window localize 54% absent</td><td>Too strong a "does not happen" prior</td><td>17% absent in every form and catalog size</td></tr>
+<tr><td class="k">Catalogs of at most 10 steps</td><td>About half of benchmark catalogs have 23–29 lines</td><td>The recording's full step list (up to 30 lines)</td></tr>
+<tr><td class="k">Long narrative step lines</td><td>Benchmark lines are short verb-object labels</td><td>Each line also has a 2–8 word form; 40% of catalogs use it, 50% are sorted</td></tr>
+<tr><td class="k">Web vlogs, interviews, promo footage</td><td>Non-procedural "steps"</td><td>Dropped web chunks with talking/gesture lines (22,009 rows) and web localize rows with an absent answer (1,941)</td></tr>
+</tbody></table></div>
+<ul>
+<li>TL windows stay v001: the rebuilt ones were too dense (36.6% of windows with 9+ events vs 9.2% in the benchmark) and made models return nothing on dense windows. Web share fell from 18.6% to 9.7%.</li>
+<li>Compliance: step text is rewritten by a self-hosted Qwen and is legal-cleared. Data Party passed on v001 (training data 93.33%, benchmark above 90%).</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Results (IndustryASM v2, BenchService, ×100)</h3>
+<div class="tablewrap"><table><thead><tr><th>Model</th><th>localize F1</th><th>TL_30s</th><th>AR</th><th>IASM avg</th></tr></thead><tbody>
+<tr><td class="k">SOP 104 Controls (mean of 10)</td><td>37.41</td><td>25.36</td><td>36.66</td><td>33.14</td></tr>
+<tr><td class="k">SOP 104 base (before SFT)</td><td>38.67</td><td>27.16</td><td>36.89</td><td>34.24</td></tr>
+<tr><td class="k">Same recipe + v001 (A1, local harness)</td><td>40.20</td><td>25.30</td><td>37.32</td><td>34.27</td></tr>
+<tr><td class="k"><b>v002 (mean of 3 runs)</b></td><td><b>42.65</b></td><td><b>25.86</b></td><td><b>38.06</b></td><td><b>35.52</b></td></tr>
+<tr><td class="k">Lab checkpoint Ultra SC-1212</td><td>42.49</td><td>31.34</td><td>40.40</td><td>38.07</td></tr>
+<tr><td class="k">Gemini-4-Argon</td><td>51.89</td><td>48.40</td><td>52.13</td><td>50.81</td></tr>
+<tr><td class="k">GPT-6 Astra</td><td>64.06</td><td>65.41</td><td>65.59</td><td>65.02</td></tr>
+</tbody></table></div>
+<p>Paired bootstrap on the local 128-video harness (v002 mean − reference; * = 95% CI excludes 0):</p>
+<div class="tablewrap"><table><thead><tr><th>Comparison</th><th>localize F1</th><th>TL_30s</th><th>AR</th><th>IASM avg</th></tr></thead><tbody>
+<tr><td class="k">vs Control s1</td><td>+5.35*</td><td>+1.14</td><td>+2.35*</td><td>+2.95*</td></tr>
+<tr><td class="k">vs base</td><td>+3.27*</td><td>−1.11</td><td>+0.55</td><td>+0.90</td></tr>
+<tr><td class="k">vs v001 (A1)</td><td>+1.73</td><td>+0.42</td><td>+1.07</td><td>+1.07</td></tr>
+</tbody></table></div>
+<ul>
+<li>Far fewer false denials: the share of present steps answered "does not happen" falls from 32.6% (Control s1), 36.9% (base) and 29.6% (v001) to 15.4% (v002). The cost: correct denials on truly absent steps fall from 82.4% (Control s1) to 55.1%, yet localize F1 still rises.</li>
+<li>General benchmarks: on 38 public BenchService columns the three runs average −0.47, −0.80 and −0.51 vs the ten-Control mean; columns more than 1 point below the lowest Control: 1, 3 and 1, different in each run, read as run noise.</li>
+<li>v001 reference (SOP 1110): AR golden 32.2 and AR uniform 40.0 vs Controls 18.0–20.5 and 28.0–30.6; none of 48 general columns tripped the regression flag.</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>Conclusions and next steps</h3>
+<ul>
+<li>The v002 claim is the localize gain and the lower false-denial rate, not the IASM average: v001 is already in the base's mid-training, so the gain over v001 is within noise, and draw-to-draw noise (run 3 vs run 1) is about as large as the v001-to-v002 difference. TL_30s does not change; no TL claim for v002.</li>
+<li>The largest gap is <b>step identity</b>, not timing: on TL_30s, label-free F1@0.5 is 43–53 for every Cosmos checkpoint, but label accuracy on matched spans is 51%–60% for Super checkpoints and our arms, 70.4% for Ultra SC-1212 and 92.0% for Astra. Common errors confuse similar steps (pick vs place of one part, 1st vs 2nd item, tighten vs loosen).</li>
+<li>Kimi K3.1 Pro gains 16.6 points of label accuracy with thinking on, while Cosmos thinking does not help; the next gain needs reasoning that works for Cosmos or better naming data, not more timing data.</li>
+<li>The 2026-12-12 to 15 lab checkpoints were trained before v002; v002 is targeted for the 2026-12-17 training mixture.</li>
+<li>v003 plan: SILA vsearch v2 web data (at its natural 7.5% share it did not help, localize F1 −1.48), TL windows rebuilt to match the benchmark event spread, and thinking traces in Stage 2. Diagnostics: adding 12,000 HA-ViD rows dropped TL by about 4–6 points; Kimi traces that match ground truth were usable for only 13% of rows.</li>
+</ul>
+</section>
+</div>
+</div>
+
+</main>
+<script>
+(function(){
+  var btns=document.querySelectorAll('.tabs button');
+  function show(id){btns.forEach(function(b){var on=b.dataset.tab===id;b.setAttribute('aria-selected',on);document.getElementById(b.dataset.tab).hidden=!on;});}
+  btns.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.tab);history.replaceState(null,'','#'+b.dataset.tab);});});
+  show(['#tab-arch','#tab-engine','#tab-yt','#tab-skill'].indexOf(location.hash)>=0?location.hash.slice(1):'tab-doc');
+  document.querySelectorAll('.subtabs').forEach(function(nav){var bs=nav.querySelectorAll('button');bs.forEach(function(b){b.addEventListener('click',function(){bs.forEach(function(x){var on=x===b;x.setAttribute('aria-selected',on);document.getElementById(x.dataset.sub).hidden=!on;});});});});
+})();
+</script>
+
+</body>
+</html>

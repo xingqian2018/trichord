@@ -1,0 +1,1856 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VLM 通用任务：数据、模型、Benchmark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #fcfcfb; --ink: #111418; --ink-2: #4b535d; --muted: #78808a; --rule: #e2e6eb;
+  --ok: #1f8a4c; --ok-bg: #e3f4ea;
+  --pending: #a86b00; --pending-bg: #fbefd2;
+  --record: #5b6470; --record-bg: #e9ecf0;
+  --accent: #2a78d6; --accent-bg: #e3eefb;
+  --orange: #d9661f; --orange-bg: #fde9da;
+  --f-display: "Noto Serif SC", "Songti SC", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --surface: #1a1b1c; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30;
+    --ok: #6fd69a; --ok-bg: #173524;
+    --pending: #f0c060; --pending-bg: #3a2e12;
+    --record: #b3bac4; --record-bg: #2a2d31;
+    --accent: #6da7ec; --accent-bg: #18283b; color-scheme: dark;
+    --orange: #f0965a; --orange-bg: #3a2416;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.7; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 40px 16px 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .04em; color: var(--muted); }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw, 38px); line-height: 1.2; margin: 6px 0 10px; text-wrap: balance; }
+h4 { font-size: 14px; font-weight: 700; margin: 16px 0 6px; color: var(--ink); }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 21px; margin: 0; }
+h3 { font-size: 15px; font-weight: 700; margin: 0; }
+p { margin: 0; }
+.lede { color: var(--ink-2); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13.5px; color: var(--ink-2); margin-top: 12px; }
+.meta b { color: var(--ink); font-weight: 500; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; display: grid; gap: 14px; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+.kpi .label { font-size: 13px; color: var(--ink-2); }
+.kpi .value { font-family: var(--f-display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .sub { font-size: 12.5px; color: var(--muted); }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+code { font-family: var(--f-mono); font-size: 13px; background: var(--record-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+.callout { border-left: 3px solid var(--pending); background: var(--pending-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 14px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 500; color: var(--ink-2); font-size: 13px; }
+td.k { font-weight: 500; white-space: nowrap; }
+.chip { font-family: var(--f-body); display: inline-block; font-size: 11.5px; font-weight: 500; padding: 0 7px; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.chip.q { color: var(--pending); background: var(--pending-bg); }
+.chip.p { color: var(--record); background: var(--record-bg); }
+.chip.o { color: var(--ok); background: var(--ok-bg); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--ink-2); }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.pane { border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; }
+.pane .tag { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.phases { display: grid; grid-template-columns: 7.5rem repeat(4, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+.phases > div { padding: 10px 12px; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); min-width: 0; }
+.phases > .h { background: var(--bg); border-top: 0; font-weight: 500; }
+.phases > .h .when { display: block; font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.phases > .row { background: var(--bg); color: var(--ink-2); font-weight: 500; border-left: 0; }
+.phases > .corner { border-left: 0; }
+.phases ul { padding-left: 1.1em; gap: 3px; }
+.phases .empty { color: var(--muted); }
+pre { margin: 0; font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+mark { background: var(--pending-bg); color: var(--pending); font-weight: 700; padding: 1px 4px; border-radius: 4px; }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--rule); }
+.tabs button { font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; margin-bottom: -1px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabpanel { display: grid; gap: 24px; min-width: 0; }
+.tabpanel[hidden] { display: none; }
+.figwrap { overflow-x: auto; }
+svg.arch { width: 100%; min-width: 720px; height: auto; display: block; }
+svg.arch .frz { fill: var(--surface); stroke: var(--muted); stroke-width: 1.2; }
+svg.arch .trn { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.6; }
+svg.arch .stripe { stroke: var(--rule); stroke-width: 1; }
+svg.arch .tap { stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 4 3; }
+svg.arch .t { font-family: var(--f-body); font-size: 13px; font-weight: 500; fill: var(--ink); text-anchor: middle; }
+svg.arch .s { font-family: var(--f-body); font-size: 11px; fill: var(--ink-2); text-anchor: middle; }
+svg.arch text.acct { fill: var(--accent); text-anchor: start; }
+svg.arch .ar { fill: none; stroke: var(--ink-2); stroke-width: 1.4; marker-end: url(#ah); }
+svg.arch .ar.acc { stroke: var(--accent); stroke-width: 1.8; }
+svg.arch .m { font-family: var(--f-mono); font-size: 11.5px; fill: var(--accent); text-anchor: middle; }
+svg.arch .ar2 { fill: none; stroke: var(--ink-2); stroke-width: 1.4; marker-end: url(#ah2); }
+svg.arch .plus { fill: var(--surface); stroke: var(--accent); stroke-width: 1.6; }
+svg.arch .pl { font-family: var(--f-mono); font-size: 15px; font-weight: 500; fill: var(--accent); text-anchor: middle; }
+.sw { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.n4 { color: var(--ok); font-weight: 500; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rule); }
+.subtabs button { font: inherit; white-space: nowrap; font-size: 13.5px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; margin-bottom: -1px; cursor: pointer; }
+.subtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.subpanel { display: grid; gap: 12px; min-width: 0; }
+.subpanel[hidden] { display: none; }
+footer { font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) {
+  .phases { grid-template-columns: minmax(0, 1fr); }
+  .phases > .corner { display: none; }
+  .phases > div { border-left: 0; }
+}
+.xg th:nth-child(1), .xg td:nth-child(1), .xg th:nth-child(2), .xg td:nth-child(2) { width: 1%; white-space: nowrap; }
+.xd td.c, .xd td.b { width: 1%; white-space: nowrap; vertical-align: top; }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 2px 16px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header>
+  <div class="eyebrow">2026-12-16 · 更新 2026-12-21</div>
+  <h1>VLM 通用任务：数据、模型、Benchmark</h1>
+  <p class="lede">Finetune C4 LLM，让它具备优秀的基础视觉能力，通用知识包括计数、小区域、OCR 一直到 3D、机器人等专项能力。本文只讲本月（约到 2027 年 1 月中）要做的事：用已有数据做出三类数据（caption、图文交错、VQA），在 C4 LLM 上跑通 VLM 训练阶段并做消融，搭好 benchmark 和 caption spec。</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="tab-doc" aria-selected="true">文档</button>
+  <button role="tab" data-tab="tab-sclc" aria-selected="false">SC / LC 训练</button>
+  <button role="tab" data-tab="tab-roadmap" aria-selected="false">路线图</button>
+  <button role="tab" data-tab="tab-arms" aria-selected="false">试验 Arms</button>
+  <button role="tab" data-tab="tab-arch" aria-selected="false">模型连接图</button>
+  <button role="tab" data-tab="tab-engine" aria-selected="false">图像数据引擎</button>
+  <button role="tab" data-tab="tab-yt" aria-selected="false">图文交错和视频</button>
+  <button role="tab" data-tab="tab-skill" aria-selected="false">专项能力详解</button>
+</nav>
+
+<div class="tabpanel" id="tab-doc" role="tabpanel">
+
+<section class="card">
+  <h2>TL;DR</h2>
+  <ul>
+    <li><b>正式设计文档：</b><a href="https://docs.google.com/document/d/1vF4czttXE2u1CS4PsMI53j8UgLgFBjc_iPUxfkFQdSA/edit">Design Doc: Cosmos4 Multimodal VL Pre-training</a> (2026-12)</li>
+    <li><b>Benchmark（优先）：</b>基础 captioning 加上 frontier/通用 VLM benchmark（不含 Metropolis），定 caption spec，做一项整体研究。</li>
+    <li><b>目标：</b>Finetune C4 LLM，让它具备优秀的基础视觉能力。通用知识包括其他专项能力（计数 → 小区域 → OCR → … → 3D → 机器人）。</li>
+    <li><b>时间点：</b>EA（2027-01-06）验证 Pretrain VLM 初步结果；GA（2027 年 2 月底）在通用 VLM benchmark 上超过 N4，是首要目标。</li>
+    <li><b>训练方案：</b>方案 A（LLM 预训练跑完后加 VL 预训练阶段）和方案 B（LLM 预训练在 95% 处截断，最后 5% 用 VL blend）比较；之后都接 Xuan 的 SC / LC midtrain。见「路线图」tab。</li>
+    <li><b>通用数据：</b>包含三类：caption、图文交错和 VQA。</li>
+    <li><b>Xuan 的 SC / LC 实际怎么训：</b>数据配比、dataloader、训练哪些参数，见「SC / LC 训练」tab。</li>
+    <li><b>模型：</b>给 C4 LLM 接上 ViT，加一个和预训练对齐的 VLM 训练阶段，用它做数据消融。</li>
+    <li><b>目前的负责人：</b><span class="chip o">@Xingqian Xu</span>（caption 数据），<span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span>（图文交错和视频 caption），<span class="chip o">@Haotian Zhang</span>（VQA），<span class="chip o">@Boxiang Wang</span> 等（benchmark），完整分工见 §5。</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>1. 动机和目标</h2>
+  <p>VLM 的两个领域：</p>
+  <div class="split">
+    <div class="pane">
+      <div class="tag">第一部分</div>
+      <h3>通用知识</h3>
+      <p>对视觉世界的广泛知识，从大规模 caption、图文交错文档和 VQA 里学。<mark>但我们目前数据数量严重不足。</mark></p>
+    </div>
+    <div class="pane">
+      <div class="tag">第二部分</div>
+      <h3>专项能力</h3>
+      <p>具体的能力，主要靠有针对性的 VQA 数据来教：计数、小区域、OCR、…、3D、机器人。</p>
+    </div>
+  </div>
+  <p><b>目的是：</b>补全和补充通用 VLM 数据，设定 benchmark，通过实验验证提升，并和 N4-Super-VL 进行严格对比。</p>
+  <p>在 C4 的 mid-training 之前加一个专门的 VL 预训练阶段。GA 前用已有数据源做出 VL 预训练数据，做数据和模型配方的消融，定下 C4 Ultra 的预训练配方并交给 prod 训练。GA 之后再系统研究何时引入视觉、ViT 是否需要单独预训练，扩大自有爬取和数据采购，并重新划分预训练和 mid-training 的数据。</p>
+  <div class="goals">
+    <div class="goal"><div class="when">EA · 2027 年 1 月 6 日</div>验证 Pretrain VLM 初步结果，若顺利，直接在通用 VLM benchmark 上超越 N4。</div>
+    <div class="goal now"><div class="when">GA · 2027 年 2 月底 · <b style="color:var(--accent)">首要目标</b></div>通用 VLM benchmark 上超过 N4。</div>
+    <div class="goal"><div class="when">6 个月</div><div class="what">数据飞轮</div>建立并完成优化多模态理解的数据飞轮，支持 Pretrain VLM 所需的数据。</div>
+  </div>
+  <h3 style="margin-top:18px">现阶段难点</h3>
+  <ul>
+    <li><b>通用知识：</b>数据数量严重不足。</li>
+    <li><b>混合学习：</b>VLM 和 LLM 数据混合，不能伤害到模型的语言能力和智能。</li>
+  </ul>
+  <p class="lede" style="font-size:13px">对外版（12-16 之后）已把专项能力（计数、小区域、OCR、3D、机器人）和 Midtrain / SFT / RL 的专项数据划出本文范围。本页「专项能力详解」tab 只作参考。</p>
+</section>
+
+<section class="card">
+  <h2>2. 数据</h2>
+  <h3>2.1 数据类型和目标规模</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>数据类型</th><th>来源</th><th>目标规模</th><th>负责人</th></tr></thead>
+    <tbody>
+      <tr><td class="k">图文交错（interleaved）</td><td>网页、arXiv 论文、视频</td><td>约 20T token</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td class="k">VQA（含 OCR）</td><td>在现有图片上蒸馏；针对各项能力的数据（§2.2）</td><td>约 4T token</td><td><span class="chip o">@Haotian Zhang</span></td></tr>
+      <tr><td class="k">Caption</td><td>现有图片库（重新打 caption、重采样）</td><td>500M + 500M 条，约 0.3T token</td><td><span class="chip o">@Xingqian Xu</span> <span class="chip o">@Ting-Chun Wang</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.2 专项能力（VQA 覆盖）</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>能力</th><th>覆盖什么</th><th>第一条数据路线 <span class="chip p">提议</span></th></tr></thead>
+    <tbody>
+      <tr><td class="k">计数</td><td>某类物体有几个</td><td>在现有图片上蒸馏计数问答，用检测器的计数做校验</td></tr>
+      <tr><td class="k">小区域</td><td>区域级理解：一个框或一块裁剪、指代表达、小物体</td><td>用裁剪和框生成区域 caption 和问答</td></tr>
+      <tr><td class="k">OCR</td><td>读场景文字和文档，并在其上推理</td><td>用 taxonomy 的场景文字标签找出文字密集的图；渲染后的 arXiv 页面</td></tr>
+      <tr><td class="k">3D</td><td>深度、空间布局、多视角一致性</td><td>待定</td></tr>
+      <tr><td class="k">机器人</td><td>具身理解：可供性（affordance）、动作、轨迹</td><td>待定</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.3 数据可能来源</h3>
+  <p>本月只用已有的数据：</p>
+  <ul>
+    <li><b>蒸馏：</b>用强的 teacher VLM 给已有图片打标，生成 caption 和 VQA。teacher 的许可必须允许这样用。</li>
+    <li><b>重采样：</b>从现有图片库里按类别、泛化性、语义、场景、尺寸/质量重新挑选，直接用现有的 taxonomy（<code>taxonomy_tag_v0_subcategory</code>）和质量分（Q-Judger、美学分）。</li>
+    <li><b>SOP：</b>模板使用。</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>3. 模型调研和训练</h2>
+  <p>在 C4 LLM 上调。选定并接上 ViT。在 C4 LLM checkpoint 之后加一个 VLM 训练阶段，配方和预训练对齐。用它当数据消融的代理模型。</p>
+
+  <h3>3.1 已有工作：多模态 midtraining 两阶段训练（<span class="chip o">@Shijie Wang</span>、<span class="chip o">@Xuan Li</span>）</h3>
+  <p>文档：<a href="https://docs.google.com/document/d/1SSan9v7BvcFMUwHW_rUt4zYTXHbQZ7LqYhG8NJzyXFk/edit">Design Doc: Two-stage training of multi-modal midtraining</a> (2026-12)</p>
+  <p>从 <code>cosmos4_super_reasoner_init</code> 出发，先做 1,000 步对齐，再做短上下文和长上下文两个阶段。每个阶段只继承上一阶段的权重。全程 512 节点、2,048 GPU，共 22,896 步，约 1.12T token。</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>阶段</th><th>训练什么</th><th>优化器和学习率</th><th>数据</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr><td class="k">对齐（1,000 步）</td><td>只训 vision merger、audio projector（设计文档写了 deepstack merger，但 C4 checkpoint config 里 deepstack 为空，见「模型连接图」）；decoder 和编码器冻结</td><td>AdamW 5e-4</td><td>030_101 视觉-音频混合数据</td><td>val 2.06 → 0.84；下一阶段起点 0.62（不对齐是 0.95）</td></tr>
+      <tr><td class="k">短上下文（17,672 步）</td><td>全部参数；16k pack，CP1</td><td>decoder MuonH 1e-3；视觉和音频塔 AdamW 1e-4</td><td>240.8M 条对话，565.9B token；视觉占 69% token</td><td>全程无 loss 尖峰；val 0.44 → 0.353</td></tr>
+      <tr><td class="k">长上下文（4,224 步）</td><td>全部参数；256k pack，CP4</td><td>学习率减半（5e-4 / 5e-5）</td><td>41.9M 条，553.8B token；新长数据 : 短上下文回放 = 2 : 1</td><td>val 0.69 → 0.585，无尖峰</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>主要结论：</strong></p>
+  <ul>
+    <li><strong>对齐阶段是必要的。</strong>训练前 decoder 读不了媒体：纯文本 loss 1.27，图片 3.28，视频 6.33。单独先训 adapter，把两次 loss 台阶放在 decoder 冻结时完成，后面阶段起步更干净。</li>
+    <li><strong>decoder 要用 MuonH。</strong>C4 decoder 预训练时保持范数不变；AdamW 只有降到 2e-5 才稳定。同样数据和步数下，MuonH 1e-3 的 val 低约 0.04。</li>
+    <li><strong>长上下文用分层打包。</strong>每步的长度分布一致，训练 loss 抖动降到约 1/4.5，步数少 7%，val 持平或更好。</li>
+    <li><strong>Benchmark：</strong>15 项均分从 49.3（Cosmos3.5 Super 231_lc）提到 54.8（短上下文后）和 55.2（长上下文后），15 项里 14 项领先。提升大部分在短上下文阶段就有了。长上下文 checkpoint 已发布为 Cosmos4-Super-Reasoner-1130。</li>
+    <li><strong>局限：</strong>骨干、数据和优化器都和 baseline 不同，提升没法归因到单一因素；每格只评测一次，没有噪声估计。</li>
+  </ul>
+
+  <h3>3.2 Pretrain VLM 预期</h3>
+  <p>从 C4 LLM 预训练 checkpoint 出发（方案 A 用跑完的 checkpoint，方案 B 用 95% 处的 checkpoint），先做 1,000 步对齐，再做 5,000–10,000 步 Pretrain VLM，用 VL / LLM 数据混合 blend。之后接入 <span class="chip o">@Xuan Li</span> 的 Midtrain（短上下文 / 长上下文）。每个阶段只继承上一阶段的权重。节点数、GPU 数和总 token 数待定。</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>阶段</th><th>训练什么</th><th>优化器和学习率</th><th>数据</th></tr></thead>
+    <tbody>
+      <tr><td class="k">对齐（1,000 步）</td><td>只训 merger 和 projector；decoder 和编码器冻结（沿用 3.1）</td><td>AdamW 5e-4（沿用 3.1）</td><td>VL / LLM 数据混合 blend：caption、图文交错、VQA，加 LLM 数据</td></tr>
+      <tr><td class="k">Pretrain VLM（5,000–10,000 步）</td><td>除 ViT 和音频编码器外的所有网络层</td><td>优化器和 LLM 预训练保持一致，学习率待定</td><td>VL / LLM 数据混合 blend：caption、图文交错、VQA，加 LLM 数据</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>3.3 Midtrain SC / LC 实际怎么训</h3>
+  <p>见「SC / LC 训练」tab：训练什么、data blend 怎么配、dataloader 怎么做。</p>
+</section>
+
+<section class="card">
+  <h2>4. Benchmark</h2>
+  <p>按 §5（第一版）分工：Downstream 由 <span class="chip o">@Xuan Li</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Qianli Ma</span> <span class="chip o">@Paris Zhang</span> 负责；Training Dynamic 由 <span class="chip o">@Xuan Li</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Runlong Liao</span> 负责；baseline 对比和测试系统由 <span class="chip o">@Ke Ding</span> <span class="chip o">@Shumian Xin</span> 负责。</p>
+  <nav class="subtabs" role="tablist">
+    <button role="tab" data-sub="bench-dyn" aria-selected="true">Training Dynamic</button>
+    <button role="tab" data-sub="bench-xuang" aria-selected="false">VLM通用（Downstream）</button>
+    <button role="tab" data-sub="bench-vlmp1" aria-selected="false">VLM通用P1</button>
+    <button role="tab" data-sub="bench-n4" aria-selected="false">N4测试</button>
+    <button role="tab" data-sub="bench-xuanG" aria-selected="false">Xuan通用</button>
+    <button role="tab" data-sub="bench-xuan0" aria-selected="false">Xuan专项P0</button>
+    <button role="tab" data-sub="bench-xuan1" aria-selected="false">Xuan专项P1</button>
+  </nav>
+  <div class="subpanel" id="bench-dyn" role="tabpanel">
+    <div class="tablewrap"><table>
+      <thead><tr><th>验证集</th><th>指标</th></tr></thead>
+      <tbody>
+      <tr><td class="k">VQA (val_set)</td><td>val loss / perplexity / bits per byte</td></tr>
+      <tr><td class="k">Interleave (val_set)</td><td>val loss / perplexity / bits per byte</td></tr>
+      <tr><td class="k">Caption (val_set)</td><td>val loss / perplexity / bits per byte</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <div class="subpanel" id="bench-xuang" role="tabpanel" hidden>
+    <div class="tablewrap"><table class="xd">
+      <thead><tr><th>类别</th><th>Benchmark</th><th>说明</th></tr></thead>
+      <tbody>
+      <tr><td class="k c" rowspan="5">综合理解</td><td class="b">MMBench_DEV_EN_V11 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>上海 AI Lab 的综合选择题集，覆盖约 20 个能力维度（感知、推理等），用 CircularEval 打乱选项防止猜对；这里是英文 dev 集 v1.1。</td></tr>
+      <tr><td class="b">RealWorldQA <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>xAI 发布，真实场景照片（很多来自车载摄像头），考真实世界的空间理解和常识。</td></tr>
+      <tr><td class="b">CVBench <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Cambrian-1 提出，用 COCO、ADE20K、Omni3D 等标注改造成题：2D（空间关系、计数）和 3D（深度先后、相对距离）。</td></tr>
+      <tr><td class="b">MMMU_Pro_10c <span class="chip p">Xuan</span></td><td>MMMU 的加强版：大学多学科专业题，去掉只看文字就能答的题，选项扩到 10 个（10c）。</td></tr>
+      <tr><td class="b">HallusionBench <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>考幻觉：语言先验导致的幻觉和视觉错觉，多为是/否题，常配原图和改图对照。</td></tr>
+      <tr><td class="k c" rowspan="3">数学和推理</td><td class="b">MathVision <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>MATH-Vision，题目来自真实数学竞赛，带图，按学科和难度分级。</td></tr>
+      <tr><td class="b">LogicVista <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>图像里的逻辑推理选择题：归纳、演绎、数值、空间、机械等。</td></tr>
+      <tr><td class="b">BabyVision_avg3 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>考不依赖语言的基础视觉能力（细粒度辨别、追踪、空间、图形规律），人类幼儿就会，模型常错；avg3 应是 3 次平均（待确认）。</td></tr>
+      <tr><td class="k c" rowspan="1">计数</td><td class="b">CountBenchQA <span class="chip p">Xuan</span></td><td>来自 CountBench（"Teaching CLIP to Count"），自然图片里数物体，数量 2–10。</td></tr>
+      <tr><td class="k c" rowspan="3">OCR、文档和图表</td><td class="b">OCRBench_v2 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>OCR 综合集，中英文，覆盖文字识别、文字定位、文档解析、图文推理等多种任务。</td></tr>
+      <tr><td class="b">InfoVQA_VAL <span class="chip p">Xuan</span></td><td>InfographicVQA，信息图（图文混排、图表）上的问答，用 ANLS 打分；这里是 val 集。</td></tr>
+      <tr><td class="b">AI2D_TEST <span class="chip p">Xuan</span></td><td>AI2 的小学科学示意图（食物链、生命周期等）选择题；test 集。</td></tr>
+      <tr><td class="k c" rowspan="2">Grounding 和检测</td><td class="b">gRefCOCO</td><td>RefCOCO 的扩展（GRES/GREC，NTU Henghui Ding 组）：一句描述可对应多个物体（输出一组框），也可一个都没有（应输出空，即拒答），考多目标和防幻觉。</td></tr>
+      <tr><td class="b">ODinW13 <span class="chip p">Xuan</span></td><td>Object Detection in the Wild（GLIP 提出），13 个 Roboflow 开放检测集，各算 mAP 再平均。</td></tr>
+      <tr><td class="k c" rowspan="3">感知</td><td class="b">PerceptionBench <span class="chip p">Xuan</span></td><td>细粒度视觉感知题，按 tag 分（Grid、Table、Bar Chart、Dot、Cube Stack、Arrows、Intersection Points 等），含 330 题计数子集，官方用 GPT-oss-120B 判分。</td></tr>
+      <tr><td class="b">SparBench <span class="chip p">Xuan</span></td><td>SPAR-Bench（"From Flatland to Space"），单视角和多视角的空间感知与推理题：深度、距离、物体关系、相机位姿等。</td></tr>
+      <tr><td class="b">TimeLens <span class="chip p">Xuan</span></td><td>视频时序定位：给一句描述，输出视频里对应的起止时间；重新标注了 Charades-STA、ActivityNet Captions、QVHighlights，取平均。</td></tr>
+      <tr><td class="k c" rowspan="1">机器人和具身推理</td><td class="b">ERQA <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Google DeepMind 随 Gemini Robotics 发布的具身推理选择题，约 400 题：空间关系、轨迹、动作、状态估计、任务推理、指点、多视角等。</td></tr>
+      </tbody>
+    </table></div>
+    <p>分类是我们按能力分的，Xuan 的表格里这 23 项都归在 General 一类。SparBench、TimeLens 是 Xuan 后来补充的，在他的 Leaderboard 里归 Perception。ERQA 在 Xuan 的表格里归 Robotics。gRefCOCO 是我们换的，替代 Xuan 表格里的 RefCOCO，不在 Xuan 和 N4 清单里。</p>
+    <p><span class="chip p">Xuan</span> 表示来自 Xuan 的表格；<span class="chip o">N4</span> 表示也在 N4 清单里（见「N4测试」tab）。</p>
+  </div>
+  <div class="subpanel" id="bench-vlmp1" role="tabpanel" hidden>
+    <div class="tablewrap"><table class="xg">
+      <thead><tr><th>类别</th><th>项数</th><th>Benchmark</th></tr></thead>
+      <tbody>
+      <tr><td class="k">空间、深度和 3D</td><td>4</td><td><div class="bgrid"><span>BlinkSpatial <span class="chip p">Xuan</span></span><span>BlinkDepth <span class="chip p">Xuan</span></span><span>MetricDepthMini10p <span class="chip p">Xuan</span></span><span>WildDet3D_Bench <span class="chip p">Xuan</span></span></div></td></tr>
+      <tr><td class="k">视频和时序定位</td><td>1</td><td><div class="bgrid"><span>MVBench_2fps64f <span class="chip p">Xuan</span></span></div></td></tr>
+      </tbody>
+    </table></div>
+    <p>分类是我们按能力分的，Xuan 的表格里这 23 项都归在 General 一类。</p>
+    <p><span class="chip p">Xuan</span> 表示来自 Xuan 的表格；<span class="chip o">N4</span> 表示也在 N4 清单里（见「N4测试」tab）。</p>
+  </div>
+  <div class="subpanel" id="bench-n4" role="tabpanel" hidden>
+    <p>Nemotron 有自己的一套 benchmark 清单，按 P0 / P1 分级。N4 Super VL 的清单目前没找到；最新公开的是 Nemotron 3.5 Super VL（120B-A12B），下表取自它的 <a href="https://docs.google.com/spreadsheets/d/1i6VAaub-JSDAZvLpyI8w8kKGYM1nUNBYcl-AxcAg-Ls/edit">Nemotron 3.5 Super VL Overall Tracker</a>「P0 Benchmarks」tab，只列视觉相关项。N4 这边能找到的是 <a href="https://docs.google.com/document/d/1nXNbk_GtWdP5rmOjx2eIkQkusQmTMSGZdoFS3C-Ufrs/edit">Measuring the Right Capabilities for Nemotron</a> 里 N4 Ultra 的 P0 多模态 5 项：Chart2Code、ChartQA-Pro、MMMU-Pro、OCRBenchV2、VideoMME2。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>能力</th><th>P0（优化目标）</th><th>P1（只测）</th></tr></thead>
+      <tbody>
+        <tr><td class="k">综合理解</td><td>MMStar、<span class="n4">RealWorldQA</span>、<span class="n4">CVBench</span></td><td><span class="n4">MMBenchEN-DEV-v1.1</span>、MMMU、MMMU Pro、<span class="n4">HallusionBench</span>、CV-Bench 2D</td></tr>
+        <tr><td class="k">数学和推理</td><td><span class="n4">MathVision</span>、<span class="n4">LogicVista</span>、<span class="n4">BabyVision</span></td><td>MathVista-Mini、DynaMath</td></tr>
+        <tr><td class="k">计数</td><td>—</td><td>CountBench</td></tr>
+        <tr><td class="k">OCR 和文档</td><td><span class="n4">OCRBenchV2</span>、OCR reasoning、MMLongBench-Doc</td><td>OCRBench、CC-OCR、DocVQA、InfoVQA</td></tr>
+        <tr><td class="k">图表</td><td>CharXiv（RQ / DQ）、ChartMuseum、ChartQA Pro</td><td>ChartQA</td></tr>
+        <tr><td class="k">高分辨率和细节</td><td>HRBench-8K、V*（不用代码）、Dense200</td><td>—</td></tr>
+        <tr><td class="k">grounding 和空间</td><td>—</td><td>RefCOCO、RefDrone、RefSpatialBench、EmbSpatialBench</td></tr>
+        <tr><td class="k">机器人和具身推理</td><td>—</td><td><span class="n4">ERQA</span></td></tr>
+        <tr><td class="k">视频</td><td>VideoMME（无字幕）、VideoMME2</td><td>LVBench、MLVU、VideoMMMU</td></tr>
+        <tr><td class="k">GUI 和视觉 agent</td><td>OSWorld-Verified、ScreenSpot Pro、WebArena、WebVoyager</td><td>VisualWebArena、VideoWebArena、Vision2Web、SWE Bench Multimodal、ClawMultimodal-101</td></tr>
+        <tr><td class="k">VL 安全</td><td>Dehumanization、RTVLM、VLGuard</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <p><span class="n4">绿色</span>表示「VLM通用」或「Xuan专项P0」里也有（名字规范化后一致）。</p>
+    <p>和「VLM通用」tab 对比：我们的 23 项里有 8 项和 Nemotron 清单是同一个 benchmark（MMBench、MathVision、RealWorldQA、CVBench、OCRBench_v2、LogicVista、HallusionBench、BabyVision；只忽略大小写、空格和下划线）。Nemotron 的 P0 重点在图表、长文档、高分辨率、视频和 GUI agent，这几块我们的通用清单基本没有覆盖。</p>
+  </div>
+  <div class="subpanel" id="bench-xuanG" role="tabpanel" hidden>
+    <p>来源：<span class="chip o">@Xuan Li</span> 维护的 <a href="https://docs.google.com/spreadsheets/d/1fiHYX2My6FUG-UjUqxqY2KAJ41R55htacNoSVOfaZqs/edit">Cosmos 4 Experiment</a></p>
+    <div class="tablewrap"><table class="xg">
+      <thead><tr><th>类别</th><th>项数</th><th>Benchmark</th></tr></thead>
+      <tbody>
+      <tr><td class="k">综合理解</td><td>5</td><td><div class="bgrid"><span class="n4">MMBench_DEV_EN_V11</span><span class="n4">RealWorldQA</span><span class="n4">CVBench</span><span>MMMU_Pro_10c</span><span class="n4">HallusionBench</span></div></td></tr>
+      <tr><td class="k">数学和推理</td><td>3</td><td><div class="bgrid"><span class="n4">MathVision</span><span class="n4">LogicVista</span><span class="n4">BabyVision_avg3</span></div></td></tr>
+      <tr><td class="k">计数</td><td>1</td><td><div class="bgrid"><span>CountBenchQA</span></div></td></tr>
+      <tr><td class="k">OCR、文档和图表</td><td>3</td><td><div class="bgrid"><span class="n4">OCRBench_v2</span><span>InfoVQA_VAL</span><span>AI2D_TEST</span></div></td></tr>
+      <tr><td class="k">Grounding 和检测</td><td>2</td><td><div class="bgrid"><span class="n4">RefCOCO</span><span>ODinW13</span></div></td></tr>
+      <tr><td class="k">空间、深度和 3D</td><td>4</td><td><div class="bgrid"><span>BlinkSpatial</span><span>BlinkDepth</span><span>MetricDepthMini10p</span><span>WildDet3D_Bench</span></div></td></tr>
+      <tr><td class="k">视频和时序定位</td><td>4</td><td><div class="bgrid"><span>MVBench_2fps64f</span><span>TimeLens_Charades</span><span>TimeLens_ActivityNet</span><span>TimeLens_QVHighlights</span></div></td></tr>
+      <tr><td class="k">感知</td><td>1</td><td><div class="bgrid"><span>PerceptionBench</span></div></td></tr>
+      </tbody>
+    </table></div>
+    <p>分类是我们按能力分的，Xuan 的表格里这 23 项都归在 General 一类。</p>
+    <p><span class="n4">绿色</span>表示也在 N4 清单里（见「N4测试」tab）。</p>
+  </div>
+  <div class="subpanel" id="bench-xuan0" role="tabpanel" hidden>
+    <p>来源：<span class="chip o">@Xuan Li</span> 维护的 <a href="https://docs.google.com/spreadsheets/d/1fiHYX2My6FUG-UjUqxqY2KAJ41R55htacNoSVOfaZqs/edit">Cosmos 4 Experiment</a></p>
+    <div class="tablewrap"><table class="xg">
+      <thead><tr><th>大类</th><th>项数</th><th>Benchmark</th></tr></thead>
+      <tbody>
+      <tr><td class="k">Perception</td><td>4</td><td><div class="bgrid"><span>PerceptionBench</span><span>WildDet3D_Bench</span><span>SparBench</span><span>TimeLens(average)</span></div></td></tr>
+      <tr><td class="k">Robotics</td><td>3</td><td><div class="bgrid"><span class="n4">ERQA</span><span>RoboRewardBench</span><span>WGO-Bench(average)</span></div></td></tr>
+      <tr><td class="k">Smart Infrastructure</td><td>4</td><td><div class="bgrid"><span>VANTAGE(average)</span><span>IndustrialAOI(average)</span><span>IndustryASM(average)</span><span>RoboflowDet</span></div></td></tr>
+      <tr><td class="k">Driving</td><td>2</td><td><div class="bgrid"><span>LingoQA</span><span>AVMVR(average)</span></div></td></tr>
+      <tr><td class="k">Multi-view understanding</td><td>2</td><td><div class="bgrid"><span>Multi-view (AllAngle)</span><span>Multi-view (MMSI)</span></div></td></tr>
+      </tbody>
+    </table></div>
+    <p><span class="n4">绿色</span>表示也在 N4 清单里（见「N4测试」tab）。</p>
+  </div>
+  <div class="subpanel" id="bench-xuan1" role="tabpanel" hidden>
+    <p>来源：<span class="chip o">@Xuan Li</span> 维护的 <a href="https://docs.google.com/spreadsheets/d/1fiHYX2My6FUG-UjUqxqY2KAJ41R55htacNoSVOfaZqs/edit">Cosmos 4 Experiment</a></p>
+    <div class="tablewrap"><table class="xg">
+      <thead><tr><th>大类</th><th>项数</th><th>Benchmark</th></tr></thead>
+      <tbody>
+      <tr><td class="k">Multi-media gen</td><td>18</td><td><div class="bgrid"><span>Open Loop Image upsampler</span><span>Open loop image generation with visual coding</span><span>Close loop image upsampler</span><span>video upsampler</span><span>Vision - semantic seg. (Cityscapes mIoU)</span><span>Vision - referring seg. (RefCOCOg cIoU)</span><span>Vision - instance seg. (SA-Co/Gold cgF1)</span><span>Open Loop Image Editing — PBenchEdit</span><span>Open Loop Image Editing — GEditBench v2</span><span>Open Loop Image Editing — ImgEdit</span><span>Close Loop Image Editing — PBenchEdit</span><span>Close Loop Image Editing — GEditBench v2</span><span>Close Loop Image Editing — ImgEdit</span><span>Close Loop Image Editing — Artificial Analysis v2</span><span>Open-loop Video Editing — Edit success</span><span>Open-loop Video Editing — Content preservation</span><span>Open-loop Video Editing — Temporal consistency</span><span>Open-loop Video Editing — Visual quality</span></div></td></tr>
+      <tr><td class="k">3D coding</td><td>6</td><td><div class="bgrid"><span>AA3D Local</span><span>BpyBench (blender text-to-3D)</span><span>Video-to-3D BVB (20 videos) ↑</span><span>Video-to-3D BlenderWorld (15 videos) ↑</span><span>Video-to-3D PhysCodeGym (20 videos) ↑</span><span>Video-to-3D 4DCodeBench (20 videos) ↑</span></div></td></tr>
+      <tr><td class="k">Robotics</td><td>5</td><td><div class="bgrid"><span>AA-Robotics Mockup</span><span>LIBERO-Pro</span><span>RoboLab</span><span>RoboDojo</span><span>RoboLab YAM</span></div></td></tr>
+      <tr><td class="k">Multiview AV generation</td><td>2</td><td><div class="bgrid"><span>I2V DOVER ↑</span><span>I2V CSE% ↓</span></div></td></tr>
+      <tr><td class="k">Multiview non-AV generation</td><td>2</td><td><div class="bgrid"><span>I2V DOVER ↑</span><span>I2V CSE% ↓</span></div></td></tr>
+      <tr><td class="k">Multiview AV WSM transfer</td><td>4</td><td><div class="bgrid"><span>WSM I2V DOVER ↑</span><span>WSM I2V CSE% ↓</span><span>WSM T2V DOVER ↑</span><span>WSM T2V CSE% ↓</span></div></td></tr>
+      <tr><td class="k">Multiview non-AV transfer</td><td>16</td><td><div class="bgrid"><span>Depth I2V DOVER ↑</span><span>Depth I2V CSE% ↓</span><span>Depth T2V DOVER ↑</span><span>Depth T2V CSE% ↓</span><span>Seg I2V DOVER ↑</span><span>Seg I2V CSE% ↓</span><span>Seg T2V DOVER ↑</span><span>Seg T2V CSE% ↓</span><span>Edge I2V DOVER ↑</span><span>Edge I2V CSE% ↓</span><span>Edge T2V DOVER ↑</span><span>Edge T2V CSE% ↓</span><span>Blur I2V DOVER ↑</span><span>Blur I2V CSE% ↓</span><span>Blur T2V DOVER ↑</span><span>Blur T2V CSE% ↓</span></div></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>5. 具体负责人（第一版）</h2>
+  <p>依据 <a href="https://docs.google.com/document/d/1vF4czttXE2u1CS4PsMI53j8UgLgFBjc_iPUxfkFQdSA/edit">Design Doc: Cosmos4 Multimodal VL Pre-training</a> (2026-12)。</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>方向</th><th>负责人</th></tr></thead>
+    <tbody>
+      <tr><td>Vision encoder 选型</td><td><span class="chip o">@Xuan Li</span></td></tr>
+      <tr><td>模型训练和 ablation 证据收集</td><td><span class="chip o">@Qianli Ma</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Daniel Li</span> <span class="chip o">@Boxiang Wang</span> <span class="chip o">@Xuan Li</span></td></tr>
+      <tr><td>注意力和视觉 token 效率研究</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Haotian Zhang</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td>图像 caption 数据</td><td><span class="chip o">@Xingqian Xu</span> <span class="chip o">@Ting-Chun Wang</span></td></tr>
+      <tr><td>图文交错和视频 caption 数据</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td>VQA 数据</td><td><span class="chip o">@Haotian Zhang</span></td></tr>
+      <tr><td>Benchmark Downstream</td><td><span class="chip o">@Xuan Li</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Qianli Ma</span> <span class="chip o">@Paris Zhang</span></td></tr>
+      <tr><td>Benchmark Training Dynamic</td><td><span class="chip o">@Xuan Li</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Runlong Liao</span></td></tr>
+      <tr><td>Baseline 对比和测试系统</td><td><span class="chip o">@Ke Ding</span> <span class="chip o">@Shumian Xin</span></td></tr>
+      <tr><td>资源分配</td><td><span class="chip o">@Daniel Li</span> <span class="chip o">@Tsung-Yi Lin</span> <span class="chip o">@Ming-Yu Liu</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</div>
+
+<div class="tabpanel" id="tab-sclc" role="tabpanel" hidden>
+<section class="card">
+  <h2>Midtrain SC / LC 怎么训（Xuan 的 C4 Ultra 031_101）</h2>
+  <p>来源：i4 里 <code>reasoner_midtraining/_submit_cosmos4_midtrain.py</code>（12-17 版本），以及 MIS 上 SC / LC 的 recipe manifest、offline pack plan 和预处理配置（12-21 读取）。Ultra 031_101 直接用 Super 107_sc / 107_lc 的模型配方，加上 Cosmos3.5 231 / 231_lc 的数据和 processor 设置。</p>
+
+</section>
+
+<section class="card">
+  <h2>训练什么</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>阶段</th><th>起点</th><th>可训参数</th><th>优化器和学习率</th><th>长度和并行</th><th>步数</th></tr></thead>
+    <tbody>
+      <tr><td class="k">对齐</td><td>Ultra init（<code>cosmos4_ultra_reasoner_init_1208_audio</code>：Ultra 461B 文本 step 374000 + Qwen3.5-397B 的 ViT 和 merger + 231 SC 的音频分支）</td><td>只训 vision merger 和 audio projector</td><td>AdamW 5e-4</td><td>16k，CP1，FSDP 64</td><td>1,000</td></tr>
+      <tr><td class="k">短上下文 SC</td><td>对齐阶段 iter 1000，只加载权重</td><td>全部参数（ViT、音频编码器也训）</td><td>decoder MuonH 1e-3；视觉和音频侧 AdamW，lr ×0.1 = 1e-4</td><td>16,000 token pack，CP1，FSDP 64，2,048 个逻辑 rank，GAS 1</td><td>17,048（1 epoch）</td></tr>
+      <tr><td class="k">长上下文 LC</td><td>SC iter 17048，只加载权重</td><td>全部参数</td><td>5e-4（视觉和音频 5e-5）</td><td>262,144 token pack，CP4（每 GPU 64k），FSDP 128，512 个逻辑 rank</td><td>4,352（1 epoch）</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>MuonH 细节：</b>attention、latent、专家矩阵用 DION2 + Hyperball；router 和 lm_head 用 AdamH；embedding、norm、attention sink 用 AdamW。<code>model.visual.</code> 和 <code>sound_und_model.</code> 下的所有 Linear 都留在 AdamW。eps 1e-8，betas (0.9, 0.95)，weight decay 0.05 只作用在 AdamW 一侧（embed_tokens 除外）。</li>
+    <li><b>学习率曲线：</b>warm-up 100 步，然后线性衰减到峰值的 0.01。</li>
+    <li><b>路由：</b>QBK3 expert bias 更新关掉（<code>router_balance_updates=False</code>），每个阶段的路由 bias 都保持 LLM checkpoint 的值。</li>
+    <li><b>其他：</b>reduce-scatter 用 bf16；weighted CE（LC 因为 CP 用 fused 版并重算，需要 liger_kernel）；不注入 system prompt；chat template 为 <code>qwen3_vl_with_empty_thinking.jinja</code>（JSON tool call）。</li>
+  </ul>
+
+</section>
+
+<section class="card">
+  <h2>Data blend 怎么配</h2>
+  <p>每个数据集是一个「数据流」（Lance 表上的一个 <code>dataset_name</code> 过滤）。recipe 给每个流一个 weight：weight 的整数部分是完整过几遍，小数部分是在下一遍里再抽多少比例，同一遍内不放回。<b>默认 weight = 1，即每个数据集正好过一遍</b>，配比基本由各数据集本身的大小决定，只对少数流做了上采样或下采样。</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th style="width:20%"></th><th style="width:40%">SC（<code>cosmos4_short_context_20261130</code>）</th><th style="width:40%">LC（<code>cosmos4_long_context_20261202</code>）</th></tr></thead>
+    <tbody>
+      <tr><td class="k">数据流 / 抽样条数</td><td>1,550 个流，250.4M 条（train 247.9M，val 2.5M）</td><td>1,669 个流（SC 的 1,550 个回放 + 119 个新流），44.1M 条（train 43.7M，val 0.44M）</td></tr>
+      <tr><td class="k">视觉<br><small>图像 / 视频的 caption、VQA、OCR、grounding、3D 等</small></td><td>1,299 个流，140.5M 条，56%</td><td>12.7M 条，29%；其中 3.8M 来自新流（多视角推理、agentic VQA / 视频检索、长视频摘要、Blender、图像编辑、prompt upsampling 等）</td></tr>
+      <tr><td class="k">音频<br><small><code>nemotron_sft_*</code>：ASR、sound、music、speech、audio reasoning</small></td><td>176 个流，83.2M 条，33%</td><td>5.3M 条，12%</td></tr>
+      <tr><td class="k">纯文本：Cascade2<br><small>SFT dedup，chat、code、math、science、agent、SWE、IF、safety 等 10 个子集</small></td><td>19.2M 条，7.6%；<b>只取 ≤16,000 token 的对话</b></td><td>24.1M 条，55%；<b>不限长度，全量</b>，长对话在这里才进来</td></tr>
+      <tr><td class="k">纯文本：Cascade3 part1</td><td>无</td><td>1.5M 条，3.5%（新加）</td></tr>
+      <tr><td class="k">其他<br><small>AV / sound MCQ、PerceptionBench 等</small></td><td>7.6M 条，3%</td><td>0.5M 条，1%</td></tr>
+      <tr><td class="k">token 量</td><td>Ultra 554.7B；Super 565.9B，其中视觉占 69%</td><td>Ultra 571.3B；Super 553.8B，新长数据 : SC 回放 = 2 : 1（按 token）</td></tr>
+    </tbody>
+  </table></div>
+  <p class="lede" style="font-size:13px">上表是按条数算的。纯文本对话通常更长，所以按 token 算文本占比会高一些；token 量取自设计文档和对外版架构 tab。</p>
+  <ul>
+    <li><b>SC 里调过权重的流：</b>audio reasoning ×6.18（40 个流），speech ×2.79，music ×0.73，Granary ASR ×0.27（78 个流，111M 条里只抽 30M）；WildDet3D 合成 3D grounding 和 Coohom 3D grounding 降采样到每个流约 137k 或 50k 条。其余 1,407 个流都是 ×1。</li>
+    <li><b>LC 怎么配：</b>SC 的视觉和音频流按约 ×0.064（大约 1/15）回放；Cascade2 改成全长全量（×1）；新的长上下文流（多视角、agentic、长视频、Blender 等 52 个视觉流 + Cascade3 共 67 个流）都是 ×1。</li>
+  </ul>
+
+</section>
+
+<section class="card">
+  <h2>训练 dataloader 怎么做</h2>
+  <p>核心思路：<b>训练前把整个 epoch 离线算好</b>，包括每一步每个 rank 读哪几条对话、怎么打包。训练时只按 schedule 读，没有在线随机。</p>
+  <ol>
+    <li><b>数据底座：</b>Lance conversation 表（<code>cosmos3_reasoner_datasets/lance/datasets_inventory_20261122</code>、<code>_20261130</code>）。媒体在 GCS 的 media.shards 上（如 <code>gs://nv-00-10206-vlm/vlm-db/v1.1</code>），训练时按需读取。</li>
+    <li><b>Recipe manifest：</b>列出所有流和它们的 weight，以及每个流的 row index cache。</li>
+    <li><b>离线 epoch plan</b>（seed 1993）：按 weight 决定每个流抽哪些行；重复抽到的样本打散到整个 epoch。</li>
+    <li><b>验证集切分：</b>对 <code>media_uuid</code>（有媒体时）或 <code>conv_uuid</code> 做 blake2b 哈希，取 1% 做验证。同一份媒体不会同时出现在 train 和 val。</li>
+    <li><b>预处理预跑：</b>每条选中的样本都真实跑一遍 augmentor 和 tokenizer（Qwen3-VL processor；图像和视频各最多 8,192 token；视频按 2–60 fps 解码，用 torchcodec），量出精确长度。被丢掉的样本记下原因，不补。augmentor 的随机数固定为 epoch 0，所以训练时重放的结果和预跑一致。</li>
+    <li><b>打包：</b>整条对话不拆开，用 best-fit-decreasing 装进 16,000（SC）或 262,144（LC）token 的 pack，pad 到 16 的倍数。纯文本和多模态样本可以装进同一个 pack。</li>
+    <li><b>分层发牌（即文档里说的「分层打包」）：</b>每个优化步把 pack 发给 2,048（SC）或 512（LC）个逻辑 rank 时，按「数据流」和「长度」分层，所以每一步的数据来源和长度分布都和全局一致。在 LC 上，训练 loss 的抖动因此降到约 1/4.5。</li>
+    <li><b>按计算量重排（cost repack，窗口 1 步）：</b>在同一个优化步内，用标定好的计算量模型（序列长度 + ViT patch 数 + patch 数的平方）把对话重新分配到各 rank，让每张 GPU 的计算时间接近。计算量模型要在目标模型上测，Ultra 用的是 profile job 455709，留出集 R² 0.998。</li>
+    <li><b>分段发布：</b>train 分成 64 段，另有 1 段 val。schedule 只能往后追加、不能改；checkpoint 里存数据游标，断点续训能精确接上。</li>
+    <li><b>训练时读取：</b><code>data_train=lance_segmented_pack_schedule</code>，8 个 worker 按 schedule 读 Lance 行、解码媒体、tokenize，再拼成 pack。LC 另外设置：媒体按 per-item 策略处理，视频最多 256 帧，超长样本和没有训练目标的样本直接丢掉。</li>
+  </ol>
+  <p class="lede" style="font-size:13px">数据路径（MIS）：<code>/lustre/fsw/portfolios/cosmos/projects/cosmos_base_training/cosmos3_reasoner_datasets/lance/datasets_inventory_20261130/</code> 下的 <code>recipe_cache_manifest.{short_context_20261130,long_context_20261202}.json</code>，以及 <code>offline_packs/cosmos35_231_short_context_strat_p16000_val001_20261130*</code>、<code>offline_packs/cosmos35_231_lc_strat_p262144_val001_f256_20261202*</code>。代码在 i4 的 <code>cosmos_framework/datasets/generator/lance/</code>（<code>segmented_pack_schedule.py</code>、<code>cost_balanced_repacking.py</code>、<code>lance_vlm_segmented_pack_dataloader.py</code>）。</p>
+
+</section>
+
+<section class="card">
+  <h2>正在跑的（12-21，MIS）</h2>
+  <ul>
+    <li><span class="chip o">@Xuan Li</span>：<code>pre_exp030_112_cosmos4_single_stage_512k_fps4_strat_cp4_freeze_vit</code>（Super，512 节点，已跑约 12 小时）。CP8 版 <code>111</code>（1,024 节点）在排队。配置已在他 checkout 的 <code>_submit_cosmos4_midtrain.py</code>（12-20 版）里核实：
+      <ul>
+        <li><b>单阶段：</b>SC 和 LC 合成一个阶段、只跑 1 epoch，不再分两段，也不做 SC 回放。数据规则沿用 105/110：每个数据集过一遍，即 SC 的所有流（Cascade2 仍只取 ≤16k token）加上 LC 的长上下文流和 Cascade3。112 的 recipe 是 <code>cosmos4_single_stage_20261217</code>（<code>datasets/datasets_inventory_20261217/clean_20261219_r4</code>）；110 用的是 12-15 版，1,666 个流，7,440 步。</li>
+        <li><b>长度和并行：</b>524,288 token（512k）pack，CP4，512 节点，GAS 1，每步 512 个 pack，约 268M token。FSDP 64，selective activation checkpointing。</li>
+        <li><b>视频：</b>4 fps，每个视频最多 256 帧，媒体按 per-item 策略处理；chat template 为 XML v1 tool call。</li>
+        <li><b>可训参数：</b>冻结 ViT（patch_embed、pos_embed、blocks），vision merger、decoder 和音频侧都训。112 和 110/111 的区别主要就在这里。</li>
+        <li><b>起点和优化器：</b>起点是对齐后的 init（101 Stage 1 iter 1000，并换回 LLM checkpoint 的 expert bias），QBK 关闭。MuonH 1e-3，音频侧 1e-4，warm-up 100 步后线性衰减到 0.01。</li>
+        <li><b>Dataloader：</b>同样是分层发牌加按计算量重排（窗口 1，用 512k 的长度和视觉成本模型）。</li>
+      </ul>
+    </li>
+    <li><span class="chip o">@Shijie Wang</span>：<code>n4v11@59b-frozen-effort</code>、<code>n4v11@461b-frozen-effort</code>（各 512 节点），以及排队中的 <code>n4v11@59b-lr0-frozenbias</code> 和 <code>ultra461b_108lc_512k_cp8</code>。工作目录不对外开放，所用数据未核实；从他目录里的分析看，主要围绕 Cascade2 / Cascade3。</li>
+  </ul>
+
+</section>
+
+<section class="card">
+  <h2>对 Pretrain VLM 的启示（我的判断）</h2>
+  <ul>
+    <li>dataloader 可以直接复用：把 caption、图文交错、VQA、LLM 数据各做成数据流，用 weight 控制配比，分层发牌和 cost repack 照搬。</li>
+    <li>SC 里纯文本按条数只占约 8%，主要靠 Cascade2；我们的 VL / LLM 配比实验要单独确定 LLM 数据来源和比例，不能照抄这里。</li>
+    <li>LC 的「回放 SC 约 1/15 + 新长数据 ×1」是现成的阶段衔接做法，Pretrain VLM → Midtrain 的衔接可以参考。</li>
+  </ul>
+</section>
+
+</div>
+
+<div class="tabpanel" id="tab-roadmap" role="tabpanel" hidden>
+<style>
+.goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 4px; }
+.goal { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
+.goal .when { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
+.goal .what { font-weight: 500; margin: 4px 0 2px; }
+.goal.now { border-color: var(--accent); background: var(--accent-bg); }
+.tl { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 18px 0 6px; }
+.tl::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 2px; background: var(--rule); }
+.tl .m { position: relative; padding-top: 26px; min-width: 0; font-size: 13px; }
+.tl .m::before { content: ""; position: absolute; top: 3px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+.tl .m.key::before { background: var(--accent); border-color: var(--accent); }
+.tl .m.ga::before { background: var(--ok); border-color: var(--ok); }
+.tl .m.today::before { background: var(--pending); border-color: var(--pending); }
+.tl .d { font-family: var(--f-mono); font-size: 12px; color: var(--ink); font-weight: 500; }
+.tl .t { font-weight: 500; margin: 2px 0 4px; }
+.tl ul { padding-left: 1.1em; margin: 0; color: var(--ink-2); }
+.tl .tbd { color: var(--muted); }
+.plans { display: grid; gap: 0; margin-top: 12px; }
+.plan { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); min-width: 0; }
+.plan:first-child { border-top: 0; }
+.plan .pl { font-weight: 500; }
+.plan .pl small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.flow { display: flex; flex-direction: row; align-items: stretch; min-height: 78px; min-width: 0; }
+.flow .st { border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 0; border: 1.5px solid transparent; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.flow .st b { display: block; font-weight: 500; }
+.flow .st span { color: var(--ink-2); font-size: 12px; }
+.flow .ar { align-self: center; width: 24px; text-align: center; color: var(--muted); flex: none; }
+.flow .gate { flex: none; width: 0; margin: 0 8px 0 2px; position: relative; }
+.flow .gate::before { content: ""; position: absolute; left: -1px; top: -14px; bottom: -14px; border-left: 2px dashed var(--pending); }
+.plan:first-child .flow .gate::after { content: "Pretrain VLM 通用测试"; position: absolute; bottom: calc(100% + 16px); left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--pending); background: var(--pending-bg); padding: 2px 8px; border-radius: 999px; }
+.flow .ar.x { width: 44px; align-self: stretch; position: relative; display: flex; align-items: center; justify-content: center; margin: 0 3px; }
+.flow .ar.x i { position: absolute; left: 4px; right: 4px; top: 50%; height: 0; border-top: 1.5px solid var(--ink-2); z-index: 1; }
+.flow .ar.x i::after { content: ""; position: absolute; right: -1px; top: -5.5px; border: 5px solid transparent; border-left: 7px solid var(--ink-2); border-right: 0; }
+.flow .ar.x .gate { position: absolute; left: 50%; top: 0; bottom: 0; margin: 0; }
+.flow .gate.end { margin: 0; }
+.flow .gate.mt::before { border-left-color: var(--ok); }
+.plan:first-child .flow .gate.mt::after { content: "VLM 全量测试"; color: var(--ok); background: var(--ok-bg); }
+.flow .gate.end::before { border-left-color: var(--ok); }
+.plan:first-child .flow .gate.end::after { content: "VLM 全量测试（所有指标）"; color: var(--ok); background: var(--ok-bg); }
+.plans { padding-top: 22px; }
+.plan.later .flow .gate::before { opacity: 1; }
+.st.llm { background: var(--record-bg); border-color: var(--record); }
+.st.vl { background: var(--accent-bg); border-color: var(--accent); }
+.st.mix { background: linear-gradient(90deg, var(--record-bg), var(--accent-bg)); border-color: var(--accent); }
+.st.mid { background: var(--ok-bg); border-color: var(--ok); }
+.st.sft { background: var(--orange-bg); border-color: var(--orange); }
+.st.fin { background: var(--record-bg); border-color: var(--record); }
+.flow .st .chip { background: transparent; border-color: transparent; color: inherit; padding: 0; }
+.st.sft .chip { color: var(--orange); }
+.st.mid .chip { color: var(--ok); }
+.plan.later .flow { opacity: .72; }
+.plan.later .st { border-style: dashed; }
+.phases.p3 { grid-template-columns: 7.5rem repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .plan { grid-template-columns: minmax(0, 1fr); } .flow { flex-direction: column; } .flow .ar { transform: rotate(90deg); align-self: center; } .goals, .tl { grid-template-columns: minmax(0, 1fr); } .tl::before { display: none; } .phases.p3 { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<section class="card">
+  <h2>训练方案</h2>
+  <div class="legend"><span><i class="sw" style="background:var(--record-bg);border:1.5px solid var(--record)"></i>纯 LLM 数据</span><span><i class="sw" style="background:var(--accent-bg);border:1.5px solid var(--accent)"></i>VL / LLM 数据混合 blend</span><span><i class="sw" style="background:var(--ok-bg);border:1.5px solid var(--ok)"></i>Midtrain / SFT（不变）</span><span><i class="sw" style="background:var(--orange-bg);border:1.5px solid var(--orange)"></i>RL 专项能力提升</span></div>
+<div class="plans">
+    <div class="plan">
+      <div class="pl">方案 A<small>新增 VL 预训练阶段</small></div>
+      <div class="flow"><div class="st llm" style="flex:1 1 0;min-width:110px"><b>LLM 预训练</b><span>完整跑完</span></div><span class="ar x"><i></i></span><div class="st vl" style="flex:0 0 104px"><b>VL 预训练阶段</b><span>VL / LLM 数据混合 blend</span></div><span class="ar x"><span class="gate"></span><i></i></span><div class="st mid" style="flex:0 0 140px"><b>Midtrain / SFT</b><span>Short Context / Long Context</span><span><span class="chip o">@Xuan Li</span> <span class="chip o">@Shijie Wang</span></span></div><span class="ar x"><span class="gate mt"></span><i></i></span><div class="st sft" style="flex:0 0 128px"><b>RL</b><span>专项能力提升</span><span><span class="chip o">@Inception Team</span></span></div><span class="ar x"><span class="gate end"></span><i></i></span><div class="st fin" style="flex:0 0 76px"><b>最终模型</b></div></div>
+    </div>
+    <div class="plan">
+      <div class="pl">方案 B<small>在 95% 处截断</small></div>
+      <div class="flow"><div class="st llm" style="flex:1 1 0;min-width:110px"><b>LLM 预训练 0–95%</b><span>在 95% 处截断</span></div><div class="st vl" style="flex:0 0 78px"><b>最后 5%</b><span>VL blend</span></div><span class="ar x"><span class="gate"></span><i></i></span><div class="st mid" style="flex:0 0 140px"><b>Midtrain / SFT</b><span>Short Context / Long Context</span><span><span class="chip o">@Xuan Li</span> <span class="chip o">@Shijie Wang</span></span></div><span class="ar x"><span class="gate mt"></span><i></i></span><div class="st sft" style="flex:0 0 128px"><b>RL</b><span>专项能力提升</span><span><span class="chip o">@Inception Team</span></span></div><span class="ar x"><span class="gate end"></span><i></i></span><div class="st fin" style="flex:0 0 76px"><b>最终模型</b></div></div>
+    </div>
+    <div class="plan later">
+      <div class="pl">方案 C<small>长期，不在 Cosmos4 阶段完成</small></div>
+      <div class="flow"><div class="st mix" style="flex:1 1 0;min-width:110px"><b>预训练全程混入 VL 数据</b><span>调整数据 blend，从预训练开始就带视觉</span></div><span class="ar x"><span class="gate"></span><i></i></span><div class="st mid" style="flex:0 0 140px"><b>Midtrain / SFT</b><span>Short Context / Long Context</span><span><span class="chip o">@Xuan Li</span> <span class="chip o">@Shijie Wang</span></span></div><span class="ar x"><span class="gate mt"></span><i></i></span><div class="st sft" style="flex:0 0 128px"><b>RL</b><span>专项能力提升</span><span><span class="chip o">@Inception Team</span></span></div><span class="ar x"><span class="gate end"></span><i></i></span><div class="st fin" style="flex:0 0 76px"><b>最终模型</b></div></div>
+    </div>
+  </div>
+  <h3 style="margin-top:18px">方案说明</h3>
+  <ul>
+    <li><b>方案 A：</b>LLM 预训练跑完后，接一个 Pretrain VLM 训练阶段，用 VLM / LLM 数据混合 blend，再接入 <span class="chip o">@Xuan Li</span> 的 Short Context / Long Context Midtrain。</li>
+    <li><b>方案 B：</b>LLM 预训练在 95% 处截断，用 VLM 数据 blend 完成剩余 5% 的训练，再接入 <span class="chip o">@Xuan Li</span> 的 Short Context / Long Context Midtrain。</li>
+    <li><b>方案 C：</b>长期计划，调整数据 blend，让整个预训练阶段都混入 VL 数据。不会在 Cosmos4 阶段完成。</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>近期 roadmap（版本一）</h2>
+  <div class="tl">
+    <div class="m key"><div class="d">12/28</div><div class="t">Yolo run</div><ul><li>定训练配方：从 midtraining 起步，或从中间 ckpt 起步</li><li>初版数据配比：图像 caption、视频 caption、图文交错、VQA</li><li>token 预算：文本和多模态之间、各数据流之间</li><li>现有 benchmark 就位；caption / 图文交错的新 benchmark（基于 perplexity）部分就位</li></ul></div>
+    <div class="m key"><div class="d">1/5</div><div class="t">Scaling ladder 和初始数据</div><ul><li>scaling ladder 和基础消融配方：模型大小、ckpt、数据预算、领域间 token 分布</li><li>每个数据流交付第一版数据，作为团队共享的初始数据集</li></ul></div>
+    <div class="m"><div class="d">1/19 · 1/26 · 2/2</div><div class="t">消融和放量</div><ul class="tbd"><li>具体节点待定</li><li>流内调数据和分布；通过 pilot 的管线放量</li></ul></div>
+    <div class="m"><div class="d">数据截止</div><div class="t">Ultra 数据冻结</div><ul class="tbd"><li>日期待定，由 token 预算和实测吞吐倒推</li><li>之后到的数据不计入 GA 目标</li></ul></div>
+    <div class="m ga"><div class="d">2 月底</div><div class="t">GA</div><ul><li>VL 预训练阶段接入 C4 Ultra prod 训练</li><li>Ultra 在两套 benchmark 面板上评测</li></ul></div>
+  </div>
+  <p style="font-size:13px;color:var(--muted)">开发分两条线并行：<b>集成 run</b>（全量数据，交给 Xuan 做 SFT 调配方和测试，调各数据流和文本 / 多模态的 token 预算）；<b>消融和数据收集</b>（缩小规模和 token 预算，调数据配方和管线）。</p>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-arms" role="tabpanel" hidden>
+<div class="callout" style="margin:0 0 16px"><b>试验设置：</b>大部分 ablation 试验计划用 <span class="chip o">@Rama Govindaraju</span> <span class="chip o">@Martin Ding Ma</span> 的 i4 代码库，在 59B 大小的模型上进行。</div>
+<section class="card">
+  <h2>1. 试验 Arms：方案 A / B 比较</h2>
+  <p>在同样的 Midtrain 和测试流程下，对比方案 A、方案 B，看哪个效果好。</p>
+</section>
+
+<section class="card">
+  <h2>2. Learning Rate 等超参选择</h2>
+  <p>对 learning rate 等超参做 grid search。试验量不大，因为优化器选择和路由基本沿用 LLM 的设定。</p>
+</section>
+
+<section class="card">
+  <h2>3. LLM / VLM 数据配比</h2>
+  <p>调试两种不同数据的配比，达到最低的 val loss 和最佳的 downstream。</p>
+</section>
+
+<section class="card">
+  <h2>4. VLM 数据类型配比</h2>
+  <p>平衡 VQA、Caption、Interleave 三类数据的配比，做三自由度的 grid search。</p>
+</section>
+
+<section class="card">
+  <h2>5. 其他可能来自 LLM 的架构变化</h2>
+  <p>比如把 global layer 改成 DeepSeek Sparse Attention，为长上下文的使用场景提速。</p>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-arch" role="tabpanel" hidden>
+<section class="card">
+  <h2>视觉 / 音频如何接进 C4 LLM</h2>
+  <p>以下按 C4 Reasoner 实际 checkpoint 的 config 画（Ultra：pre_exp031_101 长上下文 iter 4352；Super：Cosmos4-Super-Reasoner-1130）。<b>没有 deepstack</b>，一共只有 2 个 projector：vision merger 和 audio projector。<span class="chip o">@Xuan Li</span> 的训练先跑 1,000 步对齐，只训这 2 个 projector，ViT、音频编码器和 LLM 冻结。</p>
+  <div class="legend"><span><i class="sw" style="background:var(--accent-bg);border:1.5px solid var(--accent)"></i>对齐阶段训练</span><span><i class="sw" style="background:var(--surface);border:1.5px solid var(--muted)"></i>对齐阶段冻结</span></div>
+  <div class="figwrap">
+<svg class="arch" viewBox="0 0 900 600" role="img" aria-label="视觉 / 音频如何接进 C4 LLM"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs><rect class="frz" x="40" y="20" width="260" height="40" rx="8"/><text class="t" x="170.0" y="45.0">图片 / 视频</text><path class="ar" d="M170 60 V83"/><rect class="frz" x="40" y="85" width="260" height="50" rx="8"/><text class="t" x="170.0" y="107.0">Patch embed</text><text class="s" x="170.0" y="123.0">3D 卷积：2 帧 × 16 × 16</text><path class="ar" d="M170 135 V163"/><rect class="frz" x="40" y="165" width="260" height="120" rx="8"/><text class="t" x="170.0" y="222.0">ViT（27 个 block，宽 1152）</text><text class="s" x="170.0" y="238.0">Ultra 初始化自 Qwen3.5-397B-A17B 的 ViT</text><path class="ar" d="M170 285 V313"/><rect class="trn" x="40" y="315" width="260" height="56" rx="8"/><text class="t" x="170.0" y="340.0">vision merger</text><text class="s" x="170.0" y="356.0">2×2 合并 → LN → 两层 MLP → 4096</text><path class="ar acc" d="M170 371 V418"/><rect class="frz" x="360" y="20" width="180" height="40" rx="8"/><text class="t" x="450.0" y="45.0">文本</text><path class="ar" d="M450 60 V83"/><rect class="frz" x="360" y="85" width="180" height="50" rx="8"/><text class="t" x="450.0" y="115.0">文本 embedding</text><path class="ar" d="M450 135 V418"/><rect class="frz" x="600" y="20" width="260" height="40" rx="8"/><text class="t" x="730.0" y="45.0">音频</text><path class="ar" d="M730 60 V83"/><rect class="frz" x="600" y="85" width="260" height="50" rx="8"/><text class="t" x="730.0" y="107.0">音频编码器</text><text class="s" x="730.0" y="123.0">Qwen3-Omni 音频编码器，32 层</text><path class="ar" d="M730 135 V163"/><rect class="trn" x="600" y="165" width="260" height="56" rx="8"/><text class="t" x="730.0" y="190.0">audio projector</text><text class="s" x="730.0" y="206.0">MLP → 4096</text><path class="ar acc" d="M730 221 V418"/><rect class="frz" x="40" y="420" width="820" height="50" rx="8"/><text class="t" x="450.0" y="442.0">LLM 输入序列</text><text class="s" x="450.0" y="458.0">文本 / 图像 / 音频 token 按原顺序排好</text><path class="ar" d="M450 470 V498"/><rect class="frz" x="40" y="500" width="820" height="70" rx="8"/><text class="t" x="450.0" y="532.0">C4 LLM（Ultra 461B）</text><text class="s" x="450.0" y="548.0">94 层 · hidden 4096 · MoE 512 个专家取 16 · 滑窗 512，每 6 层一层全注意力</text></svg>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Projector</th><th>输入</th><th>输出送到哪里</th></tr></thead>
+    <tbody>
+      <tr><td class="k">vision merger</td><td>ViT 最后一个 block 的输出</td><td>LLM 输入序列中图像 token 的 embedding</td></tr>
+      <tr><td class="k">audio projector</td><td>音频编码器的输出</td><td>LLM 输入序列中音频 token 的 embedding</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Xuan 的训练顺序（C4 Ultra Reasoner）</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>阶段</th><th>训练什么</th><th>步数和规模</th></tr></thead>
+    <tbody>
+      <tr><td class="k">对齐</td><td>只训 vision merger 和 audio projector；ViT、音频编码器、LLM 冻结</td><td>1,000 步</td></tr>
+      <tr><td class="k">短上下文</td><td>全部参数</td><td>17,048 步，16k，512 节点，554.7B token</td></tr>
+      <tr><td class="k">长上下文</td><td>全部参数</td><td>4,352 步，256k，CP4，512 节点，571.3B token</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>和 Qwen3-VL 原版的区别：</b>config 里 <code>deepstack_visual_indexes</code> 是空的，ViT 中间层不再加进 LLM，只有最后一层经过 merger。LLM 换成 C4 LLM。</li>
+    <li><b>ViT 来源：</b>Ultra 用 Qwen3.5-397B-A17B 的 ViT，因为输出维度正好是 4096。Xuan 的说法：Qwen3 / 3.5 / 4 MoE 的 ViT 结构相同，配两层 projector，只有最后一层输出维度随 LLM 变。</li>
+    <li><b>为什么要对齐阶段：</b>C4 LLM 不像 Qwen3 LLM 和 ViT 天然对齐。Xuan 观察到对齐中 loss 会突然跳一次，之后图像 QA 才开始工作；C4 上跳了两次，Xuan 认为可能是视觉和音频各对齐一次。</li>
+    <li><b>Super 结构相同：</b>merger 和 projector 输出 2048，LLM 48 层，hidden 2048，同样无 deepstack。</li>
+    <li><b>音频编码器：</b><span class="chip o">@Elaine Wang</span> 对齐到 Qwen3-VL-235B-Thinking 的版本。</li>
+    <li><b>图片和视频走同一条路。</b>视频每 2 帧合成一个时间 patch；图片复制成 2 帧。之后共用同一个 ViT 和 merger。</li>
+  </ul>
+  <p class="lede" style="font-size:13px">来源：checkpoint config.json（gs://nv-00-10206-checkpoint/cosmos_reason2/pre_exp031/…/iter_000004352/safetensor_audio/、pre_exp030/…/iter_000004544/safetensor_audio/）；Xuan 在 Slack 的帖子（12-08、12-10、12-15）。</p>
+</section>
+<section class="card">
+<details>
+<summary><b>参考：Qwen3-VL 原版接法（有 deepstack，C4 没用）</b></summary>
+
+  <h2>视觉 / 音频如何接进 LLM</h2>
+  <p>以下按本地 imaginaire4 里 Qwen3-VL 的实现和默认配置画（ViT 27 个 block，deepstack 取 block 8 / 16 / 24，层号从 0 数）。一共 5 个 projector：视觉 4 个，音频 1 个。两阶段训练的对齐阶段只训这 5 个 projector，ViT、音频编码器和 LLM 冻结。</p>
+  <div class="legend"><span><i class="sw" style="background:var(--accent-bg);border:1.5px solid var(--accent)"></i>对齐阶段训练</span><span><i class="sw" style="background:var(--surface);border:1.5px solid var(--muted)"></i>对齐阶段冻结</span></div>
+  <div class="figwrap">
+<svg class="arch" viewBox="0 0 960 760" role="img" aria-label="视觉 / 音频如何接进 LLM">
+<defs><marker id="ah-old" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>
+<rect class="frz" x="60" y="20" width="240" height="40" rx="8"/><text class="t" x="180.0" y="45.0">图片 / 视频</text><path class="ar" d="M180 60 V83"/><rect class="frz" x="60" y="85" width="240" height="50" rx="8"/><text class="t" x="180.0" y="107.0">Patch embed</text><text class="s" x="180.0" y="123.0">3D 卷积：2 帧 × 16 × 16</text><path class="ar" d="M180 135 V163"/><rect class="frz" x="60" y="165" width="240" height="455" rx="8"/><line class="stripe" x1="72" x2="288" y1="181.9" y2="181.9"/><line class="stripe" x1="72" x2="288" y1="198.7" y2="198.7"/><line class="stripe" x1="72" x2="288" y1="215.6" y2="215.6"/><line class="stripe" x1="72" x2="288" y1="232.4" y2="232.4"/><line class="stripe" x1="72" x2="288" y1="249.3" y2="249.3"/><line class="stripe" x1="72" x2="288" y1="266.1" y2="266.1"/><line class="stripe" x1="72" x2="288" y1="283.0" y2="283.0"/><line class="stripe" x1="72" x2="288" y1="299.8" y2="299.8"/><line class="stripe" x1="72" x2="288" y1="316.7" y2="316.7"/><line class="stripe" x1="72" x2="288" y1="333.5" y2="333.5"/><line class="stripe" x1="72" x2="288" y1="350.4" y2="350.4"/><line class="stripe" x1="72" x2="288" y1="367.2" y2="367.2"/><line class="stripe" x1="72" x2="288" y1="384.1" y2="384.1"/><line class="stripe" x1="72" x2="288" y1="400.9" y2="400.9"/><line class="stripe" x1="72" x2="288" y1="417.8" y2="417.8"/><line class="stripe" x1="72" x2="288" y1="434.6" y2="434.6"/><line class="stripe" x1="72" x2="288" y1="451.5" y2="451.5"/><line class="stripe" x1="72" x2="288" y1="468.3" y2="468.3"/><line class="stripe" x1="72" x2="288" y1="485.2" y2="485.2"/><line class="stripe" x1="72" x2="288" y1="502.0" y2="502.0"/><line class="stripe" x1="72" x2="288" y1="518.9" y2="518.9"/><line class="stripe" x1="72" x2="288" y1="535.7" y2="535.7"/><line class="stripe" x1="72" x2="288" y1="552.6" y2="552.6"/><line class="stripe" x1="72" x2="288" y1="569.4" y2="569.4"/><line class="stripe" x1="72" x2="288" y1="586.3" y2="586.3"/><line class="stripe" x1="72" x2="288" y1="603.1" y2="603.1"/><text class="t" x="180" y="190">ViT（27 个 block）</text><line class="tap" x1="60" x2="300" y1="317" y2="317"/><text class="s" x="180" y="311">block 8</text><path class="ar acc" d="M300 317 H358"/><rect class="trn" x="360" y="291" width="200" height="52" rx="8"/><text class="t" x="460.0" y="314.0">deepstack projector 1</text><text class="s" x="460.0" y="330.0">2×2 合并后再 LN → MLP</text><path class="ar acc" d="M560 317 H727"/><rect class="frz" x="620" y="262" width="240" height="36" rx="8"/><text class="t" x="740.0" y="285.0">LLM layer 0</text><circle class="plus" cx="740" cy="317" r="11"/><text class="pl" x="740" y="322">+</text><text class="s acct" x="574" y="308">加到图像 token 位置</text><line class="tap" x1="60" x2="300" y1="452" y2="452"/><text class="s" x="180" y="446">block 16</text><path class="ar acc" d="M300 452 H358"/><rect class="trn" x="360" y="426" width="200" height="52" rx="8"/><text class="t" x="460.0" y="449.0">deepstack projector 2</text><text class="s" x="460.0" y="465.0">2×2 合并后再 LN → MLP</text><path class="ar acc" d="M560 452 H727"/><rect class="frz" x="620" y="397" width="240" height="36" rx="8"/><text class="t" x="740.0" y="420.0">LLM layer 1</text><circle class="plus" cx="740" cy="452" r="11"/><text class="pl" x="740" y="457">+</text><line class="tap" x1="60" x2="300" y1="586" y2="586"/><text class="s" x="180" y="580">block 24</text><path class="ar acc" d="M300 586 H358"/><rect class="trn" x="360" y="560" width="200" height="52" rx="8"/><text class="t" x="460.0" y="583.0">deepstack projector 3</text><text class="s" x="460.0" y="599.0">2×2 合并后再 LN → MLP</text><path class="ar acc" d="M560 586 H727"/><rect class="frz" x="620" y="531" width="240" height="36" rx="8"/><text class="t" x="740.0" y="554.0">LLM layer 2</text><circle class="plus" cx="740" cy="586" r="11"/><text class="pl" x="740" y="591">+</text><text class="s" x="180" y="612">block 26</text><path class="ar" d="M740 215 V260"/><path class="ar" d="M740 298 V304"/><path class="ar" d="M740 328 V395"/><path class="ar" d="M740 433 V439"/><path class="ar" d="M740 463 V529"/><path class="ar" d="M740 567 V573"/><path class="ar" d="M740 597 V604"/><path class="ar" d="M740 624 V632"/><text class="t" x="740" y="619">⋮</text><rect class="frz" x="620" y="634" width="240" height="36" rx="8"/><text class="t" x="740.0" y="657.0">LLM 最后一层</text><rect class="frz" x="620" y="20" width="110" height="40" rx="8"/><text class="t" x="675.0" y="45.0">文本</text><rect class="frz" x="620" y="85" width="110" height="50" rx="8"/><text class="t" x="675.0" y="115.0">文本 embedding</text><rect class="frz" x="750" y="20" width="110" height="40" rx="8"/><text class="t" x="805.0" y="45.0">音频编码器</text><rect class="trn" x="750" y="85" width="110" height="50" rx="8"/><text class="t" x="805.0" y="115.0">audio projector</text><path class="ar" d="M675 60 V83"/><path class="ar" d="M805 60 V83"/><path class="ar" d="M675 135 V163"/><path class="ar acc" d="M805 135 V163"/><rect class="frz" x="620" y="165" width="240" height="50" rx="8"/><text class="t" x="740.0" y="187.0">LLM 输入序列</text><text class="s" x="740.0" y="203.0">文本 / 图像 / 音频 token</text><path class="ar acc" d="M180 620 V715 H358"/><rect class="trn" x="360" y="690" width="200" height="52" rx="8"/><text class="t" x="460.0" y="713.0">主 vision projector（merger）</text><text class="s" x="460.0" y="729.0">2×2 合并 → LN → MLP</text><path class="ar acc" d="M560 716 H920 V190 H862"/><text class="s acct" x="925" y="450" transform="rotate(90 925 450)">图像 token 的 embedding</text>
+</svg>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Projector</th><th>输入</th><th>输出送到哪里</th></tr></thead>
+    <tbody>
+      <tr><td class="k">主 vision projector（merger）</td><td>ViT 最后一个 block（block 26）的输出</td><td>LLM 输入序列中图像 token 的 embedding</td></tr>
+      <tr><td class="k">deepstack projector 1</td><td>ViT block 8 的输出</td><td>加到 LLM layer 0 输出的图像 token 位置</td></tr>
+      <tr><td class="k">deepstack projector 2</td><td>ViT block 16 的输出</td><td>加到 LLM layer 1 输出</td></tr>
+      <tr><td class="k">deepstack projector 3</td><td>ViT block 24 的输出</td><td>加到 LLM layer 2 输出</td></tr>
+      <tr><td class="k">audio projector</td><td>音频编码器的输出</td><td>LLM 输入序列中音频 token 的 embedding</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>图片和视频走同一条路。</b>视频每 2 帧合成一个时间 patch；图片复制成 2 帧。之后共用同一个 ViT 和同一组 projector。</li>
+    <li><b>Deepstack 是相加，不是拼接。</b>中间层特征只加到图像 token 的位置上，序列长度不变。LLM 前几层因此能拿到 ViT 浅层的细节（边缘、纹理、小字）。</li>
+    <li><b>4 个视觉 projector 结构相同：</b>2×2 合并（token 数降到 1/4）→ LayerNorm → 两层 MLP，投影到 LLM hidden size。区别只在 deepstack 的 LayerNorm 放在合并之后。</li>
+    <li><b>没核对的：</b>C4 实际用的 deepstack 层号是否也是 8 / 16 / 24，audio projector 的具体结构。</li>
+  </ul>
+  <p class="lede" style="font-size:13px">代码：imaginaire4/projects/cosmos3/vfm/models/vlm/qwen3_vl/qwen3_vl.py（merger 第 99 行，取中间层第 785 行，LLM 里相加第 915 / 942 行）。</p>
+</details>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-engine" role="tabpanel" hidden>
+<section class="card">
+  <h2>已有工作：图像数据引擎（<span class="chip o">@Haotian Zhang</span>）</h2>
+  <p>文档：<a href="https://docs.google.com/document/d/1Qls4O4vgDP42il_kxEEv1Y6m54fCMsyHHBts9-k29Rs/edit">Design Doc: Image Taxonomy Classifier</a> (2026-01)</p>
+</section>
+
+<section class="card">
+  <h2>1. Taxonomy 分类系统（旧版）</h2>
+  <ul>
+    <li><b>数据来源：</b>COYO-700M、LAION-5B、DataComp-1B 等网页图片，加上 Eagle、Nemotron VLM 等现成的 SFT 数据集。</li>
+    <li><b>两级分类：</b>5 个大类，下分 27 个小类。每张图还带元数据：文字密度、实体、语义标签、路由去向、质量等级、重平衡权重。</li>
+    <li><b>用途：</b>筛掉低价值图片；按类别把图片送进不同的处理管线；做长尾重平衡（常见类封顶，稀有类上采样）。</li>
+    <li><b>做法：</b>先用 Gemini 3 Flash 标约 15 万张作为 golden set，补齐长尾后扩到 25–30 万张，再蒸馏到 Qwen3-VL-8B，最后接 SILA 做大规模标注。我们现在用的 <code>taxonomy_tag_v0_subcategory</code> 就是它的产出。</li>
+  </ul>
+  <div class="tablewrap"><table>
+    <thead><tr><th>大类</th><th>小类举例</th></tr></thead>
+    <tbody>
+      <tr><td class="k">自然图像</td><td>人物、风景、动物、物品、食物、建筑、交通工具</td></tr>
+      <tr><td class="k">文字密集和数据可视化</td><td>信息图、图表、表格、文档、票据、流程图、幻灯片</td></tr>
+      <tr><td class="k">截图和 UI</td><td>手机 App、桌面应用、网页、代码和终端</td></tr>
+      <tr><td class="k">艺术、科学和知识</td><td>插画、科学图像（显微、医学、卫星）、地图、教育内容、历史档案</td></tr>
+      <tr><td class="k">数学和几何</td><td>公式、几何图形、函数图和坐标系</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>2. 重打 caption 和 QA 系统</h2>
+  <p>文档明确说「recaption」同时包含 caption 格式和 QA 格式，两种对预训练都必不可少。</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>图片类型</th><th>处理方式</th></tr></thead>
+    <tbody>
+      <tr><td class="k">自然图像</td><td>生成 dense caption，保留原始 alt-text 作为提示</td></tr>
+      <tr><td class="k">图表和信息图</td><td>每张生成 5–8 个 QA，题型覆盖查值、比较、最值、推理、趋势</td></tr>
+      <tr><td class="k">文档和表格</td><td>先做结构化解析（Markdown / HTML / LaTeX），再基于解析结果生成 QA</td></tr>
+      <tr><td class="k">科学图</td><td>按 15 点框架抽取信息：图类型、坐标轴、数据系列、趋势、统计量等</td></tr>
+    </tbody>
+  </table></div>
+  <h3>QA 管线（<span class="chip o">@Sameer Dharur</span>）</h3>
+<div class="figwrap"><svg class="arch" viewBox="0 0 1030 335" role="img" aria-label="QA 管线流程图">
+<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs>
+<rect class="frz" x="10" y="70" width="140" height="60" rx="8"/><text class="t" x="80" y="96">图片库</text><text class="s" x="80" y="114">按 taxonomy 分类</text><rect class="frz" x="185" y="30" width="180" height="150" rx="8"/><text class="t" x="275.0" y="54">① Teacher 出数据</text><text class="m" x="275.0" y="76">Qwen3-VL-235B</text><text class="s" x="275.0" y="102">按 taxonomy 均衡采样</text><text class="s" x="275.0" y="121">约 1000 万条 QA</text><text class="s" x="275.0" y="140">带推理过程</text><rect class="frz" x="395" y="30" width="180" height="150" rx="8"/><text class="t" x="485.0" y="54">② 蒸馏标注模型</text><text class="m" x="485.0" y="76">Qwen3-VL-8B</text><text class="s" x="485.0" y="102">学 teacher：先推理再出题</text><text class="s" x="485.0" y="121">上线门槛：比原模型好 20%</text><text class="s" x="485.0" y="140">且达到 teacher 的 90%</text><rect class="frz" x="605" y="30" width="180" height="150" rx="8"/><text class="t" x="695.0" y="54">③ 大规模标注</text><text class="m" x="695.0" y="76">蒸馏后的 Qwen3-VL-8B</text><text class="s" x="695.0" y="102">约 2–4 亿张图</text><text class="s" x="695.0" y="121">批量生成 QA</text><rect class="frz" x="815" y="30" width="180" height="150" rx="8"/><text class="t" x="905.0" y="54">④ 文本润色</text><text class="m" x="905.0" y="76">Qwen3-32B（纯文本）</text><text class="s" x="905.0" y="102">改写题目</text><text class="s" x="905.0" y="121">生成有迷惑性的干扰项</text><text class="s" x="905.0" y="140">平衡正确答案位置</text><text class="s" x="905.0" y="159">长度归一化</text><path class="ar2" d="M150 100 H183"/><text class="s" x="167" y="92">采样</text><path class="ar2" d="M365 105 H393"/><path class="ar2" d="M575 105 H603"/><path class="ar2" d="M785 105 H813"/><text class="s" x="380" y="97"></text><rect class="frz" x="195" y="215" width="160" height="50" rx="8" style="stroke-dasharray:4 3"/><text class="t" x="275" y="236">Gemini 3 Pro</text><text class="s" x="275" y="254">校验 QA 和推理过程</text><path class="ar2" d="M275 215 V182" style="stroke-dasharray:4 3"/><path class="ar2" d="M80 130 V295 H695 V182"/><text class="s" x="440" y="288">全量图片</text><rect class="trn" x="790" y="215" width="230" height="110" rx="8"/><text class="t" x="905" y="238">输出：每张图 8–12 道四选一</text><text class="s" x="905" y="260">必须基于图中可见内容</text><text class="s" x="905" y="278">每题附带：视觉证据、推理过程</text><text class="s" x="905" y="296">置信度（1–3）、难度</text><text class="s" x="905" y="314">grounding 类型、题型</text><path class="ar2" d="M905 180 V213"/>
+</svg></div>
+</section>
+
+<section class="card">
+  <h2>3. <span class="chip o">@Haotian Zhang</span> 的经验总结</h2>
+  <ul>
+    <li><b>预训练数据质量比配比重要。</b>配比在合理范围内调整，效果差别不大；小模型上最好的配比放到大模型上不一定最好。</li>
+    <li><b>不按 caption / QA 划分训练阶段。</b>caption 对跨模态对齐最有效，但不一定增加知识，可以当成 QA 的一种。</li>
+    <li><b>评测：</b>预训练用 QA 格式，所以预训练后可以直接用 VLMEvalKit 测 SFT benchmark，不需要 few-shot 评测。</li>
+  </ul>
+</section>
+
+</div>
+
+<div class="tabpanel" id="tab-yt" role="tabpanel" hidden>
+<section class="card">
+  <h2>已有工作：图文交错和视频数据（<span class="chip o">@Yatian Pang</span>、<span class="chip o">@Min Shi</span>）</h2>
+  <p>文档：<a href="https://docs.google.com/document/d/1xzmO7aMH33IKw2llIAsehWsUlfI5qD1LpdgTCDINUGA/edit">Design Doc: Interleave and Video</a> (2026-01)</p>
+</section>
+
+<section class="card">
+  <h2>1. 图文交错：网页数据管线（基于 OmniCorpus-CC）</h2>
+  <ol>
+    <li><b>从 HTML 抽正文：</b>保留文字和图片，丢掉纯文本文档。</li>
+    <li><b>文本初筛：</b>用轻量 LLM 给广告、政治、有害、NSFW 和通顺度打分。</li>
+    <li><b>去重：</b>按文本内容做 minhash。</li>
+    <li><b>图片过滤：</b>下载失败的丢掉；URL 含 icon / widget 的丢掉；宽高在 150–20000、长宽比在 1/2–2；去模糊图；OCR 出 100 个以上 token 的文档图丢掉；CLIP 相关性低的丢掉；每篇保留 3–8 张图。</li>
+    <li><b>可选：</b>长文本用 LLM 压缩；用 VLM 给每张图生成 caption 插在图前。</li>
+    <li><b>打分：</b>4 个维度各 1–5 分：文本质量、图文相关性、图文互补性、图文排布均衡；另外按 28 个子类分类，和 <span class="chip o">@Haotian Zhang</span> 的图像 taxonomy 对齐。</li>
+  </ol>
+  <h3>进展</h3>
+  <ul>
+    <li>OmniCorpus-CC-210M 已爬下 65% 以上。实际流程：原始 parquet（2.1 亿篇）→ Lance 表 → CLIP 打分 → 图片过滤（低于 0.18 删除，至少 2 张图 ≥ 0.22 才继续）→ VLM 打分。</li>
+    <li>先用 Gemini 标 30 万篇 golden set，再微调 Qwen3-VL-8B 当打分模型。打分误差降到原来的 1/2–1/3，各维度完全一致率提高 20–40 个点，子类 top-1 从 0.85 提到 0.98。</li>
+    <li>已打分 418 万篇，4 项平均分 3.95。阈值取 4.0 保留 63.1%，取 4.5 保留 30.9%。</li>
+    <li>和 NeMo 团队（Dan Su）对齐过，流程相似。还缺的关键一步是用 VLM 改写文本。</li>
+  </ul>
+  <h3>效果（2.6M 后训练，100k 预算，12 项 benchmark）</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>数据</th><th>均分</th><th>主要涨幅</th><th>主要跌幅</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Baseline</td><td>64.2</td><td>—</td><td>—</td></tr>
+      <tr><td class="k">加 OmniCorpus 交错数据</td><td>64.7（+0.5）</td><td>MathVision +3.8、CountBench +3.7、InfoVQA +2.5</td><td>DocVQA −2.1、MMMU −1.4</td></tr>
+      <tr><td class="k">加清洗后的交错数据</td><td>65.8（+1.6）</td><td>CountBench +12.5、MathVision +6.4、InfoVQA +4.1、MathVista +3.4</td><td>HallusionBench −3.3、ERQA −2.1、DocVQA −1.6</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>从视频做交错数据：</b>做了逐帧采样加帧间描述的原型。但文档的判断是，理解类预训练直接用原视频更好，这种做法更适合交错生成任务，所以优先级放低。</p>
+</section>
+
+<section class="card">
+  <h2>2. 视频数据</h2>
+  <ul>
+    <li><b>数据来源：</b>P0 是开源数据和内部的视频生成数据（另加 CR2 等物理 AI 数据）；P1 是外部采购。</li>
+    <li><b>caption 和 QA 分开用：</b>对齐和早期预训练以 caption 为主，后期预训练和 SFT 逐步提高 QA 比例。</li>
+    <li><b>文本质量：</b>老开源数据的文本质量差，要用 VLM 结合原文重新生成；之后再用更强的 VLM 过滤幻觉。</li>
+    <li><b>ViT 设计：</b>文档认为 Qwen 在 patch embed 做 2 倍时间压缩（2 帧合 1，见「模型连接图」tab）不利于精细的时间理解，建议像 Seed-VL 一样不做时间压缩。</li>
+    <li><b>评测：</b>P0 是 VideoMME、MVBench；P0.5 是 Video-MMMU、MLVU、MMVU、PerceptionTest；P1 是 Charades-STA、EgoSchema、LVBench。</li>
+    <li><b>现状：</b>iter0 预训练视频少于 50 万条，iter1 加了 200 万条，仍不到总样本的 10%，目标是 15–20%。</li>
+    <li><b>工程：</b>离线 sequence packing、固定数据加载顺序（消融才可比）、ViT 负载均衡、视频解码缓存。</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>3. <span class="chip o">@Yatian Pang</span> 的经验总结</h2>
+  <ul>
+    <li><b>预训练数据和 SFT 数据的区别主要在质量。</b>SFT 数据通常就是预训练数据经过几轮严格过滤得到的，管线基本一样。</li>
+    <li><b>按目标 benchmark 补覆盖：</b>分析 benchmark 的数据来源、题型、视频长度，按这些去收集和生成数据；再按子类找短板定向补数据。</li>
+    <li><b>先验证再调配比：</b>先确认新数据能涨目标 benchmark、不伤通用 benchmark，再去调新旧数据比例。</li>
+  </ul>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-skill" role="tabpanel" hidden>
+<nav class="subtabs" role="tablist">
+  <button role="tab" data-sub="skill-counting" aria-selected="true">计数</button>
+  <button role="tab" data-sub="skill-grounding2d" aria-selected="false">2D Grounding</button>
+  <button role="tab" data-sub="skill-referring" aria-selected="false">指代表达</button>
+  <button role="tab" data-sub="skill-3d" aria-selected="false">3D 和深度</button>
+  <button role="tab" data-sub="skill-ocr" aria-selected="false">OCR</button>
+  <button role="tab" data-sub="skill-stem" aria-selected="false">STEM 数学</button>
+  <button role="tab" data-sub="skill-chart" aria-selected="false">图表和表格</button>
+  <button role="tab" data-sub="skill-spatial" aria-selected="false">空间感知</button>
+  <button role="tab" data-sub="skill-vprompt" aria-selected="false">视觉提示</button>
+  <button role="tab" data-sub="skill-vgrounding" aria-selected="false">视频时空定位</button>
+  <button role="tab" data-sub="skill-tracking" aria-selected="false">多视角和跟踪</button>
+  <button role="tab" data-sub="skill-longvideo" aria-selected="false">长视频</button>
+  <button role="tab" data-sub="skill-sop" aria-selected="false">SOP 理解</button>
+</nav>
+<div class="subpanel" id="skill-counting" role="tabpanel">
+<section class="card">
+<h2>计数</h2>
+<p>文档：<a href="https://docs.google.com/document/d/13L3RR9yKCz070OfDhLj4pGdQS0-SMY_Sm_rz5_Qovzc/edit">Design Doc: Cosmos 3.5 2D Grounding: Counting with thinking</a> (2026-09)</p>
+<p>文档：<a href="https://docs.google.com/document/d/1ZknSO1DcTOV7RaxNHia24842KNNiuR7ku166RKXvzDQ/edit">Design Doc: Internal Counting Benchmark Hill-Climbing</a> (2026-12)</p>
+<p>作者：<span class="chip o">@Eric Chen</span>。第一份是主文档，状态 Work In Progress，有 18 个以上 tab；第二份是 12 月 4 日新开的计划文档，目前只写了动机和 benchmark 介绍，baseline 表和爬坡方向还是空的。</p>
+</section>
+<section class="card">
+<h2>目标和 benchmark</h2>
+<p>做法来自 DeepSeek 的 Thinking with Visual Primitives：先把目标物体逐个框出来（0–1000 归一化的 <code>[x1,y1,x2,y2]</code>），再把框加起来得到计数。instruct 模式只输出整数，thinking 模式的推理里写目标类别和全部框。</p>
+<ul>
+<li><b>难度两条轴</b>：L1 直接计数（有几只小熊猫）、L2 按属性/位置筛选后计数（几只在吃东西），L3 组合推理暂不做；真值数量分 0、1–10、11–20、21+ 四档。</li>
+<li><b>主 benchmark</b>：PerceptionBench 的 330 题计数子集，用官方 GPT-oss-120B judge 打分（评测使用需法务批准）。辅助：CountBenchQA（487）、PixMo-Count Test（522）、CountQA、HoloCount、TallyQA。</li>
+<li><b>内部计数 benchmark</b>（Chia-Wen 搭建，后称 MarkTally）：193 个条件、每个约 50 题，全部由代码判分、不用 judge 模型；考 Mark（每个物体点一个点）、Tally（数列表里的点）、Check/Repair/Decide 和端到端计数；约 85% 是公开数据集的真实照片，用 Claude、Gemini、GPT 复核后去掉了 379 对有争议的图题。动机是 1110 SOP 在 CountBenchQA 上已有约 91%，但模型数图中物体只对 34%，分数说不清错在哪。</li>
+<li><b>起点</b>：PerceptionBench 计数上 Cosmos3 Super instruct 23.33%、reasoning 21.52%；Kimi high 53.94%；Astra high 75.45%。Cosmos3-Nano 在自建 800 题 L1/L2 平衡集上 instruct 31.50%、thinking 26.13%，thinking 格式合规只有 56.88%，L1/L2 的 21+ 档几乎全错。</li>
+</ul>
+</section>
+<section class="card">
+<h2>数据</h2>
+<ul>
+<li><b>三类来源</b>：有计数+框、只有计数、只有框；后两类用伪标注补齐。
+<ul>
+<li>可商用：MixCount（CC BY 4.0，58.1k 合成 3D 场景，带框和 mask）、CLEVR（CC BY 4.0）、NuCLS（CC0，病理细胞核）。</li>
+<li>需法务确认：OmniCount-191（Open RAIL++-S）、TallyQA（287k QA）、PixMo-Count（36.9k）、PixMo-Points（约 223k 图）、FSC-147、Open Images、PACO-Ego4D。</li>
+</ul></li>
+<li><b>推理 trace</b>：主要用 Kimi K3 / K3.1 无条件生成，每题 4 次采样、丢掉答错的、再选简洁完整的一条；全错的题只进 instruct。参考 ERQA 经验，count-only 真值和 trace 大约按 3:1 混。另有 v2 流程：Kimi 先写 trace，再参考答案和框提示改写，Astra 审核后保留。</li>
+<li><b>0908 合并集</b>：31,780 条，其中 instruct 18,013 条、reasoning trace 13,767 条；v2/v3 trace 4,925 条（MixCount 3,054、TallyQA 848、VLMDB 801、PixMo-Points 222）。</li>
+<li><b>PerceptionBench 专项</b>：按 tag（Grid、Table、Bar Chart、Dot、Cube Stack、Arrows、Intersection Points 等）合成定向训练数据，每个 tag 初始目标 2 万条 instruct 题；后期加入 Roboflow 数据：Gemini 看带编号的框出题并选框，第二次 Gemini 复核，代码数框得到答案（例图 CC BY 4.0）。</li>
+</ul>
+</section>
+<section class="card">
+<h2>方法演进</h2>
+<ol>
+<li><b>9–10 月：蒸馏 Kimi</b>。gap 分析发现 Cosmos 的 PerceptionBench 错题里 63.5% 有"编造答案描述"，Kimi 能救回其中 50.6%，于是先蒸馏 Kimi 计数 trace（Phase 1），再用 Astra 对、Kimi 错的题超越 Kimi（Phase 2，尚无结果）。</li>
+<li><b>11 月：转向感知</b>。1110 SOP 上推理问题已基本消失，计数 trace 的收益比 0908 小，PerceptionBench 几乎不涨，于是改为先测和补感知能力。</li>
+<li><b>tag + 子问题</b>：330 题打 tag，拆成 519 个检测/点选子问题，每个跑 5 次；1110 控制模型子问题正确率 instruct 16.6%、thinking 9.1%。按 tag 逐轮（Round 1 到 R11）补数据，先补 instruct，再按 3:1 加 thinking trace。</li>
+<li><b>12 月：计数和 grounding 配对</b>。在 Cosmos 4 SOP104 上比较 count-heavy、grounding-heavy、1:1 配对三种混合，并在内部 benchmark 上试高计数数据和点标注。</li>
+</ol>
+</section>
+<section class="card">
+<h2>结果</h2>
+<div class="tablewrap"><table><thead><tr><th>实验</th><th>前</th><th>后</th><th>变化</th></tr></thead><tbody>
+<tr><td class="k">0908 合并集，PerceptionBench Count instruct</td><td>Base</td><td>23.94%</td><td>+2.12（vs Kimi K3 −13.64）</td></tr>
+<tr><td class="k">0908 合并集，PerceptionBench Count thinking</td><td>Base</td><td>23.64%</td><td>+4.55（vs Kimi K3 −29.70）</td></tr>
+<tr><td class="k">0908 合并集，CountBenchQA thinking</td><td>Base</td><td>91.38%</td><td>+10.68</td></tr>
+<tr><td class="k">0908 合并集，PixMo-Count Test thinking</td><td>Base</td><td>82.57%</td><td>+27.39</td></tr>
+<tr><td class="k">SOP104 1:1 配对，官方 Count /330（I / T）</td><td>101 / 105</td><td>118 / 133</td><td>+17 / +28</td></tr>
+<tr><td class="k">SOP104 1:1 配对，grounding /2,340（I / T）</td><td>503 / 272</td><td>972 / 454</td><td>+469 / +182</td></tr>
+<tr><td class="k">MarkTally 最终计数 thinking，+2k 高计数</td><td>114/220</td><td>124/220</td><td>+10</td></tr>
+<tr><td class="k">Roboflow 点位精确（点模型 vs 框模型）</td><td>711/2,500</td><td>1,428/2,500</td><td>+717</td></tr>
+<tr><td class="k">Roboflow 框请求正确（点模型 vs 框模型）</td><td>1,872/2,500</td><td>550/2,500</td><td>−1,322</td></tr>
+</tbody></table></div>
+<ul>
+<li>0908 合并集把 CountBenchQA 和 PixMo-Count 上与 Kimi/Astra 的差距缩小了三分之二以上，PerceptionBench 基本没缩小；加 explicit-box prompt 后 PerceptionBench thinking 到 27.58%。</li>
+<li>合并模型在未被要求时也会写框：PerceptionBench 上带框推理从 2/330 升到 138/330，但这只是格式出现率，不代表框位置对。</li>
+<li>分 tag 专项：Grid 从控制模型提高 +17.9pp（R4A，121/425），Table +33.3pp（R5A，15/30），Cube Stack +33.3pp（R4B，45/120）；Bar Chart 长期 0/45，线交点精确放置一直 0/155。</li>
+<li>1:1 配对在三种混合里计数和 grounding 都最好；thinking 三个 seed 为 133、129、122（均值 128/330）。SOP104 十个 thinking 控制的 Count 均值 32.18% ± 1.93。</li>
+</ul>
+</section>
+<section class="card">
+<h2>结论、问题和下一步</h2>
+<ul>
+<li><b>答对不等于框对</b>：多个例子答案正确但框在错误区域，或根本没写框；只有 grounding 涨的数据（grounding-heavy 多 282 个 instruct 精确放置）对官方计数是 0 增益。</li>
+<li><b>Kimi trace 质量</b>：60 图 × 4 条 = 240 条 K3 trace 中 105 条（43.8%）引用"记忆中的数据集答案"；K3.1 与参考答案一致率从 29/59 升到 45/59，但 Astra 严格 Keep 只有 2/34。教师准确率限制供给：12 月 11 日 10,089 道 K3.1 题只有 3,578 道合格，Cube Stack 为 0/499。</li>
+<li><b>混合会互相拖累</b>：随机 100k 混合 B 在 3,000 题上 instruct 932 vs 控制 957，Count 少 10、depth/3D 少 11、OCR 少 9；删掉相关的 Cell/Table 练习后 Bar 从 5/45 掉到 0/45。</li>
+<li><b>点 vs 框</b>：点训练让中心点更准，但 2,500 个明确要框的请求里有 1,689 个返回了点；对最终计数几乎无增益。高计数数据在 51–60 档仍是 5/20，117 道高计数题中 59 道仍少数。</li>
+<li><b>内部 benchmark 发现</b>：Cosmos 3.5 Super 主要卡在 Mark（标出物体），复查后发现大量 2D grounding 训练集标错；先删除错标数据集，再修正。</li>
+<li><b>下一步</b>：在同一题目和曝光下把 grounding 直接答案换成验证过的 trace，测迁移；复用同一图的行/列练习做对照。第二份文档列出的待定问题：现在有多少 2D grounding 训练数据、怎样生成针对这个 benchmark 的 QA、怎样在这个 benchmark 上做评测。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-grounding2d" role="tabpanel" hidden>
+<section class="card">
+<h2>2D Grounding</h2>
+<p>文档：<a href="https://docs.google.com/document/d/1pu_p28e7QNFczc9GxuHxz6og20nwM6Wd7-eIwL-08wM/edit">Design Doc: 2D Grounding Dataset Rinse</a> (2026-11)</p>
+<p>作者：<span class="chip o">@Paris Zhang</span></p>
+<p>Cosmos 3.5 训练集里的 2D grounding 数据只教了一种答法：0 到 1000 整数网格、JSON 列表、<code>bbox_2d</code>/<code>point_2d</code> + <code>label</code>。结果是模型不会按用户要求输出像素、表格或句子，还会把这个格式用到不该用的地方（Ultra 模型用 <code>point_2d</code> JSON 回答时间定位问题）。解决办法叫 <b>rinse</b>：保留图像，重写对话。分两种：<b>format rinse</b>（标注不动，重写问法和答案格式）和 <b>quality rinse</b>（用 AI 审核员检查、修正或标记坏框）。</p>
+<ul>
+<li>范围：82 个源数据集，全量约 <b>29.7M</b> 对话（core 25.5M、embodied pointing 1.85M、hand pose 2.31M）。</li>
+<li>开发切片：500k SOP base mixture 里的 81 个 stream，共 <b>93,661</b> 对话（占 18.7%），每次改动可用 3 小时训练验证。</li>
+<li>目标：任何能力不掉；同一模型在不同要求格式下得分一致。看 ODinW13、RoboflowDet、RefCOCO/gRefCOCO、VANTAGE 系列、RefSpatial、Where2Place 等，共 48 个 benchmark 列。</li>
+</ul>
+</section>
+<section class="card">
+<h2>数据现状与问题</h2>
+<div class="tablewrap"><table><thead><tr><th>分组（500k 切片）</th><th>Streams</th><th>对话数</th><th>内容</th></tr></thead><tbody>
+<tr><td class="k">Core，已是 rinsed_v6</td><td>47</td><td>50,120</td><td>检测、指代表达、短语 grounding、pointing、版面和文字检测</td></tr>
+<tr><td class="k">Core，仍是 _0611</td><td>24</td><td>31,602</td><td>同类任务的旧版本，改用同样本的 rinsed_v6</td></tr>
+<tr><td class="k">Embodied pointing</td><td>9</td><td>4,322</td><td>ERQA 转换、自有 pointing、embodied traces</td></tr>
+<tr><td class="k">Hand pose (Vitra)</td><td>1</td><td>7,617</td><td>手部关键点</td></tr>
+<tr><td class="k">合计</td><td>81</td><td>93,661</td><td>500k 的 18.7%</td></tr>
+</tbody></table></div>
+<ul>
+<li><b>只有一种格式</b>：约 2M 个框全是 0–1000 整数、x1,y1,x2,y2、JSON。rinsed_v6 只改了问法，没改答案形式。</li>
+<li><b>未要求的 null</b>：图中不存在的类也输出 <code>"bbox_2d": null</code>。影响 47% 的 core 对话（全量约 12.7M）；受影响 stream 中 null 4.3M 条，真实框只有 1.6M；五分之一答案全是缺席类；类别列表常超过 100 个。</li>
+<li><b>两个默认</b>：rinsed_v6 中约 1/11 的轮次没有格式指令，答案用 code fence 包裹，而有指令的轮次不包。</li>
+<li>小问题：一个 pointing 数据集有 217/1,893 条要求输出 "unknown" 标签；约 1/180 的框覆盖全图，1/50 小于图像面积万分之一。</li>
+<li>不处理：tracking、AOI 检测数据、visual prompt、OCR/文档框。</li>
+</ul>
+</section>
+<section class="card">
+<h2>方法：format rinse 与 quality rinse</h2>
+<h3>Format rinse：先归约，再渲染</h3>
+<ul>
+<li>每条对话先归约为 canonical record（图像尺寸、任务类型、每轮要求的类/短语及其 0–1000 坐标），再从零重写问题和答案。答案回解析后须与 record 误差不超过 1 个网格单位，否则丢弃（最新版 93,661 中只丢 7 条）。</li>
+<li><b>35%</b> 保持 benchmark 原 prompt 和格式（取自评测套件，裸 JSON，无 code fence，无 system prompt），防止 benchmark 分数因见得少而掉。</li>
+<li>其余 65% 按对话 id 种子独立随机抽：问法（5 种风格）、答案格式（JSON 列表、换 key、按 label 分组、纯列表、每行一个、句子、表格、tagged text 等；v8 加 YAML、XML、角点）、坐标系（0–1000、0–1 小数、像素、百分比、y 在前、xywh、中心点）、缺席类处理、输出顺序。58,990 条随机对话有 57,345 种不同首问。</li>
+<li>规则：非默认项必须在 prompt 中说明（约 10% 不说明格式，走唯一默认）；像素必须附图像尺寸；v9 起 10% 非像素 prompt 也给尺寸；只有要求时才加 code fence；Roboflow 数据只改输出要求（format only）。</li>
+<li>顺带清洗：默认删除缺席类（null 从 4.3M 降到约 52K，v9 后检测答案中少于 2K）；类别列表上限 40；每个 stream 空答案轮次 ≤10%（16% → 5% 以下）；统一大小写；删除要求 "unknown" 的对话。文本长度不到原来一半。</li>
+<li>版本：v7（11/19）→ v8（11/23，加格式和百分比）→ v9（11/24，显式 null 从 8% 降到 3%，非像素 prompt 也给尺寸）→ v10（11/24，hand pose 占位符）。生产代码在 imaginaire4 MR !17149（<code>pipelines/sila/conversation/grounding_2d_rinse</code>）。</li>
+</ul>
+<h3>Quality rinse：审核、修订、再审核</h3>
+<ul>
+<li>Reviewer（GPT-6 Astra）看画框后的图，检查类别、框范围、是否漏标；失败则 reviser（Kimi-K3）按文字反馈改框；再审核。每步 2 次审核，最多 2 轮。Reviewer 自己的框不作训练答案。</li>
+</ul>
+<h3>验证方式</h3>
+<p><b>Swap run</b>：500k mixture 只把 81 个 stream 换成 rinse 版本（同图同标注，90,638 条被重写），训练 3,072 步，与 10 个 Control 的分数区间（Control band）比较。每个版本只跑一次，1–2 分波动可能是噪声；IndustrialAOI 不计入判断。</p>
+</section>
+<section class="card">
+<h2>结果</h2>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>Control band</th><th>v7</th><th>v8</th><th>判断</th></tr></thead><tbody>
+<tr><td class="k">ODinW13</td><td>19.0–37.5</td><td>41.5</td><td>41.1</td><td>高于所有 Control（+4.0 对最高值）</td></tr>
+<tr><td class="k">RoboflowDet</td><td>27.6–32.9</td><td>33.1</td><td>34.0</td><td>高于所有 Control</td></tr>
+<tr><td class="k">VANTAGE_2DGrounding</td><td>区间内</td><td>74.8</td><td>75.6</td><td>持平</td></tr>
+<tr><td class="k">VANTAGE_2DPointing</td><td>最低 75.7</td><td>76.3</td><td>77.6</td><td>持平</td></tr>
+<tr><td class="k">CountBenchQA</td><td>区间内</td><td>92.0</td><td>92.8</td><td>持平</td></tr>
+<tr><td class="k">RefSpatial</td><td>最低 53.1</td><td>52.4</td><td>52.0</td><td>低于 band，但在本站 Control 区间（51.3–56.7）内</td></tr>
+<tr><td class="k">VANTAGE_Astro2D</td><td>最低 81.2</td><td>78.2</td><td>77.9</td><td>低约 3 分</td></tr>
+<tr><td class="k">VLADBench</td><td>最低 66.9</td><td>66.8</td><td>64.4</td><td>下降，原因已查明</td></tr>
+<tr><td class="k">AVPromptFollowingBench</td><td>最低 65.0</td><td>63.8</td><td>60.1</td><td>下降，原因已查明</td></tr>
+<tr><td class="k">VSI-Bench</td><td>最低 49.0</td><td>48.2</td><td>47.1</td><td>视为单次噪声</td></tr>
+</tbody></table></div>
+<ul>
+<li>全部列：v7 有 15 列高于 band、23 列在内、8 列低不到 1 分、2 列低超过 1 分；v8（不含 IndustrialAOI）为 10 / 22 / 3 / 5。</li>
+<li><b>ODinW13 涨分来源</b>：多类子集。PascalVOC 10.7 → 41.2，VehiclesOpenImages 19.6 → 35.8；单类子集不动。Control 在 84% 的多类图上对每个列出的类都作答，null 多于框，框也松。涨分来自去掉 null 习惯，不是新知识。</li>
+<li><b>未见格式测试</b>（533 张 ODinW13 图，9 种 prompt）：benchmark prompt 下 F1 43.6 → 59.9；<code>box_2d</code>+y 在前+新问法，格式正确率 37.7% → 99.4%，F1 8.9 → 56.9；百分比格式正确率 99.4% 但 F1 0.0（结构对，数仍是 0–1000）；XML 基本不行。说明能泛化到训过的格式族的新问法，不能泛化到没见过的坐标尺度和语法。</li>
+<li><b>Roboflow 数据</b>（87,367 条）：不 rinse 时 RoboflowDet 69.0 / ODinW13 46.5；format only 68.2 / 45.3；连指令也重写 66.6 / 44.8，下降几乎全在 label-printing 子集（42.5 → 13.7）。故选 format only。rinse 版 500k + format-only Roboflow：RoboflowDet 66.5，ODinW13 44.3。</li>
+<li><b>Quality rinse 试验</b>（4,620 条，61 个有框数据集）：直接通过 2,097（45%），修订后通过 1,113（24%），失败 1,405（30%）。指代表达失败 5%；检测失败 32%（Objects365 dense 50 条里超过 40 条失败，CrowdHuman 一半）；文字检测失败 67%，但这是 rubric 不适配（标签是转写文本）。检测中 reviser 把框数从 17,741 增到 25,047，一部分是真漏标，一部分是源数据本来就没标全。</li>
+</ul>
+</section>
+<section class="card">
+<h2>结论、问题与下一步</h2>
+<ul>
+<li><b>VLADBench 下降</b>：112 题给了图像尺寸却要 0–1000 坐标，v8 模型 72 题答成像素（Control 1 题）。rinse 数据中尺寸只和像素 prompt 一起出现，尺寸成了像素的暗示。v9 已修，训练中。</li>
+<li><b>AVPromptFollowingBench 下降</b>：模型在不允许 null 的字段（多为红绿灯）写 null，约 210/2,000 样本只因此失败，是 Control 的两倍。来源是显式 null 形式，v9 已减少比例并改形式。</li>
+<li>共同教训：一个线索如果只在一种上下文中出现，会被学成规则并用到 grounding 之外，必须让它出现在多种上下文里。</li>
+<li><b>VANTAGE_Astro2D</b>：拥挤场景（10–30 人）检出约 6.5 框，Control 约 8 框，原因未明；该 benchmark 有已知问题，暂不计入。</li>
+<li>Quality rinse 是否、在哪些任务上大规模运行尚未决定；文字检测需要单独 rubric；MR 管线目前只在本地跑过 4 行。</li>
+<li>下一步：读 v9/v10 swap run（先看 VLADBench 和 AVPromptFollowingBench）；确认后推 v8–v10 到 MR !17149；用 held-out 格式（四角多边形、0–255、TOML）重测；为 82 个数据集逐个配置，两个数据集试点，再经 Sila 全量写入 twin table 并发布到 VLM DB；把未覆盖的 5 个 stream（约 3,000 条）纳入渲染器。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-referring" role="tabpanel" hidden>
+<section class="card">
+<h2>指代表达</h2>
+<p>文档：<a href="https://docs.google.com/document/d/13YJHNTSaHswmF92Z2dN_uMu54u3SJZonw_4-jilmvlY/edit">Design Doc: 2D Referring Expression Data &amp; Capability for Smart Space</a> (2026-09)</p>
+<p>作者：<span class="chip o">@Yu Wang</span></p>
+</section>
+
+<section class="card">
+<h3>目标</h3>
+<ul>
+<li>把 smart space 场景里已有的行人检测能力扩展到<b>指代表达 + grounding</b>：给一句描述（如「穿白衬衫黑裤子、在停车场走路的人」），模型输出对应那个人的框。</li>
+<li>交付对象是 Cosmos 3.5，时间点 2026 年 9 月。数据按 Reasoner Capability Dataset Preparation SOP 准备。</li>
+<li>评测用自建的 Astro RE benchmark（627 张图），在 VLMEvalKit 的独立分支里接入。</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>交付物</th><th>位置</th><th>规模</th><th>日期</th></tr></thead><tbody>
+<tr><td class="k">训练集 astro_re/v0</td><td><code>s3://cosmos_understanding/data/astro_re/v0/</code></td><td>172,354 张图，705,688 条对话，22 GB</td><td>2026-09-19</td></tr>
+<tr><td class="k">Benchmark astro_re_bench/v0</td><td><code>s3://cosmos_understanding/benchmark/astro_re_bench/v0/</code>（待上传）</td><td>627 张图，18,502 条对话</td><td>2026-09-23</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card">
+<h3>数据：来源和统计</h3>
+<ul>
+<li>来源是内部 IVA 监控类视频/图像目录，共 44 个目录，分 8 类场景：会议场馆（9）、办公/实验室（7）、零售（6）、食堂/咖啡（5）、棚拍（5）、停车场（4）、机场（4）、街道/行车（4，含 KITTI 和 dashcam）。</li>
+<li>目标几何（中位数）：面积占图 1.41%，宽 61、高 226，宽高比 0.26，基本是直立的人。尺寸分布：tiny（&lt;0.1%）4.6%，small（0.1–1%）36.1%，medium（1–5%）45.9%，large（&gt;5%）13.4%。</li>
+<li>相机多为固定机位平视，目标中心集中在图像竖直中线略上方。</li>
+<li>表达长度中位数 8 词 / 44 字符；每图中位数 3 条，p95 为 10，最多 39。</li>
+<li>705,688 条表达中去重后 318,464 条（45.1%），词表 2,373 词；最常见的 "person in blue shirt seated at table" 重复 1,311 次。</li>
+<li>拥挤度低：62.7% 的目标与同图其他目标无重叠，只有 0.52% 与邻居 IoU 超过 0.5。</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>场景</th><th>表达数</th><th>每图条数</th></tr></thead><tbody>
+<tr><td class="k">会议场馆</td><td>148,577</td><td>5.8</td></tr>
+<tr><td class="k">零售</td><td>109,330</td><td>4.6</td></tr>
+<tr><td class="k">办公/实验室</td><td>105,150</td><td>3.4</td></tr>
+<tr><td class="k">食堂/咖啡</td><td>103,971</td><td>4.7</td></tr>
+<tr><td class="k">机场</td><td>94,934</td><td>5.8</td></tr>
+<tr><td class="k">棚拍</td><td>66,957</td><td>2.7</td></tr>
+<tr><td class="k">停车场</td><td>39,637</td><td>2.1</td></tr>
+<tr><td class="k">街道/行车</td><td>37,132</td><td>3.4</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card">
+<h3>生成管线和数据格式</h3>
+<p>两条自动标注管线都在 <code>nvidia_tao_ds/auto_label</code> 下；本文训练数据来自第二条。</p>
+<ul>
+<li><b>image_grounding</b>（caption → 框）：Step 0 用 VLM 清洗 caption 并抽出带空间上下文的名词短语；Step 1 每张图一次 VLM 调用，同时定位所有短语，每条最多 10 个像素框加置信度，截断时用正则兜底。定位是走量的通用 grounding。</li>
+<li><b>image_referring_expression</b>（基于已有 2D 检测框）：
+<ol>
+<li>Step 0：给 VLM 列出 KITTI 框，每个目标生成一句 &lt;15 词的区分性描述（颜色 + 类别 + 恰好一个区分细节：位置、与邻居关系或动作）。</li>
+<li>Step 1：生成整图 caption，不猜拍摄地点。</li>
+<li>Step 2：合并前两步，让 VLM 按共同属性分组，输出一条短语对应多个框的 grounding。</li>
+<li>Step 3（可选）：VLM 复核，只做 KEEP / REMOVE / UPDATE 框，不加框、不改短语；框全被删的表达直接丢弃。</li>
+<li>Step 4：去歧义。同图里可能指向同一人的一组表达整组删除；以画面位置为主要线索的（"右上角"、"左数第二个"）删除；不可定位的（"person"、"几乎看不见的小人"）删除。</li>
+</ol></li>
+<li><b>格式</b>：<code>astro_re/v0/texts/{uid}.json</code> + <code>media/{uid}_image_0.jpg</code>。一个 JSON 存该图的所有 QA，每条是独立对话，平均 4 条共享一张图。</li>
+<li>system prompt 固定为 "You are a helpful assistant."；user prompt 模板为 "Locate the person that fits the description: &lt;RE&gt;. Report bbox coordinates in JSON format…"，坐标归一化到 0–1000；回答形如 <code>[{"bbox_2d": [x1,y1,x2,y2]}]</code>。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>结果、局限和下一步</h3>
+<ul>
+<li><b>文档里没有训练前后的分数。</b>"Fine-tuning on the delivered corpus" 一节只有标题、内容为空，因此没有 before / after / delta 可填。</li>
+<li>Benchmark 的 627 张图先用 Astra 打伪标签，再送 DF 人工修正（batch_4），预计 09/30 完成；评测代码在 VLMEvalKit 的 <code>yuw/astro_re</code> 分支。</li>
+<li>局限：只覆盖"人"这一类；场景来自较老的固定机位 IVA 数据（2018–2022），拥挤度低、表达模板化程度高（去重率 45.1%，词表 2,373 词）；小目标（tiny + small）约占 40%。</li>
+<li>下一步：上传 benchmark 到 S3，完成人工修正，在 Cosmos 3.5 上跑微调并补齐结果。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-3d" role="tabpanel" hidden>
+<section class="card">
+<h2>3D 和深度</h2>
+<p>文档：<a href="https://docs.google.com/document/d/1bf_XNhHNzWPaGqqsck1pxH5r0unraxf5w2UlENbjHgY/edit">Design Doc: 3D Grounding and Metric Depth Rinsing for Cosmos Reasoner</a> (2026-12)</p>
+<p>作者：<span class="chip o">@Yang Fu</span></p>
+<p><b>一句话结论：</b>两套 rinse 后的数据集都保留用于训练，但两项研究都没有产出可以晋级的 checkpoint。模型学会了新的输出格式，3D 数值的准确度却没有跟着提高。</p>
+</section>
+<section class="card">
+<h2>目标和评测</h2>
+<ul>
+<li><b>rinse 是什么：</b>图像和原始标注不变，只改提问方式和回答格式（措辞、单位、精度、schema、相机内参 K 的写法），让模型在没见过的格式下也能给出正确的 3D 数值。</li>
+<li><b>两个任务：</b>3D grounding（MR !17606，策略 <code>g3d_fmt_v2</code>）和 metric depth（MR !17830，策略 <code>md_fmt_v1</code>）。</li>
+<li><b>评测分三条线：</b>(1) 原格式下的同域精度：WildDet3D-Bench AP3D-dist、Omni3D ARKitScenes AP15/25/50、MetricDepthMini10p 五源 δ₁ / AbsRel；(2) 跨任务回归，改 grounding 时看 depth，反之亦然；(3) 锁定的格式 probe，格式合规和物理精度分开打分。</li>
+<li><b>原则：</b>所有数值转换都用确定性算术加显式精度规则，不让 LLM 改写 3D 标注；每条改写都要能反推回源数值，反推失败就保留原文。</li>
+</ul>
+</section>
+<section class="card">
+<h2>数据</h2>
+<h3>3D grounding（g3d_fmt_v2，12 月 3 日发布）</h3>
+<ul>
+<li>9 个来源：Coohom（2 part）、Omni3D、WildDet3D essential（box / category / referring）、WildDet3D synthetic（box / category / referring）。共 <b>4,031,210</b> 行、403,126 个 text shard；按权重混合后是 952,972 条对话。</li>
+<li>35.03%（1,411,972）逐字节保留原文，64.97%（2,619,238）改写，其中 402,383 条不说明格式，2,216,855 条明确写出格式。round-trip 失败 0 条。</li>
+<li>改写维度：提问风格（指令 / 问句 / 简短 / 带上下文）；容器（标准 JSON / 换 key 名 / 分组 JSON / 按行 / CSV）；深度和尺寸单位 m 70% / cm 30%；角度 radpi 50% / 度 35% / 弧度 15%；K 用归一化矩阵、列表或像素值；条件框 xyxy 或 xywh。</li>
+<li>投影中心可以落在图外，不做 clamp。像素 K 必须能精确反推回源精度，做不到就退回归一化 K。</li>
+</ul>
+<h3>Metric depth（md_fmt_v1，12 月 7 日选定）</h3>
+<ul>
+<li>输入 1,040,000 条：top-up 676,692 条 Z + 347,308 条实测距离，clean Arm C v2 10,493 条 Z + 5,507 条距离。</li>
+<li>计划保留 50%（519,049），另有 5,164 条（0.4965%）因 guard 不通过退回原文；改写成功 515,787 条，其中 37,369 条拆成两轮对话。</li>
+<li>改写维度：任务 Z / 射线距离 R / 相机坐标 XYZ / 推导点间距 / 远近排序（80/6/5/5/4）；坐标写法 uv / n1000 / n1 / rc；单位 m / cm / mm / ft / in；容器 records / values / map / tsv / wrapped；点数 1–10。</li>
+<li>每条对话只用一个量化 grid；推导量的误差必须在 5% 以内，否则退回原文。fallback 主要集中在排序任务：计划 13,687 条，实际只交付 10,272 条。</li>
+<li>发布后回读：104,003 个 text TAR 的 SHA-256 全部吻合，没有重新上传任何媒体。</li>
+</ul>
+</section>
+<section class="card">
+<h2>训练设置</h2>
+<ul>
+<li>从 <code>iter_000064981</code> 热启动，训练 4,560 步，8 节点 × 4 GB300，LR 5e-6，warmup 300 步；两组 seed：0/1993 和 1/1994。</li>
+<li>Grounding 实验：SOP 混合中把 canonical grounding 文本换成 v2。只有 req1 的 seed 0 有匹配的对照组。</li>
+<li>Depth 实验：两个 arm 都用 v2 grounding，只把 top-up 和 Arm C v2 的文本换成 md_fmt_v1。</li>
+<li>格式 probe：图像在前，greedy 解码。Grounding probe 分 A/B/C 三组；depth probe 用 DDAD、ETH3D、iBims-1、nuScenes、SUN RGB-D 的 900 张图、1,000 道题，共 4,992 次提问。</li>
+</ul>
+</section>
+<section class="card">
+<h2>结果</h2>
+<div class="tablewrap"><table><thead><tr><th>指标</th><th>rinse 前</th><th>rinse 后</th><th>变化</th></tr></thead><tbody>
+<tr><td class="k">Grounding s0 · WildDet3D AP3D-dist（主指标）</td><td>29.60</td><td>29.56</td><td>−0.04（90% 区间 [−2.81, +2.73]）</td></tr>
+<tr><td class="k">Grounding s0 · per-annotation AP3D-dist</td><td>29.57</td><td>30.38</td><td>+0.81</td></tr>
+<tr><td class="k">Grounding s0 · ARKitScenes AP3D@15</td><td>65.46</td><td>66.49</td><td>+1.03</td></tr>
+<tr><td class="k">Grounding s0 · 五源 depth δ₁</td><td>79.08</td><td>82.74</td><td>+3.66</td></tr>
+<tr><td class="k">Grounding probe B · 按没见过的措辞照做</td><td>153 / 2,100</td><td>1,277 / 2,100</td><td>+1,124</td></tr>
+<tr><td class="k">Grounding probe C · 与标注接近（long / compact / brief，各 600）</td><td>6 / 8 / 6</td><td>71 / 69 / 74</td><td>解析率已到 600/600，但接近标注的只有 69–74 条</td></tr>
+<tr><td class="k">Depth · 五源 δ₁（s0 / s1）</td><td>84.73 / 85.40</td><td>85.39 / 84.30</td><td>+0.66 / −1.10</td></tr>
+<tr><td class="k">Depth · ARKitScenes AP15（s0 / s1）</td><td>67.1188 / 66.9310</td><td>66.7100 / 66.0928</td><td>两个 seed 都下降</td></tr>
+<tr><td class="k">Depth probe M-B · 十值数组严格合规 %（s0 / s1）</td><td>0 / 0</td><td>100 / 100</td><td>+100</td></tr>
+<tr><td class="k">Depth probe M-C/Z · 严格合规 %（s0 / s1）</td><td>0 / 0</td><td>83.5 / 88.0</td><td>+83.5 / +88.0</td></tr>
+<tr><td class="k">Depth probe M-C/R · 严格合规 %（s0 / s1）</td><td>0 / 0</td><td>98.8 / 97.1</td><td>+98.8 / +97.1</td></tr>
+<tr><td class="k">v1 · M-A → M-B δ₁（s0 / s1）</td><td>85.38 / 84.38</td><td>82.90 / 82.56</td><td>−2.48 / −1.82（上限 −1）</td></tr>
+<tr><td class="k">v1 · M-C/span δ₁（s0 / s1）</td><td>—</td><td>23.19 / 20.67</td><td>AbsRel 47.80 / 50.50</td></tr>
+</tbody></table></div>
+<p>Depth 候选模型在 60 项注册检查里只过了 29 项，挂了 31 项。M-C/Z 的语义覆盖率是 83.5% / 88.2%，没达到 99% 的门槛。改格式后的物理误差在三种呈现方式下都超出预算。</p>
+<p>v1.1 重设计反而更差：五源平均 δ₁ 是 83.955（v1 为 84.845，clean 为 85.065），M-C/R 严格合规跌到 0 / 15.1%。v1.1 同时改了好几处（例如把 "Return" 改成 "Emit"、删掉单轮 range 示例），所以分不清是哪处导致的。</p>
+</section>
+<section class="card">
+<h2>结论、问题和下一步</h2>
+<ul>
+<li><b>结论：</b>格式跟随大幅提升，3D 精度没有提升。Grounding 主指标 AP 变化 −0.04，基本没动；depth 一个 seed 涨、一个 seed 跌，AP15 两个 seed 都下降。两份数据集保留，checkpoint 都不晋级。</li>
+<li><b>评测有效性问题：</b>depth 候选模型的两个 seed 分别把已经答过的 2,492 和 1,724 道题重复提交，违反了只答一次的规则，单凭这一点就不能晋级。Grounding 的匹配对照只有一个 seed，而且训练用的文本早于最终的措辞修改。</li>
+<li><b>过度多样化的风险：</b>改写维度一次变太多，可能让某些措辞和容器绑死，或者丢掉有用的组合。每次只改一个维度。</li>
+<li><b>数据局限：</b>排序任务的 fallback 损耗很大；粗单位换算时，有 174 个直接 Z 和 392 个实测距离超过 5% 误差；probe 和训练图可能有相邻帧或同一场景。</li>
+<li><b>下一步：</b>用只能写一次的首答日志、禁止重复提交来重跑 depth 对比；grounding 的对照和候选放进同一次打分、跑两个 seed，并评测最终的 polished 文本；按 family / 任务 / 单位 / grid 统计 guard 损耗；抽出两个包共用的 journal、fragment selector 和发布校验，物理解码器继续各写各的；之后试多视角位姿（pose）。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-ocr" role="tabpanel" hidden>
+<section class="card">
+<h2>OCR</h2>
+<p>文档：<a href="https://docs.google.com/document/d/1LIeX4mAdSLKyG9Vb_0wsWLdZ55-r-ot2xrMZX12OJXw/edit">Design Doc : OCR Dataset Construction and OCRBench_v2 Improvement</a> (2026-05)</p>
+<p>作者：<span class="chip o">@Ruipu Luo</span>　状态：Work In Progress（2026-05-21 创建，Reviewer 中 Tsung-Yi 于 6 月 11 日留了评论，其余未 review）</p>
+<p>一句话：用「数据飞轮」把 STVQA 改造成 OCRBench_v2 风格的数据，OCRBench_v2 En Overall 从 <b>54.54 涨到 58.34（+3.80 pp）</b>。</p>
+</section>
+<section class="card">
+<h2>目标与 benchmark</h2>
+<ul>
+<li>给 Valley-stage2 做一份 OCR 子 mixture，图像域和任务类型都对齐 OCRBench_v2，看能否在 pre-exp019-003 baseline（54.54）上提升 OCRBench_v2 English Overall。</li>
+<li>建立可复用的数据飞轮：域相似度选数据 → GPT-5.5 按图补任务 → OCR 专家模型校验；原始专项数据另走 AI-judge ≥4 过滤。目标是同时提升数量和质量，不必每个数据集单独写一条管线。</li>
+<li>相似度只用于「域对齐」和「泄漏审计」，不当作泄漏证据。五个候选集的 exact source / media / 图像-问题-答案重合全部为 0 / 0 / 0。</li>
+</ul>
+</section>
+<section class="card">
+<h2>数据与飞轮流程</h2>
+<p><b>选数据</b>：<code>combined_score = 0.5 × media_score + 0.5 × task_score</code>，两项分别按 OCRBench_v2 的场景数和任务数加权。</p>
+<div class="tablewrap"><table><thead><tr><th>数据集</th><th>media</th><th>task</th><th>combined</th><th>说明</th></tr></thead><tbody>
+<tr><td class="k">STVQA_31k</td><td>0.691</td><td>0.537</td><td><b>0.614</b></td><td>最高，选作构造主线</td></tr>
+<tr><td class="k">olmOCR-mix-documents</td><td>0.688</td><td>0.528</td><td>0.608</td><td>全页文档里最对齐</td></tr>
+<tr><td class="k">DoclingMatix</td><td>0.690</td><td>0.518</td><td>0.604</td><td>任务偏 page / table 解析</td></tr>
+<tr><td class="k">Bentham</td><td>0.655</td><td>0.528</td><td>0.591</td><td>手写手稿，对齐弱</td></tr>
+<tr><td class="k">latex_ocr_236k</td><td>0.657</td><td>0.513</td><td>0.585</td><td>只有公式 OCR</td></tr>
+</tbody></table></div>
+<p><b>飞轮三步</b>：</p>
+<ol>
+<li>域相似度选数据：按上表挑 combined_score 最高的候选。</li>
+<li>GPT-5.5 按图构造：STVQA 原本只有短答案识别 QA。GPT-5.5 看图补出它缺的 OCRBench 任务：text grounding（0–1000 归一化 (x1,y1,x2,y2)）、text spotting（词级 xmin,ymin,xmax,ymax,text）、给定框的 fine-grained recognition、VQA with position（{"answer","bbox"} JSON）、KIE。输出是严格 JSON（sample_is_usable、scene、visible_text_summary、synthesis_potential、qa_pairs），任务和场景从白名单里选；另有 GPT verifier 检查答案是否真在图中、框是否贴紧。原 STVQA 对话只作为辅助上下文。</li>
+<li>OCR 专家校验：PaddleOCR-VL 校验带位置的任务。grounding / VQA-with-position 找到更好的框就替换，找不到就保留原 QA；spotting 只保留匹配或修正后的行，找不到的丢弃；其他任务不动。</li>
+</ol>
+<div class="tablewrap"><table><thead><tr><th>项目</th><th>数值</th></tr></thead><tbody>
+<tr><td class="k">STVQA 样本 / 可用样本</td><td>29,869 / 29,190</td></tr>
+<tr><td class="k">QA 对（624 → 625）</td><td>102,287 → 99,654</td></tr>
+<tr><td class="k">任务分布（624）</td><td>text recognition 28.00%、fine-grained 15.34%、grounding 14.32%、VQA with position 13.69%、counting 12.87%、KIE 8.00%、spotting 5.58%、reasoning VQA 1.21%</td></tr>
+<tr><td class="k">grounding / VQA 送检（conf &lt; 0.9 或框被标记）</td><td>24,349：修正 13,269，未匹配保留 11,080</td></tr>
+<tr><td class="k">spotting 低置信行</td><td>4,813：保留 3,078，丢弃 1,735（spotting 从 5,711 降到 3,078 行）</td></tr>
+</tbody></table></div>
+<p>典型错误：「UBS」招牌的 grounding 框 GPT 给的是 (944,101,996,132)，和真实文字 IoU = 0；PaddleOCR-VL 以 match_score 1.0 改成 (938,183,990,218)。</p>
+</section>
+<section class="card">
+<h2>结果（OCRBench_v2 En Overall，baseline 003 = 54.54）</h2>
+<div class="tablewrap"><table><thead><tr><th>实验 / 数据</th><th>之前（003）</th><th>之后</th><th>Δ</th></tr></thead><tbody>
+<tr><td class="k">622 原始 STVQA_31k</td><td>54.54</td><td>54.28</td><td>−0.26</td></tr>
+<tr><td class="k">624 GPT-5.5 构造</td><td>54.54</td><td>57.07</td><td>+2.53</td></tr>
+<tr><td class="k">625 624 + PaddleOCR-VL 校验</td><td>54.54</td><td><b>58.34</b></td><td><b>+3.80</b></td></tr>
+<tr><td class="k">619 olmocr_mix 原始 → 629 过滤</td><td>54.54</td><td>54.30 → 54.61</td><td>−0.24 → +0.07</td></tr>
+<tr><td class="k">606 DoclingMatix 原始 → 627 过滤</td><td>54.54</td><td>53.94 → 54.10</td><td>−0.60 → −0.44</td></tr>
+<tr><td class="k">614 latex_ocr_236k 原始 → 628 过滤</td><td>54.54</td><td>53.75 → 54.85</td><td>−0.79 → +0.31</td></tr>
+<tr><td class="k">609 Bentham（未做过滤）</td><td>54.54</td><td>53.79</td><td>−0.75</td></tr>
+</tbody></table></div>
+<h3>主线各子项 Δ（相对 003，pp）</h3>
+<div class="tablewrap"><table><thead><tr><th>子项</th><th>622</th><th>624</th><th>625</th></tr></thead><tbody>
+<tr><td class="k">text spotting</td><td>−3.68</td><td>+10.53</td><td><b>+15.40</b></td></tr>
+<tr><td class="k">text grounding</td><td>−1.03</td><td>+6.91</td><td><b>+12.61</b></td></tr>
+<tr><td class="k">fine-grained text recognition</td><td>+4.30</td><td>+8.72</td><td>+9.68</td></tr>
+<tr><td class="k">text counting</td><td>+8.90</td><td>+13.41</td><td>+11.66</td></tr>
+<tr><td class="k">chart parsing</td><td>−2.23</td><td>+15.22</td><td>+11.74</td></tr>
+<tr><td class="k">formula recognition</td><td>+0.25</td><td>+0.50</td><td>+3.00</td></tr>
+<tr><td class="k">full-page OCR</td><td>−4.23</td><td>−5.67</td><td>+0.96</td></tr>
+</tbody></table></div>
+<p>专项数据过滤后最大的单项提升：629 full-page OCR 55.34 → 72.95（+17.61，原始 619 是 +10.81；Qwen3-VL-8B-Instruct 上限是 +29.51）；628 formula recognition +4.50 → +6.75，chart parsing +0.75 → +11.61。</p>
+</section>
+<section class="card">
+<h2>结论、问题与下一步</h2>
+<ul>
+<li>三步叠加有效：原始 STVQA 只说明图像域对；GPT 构造补上缺的任务类型（+2.79 vs 622）；校验修正定位，把 full-page OCR 从退步拉回正值（625 比 624 再 +1.27）。625 有 6 个以上子项涨 10 pp 以上，其他子项退步都不超过约 1 pp。</li>
+<li>原始专项数据（606 / 614 / 619 / 609）的大面积退步主要是数据噪声，不是域不匹配：AI-judge ≥4 过滤后三组都比原始好，629 和 628 超过 baseline。</li>
+<li>过滤解决不了的问题：629 的 text spotting 仍是 −4.39（数据本身没有词级框），math QA 反而从 −2.34 变成 −7.31；628 的 table parsing 从 −4.11 加深到 −7.68；627 过滤掉了 DoclingMatix 原本的 chart / counting / math 收益（chart +12.09 → +7.08，counting +8.73 → +0.43），是唯一没过 baseline 的过滤组，table parsing −4.83 不能只用噪声解释。</li>
+<li>624 阶段 full-page OCR −5.67、table parsing −4.53，说明格式对了之后，定位和阅读顺序质量仍要靠校验。</li>
+<li>下一步：把飞轮用到 olmOCR-mix-documents（0.608）和 DoclingMatix（0.604）；Bentham 本批没做过滤重跑，作者判断过滤能减少退步，但因对齐分排第 4/5，单靠它不太可能过 baseline。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-stem" role="tabpanel" hidden>
+<section class="card">
+<h2>STEM 数学</h2>
+<p>文档：<a href="https://docs.google.com/document/d/198AcN3DGgKt_1EZCwmbo8C3_8mVKYSn2Ov4V4GFiU1g/edit">[Report] Cosmos VLM Pre-training Domain Improvements: STEM - Iter 1</a> (2026-03)</p>
+<p>文档：<a href="https://docs.google.com/document/d/1F1Ggk8PWwCvRm9V2aVniuEy1lznyLWoAExQ1iztzBMk/edit">Design Doc: Game Plan for improving STEM scores on VLM pre-training [Sameer Dharur]</a> (2026-04)</p>
+<p>作者：<span class="chip o">@Yufan Huang</span> <span class="chip o">@Sameer Dharur</span></p>
+<p>一句话：纯文本数学数据（MuMath）让 MathVerse-Mini <b>41.5 → 55.2（+13.7）</b>、MathVision <b>31.6 → 42.6（+11.0）</b>；程序化合成的 Mathgen-v1 只有在带推理过程监督时才有用，/no_think Instruct 四项 STEM 平均 <b>46.42 → 49.64</b>。</p>
+</section>
+
+<section class="card">
+<h3>目标与 benchmark</h3>
+<ul>
+<li>起因：2B Cosmos-Nemotron VLM 退步最严重的是数学推理类 benchmark（MathVision、MathVista），比 Qwen baseline 低约 8 个百分点。</li>
+<li>Yufan 的 Iter 1 目标 benchmark：MMMU、MMMU-Pro、MathVistaMini、MathVision、MathVerse-Mini、LogicVista；同时跟踪 AI2D、DocVQA、OCRBench_v2 等通用指标。baseline 是 pre_exp019_002。</li>
+<li>Sameer 的计划按 Reasoner 数据 SOP：在 1M 样本的 Cosmos 8B post-training 配方上加 100k 定向数学数据，主要看 MathVista Mini 和 MathVision，后期扩到 15 个 benchmark。</li>
+<li>评测设置：temperature=0，presence_penalty=1.5，max_tokens=4096，enable_thinking=false，外加一条 "/no_think Answer directly and concisely…" 的 system prompt。原因是 served checkpoint 不遵守 enable_thinking=false，不加这条会大量超时和截断。</li>
+<li>Sanity check：只在 MathVista 或 MathVision 上训练的 8B 模型几乎能完全过拟合对应 benchmark，说明评测设置和 VLMEvalKit 是正常的。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>数据</h3>
+<p><b>Iter 1（tal_stem，Yufan）</b></p>
+<div class="tablewrap"><table><thead><tr><th>Data mix</th><th>内容</th><th>样本数</th></tr></thead><tbody>
+<tr><td class="k">Mix 1（最佳）</td><td>tal_stem 里最大的两个数学集：tal_stem_mumath + tal_stem_mumath_code（纯文本）</td><td>1,350,499</td></tr>
+<tr><td class="k">Mix 2</td><td>全部 12 个 tal_stem 子集（ck12、cmmath、OCR 手写/教材、scq5k、solidgeo、mumath 等）</td><td>1,559,284</td></tr>
+<tr><td class="k">Mix 3</td><td>只取多模态子集：cmmath、ocr_chn_hw_train、ocr_k12_textbook、ocr_math_hw_digpen</td><td>107,282</td></tr>
+</tbody></table></div>
+<p>MuMath 对同一道题给出多种解法和思路；MuMath-Code 用 Python 代码解题，代码里把数学推理写得很清楚，相当于另一种视角。</p>
+<p><b>Game Plan（Sameer）</b>：三条路线是开源数据、程序化生成、Rinse/增强现有数据（第三条推到 P2）。</p>
+<div class="tablewrap"><table><thead><tr><th>数据集</th><th>来源</th><th>规模</th><th>说明</th></tr></thead><tbody>
+<tr><td class="k">MultiMath</td><td>公开</td><td>1.19M</td><td>K-12 图文数学题，带 caption 和逐步解答；实验用 100k 分层子样本</td></tr>
+<tr><td class="k">MathNet</td><td>公开</td><td>30.6K（图 3,740 / 文本 24,282）</td><td>奥赛级题目，47 个国家、17 种语言，多步推理为主</td></tr>
+<tr><td class="k">Mathgen-v0</td><td>程序化合成</td><td>10M</td><td>46 类数学推理，Python 直接渲染图、模板生成 QA，答案有程序化真值</td></tr>
+<tr><td class="k">Mathgen-Paraphrased</td><td>合成 + LLM 改写</td><td>100k</td><td>用 Qwen3-VL-30B-A3B 的文本部分改写问题，答案 0 行改变；词级 Jaccard 均值 0.54，模板数从约 1.1–1.2k 扩到约 3.6–4.0k</td></tr>
+<tr><td class="k">Mathgen-v1</td><td>程序化合成</td><td>100k（全量 10M 已生成）</td><td>一图一问；目标改为 &lt;think&gt; Step 1… &lt;/think&gt; + 答案，步骤来自 solver 元数据；MCQ 与开放题混合；用 Qwen3.6-35B-A3B 改写；修了几何图和角度标注的渲染问题</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card">
+<h3>结果</h3>
+<p><b>Iter 1：相对 baseline pre_exp019_002（STEM 相关项）</b></p>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>Baseline</th><th>Mix 1</th><th>Mix 2</th><th>Mix 3</th></tr></thead><tbody>
+<tr><td class="k">MathVision</td><td>31.6</td><td><b>42.6（+11.0）</b></td><td>40.0（+8.4）</td><td>33.7（+2.1）</td></tr>
+<tr><td class="k">MathVerse-Mini</td><td>41.5</td><td><b>55.2（+13.7）</b></td><td>46.1（+4.6）</td><td>43.9（+2.4）</td></tr>
+<tr><td class="k">LogicVista</td><td>39.6</td><td>46.1（+6.5）</td><td>45.4（+5.8）</td><td>43.9（+4.3）</td></tr>
+<tr><td class="k">MathVistaMini</td><td>68.1</td><td>70.0（+1.9）</td><td>69.2（+1.1）</td><td>68.4（+0.3）</td></tr>
+<tr><td class="k">MMMU-Pro-V</td><td>33.2</td><td>36.9（+3.7）</td><td>36.7（+3.5）</td><td>32.7（−0.5）</td></tr>
+<tr><td class="k">MMMU-Pro-10c</td><td>33.6</td><td>33.8（+0.2）</td><td>34.9（+1.3）</td><td>35.6（+2.0）</td></tr>
+<tr><td class="k">MMMU</td><td>61.4</td><td>59.8（−1.6）</td><td>60.7（−0.7）</td><td>61.3（−0.1）</td></tr>
+<tr><td class="k">HallusionBench</td><td>47.0</td><td>50.1（+3.1）</td><td>46.6（−0.4）</td><td>49.0（+2.0）</td></tr>
+<tr><td class="k">DocVQA_VAL</td><td>89.9</td><td>88.8（−1.1）</td><td>87.8（−2.1）</td><td>88.6（−1.3）</td></tr>
+</tbody></table></div>
+<p><b>Game Plan：100k 定向数据消融（相对 1M baseline）</b></p>
+<ul>
+<li>只有 MathNet 在两个 benchmark 上都涨：MathVision 整体 +2.5（combinatorics +6.5、combinatorial geometry +6.2、metric geometry-length +4.7）；MathVista Mini 多个类别小幅正向（numeric commonsense +2.8、logical reasoning +2.7、geometry problem solving +1.9）。总体分数图表在文档里是图片，文字中没有给出。</li>
+<li>MultiMath：MathVista 上 logical reasoning +5.4，但 geometry reasoning −9.2、geometry problem solving −10.1。</li>
+<li>Mathgen-v0 是负结果，MathVision 上 statistics −19.0、logic −16.0、arithmetic −14.3；Paraphrased 版本在 MathVista 上 VQA +3.9、figure QA +3.7，但 geometry problem solving −6.7、algebraic reasoning −5.3，仍不及 baseline。</li>
+</ul>
+<p><b>Mathgen-v1（15 项 benchmark 扫描，STEM 项）</b></p>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>之前</th><th>之后</th></tr></thead><tbody>
+<tr><td class="k">MathVista Mini</td><td>69.9</td><td>71.3</td></tr>
+<tr><td class="k">MathVision</td><td>39.4</td><td>42.0</td></tr>
+<tr><td class="k">MathVerse Mini</td><td>39.0</td><td><b>45.9</b></td></tr>
+<tr><td class="k">LogicVista</td><td>37.4</td><td>39.4</td></tr>
+</tbody></table></div>
+<p><b>训练格式 × 评测模式（四项 STEM 平均）</b></p>
+<div class="tablewrap"><table><thead><tr><th>训练格式</th><th>Regular Instruct</th><th>/no_think Instruct</th><th>Thinking</th></tr></thead><tbody>
+<tr><td class="k">Base</td><td>46.06</td><td>46.42</td><td>47.03</td></tr>
+<tr><td class="k">Mathgen-v1 Reasoning</td><td>46.82</td><td><b>49.64</b></td><td>46.81</td></tr>
+<tr><td class="k">Mathgen-v1 Mixed</td><td>44.57</td><td>39.04</td><td>45.34</td></tr>
+<tr><td class="k">Mathgen-v1 Instruct</td><td>44.73</td><td>39.70</td><td>44.84</td></tr>
+</tbody></table></div>
+<p>Prompt 影响（Reasoning checkpoint，相对 Base 平均 Δ）：benchmark 自定义 prompt 把增益从 +1.69 拉到 +3.22；/no_think system prompt 把增益从 +0.40 拉到 +3.22，四项 benchmark 都是正向。截断率变化（如 MathVision /no_think 21.6% → 25.8%）不是结果的主因。</p>
+</section>
+
+<section class="card">
+<h3>结论与下一步</h3>
+<ul>
+<li>Iter 1：纯文本数学题对数学类 benchmark 帮助最大，模型看得懂图，缺的是解题能力；但纯数学数据会让 MMMU 略降（−1.6）。加入 ck12 多领域数据（Mix 2）MMMU 稍好，但数学增益变小。只用多模态子集（Mix 3）三组里最差，可能是数据量太少、且多模态数据不如纯文本有用。</li>
+<li>Game Plan：数据来源和类别对齐比「是不是数学数据」更重要。小而富含多步推理的 MathNet（约 28k）带来广泛提升；Mathgen-v0 只教会局部视觉读数和计数，丢了定理选择、代数建模和多步几何推理。</li>
+<li>Mathgen-v1 只在 Reasoning 监督下有效；answer-only（/no_think Δ −7.38）和 50/50 Mixed（/no_think Δ −8.04）都明显变差。</li>
+<li>下一步：把 Mathgen-v1 扩到 10M 并放进下一轮大规模预训练（对齐 Qwen3-VL 合成数学数据量）；用去重和 AI judge 提升推理轨迹质量；统一各 benchmark 的评测设置；补齐 MathVision 等的长尾视觉类别。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-chart" role="tabpanel" hidden>
+<section class="card">
+<h2>图表和表格</h2>
+<p>文档：<a href="https://docs.google.com/document/d/1iNhIDxPDF_3pV6nYoPG0NMPEnnq4Ssd5_my2VIpoyKI/edit">Design Doc: ChartVerse/SA-RxnDiagram Data Ablation Experiment-exp739-744-HaoYuan</a> (2026-06)</p>
+<p>文档：<a href="https://docs.google.com/document/d/1ASIxMODbGP7HXO9BgV0g6fYzjqj7m7hfA1AiciGv7cs/edit">Design Doc: Table Media and QA Data Generation via a Code-Based Pipeline-HaoYuan</a> (2026-06)</p>
+<p>文档：<a href="https://docs.google.com/document/d/1B1n3ztEXGTW2T_-aEch6-IAf1VT3v15yoai8VSuoQ5g/edit">Design Doc: Analysis about pretrain data ocr bench drop a lot</a> (2026-09)</p>
+<p>作者：<span class="chip o">@Hao Yuan</span></p>
+</section>
+
+<section class="card">
+<h3>目标与 benchmark</h3>
+<ul>
+<li><b>ChartVerse</b>：验证 ChartVerse 图表 QA 数据是否有效，以及哪种答案格式（短答案、summary、完整 CoT、压缩 CoT、混合）收益最大；附带一组 SA-RxnDiagram（化学反应图）消融，补齐预训练数据里完全没有的反应图理解能力。</li>
+<li><b>表格</b>：现有数据里图表样本有 1–2M，表格只有 120k。用代码生成 ground truth，再渲染表格图像并合成 QA，目标是提高表格占比，且数据没有幻觉。</li>
+<li><b>OCR 掉点分析</b>：表格 QA（table_v1、table_v2_no_zhcount）、表格解析、公式 QA、公式解析、ChartVerse 六个数据集（约 <b>5.58M</b> 样本）单独在 Level 3 post-train 里都涨分，但合并进 Level 1 预训练后 OCRBench v2 掉了约 6 pp，要区分评测解析问题和真实能力退化。</li>
+<li>评测统一用 SOP 的 13 项 benchmark：MMMU、MathVista、MathVision、MMB-EN、MMB-CN、HallBench、InfoVQA、DocVQA、AI2D、CountBench、ERQA、OCRBench（v2）及 Mean。SOP V1 基线为 003，SOP V2 基线为 0611。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>数据与方法</h3>
+<p><b>ChartVerse</b>（HF 公开集 ChartVerse-SFT-600K / 1.8M）：每组 600k 样本，比较不同答案格式。</p>
+<div class="tablewrap"><table><thead><tr><th>实验</th><th>答案格式</th><th>规模</th></tr></thead><tbody>
+<tr><td class="k">739</td><td>Short Answer</td><td>600k</td></tr>
+<tr><td class="k">740</td><td>Summary + Short Answer</td><td>600k</td></tr>
+<tr><td class="k">741</td><td>Full Answer（CoT + Summary + Short Answer）</td><td>600k</td></tr>
+<tr><td class="k">744</td><td>改写后的压缩 CoT</td><td>600k</td></tr>
+<tr><td class="k">745</td><td>短答案与压缩 CoT 50:50 混合</td><td>600k</td></tr>
+<tr><td class="k">746</td><td>同 745，但在问题里加模式信号</td><td>600k</td></tr>
+<tr><td class="k">1.8M</td><td>ChartVerse 1.8M 全部（难 + 易）的短答案</td><td>1.8M</td></tr>
+</tbody></table></div>
+<p>746 的信号：短答案加 "Answer with the final value only."，压缩 CoT 加 "Briefly work out the answer, then state it."。最终交付的是短答案版，605,967 张图 / 605,967 条对话。</p>
+<p><b>SA-RxnDiagram</b>（HF 公开集 SA-RxnDiagram-15k）：15,400 张文献反应图，COCO 风格密集标注（48,255 个反应、约 165K 个区域）。转成无 CoT 的直答 QA，7 类任务共 103,052 条：反应计数、结构计数、聚合计数、整图解析、产物 grounding（0–1000 归一化 xyxy）、列出条件、条件查找。每类任务 5 个改写模板，按 sha256 确定性选择。</p>
+<p><b>代码生成表格</b>：代码先算出答案，再渲染表格图像和 QA。</p>
+<div class="tablewrap"><table><thead><tr><th>阶段</th><th>图像</th><th>QA</th></tr></thead><tbody>
+<tr><td class="k">原始合成（英 / 中）</td><td>500,044（374,356 / 124,336）</td><td>2.4M（1.8M / 0.6M）</td></tr>
+<tr><td class="k">校验后（英 / 中）</td><td>453,170（339,420 / 113,750）</td><td>1.8M（1.3M / 0.4M）</td></tr>
+</tbody></table></div>
+<ul>
+<li>Harness V1 修复：两阶段重复执行结果不一致（改为阶段一存 pkl）、代码执行成功率只有 33%（修 sandbox bug）、答案与表格数值不一致（数字归一化）。</li>
+<li>Harness V2 修复：目录文件过多（分桶）、全目录扫描（加队列）、失败图无限重试（跳过）、代码死循环（加超时）、chunk 太大被 monitor 杀掉（缩小 chunk）。</li>
+<li>交付三份：table_v1（805,095 图 / 805,095 对话）、table_v2_no_zhcount（805,095 / 1,019,618）、table_parse_v1（476,514 / 476,514）。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>结果</h3>
+<p><b>ChartVerse，SOP V1（基线 003）</b></p>
+<div class="tablewrap"><table><thead><tr><th>实验</th><th>Mean</th><th>MMMU</th><th>HallBench</th><th>InfoVQA</th><th>CountBench</th><th>ERQA</th><th>OCRBench</th></tr></thead><tbody>
+<tr><td class="k">003 基线</td><td>63.7</td><td>59.3</td><td>47.9</td><td>71.1</td><td>65.5</td><td>37.8</td><td>54.5</td></tr>
+<tr><td class="k">739 短答案</td><td>65.6（+1.9）</td><td>63.6（+4.3）</td><td>49.5（+1.6）</td><td>73.7（+2.6）</td><td>73.7（+8.2）</td><td>40.0（+2.2）</td><td>55.2（+0.7）</td></tr>
+<tr><td class="k">740 Summary</td><td>64.7（+1.0）</td><td>54.2（−5.1）</td><td>46.6（−1.3）</td><td>72.9（+1.8）</td><td>74.1（+8.6）</td><td>38.8（+1.0）</td><td>-</td></tr>
+<tr><td class="k">741 完整 CoT</td><td>65.1（+1.4）</td><td>61.7（+2.4）</td><td>45.3（−2.6）</td><td>73.3（+2.2）</td><td>75.2（+9.7）</td><td>41.5（+3.7）</td><td>54.6（+0.1）</td></tr>
+<tr><td class="k">744 压缩 CoT</td><td>65.4（+1.7）</td><td>67.0（+7.7）</td><td>47.9（0.0）</td><td>72.3（+1.2）</td><td>72.5（+7.0）</td><td>42.0（+4.2）</td><td>54.2（−0.3）</td></tr>
+<tr><td class="k">746 混合 + 信号</td><td><b>65.7（+2.0）</b></td><td>66.9（+7.6）</td><td>45.7（−2.2）</td><td>74.1（+3.0）</td><td>77.2（+11.7）</td><td>38.2（+0.4）</td><td>54.3（−0.2）</td></tr>
+</tbody></table></div>
+<p>745（无信号 50:50 混合）在所有 benchmark 上崩溃，输出被截断，原因是推理时冒出训练数据里没有的 &lt;think&gt; token。HallBench 随训练答案变长单调下降：739 平均输出长度 11 → 49.5，744 为 1,205 → 47.9，740 为 2,804 → 46.6，741 为 16,371 → 45.3。</p>
+
+<p><b>SOP V2（基线 0611）：ChartVerse、SA-RxnDiagram、表格</b></p>
+<div class="tablewrap"><table><thead><tr><th>实验</th><th>Mean</th><th>MMMU</th><th>InfoVQA</th><th>CountBench</th><th>OCRBench</th></tr></thead><tbody>
+<tr><td class="k">0611 基线</td><td>60.8</td><td>48.7</td><td>68.4</td><td>87.9</td><td>50.0</td></tr>
+<tr><td class="k">ChartVerse short（600k）</td><td>61.4（+0.6）</td><td>48.6（−0.1）</td><td>70.6（+2.2）</td><td>87.5（−0.4）</td><td>51.3（+1.3）</td></tr>
+<tr><td class="k">ChartVerse short-cot</td><td>61.2（+0.4）</td><td>48.9（+0.2）</td><td>69.8（+1.4）</td><td>88.9（+1.0）</td><td>51.3（+1.3）</td></tr>
+<tr><td class="k">ChartVerse mixed</td><td>61.0（+0.2）</td><td>47.8（−0.9）</td><td>69.8（+1.4）</td><td>88.5（+0.6）</td><td>52.2（+2.2）</td></tr>
+<tr><td class="k">ChartVerse 1.8M</td><td>61.1（+0.3）</td><td>47.3（−1.4）</td><td>69.3（+0.9）</td><td>87.5（−0.4）</td><td>52.0（+2.0）</td></tr>
+<tr><td class="k">SA-RxnDiagram 100k</td><td>61.3（+0.5）</td><td>47.1（−1.6）</td><td>70.3（+1.9）</td><td>87.5（−0.4）</td><td>53.1（+3.1）</td></tr>
+<tr><td class="k">table-v1</td><td>61.4（+0.6）</td><td>47.7（−1.0）</td><td>70.2（+1.8）</td><td>88.3（+0.4）</td><td>52.2（+2.2）</td></tr>
+<tr><td class="k">table-v2</td><td><b>61.7（+0.9）</b></td><td>48.4（−0.3）</td><td>70.4（+2.0）</td><td>84.2（−3.7）</td><td>53.1（+3.1）</td></tr>
+<tr><td class="k">table-v2-no-howmany</td><td>61.2（+0.4）</td><td>46.1（−2.6）</td><td>70.3（+1.9）</td><td>87.5（−0.4）</td><td>52.9（+2.9）</td></tr>
+<tr><td class="k">table-v2-nozhcount</td><td>61.2（+0.4）</td><td>47.9（−0.8）</td><td>69.8（+1.4）</td><td>87.5（−0.4）</td><td>52.7（+2.7）</td></tr>
+<tr><td class="k">table-v2-zh-tallqa</td><td>61.4（+0.6）</td><td>45.7（−3.0）</td><td>70.6（+2.2）</td><td>89.3（+1.4）</td><td>53.7（+3.0）</td></tr>
+<tr><td class="k">table-parsing</td><td>61.5（+0.7）</td><td>48.9（+0.2）</td><td>69.8（+1.4）</td><td>87.7（−0.2）</td><td>52.8（+2.8）</td></tr>
+</tbody></table></div>
+<p>table-v2 的 CountBench 掉 3.7：有 27 个样本（约 4 pp）模型稳定多数 1。去掉 "how many" / 「几个·多少个·多少种」类样本（共 196,223 条，18.4%）后 +1 错误从 40 降到 17；只去掉中文计数样本也是 17。</p>
+
+<p><b>预训练合并后 OCR 掉点（Level 1：nst vs nst-hao）</b></p>
+<div class="tablewrap"><table><thead><tr><th>指标</th><th>nst</th><th>nst-hao（加六个数据集）</th><th>Δ</th></tr></thead><tbody>
+<tr><td class="k">Avg（13 项）</td><td>57.1</td><td>55.6</td><td>−1.4</td></tr>
+<tr><td class="k">HallBench</td><td>39.3</td><td>35.8</td><td>−3.5</td></tr>
+<tr><td class="k">ERQA</td><td>39.5</td><td>37.0</td><td>−2.5</td></tr>
+<tr><td class="k">CountBench</td><td>86.9</td><td>87.9</td><td>+1.0</td></tr>
+<tr><td class="k">OCRBench</td><td>57.0</td><td>50.9</td><td><b>−6.1</b></td></tr>
+</tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>OCRBench v2 EN 差距拆解</th><th>相对 nst</th><th>收回</th></tr></thead><tbody>
+<tr><td class="k">原始评测器</td><td>−6.03 pp</td><td>0</td></tr>
+<tr><td class="k">对称修复 bbox 解析</td><td>≈−4.63 pp</td><td>+1.40 pp</td></tr>
+<tr><td class="k">再加 schema 归一化</td><td>≈−3.34 pp</td><td>共 +2.69 pp</td></tr>
+</tbody></table></div>
+<ul>
+<li>修复解析后剩余 4.60 pp 差距里，Relationship Extraction 贡献 2.84；其中 Field Mapping 从 72.76 掉到 32.47（300 题，占该项退化的 76.1%）。key/value 格式错误贡献 +1.43。</li>
+<li>按图像外观分：照片/扫描件差距 −7.16，数字渲染图 −1.85。</li>
+<li>同样六个数据集在 SOP2.1 post-train 里混合：均匀采样 Mean 61.16（+0.61）、OCRv2 54.82（+3.64）；按数据量采样 Mean 61.43（+0.88）、OCRv2 53.78（+2.6）。</li>
+<li>短答案（≤20 字符）占比：基础数据 6.8%，六个新数据集 52.0%；新数据的短答案里 99.97% 没有任何简短作答约束（基础数据为 74.0%）。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>结论与下一步</h3>
+<ul>
+<li>ChartVerse 有效，主要涨 InfoVQA 和 CountBench。只用 600k 难样本，扩到 1.8M 加易样本收益有限。后续训练选短答案格式：SOP V2 上短答案最好，也更稳定、幻觉更少。短答案偏感知/OCR，压缩 CoT 偏推理（MMMU、ERQA）。</li>
+<li>两种格式无信号混合会让模型不稳定（745 崩溃）；加模式信号的 746 在 SOP V1 上 Mean 最高，但 HallBench、DocVQA、MMB-CN 有退步。训练数据里没有 &lt;think&gt;，推理时仍会出现，难题上更多（MathVision 8–11%）。</li>
+<li>SA-RxnDiagram：Mean +0.5，OCRBench +3.1、InfoVQA +1.9、MathVista +1.5，主要退步是 MMMU −1.6。</li>
+<li>表格：中文计数问题只出现在表格里、没有自然图像计数（英文自然计数有 147,600 条，中文 0），把计数表示带偏，导致自然图像上系统性 +1。把 TallyQA 翻译成中文（约 5k，占 5%）和 table v2 一起训，CountBench 反而 +1.4。</li>
+<li>OCR 掉点：约 2.69 pp 来自评测解析和 schema，剩余约 3.34 pp 是真实退化，且是选择性的（Element parsing 仍为正）。最可能的原因是六个数据集合并后改变了任务路由和输出策略（大量无约束短答案），可能还叠加合成图到真实图的域偏移。单个 Level 3 实验都复现不了，说明不是某个数据集单独有毒。</li>
+<li>局限：Level 1 用的是 table_v2 和 formula_v1，与 Level 3 的 table_v2_no_zhcount、formula_v3_en 不同，存在配方版本混淆；nst-hao 的 checkpoint 因配额规则被删，prompt 澄清和合成化真实图两组验证被卡住。</li>
+<li>对 SOP2.1 的建议：Level 3 除了收益门槛还要加安全门槛（受保护的 benchmark 切片、raw / robust / schema 归一化三种分数、输出长度与 schema 监控、合成/真实域分桶、多模型风险共识）；进入 Level 1 前必须做与 Level 1 完全同配方、同训练轨迹的 Level 2 合并验证。</li>
+<li>验证计划：P0 用统一协议评测修正版六数据集 Level 1 checkpoint，并把 OCRBench 拆成合成/真实/噪声/密集等桶；P1 做对齐轨迹的 Level 2 合并实验，看早中晚 checkpoint；P2 做按表格/公式/图表家族的 leave-one-out 消融，再调配比或课程。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-spatial" role="tabpanel" hidden>
+<section class="card">
+<h2>空间感知</h2>
+<p>文档：<a href="https://docs.google.com/document/d/1c5EEH9nLbLZv-8CdeZ0RhunyfdZ_GbtI_QXR_0gIQAg/edit">Design: Evaluating and Improving Spatial Perception with S-Space</a> (2026-09)</p>
+<p>文档：<a href="https://docs.google.com/document/d/1WlERSjtM00i0XaRcy79w63ldIJOGxZKuRyu4ORHXpqg/edit">Design Doc: Cosmos Reasoner Spatial Intelligence SDG</a> (2026-03)</p>
+<p>作者：<span class="chip o">@Ruipu Luo</span> <span class="chip o">@Hao Yuan</span> <span class="chip o">@Sameer Dharur</span>（S-Space）；<span class="chip o">@Shun Zhang</span> <span class="chip o">@Jingyi Jin</span>（SDG）</p>
+<p>一句话：用 S-Space 线性探针诊断空间感知，baseline 在 COCO-1800 上 <b>88.11%</b>，落后 Molmo2-ER（93.4%）<b>5.29 pp</b>，短板集中在远近（distance）轴；七个 Molmo2-ER 数据源的消融里，RefSpatial 把 COCO-1800 提到 <b>90.67%（+2.56）</b>。</p>
+</section>
+<section class="card">
+<h3>目标与 benchmark</h3>
+<ul>
+<li>S-Space 冻结模型，只在每一层的 hidden state 上训一个线性分类器，看空间关系能不能被线性读出、在哪一层最强、后面的层还留不留得住。它是诊断信号，不替代任务 benchmark。</li>
+<li>三个轴：水平（左/右）、竖直（上/下）、距离（近/远）。每个关系用 5 个 prompt 模板 × 2 种物体顺序，减少措辞和顺序捷径。</li>
+<li>文档请求的决定：把 COCO-6000 → COCO-1800 的精确复现定为空间诊断 baseline；批准一个小规模 embodied-reasoning（ER）数据试点，重点是深度、遮挡和视角相关监督；扩量前要求 held-out S-Space 提升、下游 benchmark 一致、通用 VLM 质量没有明显退步。</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>组成</th><th>设定</th></tr></thead><tbody>
+<tr><td class="k">探针训练集</td><td>COCO-6000：每轴 2,000 对；每轴 20,000 条、共 60,000 条探针样本</td></tr>
+<tr><td class="k">Held-out 测试</td><td>COCO-1800：每轴 600 对</td></tr>
+<tr><td class="k">泄漏控制</td><td>训练 / 验证图像零重叠</td></tr>
+<tr><td class="k">选层规则</td><td>先看准确率，再看最差轴，平手取更浅的层</td></tr>
+<tr><td class="k">外部迁移读数</td><td>SpatialTunnel-1200、EmbSpatial-1200、CV-Bench-1250</td></tr>
+</tbody></table></div>
+</section>
+<section class="card">
+<h3>数据与方法</h3>
+<ul>
+<li><b>参考配方 Molmo2-ER</b>（约 4B，从 Molmo2-4B mid-training 初始化）：ER stage 1 用新 ER 语料 + 8% Tulu-3，20K 步；stage 2 用 46% ER + 46% 原 Molmo2 + 8% Tulu-3，1.5K 步。官方语料合计 12.5M，其中 ER 部分包括图像 embodied QA 1.3M、pointing 780K、video embodied QA 703K、multi-image / ego–exo 700K、abstract reasoning 150K、detection 100K。</li>
+<li>MolmoAct2-Pretrain 和 MolmoAct2 在 COCO-1800 上都约 92.2%，低于 Molmo2-ER，文档据此判断空间提升主要来自 ER 阶段而不是 action 阶段，应先复现 ER 数据，再考虑 action expert。</li>
+<li><b>七数据集消融</b>：GRiD-3D、SAT、CLEVR、VSI、RoboPoint、SenseNova、RefSpatial 各整理成约 100K 条对话，分别加进同一 post-training 配方，各跑 8,500 步。评测覆盖 12 个 Cosmos Core benchmark、4 个 S-Space 读数和 27 个空间/视频任务（共登记 216 个结果）。</li>
+<li><b>错误驱动的数据需求</b>：重叠/细长框 → pointing 加框感知的关系 QA；遮挡 → 遮挡多的检测和 pointing；视角下的上下 → 相机系与世界系对比样本；远近混淆 → 带难负例的深度排序 QA；间隔小的样本 → 按几何间隔做 curriculum。</li>
+<li><b>真实照片空间 QA 试点（300 张）</b>：SigLIP2 粗筛 → Qwen2.5-VL-7B 细筛和候选实体 → SenseNova-Vision-7B-MoT 做检测、分割、相对深度 → 规则生成 2.5D 关系图 → Qwen 写描述，只做到 QA-ready，不生成 QA。200 张调阈值、100 张冻结验收；建议门槛为粗筛有用图召回 ≥98%、已接受关系 precision ≥95%。SenseNova 权重的许可需另行确认。</li>
+<li><b>仿真 SDG（Shun Zhang、Jingyi Jin）</b>：在 Isaac Sim 里渲染 SAGE（10,000 场景）和 SceneSmith（210 场景）共 10,210 个室内场景，按场景几何自动生成精确答案的空间 QA（最近物体、深度/距离估计、相对方向、深度排序、物体/房间尺寸、相机运动、grounding 等），估算约 10.6M 条。目标 benchmark 是 RynnBrain-Bench 和 SPAR-Bench。</li>
+</ul>
+</section>
+<section class="card">
+<h3>结果</h3>
+<p><b>COCO-1800 模型对比</b>（外部模型分数来自 S-Space 报告，baseline 是本组精确复现）：</p>
+<div class="tablewrap"><table><thead><tr><th>模型</th><th>最佳准确率</th><th>正确 / 1,800</th><th>相对 baseline</th></tr></thead><tbody>
+<tr><td class="k">Molmo2-ER</td><td>93.4%</td><td>1,681</td><td>+5.29 pp</td></tr>
+<tr><td class="k">MolmoAct2</td><td>92.2%</td><td>1,659</td><td>+4.09 pp</td></tr>
+<tr><td class="k">MolmoAct2-Pretrain</td><td>92.2%</td><td>1,660</td><td>+4.09 pp</td></tr>
+<tr><td class="k">Qwen3.6-27B</td><td>91.8%</td><td>1,652</td><td>+3.69 pp</td></tr>
+<tr><td class="k">Qwen3.5-4B</td><td>88.8%</td><td>1,599</td><td>+0.69 pp</td></tr>
+<tr><td class="k">我们的 baseline（L30）</td><td>88.11%</td><td>1,586</td><td>—</td></tr>
+</tbody></table></div>
+<p><b>Baseline 分轴（L30）</b>：水平 97.67%（586/600）、竖直 92.17%（553/600）、距离 <b>74.50%</b>（447/600）；最后一层 L53 只有 50.17%（903/1,800），接近随机。</p>
+<p><b>七数据集消融的 S-Space 读数</b>（分数 %，括号内为相对 0611 baseline 的 pp）：</p>
+<div class="tablewrap"><table><thead><tr><th>数据集</th><th>COCO-1800</th><th>SpatialTunnel</th><th>EmbSpatial</th><th>CV-Bench-1250</th></tr></thead><tbody>
+<tr><td class="k">0611 baseline</td><td>88.11</td><td>84.00</td><td>83.33</td><td>83.84</td></tr>
+<tr><td class="k">GRiD-3D</td><td>87.39 (−0.72)</td><td>85.42 (+1.42)</td><td>84.58 (+1.25)</td><td>81.76 (−2.08)</td></tr>
+<tr><td class="k">SAT</td><td>88.00 (−0.11)</td><td>85.42 (+1.42)</td><td>85.50 (+2.17)</td><td>82.32 (−1.52)</td></tr>
+<tr><td class="k">CLEVR</td><td>88.11 (0.00)</td><td>85.17 (+1.17)</td><td>85.00 (+1.67)</td><td>82.00 (−1.84)</td></tr>
+<tr><td class="k">VSI</td><td>87.72 (−0.39)</td><td>88.33 (+4.33)</td><td><b>88.00 (+4.67)</b></td><td>84.96 (+1.12)</td></tr>
+<tr><td class="k">RoboPoint</td><td>86.94 (−1.17)</td><td>85.75 (+1.75)</td><td>85.75 (+2.42)</td><td>83.28 (−0.56)</td></tr>
+<tr><td class="k">SenseNova</td><td>87.44 (−0.67)</td><td>84.42 (+0.42)</td><td>86.75 (+3.42)</td><td>85.12 (+1.28)</td></tr>
+<tr><td class="k">RefSpatial</td><td><b>90.67 (+2.56)</b></td><td><b>92.75 (+8.75)</b></td><td>85.58 (+2.25)</td><td><b>88.40 (+4.56)</b></td></tr>
+</tbody></table></div>
+<p>直接作答的空间任务里，RefSpatial 在 CVBench（84.42%）、BlinkDepth（80.65%）、RoboSpatialHome（59.71%）领先；SenseNova 在 CosmosERQA（42.25%）、SparBench（44.41%）、MindCube tiny（49.62%）领先。仿真 SDG 文档目前没有真实的训练前后分数（时间线里的提升数字是模板示例）。</p>
+</section>
+<section class="card">
+<h3>结论与下一步</h3>
+<ul>
+<li>baseline 整体不差（离 Qwen3.5-4B 只差 13 对），真正的差距在 ER 系列模型；最大短板是距离轴，最强表征在中间层，只看最后一层会严重低估。</li>
+<li>消融的优先级：RefSpatial 式的几何监督和 SenseNova 式的空间推理，作为后续 mixture 的重点。</li>
+<li>有效性提醒：S-Space 用的是历史 0611 step-7800 baseline，Cosmos Core 和空间/视频套件用的是历史 0903 baseline，没有重跑同初始化、不加数据的对照；部分 3D/视频结果有截断或解析问题，RefSpatial benchmark 全零需要查原始输出。差异只能看方向，不能当作因果提升。</li>
+<li>计划的 ablation：A0 精确复现 → A1 只加深度排序 QA → A2 加 pointing 和检测 → A3 加 multi-image / ego–exo → A4 合并加 rehearsal → A5 再加后层辅助 loss。数据配比建议先用 30–40% 新 ER、50–60% 现有多模态、8–10% 文本 rehearsal，ER 内部先偏重距离/深度。</li>
+<li>验收门槛：G1 最佳层整体 +2.0 pp 以上；G2 距离轴 +5.0 pp 以上且水平/竖直退步不超过 1 pp；G3 至少 5 个相邻层在最佳值 1 pp 以内；G4 三个外部读数方向一致（已测，待审）；G5 通用 VLM 回归套件无明显退步。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-vprompt" role="tabpanel" hidden>
+<section class="card">
+<h2>视觉提示</h2>
+<p>文档：<a href="https://docs.google.com/document/d/1YkR5zG0rcX1pQt4o8jv8FX9Pf_jmdH0J4AOuE3Rzff8/edit">Design Doc: Cosmos 3.5 2D Grounding: Visual Prompts</a> (2026-09)</p>
+<p>作者：<span class="chip o">@Paris Zhang</span></p>
+<p>一句话：把公开 VP 数据清洗、重渲染后交付给 10 月 1 日的 Cosmos 3.5 批次（751,468 张图，864,743 条对话）；本地 SOP 上内部 VP probe <b>+8.9 pp</b>，VP-Bench Stage 1 <b>+3.8 pp</b>。</p>
+</section>
+
+<section class="card">
+<h3>目标与 benchmark</h3>
+<ul>
+<li>视觉提示 = 画在图上的标记（点、圆、框、mask、箭头、涂鸦、轨迹、带编号的 set-of-marks），用来告诉模型问题指的是哪里。它是指代表达的反方向：区域 → 文字。目标是 2026-11-15 前在 Cosmos 3.5 上具备这项能力。</li>
+<li>能力按两条轴组织：<b>层级</b>决定 benchmark 分层，<b>标记类型</b>（8 种）用来检查训练数据覆盖。
+<ol>
+<li>L1 标记感知：问题只关于标记本身（几个、什么颜色/形状、终点坐标）。</li>
+<li>L2 标记指向的理解：标记选中区域，回答关于该区域（局部描述、局部 VQA、多标记相对关系、SoM 编号 grounding）。</li>
+<li>L3 标记辅助推理：标记是空间/具身推理的输入（选可行轨迹、两点谁更近/更亮、跨视角对应）。</li>
+</ol></li>
+<li>Benchmark：L1 用内部 probe（基于 Angie Hu 的 ERQA 代码，答案可程序判定）；L2 主榜为 VPBench、VP-Bench、MDVP-Bench、PointQA、ViP-Bench、SoM-Bench；L3 迁移看 ERQA 和 BLINK 中带标记的子任务，并拆分有/无标记两组。</li>
+<li>VPBench 显示标记颜色、形状、大小、字体会让榜单排名变动几个点，所以训练时随机化渲染风格，评测沿用各 benchmark 自己的风格。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>数据与方法</h3>
+<ul>
+<li>标记一律画进图里（新 media key），文字按外观指代（"the red box"、"marker 2"）；坐标作为答案时用 0–1000 归一化的 <code>bbox_2d</code> / <code>point_2d</code>。每个任务 12 个 prompt 模板。</li>
+<li><b>P0</b>：接入可商用的公开 VP 数据（SoM-LLaVA、PixMo-Points、Visual Genome、Pix2Cap-COCO、GranD-f、AS-V2、PointQA 等），并重新检查 VLM DB 中已有数据，把原本用坐标表示区域的数据重渲染成画出的标记或改写成 VP 问题（如 refspatial、paco_lvis、ERQA factory 轨迹、DROID/molmo 轨迹）。</li>
+<li><b>P1</b>：从已有检测/指代数据反向构造（画框、问文字，无需新标注）；再复用图像做自动标注，补充开放式 L2/L3 任务。</li>
+<li><b>P2</b>：非商用许可的数据集（Osprey、MDVP-Instruct 等），需法务确认后才考虑。</li>
+<li>Round 1（9 月 14 日）：SoM-LLaVA、PointQA、Describe Anything，共 446,152 条对话。Round 2（9 月 16 日）：Visual Genome、Pix2Cap-COCO、Molmo 轨迹、PixMo-Points、DAM PACO-LVIS、erqa_robopoint、ERQA factory 轨迹，共约 1.3M 条对话。</li>
+<li>内部 probe 扩展到 probe_v2：330 张图，每图 2–4 题，10 种颜色，任务类型包括颜色、计数、形状、编号、关系、方向、大小、点是否在内、终点等。</li>
+<li>质量过滤：用 GPT-6 Astra 和 GPT-6.1 Sol 做 AI judge，检查答案正确性、目标可见性、标记可辨识度和问题清晰度。SoM-LLaVA 只有 <b>32.2%</b> 的 QA 通过；40,573 条辅助标记任务删掉 5,515 条；原始 DAM 清洗后入库 65,664 行。</li>
+<li>最终交付：8 个数据集等权混合（SoM-LLaVA、DAM、PointQA、Visual Genome、PixMo points、molmo 轨迹、DAM-PACO、PixMo explanations），judge 过滤后的 QA 加上标记计数/类型辅助任务；RoboPoint、Pix2Cap 和未改动的 ERQA factory 导出不纳入。10 月 6 日清洗后共 751,468 张图、864,743 条对话。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>结果</h3>
+<p>本地 SOP（10 月 2 日）：control 训练 3,200 iter，候选在 baseline mix 上加 20,480 条样本训练 3,840 iter；exact-match，thinking off，每图 2,048 token。JP = 只用 judge 过滤后的 QA；JPS = 再加辅助标记任务（交付配置）。这些消融用的是早期 judge 过滤数据，早于 10 月 6 日的清洗。</p>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>之前（control，10 次均值 ± std）</th><th>JP（seed 0 / 1）</th><th>之后 JPS（seed 0 / 1）</th><th>Δ（JPS 均值）</th></tr></thead><tbody>
+<tr><td class="k">内部 VP probe v2.4</td><td>80.2 ± 0.9</td><td>85.7 / 88.8</td><td>90.0 / 88.2</td><td><b>+8.9</b></td></tr>
+<tr><td class="k">Probe 留出任务族</td><td>82.1 ± 0.7</td><td>89.7 / 90.6</td><td>88.3 / 89.7</td><td><b>+6.9</b></td></tr>
+<tr><td class="k">VP-Bench Stage 1</td><td>82.8 ± 0.7</td><td>86.7 / 86.4</td><td>87.4 / 85.7</td><td><b>+3.8</b></td></tr>
+<tr><td class="k">VPBench overall</td><td>68.8 ± 0.6</td><td>69.9 / 70.4</td><td>69.8 / 70.0</td><td>+1.1</td></tr>
+<tr><td class="k">VPBench semantic correspondence</td><td>49.1 ± 1.1</td><td>52.8 / 52.3</td><td>52.7 / 52.2</td><td>+3.4</td></tr>
+<tr><td class="k">VPBench relative depth</td><td>80.4 ± 0.5</td><td>80.0 / 81.1</td><td>79.9 / 80.6</td><td>−0.2</td></tr>
+<tr><td class="k">ERQA</td><td>46.2 ± 1.0</td><td>47.5 / 48.5</td><td>47.2 / 47.2</td><td>+1.0</td></tr>
+<tr><td class="k">BLINK（带视觉提示）</td><td>68.0 ± 0.8</td><td>71.2 / 68.2</td><td>68.1 / 68.7</td><td>+0.4</td></tr>
+</tbody></table></div>
+<p>留出任务族指排除 count 和 shape 后的 8 个任务族（这两类有辅助任务直接监督）。</p>
+<p>BenchService 更大范围评测（JPS seed 0，单 seed 对 10 个 control）：</p>
+<div class="tablewrap"><table><thead><tr><th>Benchmark</th><th>Control 均值</th><th>JPS seed 0</th><th>Δ</th></tr></thead><tbody>
+<tr><td class="k">CosmosERQA</td><td>46.95</td><td>49.50</td><td>+2.55</td></tr>
+<tr><td class="k">HallusionBench</td><td>50.73</td><td>54.45</td><td>+3.72</td></tr>
+<tr><td class="k">LingoQA</td><td>70.14</td><td>73.60</td><td>+3.46</td></tr>
+</tbody></table></div>
+<p>更早的 Round 1+2 单数据集消融（9 月 17 日）里，ERQA probe bench（57 题）control 为 53.9 ± 2.5，11 个数据集按量混合到 70.2，单数据集里 Molmo 轨迹最高（70.2）；参考模型 Gemini-3.8-flash 为 94.7、GPT-6-astra 为 82.5。</p>
+</section>
+
+<section class="card">
+<h3>结论与下一步</h3>
+<ul>
+<li>Judge 过滤没有丢掉公开 VP benchmark 上的收益；提升最大的是 VP-Bench Stage 1 和 semantic correspondence，relative depth 基本不变。</li>
+<li>辅助标记任务对识别标记类型特别有用：probe 的 shape 分数加辅助任务为 99.1 / 95.5，不加为 79.3 / 90.1，因此交付中保留。</li>
+<li>提升能延伸到 probe 的留出任务族；ERQA 和 BLINK 上的迁移收益较小，作者提醒不要夸大。</li>
+<li>两个 JPS seed 在 CV-Bench、RoboSpatial-Home、Where2Place、不带视觉提示的 BLINK 四个回归 benchmark 上都没有低于 control 均值减两倍 std。BenchService 上仍有部分残余退步。</li>
+<li>与外部参考模型差距仍大（9 月 17 日表中 VPBench SC：Gemini-3.8-flash 88.9、GPT-6-astra 86.0，各候选 arm 在 45.1–55.4 之间）。部分数据集的许可仍在法务确认中。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-vgrounding" role="tabpanel" hidden>
+<section class="card">
+<h2>视频时空定位</h2>
+<p>文档：<a href="https://docs.google.com/document/d/1f8-k1-_7jcjHLKMjoeAt24_1Bcv6ZiSxAmwwt2LxaOA/edit">Design Doc: Cosmos 3.5 Video Spatial-Temporal Grounding for Cosmos</a> (2026-08)</p>
+<p>作者：<span class="chip o">@Yu Wang</span> <span class="chip o">@Yatian Pang</span></p>
+</section>
+
+<section class="card">
+<h3>目标和 benchmark</h3>
+<ul>
+<li>Cosmos 能理解视频内容，但答案很难在时空上落地：说不准事情<b>什么时候</b>发生（时间段），也说不准<b>在哪里</b>（框和轨迹）。本文给 Cosmos 加上视频时空定位（STG），分两期。</li>
+<li><b>Phase 1</b>：零售和仓储两个领域的训练数据和 benchmark，共 60K 条 QA（单独的 Phase 1 文档）。<b>Phase 2</b>：通用 STG 能力。</li>
+<li>评测接在 VLMEvalKit 的独立分支上，集成了 AnyGroundBench、V-STaR 和内部 STG bench；初步结果在单独的 slides 里，文档本身没有贴分数。</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>等级</th><th>能力</th><th>模型能做到什么</th><th>示例 benchmark</th></tr></thead><tbody>
+<tr><td class="k">L1</td><td>时间定位</td><td>短视频上给出一个正确的时间段</td><td>Charades-STA</td></tr>
+<tr><td class="k">L2</td><td>空间定位</td><td>给定时刻给出正确的框</td><td>V-STaR（where）</td></tr>
+<tr><td class="k">L3</td><td>时空 tube</td><td>时间段 + 每帧框，能区分同类多个实例</td><td>HC-STVG v2</td></tr>
+<tr><td class="k">L4</td><td>多实体和关系</td><td>按组合查询定位交互双方 / 一组对象，带先后顺序</td><td>VidSTG、MeViS v2</td></tr>
+<tr><td class="k">L5</td><td>带证据的推理</td><td>回答 why / what-next，并给出最小的决定性证据链（框 + 时间）</td><td>V-STaR、CG-Bench</td></tr>
+<tr><td class="k">L6</td><td>长视频、流式、可靠</td><td>在长视频或直播流上做到以上，目标不存在时拒答，遮挡后不跟丢</td><td>TimeLens2-93K（训练）；无公开流式 / 拒答 benchmark</td></tr>
+</tbody></table></div>
+<p>主要 benchmark 规模：内部 Vaidio（高清零售视频）1,118 个视频、约 5,900 个经 Data Factory 校验的事件（DF v2 修正进行中）；AnyGroundBench 3,522 条查询，5 个领域，其中安全 752 + 工业 254 个源片段；V-STaR 2,094 条测试记录、732 个视频；Know-Show 2.5K 条人工问题；SVCBench 406 个视频、1,000 条流式 QA。Phase 2 加入 CaST-Bench 和 ST-Evidence-Bench（约 1,300 个视频）。</p>
+</section>
+
+<section class="card">
+<h3>能力分类和路线</h3>
+<ul>
+<li>分类附录用 7 条有序难度轴描述能力：A 输出空间（识别 → 时间段 → 给定时刻的框 → tube → mask）、B 时间结构（时间点 → 单段 → 多段 → 顺序关系 → 计数/时长）、C 空间粒度（点 → 框 → mask → 小目标 → 3D/BEV）、D 实体结构、E 推理深度、F 时长和访问方式（短片 → 长视频 → 流式 → 多相机）、G 鲁棒性（干扰项 → 遮挡重识别 → 目标不存在时拒答 → 反事实对）。</li>
+<li>再按 4 条工作线推进，每条 3 期：WS1 时间、WS2 空间/时空、WS3 语义、WS4 可靠性。Phase 1 只用公开 benchmark，Phase 3 才为没有公开数据的缺口自建数据。</li>
+<li>没有公开 benchmark 的缺口，按建议优先级：G3 拒答（最便宜，可以跨视频交换查询来造）、B4 带证据计数、B3 带证据排序、G2 遮挡重识别、C3 小目标、F3 流式、F4 多相机、E5 意图和风险推断、C4 3D 定位。</li>
+<li>领域优先级：仓储和零售的事件定位、单目标 tube 是 P0；公共安全（WIP）以事件定位、携带物核验和因果问答为主；ITS / 智慧城市是 P2。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>数据引擎和数据 SOP</h3>
+<p>核心是视频管线 <code>spatial_temporal_grounding</code>，从 sam3 生产管线移植而来，按 use_case 带仓储和零售两套配置。8 步：</p>
+<ol>
+<li>场景 ledger：4 轮 VLM（SKIM → INSPECT → CENSUS → DISTILL）生成带帧引用的变化记录和 SAM3 prompt 候选。</li>
+<li>SAM3 概念 prompt 跟踪，输出带稳定 track ID 的逐帧检测（零售额外有 2b 假人过滤，避免静止假人被当成徘徊事件）。</li>
+<li>Set-of-Marks VLM 事件分析：输出事件、严重度、时间段和帧级证据。</li>
+<li>渲染事件审查视频，供人工审核。</li>
+<li>每个 track 的外观描述，并把事件 caption 里的 track ID 换成自然描述。</li>
+<li>跨 pass 事件去重：union-find 聚类 + 每个视频一次 VLM 裁决。零售规则已在 4 个语料 / 1,611 个片段上验证，约 50% 去重，高严重度事件零丢失；仓储规则还没做全量验证。</li>
+<li>确定性生成 grounding QA（schema 2.6），覆盖时间、空间、多目标三类；模型可见文本里只出现时间段和归一化 xyxy，不出现 track ID 或帧号。</li>
+<li>导出 SFT 对话，按 split 汇总。</li>
+</ol>
+<p><b>数据 SOP</b>（外部时间定位数据入库）：要求标注和视频都允许商用；一行一个 QA，保留完整视频不裁剪；prompt 里写明输出 JSON <code>[start, end]</code> 秒数；入库前校验 <code>0 &lt;= start &lt; end &lt;= 视频时长</code>，不合格的行隔离并记录原因；先在隔离环境小样本测试，再上生产，默认不开 overwrite。</p>
+</section>
+
+<section class="card">
+<h3>结果、局限和下一步</h3>
+<ul>
+<li><b>文档里没有模型训练前后的分数。</b>Benchmark 部分只链接了外部 slides 里的初步结果，因此没有 before / after / Δ 可填。文档给出的是数据处理数字：</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>项目</th><th>数值</th></tr></thead><tbody>
+<tr><td class="k">Phase 1 零售 + 仓储 QA</td><td>60K</td></tr>
+<tr><td class="k">TimeLens2-93K 准备的 QA 对</td><td>93,232</td></tr>
+<tr><td class="k">时长为 0 被隔离</td><td>79</td></tr>
+<tr><td class="k">入库 QA 对 / 涉及视频</td><td>93,153 / 23,788</td></tr>
+<tr><td class="k">隔离环境测试</td><td>34 条 QA / 8 个视频；规模测试 16 条 QA / 6 个大视频（最大 2.027 GiB）</td></tr>
+<tr><td class="k">零售事件去重验证</td><td>4 个语料 / 1,611 个片段，约 50% 去重</td></tr>
+</tbody></table></div>
+<ul>
+<li>状态：仓储内部 STG QA benchmark 标为 Rejected，零售 STG QA（来自 Vaidio 标注）标为 Done；公共安全部分仍是 WIP。</li>
+<li>TimeLens2-93K 的许可证存在冲突，文档注明尚未通过商用审核。</li>
+<li>下一步：Phase 2 推进通用 STG，按四条工作线先在公开 benchmark 上过关，再为拒答、计数、遮挡、流式等缺口自建数据；统一输出格式（0–1000 xyxy、秒为单位）和指标库，按每条轴出雷达图报告。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-tracking" role="tabpanel" hidden>
+<section class="card">
+<h2>多视角和跟踪</h2>
+<p>文档：<a href="https://docs.google.com/document/d/10ILSeuYTfC-ICvsR_bleAZR_GNhww_UO37ph8EnZjO8/edit">Design Doc: Cosmos3.5 Reasoner Multiview and Tracking Capability</a> (2026-08)</p>
+<p>作者：<span class="chip o">@Yang Fu</span> <span class="chip o">@Yin Cui</span></p>
+<p>一句话：MindCube 数据把 MindCubeBench 从约 40 拉到 <b>77.60</b>；Coohom 生成的 MMSI 风格数据在 10 个多视角 benchmark 里提升 6 个；SA-V 单目标跟踪数据把 VANTAGE_SOT 从 <b>33.54 提到 67.52（v1）/ 67.89（v2）</b>。</p>
+</section>
+
+<section class="card">
+<h3>目标与 benchmark</h3>
+<ul>
+<li>属于 Cosmos 3.5 2D grounding 工作的一部分，提升 Cosmos3.5 Reasoner 的两类能力：<b>多视角空间推理</b>（语义、跨视角对应）和<b>时空理解（跟踪）</b>。</li>
+<li>多视角已有 benchmark：ERQA、VSI-Bench、SPAR-Bench、MMSI-Bench、MMSI-Video-Bench、MMIU 的 3D 空间子集、MVBench。新增 MindCube（训练集很小，需排除来自 DL3DV-10K 的数据），已接入评测并验证。</li>
+<li>跟踪已有 benchmark：Vantage Bench。新增 Metropolis SOT（多帧与时间戳交错的格式），尚未就绪。</li>
+<li>CrossPoint-Bench、Ego3D-Bench、NuPlanQA 归为专项（specialist）。VSTI-Bench、MV-RoboBench、OmniSpatial 等其他候选因许可、无训练数据或只部分是多视角等原因，不用于 Cosmos 3.5。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>数据与方法</h3>
+<p><b>多视角训练数据</b>：XVR、MindCube、OmniSpatial、Imaginative Perception Token 均已审批并入库；另用 Coohom 供应商数据生成 MMSI 风格 QA。</p>
+<p><b>跟踪训练数据</b>：Perception Test（已审批，待入库）、SA-V（已入库）。基于 SA-V 构建单目标框跟踪（SOT）对话，放在 cosmos35_temporal 集合（atomic capability = tracking）：</p>
+<ul>
+<li><code>sav_boxtrack_train_20260731</code>（v1）：crop / drawn_box 两种变体各 50%。</li>
+<li><code>sav_boxtrack_train_20260731_v2</code>（v2）：crop / drawn_box / both 三种变体各 1/3。</li>
+</ul>
+<p><b>对话格式</b>（Qwen3-VL 多帧格式）：一条对话对应一条 masklet 轨迹，单轮；从 6 fps 的 SA-V 视频按时间顺序取 8 帧 JPEG，每帧前插入 <code>&lt;t seconds&gt;</code> 时间戳（1 位小数，真实视频时间）。第一帧是参考帧。</p>
+<ul>
+<li><b>crop</b>：额外给一张目标裁剪图，参考框坐标写在文本里。</li>
+<li><b>drawn_box</b>：在第一帧上直接画绿色框，坐标也写在文本里。</li>
+<li><b>both</b>（仅 v2，仿 VANTAGE_SOT）：裁剪图加绿色框同时给。</li>
+<li>坐标统一为 0–1000 归一化整数 [x1, y1, x2, y2]。crop / drawn_box 的答案是按时间排列的 JSON 数组，目标不在的帧直接跳过；both 的答案是 frame_1 到 frame_7 每帧一个 key 的 JSON 对象，目标完全离开画面时填 null。</li>
+<li>每种变体有 3–4 条改写的指令模板，另有 4 条裁剪图引导语和 4 条帧序列引导语随机选用。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>结果</h3>
+<p><b>多视角：公开数据混合消融</b>（baseline 中 MindCubeBench 40.3 标注为 Cosmos3-Nano 非 SOP 结果）</p>
+<div class="tablewrap"><table><thead><tr><th>benchmark</th><th>baseline</th><th>mix-v1 xio</th><th>mix-v2 xim</th><th>mix-v3 xiom</th></tr></thead><tbody>
+<tr><td class="k">BlinkDepth</td><td>80.65</td><td>88.71</td><td>85.48</td><td>83.87</td></tr>
+<tr><td class="k">BlinkSpatial</td><td>78.32</td><td>78.32</td><td>72.73</td><td>81.12</td></tr>
+<tr><td class="k">CosmosERQA</td><td>44.00</td><td>42.50</td><td>43.75</td><td>40.75</td></tr>
+<tr><td class="k">MMSIBench</td><td>28.30</td><td>26.10</td><td>29.50</td><td>28.30</td></tr>
+<tr><td class="k">MMSIVideoBench</td><td>24.23</td><td>24.77</td><td>24.32</td><td>25.95</td></tr>
+<tr><td class="k">RefSpatial</td><td>31.05</td><td>32.49</td><td>27.80</td><td>28.70</td></tr>
+<tr><td class="k">RoboSpatialHome</td><td>50.43</td><td>53.00</td><td>54.38</td><td>55.14</td></tr>
+<tr><td class="k">VSI-Bench</td><td>50.48</td><td>51.03</td><td>51.67</td><td>50.48</td></tr>
+<tr><td class="k">MindCubeBench</td><td>40.3</td><td>37.50</td><td><b>76.63</b></td><td><b>71.83</b></td></tr>
+<tr><td class="k">SparBench</td><td>39.83</td><td>41.59</td><td>40.04</td><td>40.17</td></tr>
+</tbody></table></div>
+<p><b>多视角：单数据集 arm（含 Coohom）</b></p>
+<div class="tablewrap"><table><thead><tr><th>benchmark</th><th>baseline</th><th>xvr</th><th>ipt-ans</th><th>omni</th><th>mcube</th><th>coohom</th><th>mmsi-arkit</th></tr></thead><tbody>
+<tr><td class="k">BlinkDepth</td><td>80.65</td><td>84.68</td><td>86.29</td><td>83.06</td><td>80.65</td><td><b>87.10</b></td><td>78.23</td></tr>
+<tr><td class="k">BlinkSpatial</td><td>78.32</td><td>80.42</td><td>76.22</td><td><b>85.31</b></td><td>69.93</td><td>76.22</td><td>76.92</td></tr>
+<tr><td class="k">CosmosERQA</td><td>44.00</td><td>45.75</td><td>44.25</td><td>42.00</td><td>45.25</td><td><b>48.75</b></td><td>45.50</td></tr>
+<tr><td class="k">MMSIBench</td><td>28.30</td><td>29.70</td><td>28.60</td><td>25.00</td><td>29.20</td><td><b>33.50</b></td><td>32.30</td></tr>
+<tr><td class="k">MMSIVideoBench</td><td>24.23</td><td>24.59</td><td><b>25.86</b></td><td>23.60</td><td>25.77</td><td>23.60</td><td>22.78</td></tr>
+<tr><td class="k">RefSpatial</td><td>31.05</td><td>28.34</td><td>32.49</td><td>31.77</td><td>30.51</td><td><b>33.21</b></td><td>31.41</td></tr>
+<tr><td class="k">RoboSpatialHome</td><td>50.43</td><td>49.24</td><td>53.07</td><td>46.61</td><td>50.62</td><td><b>56.38</b></td><td>53.43</td></tr>
+<tr><td class="k">VSI-Bench</td><td>50.48</td><td>50.57</td><td>50.43</td><td>50.77</td><td>50.97</td><td><b>52.35</b></td><td>50.45</td></tr>
+<tr><td class="k">MindCubeBench</td><td>40.58</td><td>39.42</td><td>44.04</td><td>38.46</td><td><b>77.60</b></td><td>34.23</td><td>42.50</td></tr>
+<tr><td class="k">SparBench</td><td>39.74</td><td>39.68</td><td>39.73</td><td>40.09</td><td>39.74</td><td>43.17</td><td><b>43.60</b></td></tr>
+</tbody></table></div>
+<p><b>跟踪：VANTAGE_SOT</b>（在 102,400 条 SOP mix 上再加 10,240 条 SA-V 跟踪对话）</p>
+<div class="tablewrap"><table><thead><tr><th>数据</th><th>之前</th><th>之后</th></tr></thead><tbody>
+<tr><td class="k">SA-V boxtrack v1</td><td>33.54</td><td><b>67.52</b></td></tr>
+<tr><td class="k">SA-V boxtrack v2</td><td>33.54</td><td><b>67.89</b></td></tr>
+</tbody></table></div>
+</section>
+
+<section class="card">
+<h3>结论与下一步</h3>
+<ul>
+<li>MindCube 训练数据对 MindCubeBench 是关键（单独加入即到 77.60）；XVR 和 OmniSpatial 能提升 BlinkSpatial；其他公开数据集没有明显增益。</li>
+<li>Coohom 生成的 MMSI 风格数据在 10 个 benchmark 中提升 6 个，但 MindCubeBench 降到 34.23。</li>
+<li>SA-V 单目标跟踪数据让 VANTAGE_SOT 约翻倍；v2 加入 both 变体后比 v1 略高（67.89 vs 67.52）。</li>
+<li>文档状态为 Completed。待办：Perception Test 入库；Metropolis SOT benchmark 尚未就绪。</li>
+<li>注意：两张多视角表的 baseline 在 MindCubeBench（40.3 / 40.58）和 SparBench（39.83 / 39.74）上数值不同，此处按原文照录。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-longvideo" role="tabpanel" hidden>
+<section class="card">
+<h2>长视频</h2>
+<p>文档：<a href="https://docs.google.com/document/d/10xLdnqrW8qsmrJX3ovKSAL2M954QEIsdpWu5Wdq2lGE/edit">Cosmos 3.5 Agentic Long Video Q&amp;A</a> (2026-10)</p>
+<p>文档：<a href="https://docs.google.com/document/d/1tkJMLz4_3LF-biJP-0c4Jb5jwH7eX8gorkLq4GGEXaA/edit">Agentic video QA, search and summary: design and results</a> (2026-10)</p>
+<p>作者：<span class="chip o">@Ashwani Agarwal</span> <span class="chip o">@Yatian Pang</span></p>
+</section>
+
+<section class="card">
+<h3>目标与 benchmark</h3>
+<ul>
+<li>按 Cosmos agentic SOP：先让开源模型 Kimi-K3（自部署，vLLM，4 个 GB200 节点，TP16）以 agent 方式做长视频任务，追上 GPT-6-Astra / Gemini 4；再把 Kimi 答对的 trajectory（工具调用、返回的证据、最终答案）做成 SFT 数据训练 Cosmos，看 LongVideoBench 和 LVBench 是否提升。</li>
+<li>评测：LongVideoBench（带字幕，val 全集 1,337 题，另有 val 10% 的 134 题）和 LVBench（纯视觉，1,549 题，103 个 30–140 分钟视频）。</li>
+<li>BDP（Benchmark Discriminative Power）= (SOTA − 上一版公开 Cosmos 最好分) / (UB − LB)：LongVideoBench (88.3 − 62.2)/100 = <b>0.261</b>，LVBench (91.7 − 46.9)/100 = <b>0.448</b>。</li>
+<li>第二篇文档把范围扩展到三类任务：长视频多选 QA、单视频片段检索（search）、由粗到细的视频摘要（summary）。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>方法：agent harness、工具和流程</h3>
+<ul>
+<li><b>Harness</b>：Kimi-K3 跑在 dsh 里，Astra 跑在 Codex 里。每题一个独立 workspace：video.mp4、TASK.md（题目和输出约定）、可选的 TASKFLOW.md（流程）和 tools/。"Direct" baseline 是一次调用看 256 帧、768 px 的带时间戳画面。</li>
+<li><b>工具只用无模型的</b>：frames.py 生成带时间戳的 contact sheet（任意 fps、时间窗、tile 最大 1,024 px），scenes.py 列出镜头切换，另有字幕。agent 可用 bash / ffmpeg 自己裁剪。禁网；答案来源、其他题目目录全部屏蔽；视频重新封装去掉音轨和元数据。预算写在 TASK.md：2 小时、300 次工具调用、40 张图（只声明、未强制）。</li>
+<li><b>QA 流程</b>：试过 LVB_SCAN v1.1–v1.5 七步 TaskFlow（解析问题 → 全片粗扫约 48 帧 → 用镜头切换界定场景 → 定位 1–3 个候选 → 密集看目标 → 排除选项 → 核对后作答），都没有稳定超过 Kimi 自己的做法，因此推荐<b>不加 TaskFlow</b>，让 Kimi 自己写 ffmpeg 命令看帧。</li>
+<li><b>Search 流程（VSEARCH_v5）</b>：把描述拆成可逐帧检查的条件 → 一张 8x6 全片总览图 → 围绕最佳候选放大（≤240 s，每 5 s 一帧）→ 12 s、512 px tile 加一张 1024 px 单帧做验证 → 按镜头切换给出 20–30 s 片段。v5 相比 v2 主要是给到和 Astra direct 可比的像素。</li>
+<li><b>Summary 流程（早期设计，复用）</b>：一次调用出概览和最多 12 个章节 → 超过 60 s 的章节再细分（深度 ≤2）→ 每个 ≤60 s 窗口出局部摘要和带时间戳事件 → 覆盖完整后写带窗口引用的全文摘要。窗口记忆也可当检索索引。</li>
+<li><b>训练数据计划</b>：Kimi 在独立训练视频池上生成 trajectory，只收答对且证据真正支持答案的；拆成完整 trajectory 和 atomic 样本（下一步工具调用 / 看图作答）。训练数据不含字幕，排除 LongVideoBench、LVBench、Video-MME 的全部视频。当前蒸馏源是 molmo2-longQA（2–30 分钟，有 GT）；其余候选集尚在审批或待确认。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>结果</h3>
+<p><b>Direct 与带工具对比</b>（准确率 %，本地运行）：</p>
+<div class="tablewrap"><table><thead><tr><th>设置</th><th>LongVideoBench val 10%（134）</th><th>LongVideoBench 全 val（1,337）</th><th>LVBench（1,549）</th></tr></thead><tbody>
+<tr><td class="k">GPT-6-Astra direct</td><td>83.6</td><td>84.0</td><td>待测</td></tr>
+<tr><td class="k">Gemini 4 direct</td><td>待测</td><td>88.3</td><td>待测（官方 91.7）</td></tr>
+<tr><td class="k">Kimi-K3 direct</td><td>82.8</td><td>79.4</td><td>67.7（256 帧）；69.2（2 fps，最多 8,192 帧）</td></tr>
+<tr><td class="k">Kimi-K3 + 工具（dsh）</td><td>82.8</td><td><b>84.7</b></td><td><b>77.5</b></td></tr>
+<tr><td class="k">Cosmos3-Super direct</td><td>63.4</td><td>62.2</td><td>46.9（256 帧）</td></tr>
+</tbody></table></div>
+<p><b>统一评测服务上的全量结果</b>（准确率 %）：</p>
+<div class="tablewrap"><table><thead><tr><th>模型</th><th>LVBench 64 帧（无工具）</th><th>LVBench + 工具</th><th>LongVideoBench + 工具</th></tr></thead><tbody>
+<tr><td class="k">Gemini-4-Argon</td><td>72.7</td><td>88.7</td><td>89.1</td></tr>
+<tr><td class="k">GPT-6-Astra</td><td>69.0</td><td>87.0</td><td>87.7</td></tr>
+<tr><td class="k">Kimi-K3</td><td>58.8</td><td>74.1</td><td>74.2（正确读取答案字母后 82.0）</td></tr>
+<tr><td class="k">Qwen3-VL-30B-A3B-Thinking</td><td>44.2</td><td>33.1</td><td>52.4</td></tr>
+<tr><td class="k">Cosmos3.5-Super-Reasoner</td><td>47.1</td><td>未跑</td><td>未跑</td></tr>
+</tbody></table></div>
+<p>LVBench 上工具相对 64 帧的增益：Gemini +16.0、GPT-6 +18.0、Kimi-K3 +15.3、Qwen3-VL −11.0。LongVideoBench 上 Kimi 74.2 偏低，是因为约 21% 回答先写推理再给字母，打分器取了第一个大写字母。</p>
+<p><b>LongVideoBench 全 val 按视频长度</b>（%）：</p>
+<div class="tablewrap"><table><thead><tr><th>长度</th><th>题数</th><th>Kimi + 工具</th><th>Astra direct</th><th>Kimi direct</th><th>Cosmos3-Super direct</th></tr></thead><tbody>
+<tr><td class="k">8–15 s</td><td>189</td><td>85.2</td><td>83.6</td><td>85.7</td><td>70.9</td></tr>
+<tr><td class="k">15–60 s</td><td>172</td><td>83.1</td><td>86.0</td><td>83.1</td><td>73.3</td></tr>
+<tr><td class="k">3–10 min</td><td>412</td><td>85.4</td><td>87.4</td><td>80.8</td><td>64.6</td></tr>
+<tr><td class="k">15–60 min</td><td>564</td><td>84.4</td><td>81.0</td><td>75.0</td><td>54.1</td></tr>
+</tbody></table></div>
+<p><b>第二篇文档的开发集结果</b>：</p>
+<div class="tablewrap"><table><thead><tr><th>任务 / arm</th><th>指标</th><th>次数</th></tr></thead><tbody>
+<tr><td class="k">QA dev100：Astra direct</td><td>88.3</td><td>3</td></tr>
+<tr><td class="k">QA dev100：Codex + Astra（无 TaskFlow）</td><td>86.0</td><td>3</td></tr>
+<tr><td class="k">QA dev100：Kimi dsh（无 TaskFlow）</td><td>86.0</td><td>1</td></tr>
+<tr><td class="k">QA dev100：Kimi direct</td><td>76.0</td><td>3</td></tr>
+<tr><td class="k">Search dev40 R@1：Kimi dsh + VSEARCH_v5</td><td><b>0.80</b>（短 16/20，长 16/20）</td><td>1</td></tr>
+<tr><td class="k">Search dev40 R@1：Astra direct</td><td>0.79（短 17，长 14）</td><td>3</td></tr>
+<tr><td class="k">Search dev40 R@1：Codex + Astra</td><td>0.775（短 14，长 16）</td><td>3</td></tr>
+<tr><td class="k">Search dev40 R@1：Kimi dsh（无 TaskFlow、无工具）</td><td>0.75</td><td>1</td></tr>
+<tr><td class="k">Search dev40 R@1：Kimi dsh + VSEARCH_v2（小 tile）</td><td>0.68（37 题）</td><td>1</td></tr>
+<tr><td class="k">Search dev40 R@1：Kimi direct</td><td>0.45（短 13，长 5）</td><td>1</td></tr>
+</tbody></table></div>
+<p>R@1 指第一名片段落在标注时刻 ±5 s 内的比例，随机水平 0.10。Summary 只在一个 300 s 视频上用 cosmos3-super-reasoner 跑过一次：12/12 窗口、0–300 s 全覆盖、47 个带时间戳事件、15 次模型调用；没有摘要 benchmark，准确率未测。</p>
+<p><b>Cosmos 训练对比还没有分数</b>：未训练的 Cosmos 为 LongVideoBench val 10% 63.4、全 val 62.2、LVBench 46.9；answer-only、full-trajectory、atomic-only、full + atomic 四种 SFT 都是 Pending，暂无 before / after / Δ。</p>
+</section>
+
+<section class="card">
+<h3>结论与下一步</h3>
+<ul>
+<li>Kimi-K3 加工具后在 LongVideoBench 全 val 上 84.7，追平 Astra direct（84.0）；视频越长工具越有用，15–60 分钟视频上比 Kimi direct 高 9.4 分，15 秒以下的短片段几乎没变化。逐题看工具修好 138 题、弄错 67 题。</li>
+<li>Kimi 的规划是边看证据边决定下一步：题目里有锚点（字幕原话或时间戳）就直接跳过去，没有就约每分钟一帧全片粗扫，再分两三级放大。调用次数越多越像是迷路：LongVideoBench 上 ≤4 次调用 85%，≥12 次 69.6%；LVBench 上 81.5% 对 57.9%。</li>
+<li>LongVideoBench 上搜索不是主要问题（134 题 pilot 中 117 题都看到了标注时刻），错在接受弱证据：近似匹配就认了、没检查每个选项、用相隔 2–5 s 的帧判断变化。LVBench 上小时级视频的主要问题是找不到时刻：采样帧没落在证据 15 s 以内时准确率从 76.7% 降到 60.9%。</li>
+<li>134 题 pilot 的 22 个错误中 8 个是答案存疑或题目无解；现有工具基本够用，需要改的是默认行为：修正字幕时长（66% 的条目只有 0.01 s）、单帧大图、每个镜头一张缩略图、强制图片上限。</li>
+<li>Search：VSEARCH_v5 让 Kimi 追平 Astra direct，长视频上 agent 明显好于一次性 direct（16 对 5）。训练池已跑 60/153 题，答对 41 题，其中 28 题与 QA dev100 无视频重叠，可作 SFT 候选。</li>
+<li>下一步：选定 trajectory 数据源并隔离评测视频；生成和过滤 trajectory（只保留帧确实覆盖证据窗口的）；跑四种 SFT 对比；补齐 harness 修复；Summary 流程尚未移植到 dsh + Kimi，长视频需要更大的窗口预算。</li>
+</ul>
+</section>
+</div>
+<div class="subpanel" id="skill-sop" role="tabpanel" hidden>
+<section class="card">
+<h2>SOP 理解</h2>
+<p>文档：<a href="https://docs.google.com/document/d/1MUzLdYxg0En3vWdTc4w46IwlwuNg1DHkRsZ7Ak8h-3U/edit">Design Doc: Cosmos 3.5 SOP Understanding</a> (2026-09)</p>
+<p>作者：<span class="chip o">@Kiwi Wang</span> <span class="chip o">@Hamid Eghbalzadeh</span> <span class="chip o">@Tsung-Yi Lin</span> <span class="chip o">@Leo Liou</span> <span class="chip o">@Tim Chou</span> <span class="chip o">@HJ Chen</span></p>
+<p>一句话：给定 SOP 步骤清单，让模型在视频里认出哪些步骤发生了、各自什么时候发生。CAP-058 v002（2026-12-14 交付）在 IndustryASM v2 上把 localize F1 从 Control 均值 <b>37.41 提到 42.65（+5.24）</b>。</p>
+</section>
+
+<section class="card">
+<h3>目标与 benchmark</h3>
+<ul>
+<li>SOP 是工人应按顺序执行的书面步骤。制造、维修、组装类客户录下作业视频，只想知道：<b>该做的步骤到底做没做、什么时候做的</b>。目标是用一个能泛化的模型（zero-shot、in-context learning、harness）解决，而不是给每个客户单独微调一个 checkpoint。</li>
+<li>拆成两个任务：<b>Action Recognition</b>（给定视频和步骤目录，输出出现过的步骤 ID 集合，可以为空）和 <b>Temporal Localization</b>（输出每次出现的步骤 ID 与起止秒数，重复、重叠的分开列）。稀疏/密集、第一/第三人称是视频属性，不算单独能力。</li>
+<li>自 2026-10-28 起目标 benchmark 是 <b>IndustryASM v2</b>：128 个人工审过的视频、9 个工序、6 个任务变体（TL_30s、TL_20s、localize_step、single_span、AR golden、AR uniform），仅用于评测，已接入 VLMEvalKit 和 BenchService。客户数据集（ASSY17、C310、HMC、TP302、TP303、Server Fan、Foxconn C210、TSMC FAC Cylinder）只做观察参考，不进训练。</li>
+<li>指标：AR 用 micro-F1；TL 用 Avg-F1@tIoU（0.3 / 0.5 / 0.7 三档 F1 取平均）。2026-12-11 起 localize_step 也改用 localize F1（每个作答的区间都计分），因为原来的 hit_avg 对「不存在的步骤也给了区间」没有惩罚。IASM 均分 = (localize F1 + TL_30s + AR) / 3。</li>
+<li>成功标准：超过 SOP Controls、通用 benchmark 不退步，并追上 Qwen3.5-397B FP8；GPT-6 Astra 和 Gemini-4-Argon 是高标杆。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>数据与方法</h3>
+<ul>
+<li><b>来源</b>：Mecka（合同数据，日常作业、维修、组装、物流等视频，带全局和带时间戳的 dense caption）+ 用 SILA 相似度检索从 Cosmos 数据库里找的工业类 web 片段。初始检索中，1,827 个 SOP 动作查询片段召回 3,781 个不同片段，其中只有 435 个（11.5%）有 caption，需要补标。</li>
+<li><b>流程</b>：把 Mecka 的 dense caption 归一成每个视频的步骤目录和带时间戳事件（Qwen3.8-27B 生成目录措辞并合并同义描述），再从同一份标注生成 TL、localize、AR 三类 QA。答案按规则生成，不由模型写。</li>
+<li><b>v002 规模</b>：<code>sop_monitoring_tl_ar_cap058/v002</code>，219,408 条对话（Mecka 198,151，web 21,257），144,366 个媒体文件（2.97 TB），2026-12-14 上传并校验。v002 取代 v001（243,545 条），二者只用其一。</li>
+</ul>
+<div class="tablewrap"><table><thead><tr><th>v001 的做法</th><th>在 IndustryASM v2 上暴露的问题</th><th>v002 的改动</th></tr></thead><tbody>
+<tr><td class="k">「不发生」的步骤借自别的视频</td><td>措辞陌生，模型学会直接否认</td><td>改为同一录像中、片段外的步骤</td></tr>
+<tr><td class="k">窗口 localize 54% 为不存在</td><td>「不发生」先验太强</td><td>各形式和目录规模下都降到 17%</td></tr>
+<tr><td class="k">目录最多 10 步</td><td>约一半 benchmark 目录有 23–29 行</td><td>使用录像完整步骤表（最多 30 行）</td></tr>
+<tr><td class="k">长叙述式步骤描述</td><td>benchmark 是短的动宾标签</td><td>每行另有 2–8 词短形式，40% 目录使用，50% 排序</td></tr>
+<tr><td class="k">web 中有 vlog、访谈、宣传片</td><td>非流程性「步骤」</td><td>删掉含说话/手势行的 web 片段（22,009 行）及答案为不存在的 web localize 行（1,941 行）</td></tr>
+</tbody></table></div>
+<ul>
+<li>TL 窗口保留 v001 的行：重建版太密（36.6% 的窗口有 9 个以上事件，benchmark 只有 9.2%），导致模型在密集窗口上不输出。web 占比从 18.6% 降到 9.7%。</li>
+<li>数据合规：步骤文本由自托管 Qwen 重写，已获法务认可。Data Party 在 v001 上通过（训练数据 93.33%，benchmark 90% 以上）。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>结果（IndustryASM v2，BenchService，×100）</h3>
+<div class="tablewrap"><table><thead><tr><th>模型</th><th>localize F1</th><th>TL_30s</th><th>AR</th><th>IASM 均分</th></tr></thead><tbody>
+<tr><td class="k">SOP 104 Controls（10 个均值）</td><td>37.41</td><td>25.36</td><td>36.66</td><td>33.14</td></tr>
+<tr><td class="k">SOP 104 base（SFT 前）</td><td>38.67</td><td>27.16</td><td>36.89</td><td>34.24</td></tr>
+<tr><td class="k">同配方 + v001（A1，本地 harness）</td><td>40.20</td><td>25.30</td><td>37.32</td><td>34.27</td></tr>
+<tr><td class="k"><b>v002（3 次运行均值）</b></td><td><b>42.65</b></td><td><b>25.86</b></td><td><b>38.06</b></td><td><b>35.52</b></td></tr>
+<tr><td class="k">Lab checkpoint Ultra SC-1212</td><td>42.49</td><td>31.34</td><td>40.40</td><td>38.07</td></tr>
+<tr><td class="k">Gemini-4-Argon</td><td>51.89</td><td>48.40</td><td>52.13</td><td>50.81</td></tr>
+<tr><td class="k">GPT-6 Astra</td><td>64.06</td><td>65.41</td><td>65.59</td><td>65.02</td></tr>
+</tbody></table></div>
+<p>本地 128 视频 harness 上的配对 bootstrap（v002 均值 − 参照，* 表示 95% CI 不含 0）：</p>
+<div class="tablewrap"><table><thead><tr><th>对比</th><th>localize F1</th><th>TL_30s</th><th>AR</th><th>IASM 均分</th></tr></thead><tbody>
+<tr><td class="k">vs Control s1</td><td>+5.35*</td><td>+1.14</td><td>+2.35*</td><td>+2.95*</td></tr>
+<tr><td class="k">vs base</td><td>+3.27*</td><td>−1.11</td><td>+0.55</td><td>+0.90</td></tr>
+<tr><td class="k">vs v001（A1）</td><td>+1.73</td><td>+0.42</td><td>+1.07</td><td>+1.07</td></tr>
+</tbody></table></div>
+<ul>
+<li>错误否认明显减少：对实际存在的步骤答「不发生」的比例，从 32.6%（Control s1）、36.9%（base）、29.6%（v001）降到 15.4%（v002）。代价是对真正不存在的步骤，正确否认率从 82.4%（Control s1）降到 55.1%，但 localize F1 仍然上升。</li>
+<li>通用 benchmark：38 个公开 BenchService 列上，三次运行相对 10 个 Control 均值分别 −0.47、−0.80、−0.51；低于最低 Control 超过 1 分的列分别有 1、3、1 个，且每次不同，判断为运行噪声。</li>
+<li>v001 阶段（SOP 1110）参考：AR golden 32.2、AR uniform 40.0，Controls 分别为 18.0–20.5、28.0–30.6；48 个通用列无一触发退步标记。</li>
+</ul>
+</section>
+
+<section class="card">
+<h3>结论与下一步</h3>
+<ul>
+<li>v002 的收益在 localize F1 和更低的错误否认率，不在 IASM 均分：v001 已在 base 的 mid-training 里，所以对 v001 的提升在噪声范围内；第二次数据抽样（run 3）与 run 1 的差距和 v001→v002 的差距相当。TL_30s 没变，v002 不对 TL 作结论。</li>
+<li>最大差距在<b>步骤辨认</b>而非定时：TL_30s 上不看标签的 F1@0.5 各 Cosmos 版本都在 43–53，但匹配区间上的标签准确率 Super 系列和本方案为 51%–60%，Ultra SC-1212 为 70.4%，Astra 为 92.0%。常见错误是相似步骤混淆（同一零件的拿/放、第一/第二个、拧紧/拧松）。</li>
+<li>Kimi K3.1 Pro 开 thinking 后标签准确率涨 16.6 分，而 Cosmos 的 thinking 没有帮助，所以下一步需要对 Cosmos 有效的推理，或更好的命名数据，而不是更多定时数据。</li>
+<li>2026-12-12 至 15 的 lab checkpoint 训练时还没有 v002；v002 计划在 2026-12-17 进训练 mixture。</li>
+<li>v003 计划：加入 SILA vsearch v2 web 数据（按 7.5% 自然比例加入时未见提升，localize F1 −1.48）、按 benchmark 事件分布重建 TL 窗口、Stage 2 加 thinking trace。诊断实验中，加 12,000 行 HA-ViD 使 TL 降 4–6 分；只保留与 GT 一致的 Kimi trace 时仅 13% 的行可用。</li>
+</ul>
+</section>
+</div>
+</div>
+
+</main>
+<script>
+(function(){
+  var btns=document.querySelectorAll('.tabs button');
+  function show(id){btns.forEach(function(b){var on=b.dataset.tab===id;b.setAttribute('aria-selected',on);document.getElementById(b.dataset.tab).hidden=!on;});}
+  btns.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.tab);history.replaceState(null,'','#'+b.dataset.tab);});});
+  show(['#tab-sclc','#tab-roadmap','#tab-arms','#tab-arch','#tab-engine','#tab-yt','#tab-skill'].indexOf(location.hash)>=0?location.hash.slice(1):'tab-doc');
+  document.querySelectorAll('.subtabs').forEach(function(nav){var bs=nav.querySelectorAll('button');bs.forEach(function(b){b.addEventListener('click',function(){bs.forEach(function(x){var on=x===b;x.setAttribute('aria-selected',on);document.getElementById(x.dataset.sub).hidden=!on;});});});});
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VLM 通用任务：数据、模型、Benchmark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #fcfcfb; --ink: #111418; --ink-2: #4b535d; --muted: #78808a; --rule: #e2e6eb;
+  --ok: #1f8a4c; --ok-bg: #e3f4ea;
+  --pending: #a86b00; --pending-bg: #fbefd2;
+  --record: #5b6470; --record-bg: #e9ecf0;
+  --accent: #2a78d6; --accent-bg: #e3eefb;
+  --orange: #d9661f; --orange-bg: #fde9da;
+  --f-display: "Noto Serif SC", "Songti SC", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --surface: #1a1b1c; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30;
+    --ok: #6fd69a; --ok-bg: #173524;
+    --pending: #f0c060; --pending-bg: #3a2e12;
+    --record: #b3bac4; --record-bg: #2a2d31;
+    --accent: #6da7ec; --accent-bg: #18283b; color-scheme: dark;
+    --orange: #f0965a; --orange-bg: #3a2416;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.7; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 40px 16px 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .04em; color: var(--muted); }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw, 38px); line-height: 1.2; margin: 6px 0 10px; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 21px; margin: 0; }
+h3 { font-size: 15px; font-weight: 700; margin: 0; }
+p { margin: 0; }
+.lede { color: var(--ink-2); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13.5px; color: var(--ink-2); margin-top: 12px; }
+.meta b { color: var(--ink); font-weight: 500; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; display: grid; gap: 14px; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+.kpi .label { font-size: 13px; color: var(--ink-2); }
+.kpi .value { font-family: var(--f-display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .sub { font-size: 12.5px; color: var(--muted); }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+code { font-family: var(--f-mono); font-size: 13px; background: var(--record-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+.callout { border-left: 3px solid var(--pending); background: var(--pending-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 14px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 500; color: var(--ink-2); font-size: 13px; }
+td.k { font-weight: 500; white-space: nowrap; }
+.chip { font-family: var(--f-body); display: inline-block; font-size: 11.5px; font-weight: 500; padding: 0 7px; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.chip.q { color: var(--pending); background: var(--pending-bg); }
+.chip.p { color: var(--record); background: var(--record-bg); }
+.chip.o { color: var(--ok); background: var(--ok-bg); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--ink-2); }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.pane { border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; }
+.pane .tag { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.phases { display: grid; grid-template-columns: 7.5rem repeat(4, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+.phases > div { padding: 10px 12px; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); min-width: 0; }
+.phases > .h { background: var(--bg); border-top: 0; font-weight: 500; }
+.phases > .h .when { display: block; font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.phases > .row { background: var(--bg); color: var(--ink-2); font-weight: 500; border-left: 0; }
+.phases > .corner { border-left: 0; }
+.phases ul { padding-left: 1.1em; gap: 3px; }
+.phases .empty { color: var(--muted); }
+pre { margin: 0; font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+mark { background: var(--pending-bg); color: var(--pending); font-weight: 700; padding: 1px 4px; border-radius: 4px; }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--rule); }
+.tabs button { font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; margin-bottom: -1px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabpanel { display: grid; gap: 24px; min-width: 0; }
+.tabpanel[hidden] { display: none; }
+.figwrap { overflow-x: auto; }
+svg.arch { width: 100%; min-width: 720px; height: auto; display: block; }
+svg.arch .frz { fill: var(--surface); stroke: var(--muted); stroke-width: 1.2; }
+svg.arch .trn { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.6; }
+svg.arch .stripe { stroke: var(--rule); stroke-width: 1; }
+svg.arch .tap { stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 4 3; }
+svg.arch .t { font-family: var(--f-body); font-size: 13px; font-weight: 500; fill: var(--ink); text-anchor: middle; }
+svg.arch .s { font-family: var(--f-body); font-size: 11px; fill: var(--ink-2); text-anchor: middle; }
+svg.arch text.acct { fill: var(--accent); text-anchor: start; }
+svg.arch .ar { fill: none; stroke: var(--ink-2); stroke-width: 1.4; marker-end: url(#ah); }
+svg.arch .ar.acc { stroke: var(--accent); stroke-width: 1.8; }
+svg.arch .m { font-family: var(--f-mono); font-size: 11.5px; fill: var(--accent); text-anchor: middle; }
+svg.arch .ar2 { fill: none; stroke: var(--ink-2); stroke-width: 1.4; marker-end: url(#ah2); }
+svg.arch .plus { fill: var(--surface); stroke: var(--accent); stroke-width: 1.6; }
+svg.arch .pl { font-family: var(--f-mono); font-size: 15px; font-weight: 500; fill: var(--accent); text-anchor: middle; }
+.sw { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.n4 { color: var(--ok); font-weight: 500; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rule); }
+.subtabs button { font: inherit; white-space: nowrap; font-size: 13.5px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; margin-bottom: -1px; cursor: pointer; }
+.subtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.subpanel { display: grid; gap: 12px; min-width: 0; }
+.subpanel[hidden] { display: none; }
+footer { font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) {
+  .phases { grid-template-columns: minmax(0, 1fr); }
+  .phases > .corner { display: none; }
+  .phases > div { border-left: 0; }
+}
+.xg th:nth-child(1), .xg td:nth-child(1), .xg th:nth-child(2), .xg td:nth-child(2) { width: 1%; white-space: nowrap; }
+.xd td.c, .xd td.b { width: 1%; white-space: nowrap; vertical-align: top; }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 2px 16px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header>
+  <div class="eyebrow">2026-12-16</div>
+  <h1>VLM 通用任务：数据、模型、Benchmark</h1>
+  <p class="lede">Finetune C4 LLM，让它具备优秀的基础视觉能力。本文只讲本月（约到 2027 年 1 月中）要做的事：用已有数据做出三类数据（caption、图文交错、VQA），在 C4 LLM 上跑通 VLM 训练阶段并做消融，搭好 benchmark 和 caption spec。</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="tab-doc" aria-selected="true">主页</button>
+  <button role="tab" data-tab="tab-roadmap" aria-selected="false">路线图</button>
+  <button role="tab" data-tab="tab-arms" aria-selected="false">试验 Arms</button>
+  <button role="tab" data-tab="tab-arch" aria-selected="false">模型架构</button>
+</nav>
+
+<div class="tabpanel" id="tab-doc" role="tabpanel">
+
+<section class="card">
+  <h2>1. 动机和目标</h2>
+  <p>在 C4 的 mid-training 之前加一个专门的 VL 预训练阶段。GA 前用已有数据源做出 VL 预训练数据，做数据和模型配方的消融，定下 C4 Ultra 的预训练配方并交给 prod 训练。GA 之后再系统研究何时引入视觉、ViT 是否需要单独预训练，扩大自有爬取和数据采购，并重新划分预训练和 mid-training 的数据。</p>
+  <div class="goals">
+    <div class="goal"><div class="when">EA · 2027 年 1 月 6 日</div>验证 Pretrain VLM 初步结果，若顺利，直接在通用 VLM benchmark 上超越 N4。</div>
+    <div class="goal now"><div class="when">GA · 2027 年 2 月底 · <b style="color:var(--accent)">首要目标</b></div>通用 VLM benchmark 上超过 N4。</div>
+    <div class="goal"><div class="when">6 个月</div><div class="what">数据飞轮</div>建立并完成优化多模态理解的数据飞轮，支持 Pretrain VLM 所需的数据。</div>
+  </div>
+  <h3 style="margin-top:18px">现阶段难点</h3>
+  <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <div class="pane"><h3>通用知识</h3><p>对视觉世界的广泛知识，从大规模 caption、图文交错文档和 VQA 里学。<mark>但我们目前数据数量严重不足。</mark></p></div>
+    <div class="pane"><h3>混合学习</h3><p>VLM 和 LLM 数据混合，不能伤害到模型的语言能力和智能。</p></div>
+  </div>
+  <h3 style="margin-top:18px">其他事项</h3>
+  <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <div class="pane"><h3>专项能力</h3><p>计数、小区域、OCR、3D、机器人等。不归我们负责，不在本文范围内。</p></div>
+    <div class="pane"><h3>Midtrain / SFT / RL</h3><p>针对专项 benchmark 构造数据和训练，不在本文范围内。</p></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>2. Pretrain VLM 数据类型范围</h2>
+  <h3>2.1 数据类型和目标规模</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>数据类型</th><th>来源</th><th>目标规模</th><th>负责人</th></tr></thead>
+    <tbody>
+      <tr><td class="k">图文交错（interleaved）</td><td>网页、arXiv 论文、视频</td><td>约 20T token</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td class="k">VQA（含 OCR）</td><td>在现有图片上蒸馏</td><td>约 4T token</td><td><span class="chip o">@Haotian Zhang</span></td></tr>
+      <tr><td class="k">Caption</td><td>现有图片库（重新打 caption、重采样）</td><td>500M + 500M 条，约 0.3T token</td><td><span class="chip o">@Xingqian Xu</span> <span class="chip o">@Ting-Chun Wang</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.2 数据可能来源</h3>
+  <p>本月只用已有的数据：</p>
+  <ul>
+    <li><b>蒸馏：</b>用强的 teacher VLM 给已有图片打标，生成 caption 和 VQA。teacher 的许可必须允许这样用。</li>
+    <li><b>重采样：</b>从现有图片库里按类别、泛化性、语义、场景、尺寸/质量重新挑选，直接用现有的 taxonomy（<code>taxonomy_tag_v0_subcategory</code>）和质量分（Q-Judger、美学分）。</li>
+    <li><b>SOP：</b>模板使用。</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>3. 模型调研和训练</h2>
+
+  <h3>3.1 已有工作：多模态 midtraining 两阶段训练（<span class="chip o">@Shijie Wang</span>、<span class="chip o">@Xuan Li</span>）</h3>
+  <p>文档：<a href="https://docs.google.com/document/d/1SSan9v7BvcFMUwHW_rUt4zYTXHbQZ7LqYhG8NJzyXFk/edit">Design Doc: Two-stage training of multi-modal midtraining</a> (2026-12)</p>
+  <p>从 <code>cosmos4_super_reasoner_init</code> 出发，先做 1,000 步对齐，再做短上下文和长上下文两个阶段。每个阶段只继承上一阶段的权重。全程 512 节点、2,048 GPU，共 22,896 步，约 1.12T token。</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>阶段</th><th>训练什么</th><th>优化器和学习率</th><th>数据</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr><td class="k">对齐（1,000 步）</td><td>只训 vision merger、deepstack merger、audio projector；decoder 和编码器冻结</td><td>AdamW 5e-4</td><td>030_101 视觉-音频混合数据</td><td>val 2.06 → 0.84；下一阶段起点 0.62（不对齐是 0.95）</td></tr>
+      <tr><td class="k">短上下文（17,672 步）</td><td>全部参数；16k pack，CP1</td><td>decoder MuonH 1e-3；视觉和音频塔 AdamW 1e-4</td><td>240.8M 条对话，565.9B token；视觉占 69% token</td><td>全程无 loss 尖峰；val 0.44 → 0.353</td></tr>
+      <tr><td class="k">长上下文（4,224 步）</td><td>全部参数；256k pack，CP4</td><td>学习率减半（5e-4 / 5e-5）</td><td>41.9M 条，553.8B token；新长数据 : 短上下文回放 = 2 : 1</td><td>val 0.69 → 0.585，无尖峰</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>3.2 Pretrain VLM 预期</h3>
+  <p>从 C4 LLM 预训练 checkpoint 出发（方案 A 用跑完的 checkpoint，方案 B 用 95% 处的 checkpoint），先做 1,000 步对齐，再做 5,000–10,000 步 Pretrain VLM，用 VL / LLM 数据混合 blend。之后接入 <span class="chip o">@Xuan Li</span> 的 Midtrain（短上下文 / 长上下文）。每个阶段只继承上一阶段的权重。节点数、GPU 数和总 token 数待定。</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>阶段</th><th>训练什么</th><th>优化器和学习率</th><th>数据</th></tr></thead>
+    <tbody>
+      <tr><td class="k">对齐（1,000 步）</td><td>只训 merger 和 projector；decoder 和编码器冻结（沿用 3.1）</td><td>AdamW 5e-4（沿用 3.1）</td><td>VL / LLM 数据混合 blend：caption、图文交错、VQA，加 LLM 数据</td></tr>
+      <tr><td class="k">Pretrain VLM（5,000–10,000 步）</td><td>除 ViT 和音频编码器外的所有网络层</td><td>优化器和 LLM 预训练保持一致，学习率待定</td><td>VL / LLM 数据混合 blend：caption、图文交错、VQA，加 LLM 数据</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>4. Benchmark</h2>
+  <nav class="subtabs" role="tablist">
+    <button role="tab" data-sub="bench-dyn" aria-selected="true">Pretrain VLM Training Dynamic</button>
+    <button role="tab" data-sub="bench-xuang" aria-selected="false">Pretrain VLM Downstream</button>
+    <button role="tab" data-sub="bench-n4" aria-selected="false">N4测试（参考）</button>
+  </nav>
+  <div class="subpanel" id="bench-dyn" role="tabpanel">
+    <div class="tablewrap"><table>
+      <thead><tr><th>验证集</th><th>指标</th></tr></thead>
+      <tbody>
+      <tr><td class="k">VQA (val_set)</td><td>val loss / perplexity / bits per byte</td></tr>
+      <tr><td class="k">Interleave (val_set)</td><td>val loss / perplexity / bits per byte</td></tr>
+      <tr><td class="k">Caption (val_set)</td><td>val loss / perplexity / bits per byte</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <div class="subpanel" id="bench-xuang" role="tabpanel" hidden>
+    <div class="tablewrap"><table class="xd">
+      <thead><tr><th>类别</th><th>Benchmark</th><th>说明</th></tr></thead>
+      <tbody>
+      <tr><td class="k c" rowspan="5">综合理解</td><td class="b">MMBench_DEV_EN_V11 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>上海 AI Lab 的综合选择题集，覆盖约 20 个能力维度（感知、推理等），用 CircularEval 打乱选项防止猜对；这里是英文 dev 集 v1.1。</td></tr>
+      <tr><td class="b">RealWorldQA <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>xAI 发布，真实场景照片（很多来自车载摄像头），考真实世界的空间理解和常识。</td></tr>
+      <tr><td class="b">CVBench <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Cambrian-1 提出，用 COCO、ADE20K、Omni3D 等标注改造成题：2D（空间关系、计数）和 3D（深度先后、相对距离）。</td></tr>
+      <tr><td class="b">MMMU_Pro_10c <span class="chip p">Xuan</span></td><td>MMMU 的加强版：大学多学科专业题，去掉只看文字就能答的题，选项扩到 10 个（10c）。</td></tr>
+      <tr><td class="b">HallusionBench <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>考幻觉：语言先验导致的幻觉和视觉错觉，多为是/否题，常配原图和改图对照。</td></tr>
+      <tr><td class="k c" rowspan="3">数学和推理</td><td class="b">MathVision <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>MATH-Vision，题目来自真实数学竞赛，带图，按学科和难度分级。</td></tr>
+      <tr><td class="b">LogicVista <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>图像里的逻辑推理选择题：归纳、演绎、数值、空间、机械等。</td></tr>
+      <tr><td class="b">BabyVision_avg3 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>考不依赖语言的基础视觉能力（细粒度辨别、追踪、空间、图形规律），人类幼儿就会，模型常错；avg3 应是 3 次平均（待确认）。</td></tr>
+      <tr><td class="k c" rowspan="1">计数</td><td class="b">CountBenchQA <span class="chip p">Xuan</span></td><td>来自 CountBench（"Teaching CLIP to Count"），自然图片里数物体，数量 2–10。</td></tr>
+      <tr><td class="k c" rowspan="3">OCR、文档和图表</td><td class="b">OCRBench_v2 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>OCR 综合集，中英文，覆盖文字识别、文字定位、文档解析、图文推理等多种任务。</td></tr>
+      <tr><td class="b">InfoVQA_VAL <span class="chip p">Xuan</span></td><td>InfographicVQA，信息图（图文混排、图表）上的问答，用 ANLS 打分；这里是 val 集。</td></tr>
+      <tr><td class="b">AI2D_TEST <span class="chip p">Xuan</span></td><td>AI2 的小学科学示意图（食物链、生命周期等）选择题；test 集。</td></tr>
+      <tr><td class="k c" rowspan="2">Grounding 和检测</td><td class="b">gRefCOCO</td><td>RefCOCO 的扩展（GRES/GREC，NTU Henghui Ding 组）：一句描述可对应多个物体（输出一组框），也可一个都没有（应输出空，即拒答），考多目标和防幻觉。</td></tr>
+      <tr><td class="b">ODinW13 <span class="chip p">Xuan</span></td><td>Object Detection in the Wild（GLIP 提出），13 个 Roboflow 开放检测集，各算 mAP 再平均。</td></tr>
+      <tr><td class="k c" rowspan="3">感知</td><td class="b">PerceptionBench <span class="chip p">Xuan</span></td><td>细粒度视觉感知题，按 tag 分（Grid、Table、Bar Chart、Dot、Cube Stack、Arrows、Intersection Points 等），含 330 题计数子集，官方用 GPT-oss-120B 判分。</td></tr>
+      <tr><td class="b">SparBench <span class="chip p">Xuan</span></td><td>SPAR-Bench（"From Flatland to Space"），单视角和多视角的空间感知与推理题：深度、距离、物体关系、相机位姿等。</td></tr>
+      <tr><td class="b">TimeLens <span class="chip p">Xuan</span></td><td>视频时序定位：给一句描述，输出视频里对应的起止时间；重新标注了 Charades-STA、ActivityNet Captions、QVHighlights，取平均。</td></tr>
+      <tr><td class="k c" rowspan="1">机器人和具身推理</td><td class="b">ERQA <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Google DeepMind 随 Gemini Robotics 发布的具身推理选择题，约 400 题：空间关系、轨迹、动作、状态估计、任务推理、指点、多视角等。</td></tr>
+      </tbody>
+    </table></div>
+    <p>分类是我们按能力分的，Xuan 的表格里这 23 项都归在 General 一类。SparBench、TimeLens 是 Xuan 后来补充的，在他的 Leaderboard 里归 Perception。ERQA 在 Xuan 的表格里归 Robotics。gRefCOCO 是我们换的，替代 Xuan 表格里的 RefCOCO，不在 Xuan 和 N4 清单里。</p>
+    <p><span class="chip p">Xuan</span> 表示来自 Xuan 的表格；<span class="chip o">N4</span> 表示也在 N4 清单里（见「N4测试（参考）」tab）。</p>
+  </div>
+  <div class="subpanel" id="bench-n4" role="tabpanel" hidden>
+    <p>Nemotron 有自己的一套 benchmark 清单，按 P0 / P1 分级。N4 Super VL 的清单目前没找到；最新公开的是 Nemotron 3.5 Super VL（120B-A12B），下表取自它的 <a href="https://docs.google.com/spreadsheets/d/1i6VAaub-JSDAZvLpyI8w8kKGYM1nUNBYcl-AxcAg-Ls/edit">Nemotron 3.5 Super VL Overall Tracker</a>「P0 Benchmarks」tab，只列视觉相关项。N4 这边能找到的是 <a href="https://docs.google.com/document/d/1nXNbk_GtWdP5rmOjx2eIkQkusQmTMSGZdoFS3C-Ufrs/edit">Measuring the Right Capabilities for Nemotron</a> 里 N4 Ultra 的 P0 多模态 5 项：Chart2Code、ChartQA-Pro、MMMU-Pro、OCRBenchV2、VideoMME2。</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>能力</th><th>P0（优化目标）</th><th>P1（只测）</th></tr></thead>
+      <tbody>
+        <tr><td class="k">综合理解</td><td>MMStar、<span class="n4">RealWorldQA</span>、<span class="n4">CVBench</span></td><td><span class="n4">MMBenchEN-DEV-v1.1</span>、MMMU、MMMU Pro、<span class="n4">HallusionBench</span>、CV-Bench 2D</td></tr>
+        <tr><td class="k">数学和推理</td><td><span class="n4">MathVision</span>、<span class="n4">LogicVista</span>、<span class="n4">BabyVision</span></td><td>MathVista-Mini、DynaMath</td></tr>
+        <tr><td class="k">计数</td><td>—</td><td>CountBench</td></tr>
+        <tr><td class="k">OCR 和文档</td><td><span class="n4">OCRBenchV2</span>、OCR reasoning、MMLongBench-Doc</td><td>OCRBench、CC-OCR、DocVQA、InfoVQA</td></tr>
+        <tr><td class="k">图表</td><td>CharXiv（RQ / DQ）、ChartMuseum、ChartQA Pro</td><td>ChartQA</td></tr>
+        <tr><td class="k">高分辨率和细节</td><td>HRBench-8K、V*（不用代码）、Dense200</td><td>—</td></tr>
+        <tr><td class="k">grounding 和空间</td><td>—</td><td>RefCOCO、RefDrone、RefSpatialBench、EmbSpatialBench</td></tr>
+        <tr><td class="k">机器人和具身推理</td><td>—</td><td><span class="n4">ERQA</span></td></tr>
+        <tr><td class="k">视频</td><td>VideoMME（无字幕）、VideoMME2</td><td>LVBench、MLVU、VideoMMMU</td></tr>
+        <tr><td class="k">GUI 和视觉 agent</td><td>OSWorld-Verified、ScreenSpot Pro、WebArena、WebVoyager</td><td>VisualWebArena、VideoWebArena、Vision2Web、SWE Bench Multimodal、ClawMultimodal-101</td></tr>
+        <tr><td class="k">VL 安全</td><td>Dehumanization、RTVLM、VLGuard</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <p><span class="n4">绿色</span>表示「Pretrain VLM Downstream」里也有（名字规范化后一致）。</p>
+    <p>和「Pretrain VLM Downstream」tab 对比：我们的 23 项里有 8 项和 Nemotron 清单是同一个 benchmark（MMBench、MathVision、RealWorldQA、CVBench、OCRBench_v2、LogicVista、HallusionBench、BabyVision；只忽略大小写、空格和下划线）。Nemotron 的 P0 重点在图表、长文档、高分辨率、视频和 GUI agent，这几块我们的通用清单基本没有覆盖。</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>5. 具体负责人（第一版）</h2>
+  <p>依据 <a href="https://docs.google.com/document/d/1vF4czttXE2u1CS4PsMI53j8UgLgFBjc_iPUxfkFQdSA/edit">Design Doc: Cosmos4 Multimodal VL Pre-training</a> (2026-12)。</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>方向</th><th>负责人</th></tr></thead>
+    <tbody>
+      <tr><td>Vision encoder 选型</td><td><span class="chip o">@Xuan Li</span></td></tr>
+      <tr><td>模型训练和 ablation 证据收集</td><td><span class="chip o">@Qianli Ma</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Daniel Li</span> <span class="chip o">@Boxiang Wang</span> <span class="chip o">@Xuan Li</span></td></tr>
+      <tr><td>注意力和视觉 token 效率研究</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Haotian Zhang</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td>图像 caption 数据</td><td><span class="chip o">@Xingqian Xu</span> <span class="chip o">@Ting-Chun Wang</span></td></tr>
+      <tr><td>图文交错和视频 caption 数据</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td>VQA 数据</td><td><span class="chip o">@Haotian Zhang</span></td></tr>
+      <tr><td>Benchmark Downstream</td><td><span class="chip o">@Xuan Li</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Qianli Ma</span> <span class="chip o">@Paris Zhang</span></td></tr>
+      <tr><td>Benchmark Training Dynamic</td><td><span class="chip o">@Xuan Li</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Runlong Liao</span></td></tr>
+      <tr><td>Baseline 对比和测试系统</td><td><span class="chip o">@Ke Ding</span> <span class="chip o">@Shumian Xin</span></td></tr>
+      <tr><td>资源分配</td><td><span class="chip o">@Daniel Li</span> <span class="chip o">@Tsung-Yi Lin</span> <span class="chip o">@Ming-Yu Liu</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</div>
+
+<div class="tabpanel" id="tab-roadmap" role="tabpanel" hidden>
+<style>
+.goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 4px; }
+.goal { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
+.goal .when { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
+.goal .what { font-weight: 500; margin: 4px 0 2px; }
+.goal.now { border-color: var(--accent); background: var(--accent-bg); }
+.tl { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 18px 0 6px; }
+.tl::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 2px; background: var(--rule); }
+.tl .m { position: relative; padding-top: 26px; min-width: 0; font-size: 13px; }
+.tl .m::before { content: ""; position: absolute; top: 3px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+.tl .m.key::before { background: var(--accent); border-color: var(--accent); }
+.tl .m.ga::before { background: var(--ok); border-color: var(--ok); }
+.tl .m.today::before { background: var(--pending); border-color: var(--pending); }
+.tl .d { font-family: var(--f-mono); font-size: 12px; color: var(--ink); font-weight: 500; }
+.tl .t { font-weight: 500; margin: 2px 0 4px; }
+.tl ul { padding-left: 1.1em; margin: 0; color: var(--ink-2); }
+.tl .tbd { color: var(--muted); }
+.plans { display: grid; gap: 0; margin-top: 12px; }
+.plan { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); min-width: 0; }
+.plan:first-child { border-top: 0; }
+.plan .pl { font-weight: 500; }
+.plan .pl small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.flow { display: flex; flex-direction: row; align-items: stretch; min-height: 78px; min-width: 0; }
+.flow .st { border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 0; border: 1.5px solid transparent; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.flow .st b { display: block; font-weight: 500; }
+.flow .st span { color: var(--ink-2); font-size: 12px; }
+.flow .ar { align-self: center; width: 24px; text-align: center; color: var(--muted); flex: none; }
+.flow .gate { flex: none; width: 0; margin: 0 8px 0 2px; position: relative; }
+.flow .gate::before { content: ""; position: absolute; left: -1px; top: -14px; bottom: -14px; border-left: 2px dashed var(--pending); }
+.plan:first-child .flow .gate::after { content: "Pretrain VLM 通用测试"; position: absolute; bottom: calc(100% + 16px); left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--pending); background: var(--pending-bg); padding: 2px 8px; border-radius: 999px; }
+.flow .ar.x { width: 44px; align-self: stretch; position: relative; display: flex; align-items: center; justify-content: center; margin: 0 3px; }
+.flow .ar.x i { position: absolute; left: 4px; right: 4px; top: 50%; height: 0; border-top: 1.5px solid var(--ink-2); z-index: 1; }
+.flow .ar.x i::after { content: ""; position: absolute; right: -1px; top: -5.5px; border: 5px solid transparent; border-left: 7px solid var(--ink-2); border-right: 0; }
+.flow .ar.x .gate { position: absolute; left: 50%; top: 0; bottom: 0; margin: 0; }
+.flow .gate.end { margin: 0; }
+.flow .gate.mt::before { border-left-color: var(--ok); }
+.plan:first-child .flow .gate.mt::after { content: "VLM 全量测试"; color: var(--ok); background: var(--ok-bg); }
+.flow .gate.end::before { border-left-color: var(--ok); }
+.plan:first-child .flow .gate.end::after { content: "VLM 全量测试（所有指标）"; color: var(--ok); background: var(--ok-bg); }
+.plans { padding-top: 22px; }
+.plan.later .flow .gate::before { opacity: 1; }
+.st.llm { background: var(--record-bg); border-color: var(--record); }
+.st.vl { background: var(--accent-bg); border-color: var(--accent); }
+.st.mix { background: linear-gradient(90deg, var(--record-bg), var(--accent-bg)); border-color: var(--accent); }
+.st.mid { background: var(--ok-bg); border-color: var(--ok); }
+.st.sft { background: var(--orange-bg); border-color: var(--orange); }
+.st.fin { background: var(--record-bg); border-color: var(--record); }
+.flow .st .chip { background: transparent; border-color: transparent; color: inherit; padding: 0; }
+.st.sft .chip { color: var(--orange); }
+.st.mid .chip { color: var(--ok); }
+.plan.later .flow { opacity: .72; }
+.plan.later .st { border-style: dashed; }
+.phases.p3 { grid-template-columns: 7.5rem repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .plan { grid-template-columns: minmax(0, 1fr); } .flow { flex-direction: column; } .flow .ar { transform: rotate(90deg); align-self: center; } .goals, .tl { grid-template-columns: minmax(0, 1fr); } .tl::before { display: none; } .phases.p3 { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<section class="card">
+  <h2>训练方案</h2>
+  <div class="legend"><span><i class="sw" style="background:var(--record-bg);border:1.5px solid var(--record)"></i>纯 LLM 数据</span><span><i class="sw" style="background:var(--accent-bg);border:1.5px solid var(--accent)"></i>VL / LLM 数据混合 blend</span><span><i class="sw" style="background:var(--ok-bg);border:1.5px solid var(--ok)"></i>Midtrain / SFT（不变）</span><span><i class="sw" style="background:var(--orange-bg);border:1.5px solid var(--orange)"></i>RL 专项能力提升</span></div>
+<div class="plans">
+    <div class="plan">
+      <div class="pl">方案 A<small>新增 VL 预训练阶段</small></div>
+      <div class="flow"><div class="st llm" style="flex:1 1 0;min-width:110px"><b>LLM 预训练</b><span>完整跑完</span></div><span class="ar x"><i></i></span><div class="st vl" style="flex:0 0 104px"><b>VL 预训练阶段</b><span>VL / LLM 数据混合 blend</span></div><span class="ar x"><span class="gate"></span><i></i></span><div class="st mid" style="flex:0 0 140px"><b>Midtrain / SFT</b><span>Short Context / Long Context</span><span><span class="chip o">@Xuan Li</span> <span class="chip o">@Shijie Wang</span></span></div><span class="ar x"><span class="gate mt"></span><i></i></span><div class="st sft" style="flex:0 0 128px"><b>RL</b><span>专项能力提升</span><span><span class="chip o">@Inception Team</span></span></div><span class="ar x"><span class="gate end"></span><i></i></span><div class="st fin" style="flex:0 0 76px"><b>最终模型</b></div></div>
+    </div>
+    <div class="plan">
+      <div class="pl">方案 B<small>在 95% 处截断</small></div>
+      <div class="flow"><div class="st llm" style="flex:1 1 0;min-width:110px"><b>LLM 预训练 0–95%</b><span>在 95% 处截断</span></div><div class="st vl" style="flex:0 0 78px"><b>最后 5%</b><span>VL blend</span></div><span class="ar x"><span class="gate"></span><i></i></span><div class="st mid" style="flex:0 0 140px"><b>Midtrain / SFT</b><span>Short Context / Long Context</span><span><span class="chip o">@Xuan Li</span> <span class="chip o">@Shijie Wang</span></span></div><span class="ar x"><span class="gate mt"></span><i></i></span><div class="st sft" style="flex:0 0 128px"><b>RL</b><span>专项能力提升</span><span><span class="chip o">@Inception Team</span></span></div><span class="ar x"><span class="gate end"></span><i></i></span><div class="st fin" style="flex:0 0 76px"><b>最终模型</b></div></div>
+    </div>
+    <div class="plan later">
+      <div class="pl">方案 C<small>长期，不在 Cosmos4 阶段完成</small></div>
+      <div class="flow"><div class="st mix" style="flex:1 1 0;min-width:110px"><b>预训练全程混入 VL 数据</b><span>调整数据 blend，从预训练开始就带视觉</span></div><span class="ar x"><span class="gate"></span><i></i></span><div class="st mid" style="flex:0 0 140px"><b>Midtrain / SFT</b><span>Short Context / Long Context</span><span><span class="chip o">@Xuan Li</span> <span class="chip o">@Shijie Wang</span></span></div><span class="ar x"><span class="gate mt"></span><i></i></span><div class="st sft" style="flex:0 0 128px"><b>RL</b><span>专项能力提升</span><span><span class="chip o">@Inception Team</span></span></div><span class="ar x"><span class="gate end"></span><i></i></span><div class="st fin" style="flex:0 0 76px"><b>最终模型</b></div></div>
+    </div>
+  </div>
+  <h3 style="margin-top:18px">方案说明</h3>
+  <ul>
+    <li><b>方案 A：</b>LLM 预训练跑完后，接一个 Pretrain VLM 训练阶段，用 VLM / LLM 数据混合 blend，再接入 <span class="chip o">@Xuan Li</span> 的 Short Context / Long Context Midtrain。</li>
+    <li><b>方案 B：</b>LLM 预训练在 95% 处截断，用 VLM 数据 blend 完成剩余 5% 的训练，再接入 <span class="chip o">@Xuan Li</span> 的 Short Context / Long Context Midtrain。</li>
+    <li><b>方案 C：</b>长期计划，调整数据 blend，让整个预训练阶段都混入 VL 数据。不会在 Cosmos4 阶段完成。</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>近期 roadmap（版本一）</h2>
+  <div class="tl">
+    <div class="m key"><div class="d">12/28</div><div class="t">Yolo run</div><ul><li>定训练配方：从 midtraining 起步，或从中间 ckpt 起步</li><li>初版数据配比：图像 caption、视频 caption、图文交错、VQA</li><li>token 预算：文本和多模态之间、各数据流之间</li><li>现有 benchmark 就位；caption / 图文交错的新 benchmark（基于 perplexity）部分就位</li></ul></div>
+    <div class="m key"><div class="d">1/5</div><div class="t">Scaling ladder 和初始数据</div><ul><li>scaling ladder 和基础消融配方：模型大小、ckpt、数据预算、领域间 token 分布</li><li>每个数据流交付第一版数据，作为团队共享的初始数据集</li></ul></div>
+    <div class="m"><div class="d">1/19 · 1/26 · 2/2</div><div class="t">消融和放量</div><ul class="tbd"><li>具体节点待定</li><li>流内调数据和分布；通过 pilot 的管线放量</li></ul></div>
+    <div class="m"><div class="d">数据截止</div><div class="t">Ultra 数据冻结</div><ul class="tbd"><li>日期待定，由 token 预算和实测吞吐倒推</li><li>之后到的数据不计入 GA 目标</li></ul></div>
+    <div class="m ga"><div class="d">2 月底</div><div class="t">GA</div><ul><li>VL 预训练阶段接入 C4 Ultra prod 训练</li><li>Ultra 在两套 benchmark 面板上评测</li></ul></div>
+  </div>
+  <p style="font-size:13px;color:var(--muted)">开发分两条线并行：<b>集成 run</b>（全量数据，交给 Xuan 做 SFT 调配方和测试，调各数据流和文本 / 多模态的 token 预算）；<b>消融和数据收集</b>（缩小规模和 token 预算，调数据配方和管线）。</p>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-arms" role="tabpanel" hidden>
+<div class="callout" style="margin:0 0 16px"><b>试验设置：</b>大部分 ablation 试验计划用 <span class="chip o">@Rama Govindaraju</span> <span class="chip o">@Martin Ding Ma</span> 的 i4 代码库，在 59B 大小的模型上进行。</div>
+<section class="card">
+  <h2>1. 试验 Arms：方案 A / B 比较</h2>
+  <p>在同样的 Midtrain 和测试流程下，对比方案 A、方案 B，看哪个效果好。</p>
+</section>
+
+<section class="card">
+  <h2>2. Learning Rate 等超参选择</h2>
+  <p>对 learning rate 等超参做 grid search。试验量不大，因为优化器选择和路由基本沿用 LLM 的设定。</p>
+</section>
+
+<section class="card">
+  <h2>3. LLM / VLM 数据配比</h2>
+  <p>调试两种不同数据的配比，达到最低的 val loss 和最佳的 downstream。</p>
+</section>
+
+<section class="card">
+  <h2>4. VLM 数据类型配比</h2>
+  <p>平衡 VQA、Caption、Interleave 三类数据的配比，做三自由度的 grid search。</p>
+</section>
+
+<section class="card">
+  <h2>5. 其他可能来自 LLM 的架构变化</h2>
+  <p>比如把 global layer 改成 DeepSeek Sparse Attention，为长上下文的使用场景提速。</p>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-arch" role="tabpanel" hidden>
+<section class="card">
+  <h2>视觉 / 音频如何接进 C4 LLM</h2>
+  <p>以下按 C4 Reasoner 实际 checkpoint 的 config 画（Ultra：pre_exp031_101 长上下文 iter 4352；Super：Cosmos4-Super-Reasoner-1130）。<b>没有 deepstack</b>，一共只有 2 个 projector：vision merger 和 audio projector。<span class="chip o">@Xuan Li</span> 的训练先跑 1,000 步对齐，只训这 2 个 projector，ViT、音频编码器和 LLM 冻结。</p>
+  <div class="legend"><span><i class="sw" style="background:var(--accent-bg);border:1.5px solid var(--accent)"></i>对齐阶段训练</span><span><i class="sw" style="background:var(--surface);border:1.5px solid var(--muted)"></i>对齐阶段冻结</span></div>
+  <div class="figwrap">
+<svg class="arch" viewBox="0 0 900 600" role="img" aria-label="视觉 / 音频如何接进 C4 LLM"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs><rect class="frz" x="40" y="20" width="260" height="40" rx="8"/><text class="t" x="170.0" y="45.0">图片 / 视频</text><path class="ar" d="M170 60 V83"/><rect class="frz" x="40" y="85" width="260" height="50" rx="8"/><text class="t" x="170.0" y="107.0">Patch embed</text><text class="s" x="170.0" y="123.0">3D 卷积：2 帧 × 16 × 16</text><path class="ar" d="M170 135 V163"/><rect class="frz" x="40" y="165" width="260" height="120" rx="8"/><text class="t" x="170.0" y="222.0">ViT（27 个 block，宽 1152）</text><text class="s" x="170.0" y="238.0">Ultra 初始化自 Qwen3.5-397B-A17B 的 ViT</text><path class="ar" d="M170 285 V313"/><rect class="trn" x="40" y="315" width="260" height="56" rx="8"/><text class="t" x="170.0" y="340.0">vision merger</text><text class="s" x="170.0" y="356.0">2×2 合并 → LN → 两层 MLP → 4096</text><path class="ar acc" d="M170 371 V418"/><rect class="frz" x="360" y="20" width="180" height="40" rx="8"/><text class="t" x="450.0" y="45.0">文本</text><path class="ar" d="M450 60 V83"/><rect class="frz" x="360" y="85" width="180" height="50" rx="8"/><text class="t" x="450.0" y="115.0">文本 embedding</text><path class="ar" d="M450 135 V418"/><rect class="frz" x="600" y="20" width="260" height="40" rx="8"/><text class="t" x="730.0" y="45.0">音频</text><path class="ar" d="M730 60 V83"/><rect class="frz" x="600" y="85" width="260" height="50" rx="8"/><text class="t" x="730.0" y="107.0">音频编码器</text><text class="s" x="730.0" y="123.0">Qwen3-Omni 音频编码器，32 层</text><path class="ar" d="M730 135 V163"/><rect class="trn" x="600" y="165" width="260" height="56" rx="8"/><text class="t" x="730.0" y="190.0">audio projector</text><text class="s" x="730.0" y="206.0">MLP → 4096</text><path class="ar acc" d="M730 221 V418"/><rect class="frz" x="40" y="420" width="820" height="50" rx="8"/><text class="t" x="450.0" y="442.0">LLM 输入序列</text><text class="s" x="450.0" y="458.0">文本 / 图像 / 音频 token 按原顺序排好</text><path class="ar" d="M450 470 V498"/><rect class="frz" x="40" y="500" width="820" height="70" rx="8"/><text class="t" x="450.0" y="532.0">C4 LLM（Ultra 461B）</text><text class="s" x="450.0" y="548.0">94 层 · hidden 4096 · MoE 512 个专家取 16 · 滑窗 512，每 6 层一层全注意力</text></svg>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Projector</th><th>输入</th><th>输出送到哪里</th></tr></thead>
+    <tbody>
+      <tr><td class="k">vision merger</td><td>ViT 最后一个 block 的输出</td><td>LLM 输入序列中图像 token 的 embedding</td></tr>
+      <tr><td class="k">audio projector</td><td>音频编码器的输出</td><td>LLM 输入序列中音频 token 的 embedding</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Xuan 的训练顺序（C4 Ultra Reasoner）</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>阶段</th><th>训练什么</th><th>步数和规模</th></tr></thead>
+    <tbody>
+      <tr><td class="k">对齐</td><td>只训 vision merger 和 audio projector；ViT、音频编码器、LLM 冻结</td><td>1,000 步</td></tr>
+      <tr><td class="k">短上下文</td><td>全部参数</td><td>17,048 步，16k，512 节点，554.7B token</td></tr>
+      <tr><td class="k">长上下文</td><td>全部参数</td><td>4,352 步，256k，CP4，512 节点，571.3B token</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>和 Qwen3-VL 原版的区别：</b>config 里 <code>deepstack_visual_indexes</code> 是空的，ViT 中间层不再加进 LLM，只有最后一层经过 merger。LLM 换成 C4 LLM。</li>
+    <li><b>ViT 来源：</b>Ultra 用 Qwen3.5-397B-A17B 的 ViT，因为输出维度正好是 4096。Xuan 的说法：Qwen3 / 3.5 / 4 MoE 的 ViT 结构相同，配两层 projector，只有最后一层输出维度随 LLM 变。</li>
+    <li><b>为什么要对齐阶段：</b>C4 LLM 不像 Qwen3 LLM 和 ViT 天然对齐。Xuan 观察到对齐中 loss 会突然跳一次，之后图像 QA 才开始工作；C4 上跳了两次，Xuan 认为可能是视觉和音频各对齐一次。</li>
+    <li><b>Super 结构相同：</b>merger 和 projector 输出 2048，LLM 48 层，hidden 2048，同样无 deepstack。</li>
+    <li><b>音频编码器：</b><span class="chip o">@Elaine Wang</span> 对齐到 Qwen3-VL-235B-Thinking 的版本。</li>
+    <li><b>图片和视频走同一条路。</b>视频每 2 帧合成一个时间 patch；图片复制成 2 帧。之后共用同一个 ViT 和 merger。</li>
+  </ul>
+  <p class="lede" style="font-size:13px">来源：checkpoint config.json（gs://nv-00-10206-checkpoint/cosmos_reason2/pre_exp031/…/iter_000004352/safetensor_audio/、pre_exp030/…/iter_000004544/safetensor_audio/）；Xuan 在 Slack 的帖子（12-08、12-10、12-15）。</p>
+</section>
+</div>
+
+</main>
+<script>
+(function(){
+  var btns=document.querySelectorAll('.tabs button');
+  function show(id){btns.forEach(function(b){var on=b.dataset.tab===id;b.setAttribute('aria-selected',on);document.getElementById(b.dataset.tab).hidden=!on;});}
+  btns.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.tab);history.replaceState(null,'','#'+b.dataset.tab);});});
+  show(['#tab-roadmap','#tab-arms','#tab-arch'].indexOf(location.hash)>=0?location.hash.slice(1):'tab-doc');
+  document.querySelectorAll('.subtabs').forEach(function(nav){var bs=nav.querySelectorAll('button');bs.forEach(function(b){b.addEventListener('click',function(){bs.forEach(function(x){var on=x===b;x.setAttribute('aria-selected',on);document.getElementById(x.dataset.sub).hidden=!on;});});});});
+})();
+</script>
+
+</body>
+</html>

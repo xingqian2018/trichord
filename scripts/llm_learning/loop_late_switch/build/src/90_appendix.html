@@ -1,0 +1,81 @@
+<h2 id="appendix"><span class="en">Appendix</span><span class="zh">附录</span></h2>
+
+<h3 id="recipe"><span class="en">A. The recipe of the running arm</span><span class="zh">A. 正在训练的分支所用的 recipe</span></h3>
+
+<p class="en">This table is the only place on the page where the option names of our code appear.</p>
+<p class="zh">本页只有这张表里出现我们代码中的选项名。</p>
+
+<div class="tablewrap"><table>
+<thead><tr><th><span class="en">What</span><span class="zh">内容</span></th><th><span class="en">Value</span><span class="zh">取值</span></th><th><span class="en">Option</span><span class="zh">选项</span></th></tr></thead>
+<tbody>
+<tr><td><span class="en">looped layers</span><span class="zh">参与 loop 的 layers</span></td><td>layers 1-48 (48 of 48)</td><td><span class="op">--loop-layer-start 1 --loop-layer-end 48</span></td></tr>
+<tr><td><span class="en">passes</span><span class="zh">loop 次数</span></td><td>3</td><td><span class="op">--loop-num-passes 3</span></td></tr>
+<tr><td><span class="en">how the passes are joined</span><span class="zh">各次 loop 的衔接方式</span></td><td><span class="en">read structure (Definition 1)</span><span class="zh">read 结构（Definition 1）</span></td><td><span class="op">--loop-write res</span></td></tr>
+<tr><td><span class="en">where the reads are made</span><span class="zh">在哪里 read</span></td><td><span class="en">at every sub-layer; every layer is a read block of its own (48 blocks; a read block is a group of consecutive layers that add to one running sum, Section 6.4)</span><span class="zh">每个 sub-layer 处；每层自成一个 read block（共 48 个 block；read block 指累加到同一个和上的连续若干层，见第 6.4 节）</span></td><td><span class="op">--loop-res-level sublayer --loop-res-blocks 48</span></td></tr>
+<tr><td><span class="en">kind of weight</span><span class="zh">权重的类型</span></td><td><span class="en">one trained scalar per weight, no dependence on the token</span><span class="zh">每个权重一个可训练标量，不依赖 token</span></td><td><span class="op">--loop-gate-type scalar</span></td></tr>
+<tr><td><span class="en">readout start, pass 1 / 2 / 3</span><span class="zh">readout 初值，第 1 / 2 / 3 次</span></td><td>1 / 0.1 / 0.1</td><td><span class="op">--loop-gate-init 1,0.1,0.1</span></td></tr>
+<tr><td><span class="en">start of the read of the pass before</span><span class="zh">读上一次 loop 的初值</span></td><td>0.5</td><td><span class="op">--loop-read-init 0.5</span></td></tr>
+<tr><td><span class="en">learning-rate multiple of the trained scalars</span><span class="zh">可训练标量的学习率倍数</span></td><td>16</td><td><span class="op">--loop-scalar-lr-mult 16</span></td></tr>
+<tr><td><span class="en">attention parameters</span><span class="zh">attention 参数</span></td><td><span class="en">one set per pass</span><span class="zh">每次 loop 各一套</span></td><td><span class="op">--loop-untie-attention</span></td></tr>
+<tr><td><span class="en">new parameters</span><span class="zh">新增参数</span></td><td><span class="en">created when the trained checkpoint is loaded</span><span class="zh">在加载训练好的 checkpoint 时新建</span></td><td><span class="op">--loop-switch-on-new-params</span></td></tr>
+<tr><td><span class="en">activation checkpoint</span><span class="zh">activation checkpoint</span></td><td><span class="en">per attention call</span><span class="zh">每次 attention 调用</span></td><td><span class="op">--loop-recompute attn</span></td></tr>
+</tbody></table></div>
+
+<h3 id="notation"><span class="en">B. Notation</span><span class="zh">B. 记号</span></h3>
+
+<div class="tablewrap"><table>
+<thead><tr><th><span class="en">Symbol</span><span class="zh">符号</span></th><th><span class="en">Meaning</span><span class="zh">含义</span></th></tr></thead>
+<tbody>
+<tr><td>\(N\)</td><td><span class="en">layers of the model</span><span class="zh">模型的层数</span></td></tr>
+<tr><td>\(a,\ b,\ n\)</td><td><span class="en">first and last looped layer, counted from 1 and both included; \(n = b - a + 1\). A configuration is named “layers a-b (n of N) × K passes”.</span><span class="zh">参与 loop 的第一层和最后一层，从 1 数起，两端都包含；\(n = b - a + 1\)。配置的命名方式是「layers a-b (n of N) × K 次 loop」。</span></td></tr>
+<tr><td>\(K,\ t,\ j\)</td><td><span class="en">number of passes, 1, 2 or 3; index of the pass; index of the layer inside the range</span><span class="zh">loop 次数，取 1、2 或 3；第几次 loop；范围内的第几层</span></td></tr>
+<tr><td>\(s,\ s_0,\ \tau\)</td><td><span class="en">training step; step of the switch; steps after the switch, \(\tau = s - s_0\)</span><span class="zh">训练步；切换的那一步；切换后的步数，\(\tau = s - s_0\)</span></td></tr>
+<tr><td>\(x_0,\ y\)</td><td><span class="en">the state that enters the range; what the range hands on</span><span class="zh">进入范围的状态；范围向后传递的状态</span></td></tr>
+<tr><td>\(S,\ V\)</td><td><span class="en">the map of the plain layers \(a\) to \(b\); its change, \(V(x) = S(x) - x\)</span><span class="zh">plain 的 layers \(a\) 到 \(b\) 的映射；它的改变量，\(V(x) = S(x) - x\)</span></td></tr>
+<tr><td>\(A^{(t)}_j,\ F_j\)</td><td><span class="en">attention sub-layer of layer \(j\) with the attention parameters of pass \(t\); MLP or mixture-of-experts sub-layer of layer \(j\), shared by all passes</span><span class="zh">第 \(j\) 层的 attention sub-layer，用第 \(t\) 次 loop 的 attention 参数；第 \(j\) 层的 MLP 或 mixture-of-experts sub-layer，各次 loop 共用</span></td></tr>
+<tr><td>\(u_{t,j},\ d_{t,j},\ \Delta_t\)</td><td><span class="en">attention output; change that layer \(j\) makes in pass \(t\); \(\Delta_t = \sum_j d_{t,j}\)</span><span class="zh">attention 的输出；第 \(j\) 层在第 \(t\) 次 loop 里的改变量；\(\Delta_t = \sum_j d_{t,j}\)</span></td></tr>
+<tr><td>\(m^{A}_{t,j},\ m^{F}_{t,j}\)</td><td><span class="en">the inputs that the two sub-layers build</span><span class="zh">两个 sub-layer 各自拼出的输入</span></td></tr>
+<tr><td>\(r = c\,e^{w}\)</td><td><span class="en">a read weight: \(c\) a constant of the run, \(w\) a trained scalar that is 0 at the switch. A reader is the set of read weights of one sub-layer, or of the readout</span><span class="zh">read 权重：\(c\) 是训练中不变的常数，\(w\) 是可训练标量，切换时为 0。一个 reader 就是某个 sub-layer（或 readout）的全部 read 权重</span></td></tr>
+<tr><td>\(\rho_{t,j},\ \bar\rho_t\)</td><td><span class="en">readout weight; its mean over the layers, the gate of pass \(t\)</span><span class="zh">readout 权重；它在各层上的均值，即第 \(t\) 次 loop 的 gate</span></td></tr>
+<tr><td>\(\eta(s),\ M,\ T(\tau)\)</td><td><span class="en">learning rate; its multiple for the trained scalars, 16; the learning rate summed over the steps after the switch</span><span class="zh">学习率；可训练标量的学习率倍数，16；切换后各步学习率之和</span></td></tr>
+<tr><td>\(\mathcal{L},\ \alpha\)</td><td><span class="en">training loss of the 59B, \(\alpha\,\mathrm{KL} + (1-\alpha)\,\mathrm{CE}\) with \(\alpha = 0.75\)</span><span class="zh">59B 的训练 loss，\(\alpha\,\mathrm{KL} + (1-\alpha)\,\mathrm{CE}\)，\(\alpha = 0.75\)</span></td></tr>
+<tr><td>\(\Delta\mathrm{CE}(s)\)</td><td><span class="en">CE of a fork arm minus CE of the run at the same step, 10-step means; negative is better</span><span class="zh">分支的 CE 减去原训练在同一步的 CE，10 步均值；负数表示更好</span></td></tr>
+<tr><td>\(g,\ \mathrm{net}\)</td><td><span class="en">gain on the ladder: validation CE of a row minus the plain model at equal steps; the same minus the gain of the one-pass twin</span><span class="zh">ladder 上的 gain：某一行的 validation CE 减去同步数的 plain model；再减去 one-pass twin 的 gain</span></td></tr>
+<tr><td>\(\varphi\)</td><td><span class="en">forwards of the plain model per step, \(1 + (K-1)\,n/N\)</span><span class="zh">每一步相当于多少次 plain model 的前向，\(1 + (K-1)\,n/N\)</span></td></tr>
+<tr><td>\(\beta_t\)</td><td><span class="en">the gate of the chained loop of Eq. (3), a step size; not used in our construction</span><span class="zh">式 (3) 的 chained loop 中的 gate，即步长；我们的结构不用它</span></td></tr>
+<tr><td>\(\kappa_{t,t-1},\ \lambda_t\)</td><td><span class="en">Section 5 only: the stage coefficients and the combination weights of the Runge–Kutta reading; at the start values they are the read weight 0.5 of the pass before and the readout weights 1, 0.1, 0.1</span><span class="zh">只用于第 5 节：Runge–Kutta 读法中的 stage 系数和组合权重；在初值处，它们分别是读上一次 loop 的权重 0.5 和 readout 权重 1、0.1、0.1</span></td></tr>
+<tr><td>\(q,\ \gamma_t,\ \delta\)</td><td><span class="en">Section 11 only: the input of a query or key norm; its weight per channel in pass \(t\); the gradient that arrives at its output</span><span class="zh">只用于第 11 节：query 或 key 的 norm 的输入；它在第 \(t\) 次 loop 的逐通道权重；到达它输出处的梯度</span></td></tr>
+</tbody></table></div>
+
+<h3 id="derivations"><span class="en">C. Derivations</span><span class="zh">C. 推导</span></h3>
+
+<details class="proof">
+<summary><span class="en">Why a later pass is the plain stack started again (Click to expand)</span><span class="zh">为什么后面的一次 loop 等于把 plain 的这段 layers 重新跑一遍（点击展开）</span></summary>
+<p class="en">The plain layers act on a state \(z_0 = x\) by \(z_j = z_{j-1} + A_j(z_{j-1}) + F_j\big(z_{j-1} + A_j(z_{j-1})\big)\), with \(S(x) = z_n\) and \(V(x) = z_n - x\). Take all \(w = 0\) and a pass \(t \ge 2\), and write \(z_{t,0} = x_0 + 0.5\,\Delta_{t-1}\) and \(z_{t,j} = z_{t,0} + \sum_{i \le j} d_{t,i}\). Then</p>
+<p class="zh">plain 的 layers 在状态 \(z_0 = x\) 上的作用是 \(z_j = z_{j-1} + A_j(z_{j-1}) + F_j\big(z_{j-1} + A_j(z_{j-1})\big)\)，其中 \(S(x) = z_n\)，\(V(x) = z_n - x\)。取所有 \(w = 0\)，考虑某一次 loop \(t \ge 2\)，记 \(z_{t,0} = x_0 + 0.5\,\Delta_{t-1}\)，\(z_{t,j} = z_{t,0} + \sum_{i \le j} d_{t,i}\)。于是</p>
+<div class="eq">$$\begin{aligned}
+m^{A}_{t,j} &amp;= x_0 + 0.5\sum_{i=1}^{n} d_{t-1,i} + \sum_{i\lt j} d_{t,i} = z_{t,j-1} &amp;&amp; \text{// Eq. (5): } c = 0.5 \text{ and } c = 1 \\
+u_{t,j} &amp;= A_j\big(z_{t,j-1}\big) &amp;&amp; \text{// the attention of pass } t \text{ is a copy} \\
+m^{F}_{t,j} &amp;= z_{t,j-1} + u_{t,j} &amp;&amp; \text{// } c = 1 \text{ for the own attention output} \\
+z_{t,j} &amp;= z_{t,j-1} + A_j\big(z_{t,j-1}\big) + F_j\big(z_{t,j-1} + A_j(z_{t,j-1})\big) &amp;&amp; \text{// the plain recursion} \\
+\Delta_t &amp;= z_{t,n} - z_{t,0} = V\big(x_0 + 0.5\,\Delta_{t-1}\big).
+\end{aligned}$$</div>
+<p class="en">For \(t = 1\) the same lines with \(z_{1,0} = x_0\) give property 2, and Eq. (4) with \(\rho = (1,\ 0.1,\ 0.1)\) gives property 4.</p>
+<p class="zh">对 \(t = 1\)，取 \(z_{1,0} = x_0\)，同样的几行给出性质 2；式 (4) 取 \(\rho = (1,\ 0.1,\ 0.1)\) 给出性质 4。</p>
+</details>
+
+<details class="proof">
+<summary><span class="en">The number of trained scalars (Click to expand)</span><span class="zh">可训练标量的个数（点击展开）</span></summary>
+<p class="en">In every pass, the attention of layer \(j\) reads \(j - 1\) finished layers, and its MLP or mixture of experts reads the same and its own attention output; in a later pass both also read the \(n\) layers of the pass before; and every pass has \(n\) readout weights. Hence</p>
+<p class="zh">在每次 loop 里，第 \(j\) 层的 attention 读 \(j - 1\) 个已完成的层，它的 MLP 或 mixture of experts 读同样这些层，外加本层 attention 的输出；在后面的 loop 里，两者还都读上一次 loop 的 \(n\) 层；每次 loop 另有 \(n\) 个 readout 权重。因此</p>
+<div class="eq">$$ K\Big[\,2\cdot\frac{n(n-1)}{2} + n + n\Big] + (K-1)\cdot 2n^2 \;=\; n^2(3K-2) + Kn, $$</div>
+<p class="en">which is 16,272 for \(n = 48\) and \(K = 3\), and 9,312 for \(K = 2\).</p>
+<p class="zh">当 \(n = 48\)、\(K = 3\) 时为 16,272，\(K = 2\) 时为 9,312。</p>
+</details>
+
+<h3 id="refs"><span class="en">D. References</span><span class="zh">D. 参考文献</span></h3>
+
+<p class="en">The references are not complete. Section 12 names the public work on looped transformers that our survey holds, with its identifiers as we recorded them. Still to be added: the earlier literature on weight sharing across depth, on equilibrium models, and on reading residual networks as discretised differential equations.</p>
+<p class="zh">参考文献不完整。第 12 节列出了我们的调研中记录的 looped transformer 公开工作，以及我们记下的编号。尚待补充：更早的关于跨深度共享权重、equilibrium model，以及把 residual 网络读作微分方程离散化的文献。</p>
+
+</main>

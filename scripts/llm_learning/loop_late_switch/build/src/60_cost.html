@@ -1,0 +1,35 @@
+<h2 id="cost"><span class="en">8. Cost</span><span class="zh">8. 代价</span></h2>
+
+<p class="en">Eq. (2) counts layer executions. What does a step cost in time and in memory? On the ladder, for the recipe switched on near 75 % of the run, the step time is close to \(\varphi\) at \(\varphi = 3.00\), where it is 2.99 and 2.98 times the plain model on the 18- and 24-layer models, and it scatters around \(\varphi\) at \(\varphi = 2.00\), from 1.83 to 2.33 times; memory is 1.55 to 2.32 times the plain model. The one-pass twins cost 1.03 to 1.18 times the plain step time and 0.99 to 1.03 times its memory.</p>
+<p class="zh">式 (2) 数的是 layer 的执行次数。那么一步在时间和显存上的代价是多少？在 ladder 上，对在训练的约 75 % 处打开的 recipe：\(\varphi = 3.00\) 时每步时间与 \(\varphi\) 很接近，18 层和 24 层模型上分别是 plain model 的 2.99 倍和 2.98 倍；\(\varphi = 2.00\) 时则在 \(\varphi\) 上下波动，为 1.83 到 2.33 倍；显存是 plain model 的 1.55 到 2.32 倍。one-pass twin 的每步时间是 plain 的 1.03 到 1.18 倍，显存是 0.99 到 1.03 倍。</p>
+
+<p class="en">On the 59B the measured factor is above \(\varphi\). On a small layout of 64 GPUs, the plain model takes 112.7 s for a step of 1,024 sequences and 156,955 MB per GPU. Layers 1-48 (48 of 48) × 2 passes take 275.3 to 283.0 s, which is 2.44 to 2.51 times the plain step, at \(\varphi = 2\); layers 1-48 (48 of 48) × 3 passes, with an activation checkpoint per attention call, take 457.9 to 464.2 s, which is 4.06 to 4.12 times, at \(\varphi = 3\). Each configuration was timed over 2 to 10 steps, so these ratios are rough.</p>
+<p class="zh">在 59B 上，测得的倍数高于 \(\varphi\)。在 64 块 GPU 的小规模配置上，plain model 跑一步（1,024 条序列）要 112.7 s，每块 GPU 占 156,955 MB。layers 1-48 (48 of 48) × 2 次 loop 每步 275.3 到 283.0 s，是 plain 的 2.44 到 2.51 倍，对应 \(\varphi = 2\)；layers 1-48 (48 of 48) × 3 次 loop，每次 attention 调用加一个 activation checkpoint，每步 457.9 到 464.2 s，是 4.06 到 4.12 倍，对应 \(\varphi = 3\)。每种配置只计时了 2 到 10 步，所以这些倍数是粗略的。</p>
+
+<figure class="wide" id="F8">
+[[fig:cost:cost]]
+<figcaption><span class="en"><b>Figure 8.</b> Cost on the 59B per looped configuration, measured over 2 to 10 steps each on 64 GPUs: (a) seconds per step, with the ratio to the 112.7 s of the plain model; (b) peak memory per GPU. Here a colour is the number of passes. A thin extension of a bar is the range over the measured steps. What to see: layers 1-48 (48 of 48) × 3 passes fit only with an activation checkpoint per attention call, which trades memory for time.</span><span class="zh"><b>图 8.</b> 59B 上各 loop 配置的代价，每种配置在 64 块 GPU 上测 2 到 10 步：(a) 每步秒数，以及它与 plain model 的 112.7 s 之比；(b) 每块 GPU 的峰值显存。这里颜色表示 loop 次数。条末端的细线延伸表示各次测量的范围。要看的是：layers 1-48 (48 of 48) × 3 次 loop 只有在每次 attention 调用加 activation checkpoint 时才放得下，这是用时间换显存。</span></figcaption>
+[[tv:cost]]
+</figure>
+
+<div class="callout rem">
+<p class="en"><span class="ct">Remark 6 (Activation checkpoints).</span> As they are, layers 1-48 (48 of 48) × 3 passes do not fit in GPU memory on the 59B. Every call of an attention module in the range is therefore made an activation checkpoint: it runs without a graph in the forward pass and once more, with a graph, when the gradient of its output arrives; between the two runs only its input and output are kept. The forward values are unchanged bit for bit and the gradients are equal up to rounding. The cost is that attention runs twice. Measured on layers 13-36 (24 of 48) × 3 passes: memory falls from 240,942 MB to 168,912 MB, the step takes 264.3 to 268.6 s in place of 236.6 s, which is 12 to 14 % longer, and the losses agree to 0.000002 over three steps. A checkpoint around a whole layer execution, which had the lowest peak memory on a 12-layer model, runs out of memory on the 59B in the first backward pass. We do not understand why.</p>
+<p class="zh"><span class="ct">Remark 6（Activation checkpoint）。</span>不做处理时，layers 1-48 (48 of 48) × 3 次 loop 在 59B 上放不进 GPU 显存。所以范围内每次 attention 模块的调用都做成一个 activation checkpoint：前向时不建计算图地跑一遍，等它输出的梯度到达时再带计算图跑一遍；这两次之间只保留它的输入和输出。前向的数值逐位不变，梯度在舍入误差内相等。代价是 attention 要算两遍。在 layers 13-36 (24 of 48) × 3 次 loop 上的测量：显存从 240,942 MB 降到 168,912 MB，每步时间从 236.6 s 变成 264.3 到 268.6 s，增加 12 到 14 %，三步内的 loss 相差不超过 0.000002。把整个 layer 的一次执行包成一个 checkpoint，在 12 层模型上峰值显存最低，但在 59B 上第一次反向时就显存不足。原因我们还不清楚。</p>
+</div>
+
+<p class="en">The arm that is running takes 56 to 59 s per step on 512 GPUs, so the 15,330 steps that remained at the switch need about 247 hours on that layout.</p>
+<p class="zh">正在训练的分支在 512 块 GPU 上每步 56 到 59 s，所以切换时剩下的 15,330 步在这个配置上大约需要 247 小时。</p>
+
+<p class="en">What does a unit of compute buy? Figure 9 plots the final gain on the ladder against the compute of the whole run, counted in forwards per step averaged over the run: a loop that is switched on late costs \(\varphi\) only for the steps after the switch. On the 18-layer model, layers 1-18 (18 of 18) × 3 passes cost 1.48 forwards per step and gain −0.0478 when switched on at 75.8 % of the run; 1.99 and −0.0685 at 50.6 %; 2.49 and −0.0820 at 25.3 %; and 3.00 and −0.0815 from scratch. The curve bends: the first half of a forward buys 0.048, and the last half buys nothing. The row from scratch uses the standard start, so this last comparison is not like for like.</p>
+<p class="zh">一个单位的计算量能买到什么？图 9 把 ladder 上的最终 gain 画在整段训练的计算量上，计算量按整段训练平均每步的前向次数来算：晚打开的 loop 只在切换之后的步上付出 \(\varphi\) 的代价。在 18 层模型上，layers 1-18 (18 of 18) × 3 次 loop 在训练的 75.8 % 处打开时，平均每步 1.48 次前向，gain 是 −0.0478；在 50.6 % 处打开是 1.99 和 −0.0685；在 25.3 % 处是 2.49 和 −0.0820；从头训练是 3.00 和 −0.0815。这条曲线是弯的：最初的半次前向买到 0.048，最后的半次前向什么也没买到。从头训练的那一行用的是 standard start，所以最后这个比较并不是同类相比。</p>
+
+<figure id="F9">
+[[fig:plane:plane]]
+<figcaption><span class="en"><b>Figure 9.</b> Gain at the end of the run against the compute of the whole run, on the 18- and 24-layer models. What to see: the gain grows with compute along a curve that flattens, and the small dots (a smaller range, or 2 passes; named in the table view) reach 0.032 to 0.041 at 1.24 to 1.35 forwards per step. No plain model with more compute is on this plane to compare with.</span><span class="zh"><b>图 9.</b> 18 层和 24 层模型上，训练末尾的 gain 对整段训练的计算量。要看的是：gain 随计算量增长，但曲线逐渐变平；小圆点（较小的范围，或 2 次 loop；具体配置见表格视图）在平均每步 1.24 到 1.35 次前向处达到 0.032 到 0.041。这张图上没有得到更多计算量的 plain model 可供比较。</span></figcaption>
+[[tv:plane]]
+</figure>
+
+<div class="callout rem">
+<p class="en"><span class="ct">Remark 7 (What is missing).</span> A fair accounting would compare the looped model with a plain model that is given the same compute, through more steps or more layers. This page has no such row. The public record holds a negative result of this kind (Section 12).</p>
+<p class="zh"><span class="ct">Remark 7（缺少什么）。</span>公平的核算应当把带 loop 的模型与得到同样计算量的 plain model 相比，后者可以多训练几步或多几层。本页没有这样的实验行。公开文献里有一个这方面的负面结果（第 12 节）。</p>
+</div>

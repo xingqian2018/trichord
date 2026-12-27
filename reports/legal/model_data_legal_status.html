@@ -227,9 +227,9 @@ const NC21 = m("imp", ["6210"], "按层级随 Indirect；6210 只审了 direct�
 const NCPE = m("none", ["6213"], "但 6213 条件 1 只允许 PE 本身做非商用；作 reward / filter 进商用训练前建议跟法务确认（7965 法务 12/04：任何商用都需单独商业 license）");
 const FLUX_D = m("none", [], "没有单独工单；6736 引用的 §1(c) 已把商用训练、微调、蒸馏排除在非商用之外");
 const FLUX_I = m("no", ["6736"], "10/22：proxy 可能算 §1(a) 的 Derivative；§4(b) 禁止用输出改进同类模型，不管是不是 Derivative");
-const RM8073 = m("pend", ["8073"], "审核中（12/09 提交，主要申请）：用 GPT-Image 2.5 / Nano Banana 2.1 / Nano Banana 3 的输出直接训练内部 reward model，用它的分数引导 Cosmos 4 RL。工单引用 6882：之前批的打分过滤明确排除了 reward model 开发。注意这是用闭源模型输出训内部模型，接近 10/26 禁止的 proxy 路线");
-const F8073 = m("pend", ["8073"], "审核中（12/09 提交）：用这些模型筛掉候选数据，Cosmos 4 只用留下的数据训练");
-const X8073 = [["8073"], "同单第 3 项：只做 benchmark 打分，分数不进训练（审核中）"];
+const RM8073 = m("ok", ["8073"], "12/11 Saori 批（标签 one-time-approval）：可用 GPT-Image 2.5 / Nano Banana 2.1 / Nano Banana 3 的输出训练内部 reward model，分数引导 Cosmos 4 RL。前提是 RM 只学图像质量评估这一个窄领域技能，不保留、不复现前沿模型更广的出图能力；公开训练数据摘要只能高层描述它的领域和打分功能，构建和训练细节作为商业秘密保密");
+const F8073 = m("ok", ["8073"], "12/11 批（one-time-approval）：用这些模型选择或剔除候选 Cosmos 训练样本；只批过滤，不允许把前沿模型生成的图像或实质性回答加进 Cosmos 训练");
+const X8073 = [["8073"], "同单第 3 项 12/11 批：只做 benchmark 打分，分数不进 Cosmos 训练。注意 8073 带 one-time-approval 标签，新用途需重新申请"];
 const DPO = [["7859"], "审核中：7859 DPO 路径，Cosmos 和 GPT-Image 各编辑一次，judge 选优后两张图都进训练；12/09 Seungjun 确认 GPT-Image 的图属于直接训练数据，所以实为 Direct 用法（工单没写 GPT-Image 版本）"];
 const GEM_IMG_I = m("no", ["5944", "10/26"], "生成编辑三元组再训内部 proxy：9/12 法务不建议 → 9/14 未批 → 10/05 以公开披露为条件批准（Ming-Yu 当时同意）→ 10/26 收回 → 协商未果，Ming-Yu 不愿披露 → 12/09 Hweimi 确认不允许；10/26 前已有的数据算一次性例外。Jira 上 5944 仍显示 Approved，但已失效");
 const CAP_D = m("ok", ["10/26+", "8037"], "不受 10/26 限制：10/26 指引的 Still approved 明确包括给已有数据加标注 / Q&A（不需公开披露），闭源模型当 captioner 给已批数据打 caption 属于这一类。12/09 8037（泛指闭源前沿模型，不点名型号）进一步批准这些 caption 直接用于 Cosmos Generator 图像 / 视频训练，作条件输入；条件是 caption 描述的是已单独批准的媒体、caption 不加 loss、闭源模型生成或编辑的媒体不作 target。10/26 禁止的是拿原始输出当训练 target 或经 proxy 训练（例如用这些 caption 训自己的 captioner / upsampler），见 Indirect");
@@ -329,7 +329,7 @@ const MODELS = [
       d: m("ok", ["6982"], "11/02 批，只限 Cosmos 3.5 Reasoner 训练和内部评测：遮挡物的位置、几何、mask 由内部工具决定，Nano Banana 只改遮挡物外观，只保留 mask 内的像素；标签来自已批流程；底图须另行获批且不能是 frontier 输出；开源不等于获批"),
       i: m("no", ["10/26"], "不得经 proxy 训练"),
       r: RM8073, f: F8073,
-      x: [[["6982"], "Direct 只批了 Reasoner 里改遮挡物外观这一个很窄的用法，按层级推出的 reward / filter 也只限这个范围；更大范围的 reward / filter 见 8073（审核中）；Indirect 仍受 10/26 规则限制"], X8073] } } },
+      x: [[["6982"], "Direct 只批了 Reasoner 里改遮挡物外观这一个很窄的用法，按层级推出的 reward / filter 也只限这个范围；更大范围的 reward / filter 由 8073 覆盖（12/11 批）；Indirect 仍受 10/26 规则限制"], X8073] } } },
   { n: "Nano Banana 3", g: "cimg", lic: "Google（调用渠道未在工单写明）", f: {
     image: {
       d: m("no", ["10/26"], "原始输出不得直接训练"),

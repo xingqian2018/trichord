@@ -1,0 +1,74 @@
+<h2 id="ladder"><span class="en">6. Results on small models</span><span class="zh">6. 小模型上的结果</span></h2>
+
+<h3><span class="en">6.1 Does a late switch still pay?</span><span class="zh">6.1 晚切换还有收益吗？</span></h3>
+
+
+<p class="en">On every model we tried, yes. By <em class="w">the recipe</em> we mean attention parameters per pass, readout start 1 / 0.1 / 0.1 and the trained scalars at 16 times the learning rate; by <em class="w">the standard start</em>, one set of attention parameters, the same readout start for every pass (0.33 each for 3 passes, 0.5 each for 2) and the scalars at the plain learning rate. With the loop switched on at about 75 % of the run, the recipe ends between −0.0282 and −0.0478, and between −0.0257 and −0.0440 net of the twin. The twins themselves end between −0.0012 and −0.0038. So nearly all of the gain comes from the loop and not from the read structure.</p>
+<p class="zh">在我们试过的每个模型上，都有。<em class="w">recipe</em> 指的是：每次 loop 各一套 attention 参数，readout 初值 1 / 0.1 / 0.1，可训练标量用 16 倍学习率；<em class="w">standard start</em> 指的是：共用一套 attention 参数，各次 loop 的 readout 初值相同（3 次 loop 时各 0.33，2 次时各 0.5），标量用原学习率。在训练的约 75 % 处打开 loop 时，recipe 的最终 gain 在 −0.0282 到 −0.0478 之间，扣除 twin 之后在 −0.0257 到 −0.0440 之间。twin 自己的最终 gain 在 −0.0012 到 −0.0038 之间。所以几乎全部 gain 来自 loop，而不是 read 结构。</p>
+
+<figure id="F3">
+[[fig:late:late]]
+<figcaption><span class="en"><b>Figure 3.</b> Gain at the end of the run for a loop switched on at about 75 % of the run, on the 18-, 24- and 30-layer models; the gain is the validation CE of the row minus the plain model at equal steps. What to see: the looped rows end 0.026 to 0.048 below the plain model and the one-pass twins 0.001 to 0.004 below it; the whisker of ±0.001, the band of a difference between two runs of one model, is small against both. Here a colour is the number of passes of a row.</span><span class="zh"><b>图 3.</b> 在训练的约 75 % 处打开 loop 时训练末尾的 gain，18、24、30 层模型；gain 是该行的 validation CE 减去同步数的 plain model。要看的是：带 loop 的行最终比 plain model 低 0.026 到 0.048，one-pass twin 比它低 0.001 到 0.004；±0.001 的短横线（同一模型两次训练之差的波动范围）相对两者都很小。这里颜色表示一行的 loop 次数。</span></figcaption>
+[[tv:late]]
+</figure>
+
+<p class="en">More passes over more layers gain more and cost more. On the 18-layer model, layers 1-18 (18 of 18) × 3 passes gain −0.0478 at \(\varphi = 3.00\); layers 5-13 (9 of 18) × 3 passes gain −0.0368 at \(\varphi = 2.00\); and layers 1-18 (18 of 18) × 2 passes gain −0.0347 at the same \(\varphi = 2.00\). Note also that the gain becomes smaller as the model grows: for 3 passes over the middle half of the layers the recipe gains −0.0368 on layers 5-13 (9 of 18), −0.0330 on layers 7-18 (12 of 24) and −0.0299 on layers 8-22 (15 of 30).</p>
+<p class="zh">loop 的次数越多、覆盖的层越多，gain 越大，代价也越大。在 18 层模型上，layers 1-18 (18 of 18) × 3 次 loop 的 gain 是 −0.0478，\(\varphi = 3.00\)；layers 5-13 (9 of 18) × 3 次 loop 是 −0.0368，\(\varphi = 2.00\)；layers 1-18 (18 of 18) × 2 次 loop 是 −0.0347，同样 \(\varphi = 2.00\)。还要注意，模型越大 gain 越小：中间一半的层 loop 3 次时，recipe 在 layers 5-13 (9 of 18) 上的 gain 是 −0.0368，在 layers 7-18 (12 of 24) 上是 −0.0330，在 layers 8-22 (15 of 30) 上是 −0.0299。</p>
+
+<h3><span class="en">6.2 When should the loop be switched on?</span><span class="zh">6.2 该在什么时候打开 loop？</span></h3>
+
+<p class="en">An earlier switch gains more. On the 18-layer model, for layers 1-18 (18 of 18) × 3 passes, the recipe ends at −0.0820 when switched on at 25.3 % of the run, at −0.0685 at 50.6 % and at −0.0478 at 75.8 %. A loop trained from scratch with the standard start ends at −0.0815. So the recipe switched on at 25.3 % ends where the standard loop from scratch ends, at 0.83 of its compute over the run (2.49 forwards per step on average against 3.00). We have no row of the recipe from scratch. With the standard start a later switch loses more: −0.0752 at 25.3 %, −0.0607 at 50.6 % and −0.0394 at 75.8 %.</p>
+<p class="zh">越早切换 gain 越大。在 18 层模型上，对 layers 1-18 (18 of 18) × 3 次 loop，recipe 在训练的 25.3 % 处打开时最终是 −0.0820，50.6 % 处是 −0.0685，75.8 % 处是 −0.0478。用 standard start 从头训练的 loop 最终是 −0.0815。所以在 25.3 % 处打开的 recipe 与从头训练的 standard loop 落在同一处，而整段训练的计算量只有后者的 0.83（平均每步 2.49 次前向，对比 3.00）。我们没有 recipe 从头训练的实验行。用 standard start 时，晚切换损失更多：25.3 % 处是 −0.0752，50.6 % 处是 −0.0607，75.8 % 处是 −0.0394。</p>
+
+<figure class="wide" id="F4">
+[[fig:along:along]]
+<figcaption><span class="en"><b>Figure 4.</b> Gain along the run for 3 passes switched on at different times, with the one-pass twins of the same starts. What to see: each switched row falls during the first readings after its switch and then flattens, and a later switch ends with less gain. Two rows were stopped early (hollow ends); their last readings are not final values.</span><span class="zh"><b>图 4.</b> 在不同时刻打开 3 次 loop 时 gain 随训练进度的变化，以及相同起点的 one-pass twin。要看的是：每个切换的行在切换后的头几次读数里下降，然后变平；切换越晚，最终的 gain 越小。有两行提前停止（空心终点），它们最后的读数不是最终值。</span></figcaption>
+[[tv:switch_time|Table view: gain at the end by switch time|表格视图：按切换时刻列出的最终 gain]]
+</figure>
+
+<p class="en">On the 24-layer model, for layers 1-24 (24 of 24) × 3 passes, the loop from scratch with the standard start ends at −0.0591 and the recipe switched on at 49.2 % at −0.0615; the row switched on at 24.6 % was stopped at 67.2 % of its run, where its last reading, at 65.6 %, was −0.0735. On the 30-layer model, for layers 8-22 (15 of 30) × 3 passes, the recipe ends at −0.0299 when switched on at 75.0 %; the row switched on at 50.0 % was stopped at 87.0 %, with −0.0379 at 85.2 %.</p>
+<p class="zh">在 24 层模型上，对 layers 1-24 (24 of 24) × 3 次 loop，用 standard start 从头训练的 loop 最终是 −0.0591，在 49.2 % 处打开的 recipe 是 −0.0615；在 24.6 % 处打开的那一行在训练的 67.2 % 处停止，它最后一次读数（65.6 % 处）是 −0.0735。在 30 层模型上，对 layers 8-22 (15 of 30) × 3 次 loop，recipe 在 75.0 % 处打开时最终是 −0.0299；在 50.0 % 处打开的那一行在 87.0 % 处停止，85.2 % 处的读数是 −0.0379。</p>
+
+<h3><span class="en">6.3 Which layers?</span><span class="zh">6.3 loop 哪些层？</span></h3>
+
+<p class="en">More looped layers are better, and at an equal number of layers the position matters. On the 18-layer model, with the standard start and a switch at 75.8 % of the run, there are three ranges of 9 layers: the middle one, layers 5-13, gains −0.0326; the first half, layers 1-9, gains −0.0278; the last half, layers 10-18, gains −0.0139 and is the weakest. Looping all 18 layers gains the most, −0.0394.</p>
+<p class="zh">参与 loop 的层越多越好；层数相同时，位置有影响。在 18 层模型上，用 standard start、在训练的 75.8 % 处切换，9 层的范围有三种：中间的 layers 5-13 的 gain 是 −0.0326；前一半 layers 1-9 是 −0.0278；后一半 layers 10-18 是 −0.0139，最弱。全部 18 层都 loop 时 gain 最大，为 −0.0394。</p>
+
+<figure id="F5">
+[[fig:which:which]]
+<figcaption><span class="en"><b>Figure 5.</b> Which layers are looped on the 18-layer model (standard start, switch at 75.8 % of the run). Left: the looped layers; right: the gain at the end, with the one-pass twin of the same layers. What to see: longer bars gain more, and the range over the last 9 layers gains least.</span><span class="zh"><b>图 5.</b> 18 层模型上 loop 哪些层（standard start，在训练的 75.8 % 处切换）。左：参与 loop 的 layers；右：训练末尾的 gain，以及同一组 layers 的 one-pass twin。要看的是：条越长 gain 越大，覆盖最后 9 层的范围 gain 最小。</span></figcaption>
+[[tv:which]]
+</figure>
+
+<h3><span class="en">6.4 Which parts of the design matter?</span><span class="zh">6.4 设计中的哪些部分起作用？</span></h3>
+
+<p class="en">We start with the way the passes are joined. The comparison was made from scratch on the 18-layer model, with layers 5-13 (9 of 18):</p>
+<p class="zh">先看各次 loop 的衔接方式。这组比较是在 18 层模型上从头训练做的，范围是 layers 5-13 (9 of 18)：</p>
+
+<div class="tablewrap"><table>
+<thead><tr><th><span class="en">How the passes are joined (from scratch, layers 5-13 (9 of 18))</span><span class="zh">各次 loop 的衔接方式（从头训练，layers 5-13 (9 of 18)）</span></th><th><span class="en">passes</span><span class="zh">loop 次数</span></th><th class="n">g</th></tr></thead>
+<tbody>
+<tr><td><span class="en">chained, Eq. (3) with no gate</span><span class="zh">chained，式 (3)，没有 gate</span></td><td class="n">2</td><td class="n">−0.0236</td></tr>
+<tr><td><span class="en">chained, with a gate per token</span><span class="zh">chained，每个 token 一个 gate</span></td><td class="n">2</td><td class="n">−0.0332</td></tr>
+<tr><td><span class="en">chained, with a gate per token</span><span class="zh">chained，每个 token 一个 gate</span></td><td class="n">3</td><td class="n">−0.0463</td></tr>
+<tr><td><span class="en">an anchored write with scalar gates (another design, not described here)</span><span class="zh">anchored write，标量 gate（另一种设计，这里不展开）</span></td><td class="n">3</td><td class="n">−0.0483</td></tr>
+<tr><td><span class="en">read structure, one read per layer</span><span class="zh">read 结构，每层读一次</span></td><td class="n">3</td><td class="n">−0.0484</td></tr>
+<tr><td><span class="en">read structure, one read per sub-layer (Definition 1)</span><span class="zh">read 结构，每个 sub-layer 读一次（Definition 1）</span></td><td class="n">3</td><td class="n">−0.0591</td></tr>
+<tr><td><span class="en">one-pass twin of the last row</span><span class="zh">最后一行的 one-pass twin</span></td><td class="n">1</td><td class="n">−0.0059</td></tr>
+</tbody></table></div>
+
+<p class="en">Next, the three ingredients of the recipe one at a time, for a loop switched on near 75 % of the run:</p>
+<p class="zh">其次，recipe 的三个成分逐个打开，loop 都在训练的约 75 % 处打开：</p>
+
+[[table:parts:wide]]
+
+<p class="en">Attention parameters per pass are the largest single ingredient: alone they add 0.0048 on the 18-layer model, 0.0029 on the 24-layer model and 0.0020 on the 30-layer model. The faster scalars add 0.0026 alone on the 18-layer model. The half-open start alone adds nothing to the final gain, as Section 4.3 said.</p>
+<p class="zh">每次 loop 各一套 attention 参数是单独作用最大的成分：单独打开时，在 18 层模型上多得 0.0048，24 层上多得 0.0029，30 层上多得 0.0020。更快的标量在 18 层模型上单独多得 0.0026。half-open 初值单独对最终 gain 没有贡献，正如第 4.3 节所说。</p>
+
+<p class="en">Several further variants were tried on the 18-layer model (layers 1-18 (18 of 18) × 3 passes, switch at 75.8 %) and not kept. Letting pass 3 also read pass 1 ends at −0.0396 and summing the reads in a higher precision at −0.0396, both no different from the standard start at −0.0394. The reads can also be made once per block of consecutive layers, a read block, whose layers add to one running sum as in the plain model; with 2 read blocks of 9 layers, in place of a read at every layer, the row ends at −0.0346. A term in the read weights that depends on the content ends at −0.0405 at a step time of 4.58 times the plain model; added to the full recipe it ends at −0.0504 at 4.70 times, against 2.99 times for the recipe. The anchored write ends at −0.0294, and at −0.0288 on the 24-layer model.</p>
+<p class="zh">在 18 层模型上（layers 1-18 (18 of 18) × 3 次 loop，75.8 % 处切换）还试过几种变体，都没有保留。让第 3 次 loop 也读第 1 次，最终是 −0.0396；用更高精度对 read 求和，最终是 −0.0396；两者都与 standard start 的 −0.0394 没有区别。read 也可以按连续若干层组成的块（read block）来做，块内各层像 plain model 那样累加到同一个和上；用 2 个各含 9 层的 read block 代替每层一次 read，最终是 −0.0346。在 read 权重里加入依赖内容的项，最终是 −0.0405，每步时间是 plain model 的 4.58 倍；把它加到完整的 recipe 上，最终是 −0.0504，每步时间 4.70 倍，而 recipe 是 2.99 倍。anchored write 最终是 −0.0294，在 24 层模型上是 −0.0288。</p>
+
+<div class="callout rem">
+<p class="en"><span class="ct">Remark 4 (A caveat on the rows with attention parameters per pass).</span> Unfortunately every ladder row with attention parameters per pass was trained with a gradient defect, described in Section 11. The forward pass was exact, so the gains above are true readings of the models as they were trained. How much the defect changed them is not measured.</p>
+<p class="zh"><span class="ct">Remark 4（关于「每次各一套 attention 参数」各行的一点保留）。</span>可惜的是，ladder 上所有「每次 loop 各一套 attention 参数」的行都是带着一个梯度缺陷训练的，见第 11 节。前向是精确的，所以上面的 gain 是这些模型按实际训练方式得到的真实读数。这个缺陷把它们改变了多少，没有测量。</p>
+</div>

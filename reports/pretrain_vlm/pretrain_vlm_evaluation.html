@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pretrain VLM 下游性能</title><style>
+:root { color-scheme:light; --page:#f9f9f7; --surface:#fcfcfb; --fg:#0b0b0b; --fg2:#52514e; --muted:#898781; --grid:#e1e0d9; --axis:#c3c2b7;
+        --border:rgba(11,11,11,.10); --blue:#2a78d6; --seg:#eceae4;
+        --c-derisk:#132b7c; --c-sllm:#1649ae; --c-salign:#175bc3; --c-old:#186ed7; --c-super:#3496ef; --c-n4:#5bb9fa; --c-ullm:#047745; --c-ultra:#3fc168; --c-n4p:#913814; --c-n4m:#be5304; --c-n4s:#df7500; --c-n4r:#f49c21; --c-m5n:#c41847; --c-m5f:#fc7184; --c-hy4b:#5b2a9e; --c-hy4:#8a55d6; --c-mimo:#0e8a94; --c-mopd:#0b5f66; --sep:#d03b3b; --upc:46,160,67; --downc:208,59,59; }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --fg:#f0efec; --fg2:#c3c2b7; --grid:#2c2c2a; --axis:#383835;
+          --border:rgba(255,255,255,.10); --blue:#3987e5; --seg:#1a1a19;
+          --c-derisk:#2352b8; --c-sllm:#2b73df; --c-salign:#3884ea; --c-old:#4697f4; --c-super:#6fbbff; --c-n4:#abdbfe; --c-ullm:#029957; --c-ultra:#65e287; --c-n4p:#b64c1b; --c-n4m:#e16c10; --c-n4s:#f8962d; --c-n4r:#fec675; --c-m5n:#e13c59; --c-m5f:#fe9fa7; --c-hy4b:#8457d8; --c-hy4:#b392f5; --c-mimo:#3fc6d0; --c-mopd:#8fe3ea; --sep:#eb6263; --upc:46,160,67; --downc:218,54,51; }
+}
+[hidden] { display:none !important; }
+body { margin:0; background:var(--page); color:var(--fg); font:13px/1.55 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+main { max-width:1500px; margin:0 auto; padding:16px 28px 56px; }
+h1 { font-size:20px; margin:6px 0 10px; } h3 { font-size:15px; margin:26px 0 6px; }
+.muted { color:var(--fg2); font-weight:400; } .small { font-size:12px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin:8px 0; } .card p { margin:0; } .card p + p { margin-top:6px; }
+.dtog { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+.dsw { font:inherit; padding:4px 12px; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--fg2); cursor:pointer; }
+.dsw.on { background:var(--fg); color:var(--surface); } .dsw:disabled { opacity:.45; cursor:default; } .dsw:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
+.dlab { align-self:center; color:var(--fg2); font-size:12.5px; margin-right:2px; min-width:4.5em; }
+.tk-leg { display:flex; flex-wrap:wrap; gap:4px 18px; font-size:12.5px; color:var(--fg2); margin:0 0 2px; }
+.tk-leg span { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 6px; } .chipsec { display:flex; align-items:flex-start; gap:6px; margin:0 0 4px; } .chipsec .lab { flex:none; font-size:12px; color:var(--muted); width:34px; padding-top:5px; } .chiprows { min-width:0; }
+.chip { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font:inherit; font-size:12.5px; padding:3px 10px; border:1px solid var(--axis); border-radius:7px; background:var(--surface); color:var(--fg); cursor:pointer; }
+.chip.off { background:var(--seg); border-color:var(--border); color:var(--muted); } .chip.off .sq { filter:grayscale(1); opacity:.4; } .chip:hover { border-color:var(--fg2); }
+.sq { display:inline-block; box-sizing:border-box; width:12px; height:12px; border-radius:2px; border:2px solid var(--c); background:var(--c); } .sq.hollow { background:var(--surface); } .clr { margin-left:10px; font:inherit; font-size:12px; font-weight:400; padding:2px 10px; border:1px solid var(--axis); border-radius:6px; background:var(--surface); color:inherit; cursor:pointer; } .clr:hover { background:var(--grid); } .sq.hatch { background:repeating-linear-gradient(135deg, var(--c) 0 2px, var(--surface) 2px 4px); }
+.subtabs { display:inline-flex; gap:2px; padding:3px; margin:0 0 4px; background:var(--seg); border-radius:9px; }
+.sub { border:1px solid transparent; background:none; color:var(--fg2); font:inherit; font-weight:500; padding:5px 18px; border-radius:7px; cursor:pointer; }
+.sub:hover { color:var(--fg); } .sub.on { background:var(--surface); color:var(--fg); border-color:var(--blue); box-shadow:0 1px 3px rgba(0,0,0,.16); } .sub:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
+#bars { min-width:900px; } #bars .bar + .bar { margin-top:12px; }
+.bar svg { display:block; width:100%; height:auto; } .bar svg text { font-size:11px; fill:var(--fg2); font-variant-numeric:tabular-nums; }
+.bar .hit { fill:transparent; } .bar .hit:hover { fill:var(--grid); fill-opacity:.45; } .bar .b { pointer-events:none; } .bar svg text.bv { font-size:10px; fill:var(--fg); }
+.tip { position:fixed; z-index:30; pointer-events:none; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:12px; box-shadow:0 4px 16px rgba(0,0,0,.18); }
+.tip b { display:block; } .tip .ar { font-style:normal; font-size:9px; margin:0 2px 0 6px; } .tip em { display:block; font-style:normal; color:var(--fg2); margin-bottom:4px; }
+.tip div { display:flex; align-items:center; gap:6px; white-space:nowrap; color:var(--fg2); } .tip div span { margin-left:auto; padding-left:16px; color:var(--fg); font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; } table { border-collapse:collapse; font-size:12.5px; } table.full { width:100%; } .two { display:grid; grid-template-columns:1fr 1fr; gap:0 28px; align-items:start; min-width:860px; }
+th, td { border-bottom:1px solid var(--grid); padding:5px 9px; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
+th { color:var(--fg2); font-weight:600; border-bottom:1px solid var(--axis); vertical-align:bottom; } td.l, th.l { text-align:left; }
+tbody tr:last-child td { border-bottom:0; } td.w { white-space:normal; }
+tr.dcat td { font-weight:600; color:var(--fg); padding-top:30px; border-bottom:1px solid var(--axis); } tbody tr.dcat:first-child td { padding-top:10px; } td.na, span.na { color:var(--muted); }
+.pick { display:flex; flex-wrap:wrap; gap:8px 22px; margin:0 0 8px; align-items:center; color:var(--fg2); }
+.viewrow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; } .dsel { color:var(--fg2); margin-bottom:4px; }
+.pick select, .dsel select { font:inherit; margin-left:8px; padding:4px 8px; border-radius:7px; border:1px solid var(--border); background:var(--surface); color:var(--fg); }
+
+th.grp { text-align:center; border-bottom:1px solid var(--grid); }
+.pill { display:inline-block; padding:1px 10px; border-radius:999px; border:1px solid transparent; font-weight:600; font-size:12px; white-space:nowrap; }
+.pill.ok { background:#0ca30c; border-color:#0ca30c; color:#fff; } .pill.bad { background:#d03b3b; border-color:#d03b3b; color:#fff; }
+.pill.idle { border-color:var(--axis); color:var(--fg2); font-weight:500; }
+.pill.run { background:var(--blue); border-color:var(--blue); color:#fff; }
+#pagetabs { margin:2px 0 0; } th.gl, td.gl { border-left:1px solid var(--grid); }
+ul { margin:0; padding-left:1.3em; } li + li { margin-top:4px; }
+</style></head>
+<body><main>
+<h1>Pretrain VLM 下游性能</h1>
+<p class="muted small">更新 2026-12-26 21:42 PST · 25 个 benchmark</p>
+
+<div class="subtabs" id="pagetabs" role="tablist"><button class="sub" data-s="pg-llm" role="tab">LLM downstream 测试</button><button class="sub on" data-s="pg-score" role="tab">VLM downstream 测试</button><button class="sub" data-s="pg-prog" role="tab">测试进度</button><button class="sub" data-s="pg-lset" role="tab">LLM 评测设置</button><button class="sub" data-s="pg-set" role="tab">VLM 评测设置</button></div>
+<div id="pg-score">
+<h3>图表</h3>
+<div class="viewrow"><div class="subtabs" id="viewtog" role="tablist"></div><label class="dsel">delta<select id="dsel" aria-label="delta 基准模型"></select></label></div>
+<div class="card">
+  <div id="barleg"></div>
+  <div class="scroll"><div id="bars"><div class="bar" id="bar-0"></div><div class="bar" id="bar-1"></div><div class="bar" id="bar-2"></div><div class="bar" id="bar-3"></div><div class="bar" id="bar-4"></div></div></div>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<h3>实验列表 <button class="clr" id="expclr" type="button">取消全部选择</button></h3>
+<div class="card"><div class="scroll"><div class="two" id="exps"></div></div></div>
+
+<h3>数值</h3>
+<div class="pick"><label>模型<select id="cksel"></select></label><label>对比模型<select id="cksel2"></select></label></div>
+<div class="card">
+  <div class="scroll"><table class="full" id="cmp"></table></div>
+  </div>
+
+</div>
+
+<div id="pg-llm" hidden>
+<h3>图表</h3>
+<div class="card">
+  <div class="chips" id="lbarleg"></div>
+  <div class="scroll"><div id="lbars" style="min-width:900px"><div class="bar" id="lbar-0"></div><div class="bar" id="lbar-1" style="margin-top:12px"></div><div class="bar" id="lbar-2" style="margin-top:12px"></div></div></div>
+</div>
+<h3>实验列表 <button class="clr" id="lexpclr" type="button">取消全部选择</button></h3>
+<div class="card"><div class="scroll"><div class="two" id="lexps"></div></div></div>
+<h3>数值</h3>
+<div class="card"><div class="scroll"><table class="full" id="llmtab"></table></div>
+<p class="muted small" style="margin-top:8px">分数取自 LLM production 页面 2026-12-22 13:45 PST 的数据，满分 100。C4_Ultra_Pretrain_LLM_Branched 的起点是 step 374,000，那一步没有单独测，用的是最近的 step 372,000。</p></div>
+</div>
+<div id="pg-prog" hidden>
+<h3>downstream 测试进度</h3>
+<div class="card"><div class="scroll"><table class="full" id="prog"></table></div></div>
+<h3>各 benchmark 出分情况</h3>
+<div class="card"><div class="scroll"><table class="full" id="ext"></table></div></div>
+</div>
+
+<div id="pg-lset" hidden>
+<h3>每个 benchmark 测什么</h3>
+<div class="card"><div class="scroll"><table class="full" id="llmset"></table></div></div>
+<h3>评测设置</h3>
+<div class="card"><ul>
+<li>分数取自 LLM production 页面（2026-12-22 13:45 PST 的数据），任务、指标和分类都和那边一致；那边"新指标"一类的 AgenticPPL 和 ANPI white-box 不是 0–100 的分数，这里没有放。</li>
+<li>这几个 checkpoint 是 pretrain 的 base 模型，没有 chat template，没有 thinking 档位，所以每个模型每个任务只有一个分数。</li>
+</ul></div>
+</div>
+<div id="pg-set" hidden>
+<h3>每个 benchmark 测什么</h3>
+<div class="card"><div class="scroll"><table class="full">
+<thead><tr><th class="l">任务</th><th>请求数</th><th class="l">测什么</th></tr></thead>
+<tbody>
+<tr class="dcat"><td class="l" colspan="3">综合理解</td></tr>
+<tr><td class="l">MMBench_DEV_EN_V11</td><td>4,876</td><td class="l w">上海 AI Lab 的选择题集，覆盖约 20 个能力维度（感知、推理等）；用 CircularEval（打乱选项后重复作答）防止蒙对；英文 dev v1.1。</td></tr>
+<tr><td class="l">RealWorldQA</td><td>765</td><td class="l w">xAI 发布：真实世界照片（很多来自车载摄像头），考真实场景里的空间理解和常识。</td></tr>
+<tr><td class="l">CVBench</td><td>2,638</td><td class="l w">来自 Cambrian-1，用 COCO、ADE20K、Omni3D 的标注构建：2D（空间关系、计数）和 3D（深度顺序、相对距离）。</td></tr>
+<tr><td class="l">MMMU_Pro_10c</td><td>1,730</td><td class="l w">更难的 MMMU：大学水平的多学科题，去掉了只看文字就能答的题，选项扩到 10 个。</td></tr>
+<tr><td class="l">HallusionBench</td><td>951</td><td class="l w">幻觉：语言先验带来的幻觉和视觉错觉，多为是非题，常用原图和改过的图成对出题。</td></tr>
+<tr><td class="l">MMStar</td><td>1,500</td><td class="l w">人工筛过的多选题：去掉了不看图也能答对、或可能已进训练数据的题；覆盖粗 / 细粒度感知、实例推理、逻辑推理、科学技术、数学 6 类能力。</td></tr>
+<tr class="dcat"><td class="l" colspan="3">世界知识</td></tr>
+<tr><td class="l">SimpleVQA</td><td>2,025</td><td class="l w">看图回答一个有唯一答案的事实问题，中英文都有；judge 判正确、错误或未作答。</td></tr>
+<tr><td class="l">WorldVQA</td><td>3,000</td><td class="l w">看图说出图里的东西具体叫什么（动植物品种、地标建筑、品牌、作品、器物等），分 easy / medium / hard 三档；judge 判对错。</td></tr>
+<tr class="dcat"><td class="l" colspan="3">数学和推理</td></tr>
+<tr><td class="l">MathVision</td><td>3,040</td><td class="l w">MATH-Vision：真实数学竞赛里带图的题，按学科和难度分级。</td></tr>
+<tr><td class="l">LogicVista</td><td>447</td><td class="l w">视觉场景下的逻辑推理：归纳、演绎、数值、空间、机械等。</td></tr>
+<tr><td class="l">BabyVision_avg3</td><td>1,164</td><td class="l w">不依赖语言的基础视觉能力（细粒度辨别、追踪、空间、图案规律），幼儿会而模型常错；388 题各答 3 次取平均。</td></tr>
+<tr class="dcat"><td class="l" colspan="3">计数</td></tr>
+<tr><td class="l">CountBenchQA</td><td>487</td><td class="l w">来自 CountBench（Teaching CLIP to Count）：数自然图片里的物体，数量 2–10。</td></tr>
+<tr class="dcat"><td class="l" colspan="3">OCR、文档和图表</td></tr>
+<tr><td class="l">OCRBench_v2</td><td>10,000</td><td class="l w">综合 OCR 套件，中英文：文字识别、文字定位、文档解析、以文字为中心的推理等。</td></tr>
+<tr><td class="l">InfoVQA_VAL</td><td>2,801</td><td class="l w">InfographicVQA：信息图（文字、图表、版式混排）上的问答，用 ANLS 打分；val 集。</td></tr>
+<tr><td class="l">AI2D_TEST</td><td>3,088</td><td class="l w">AI2 的小学科学示意图（食物链、生命周期等），选择题；test 集。</td></tr>
+<tr><td class="l">CharXiv_reasoning_val</td><td>1,000</td><td class="l w">arXiv 论文里的图表推理题（验证集）：答案要从图里的文字或数值推出来；judge 按 0 / 1 判。</td></tr>
+<tr><td class="l">OmniDocBench</td><td>981</td><td class="l w">把一页 PDF（论文、课本、报纸、财报等）转成 Markdown；按文字编辑距离、公式、表格结构、阅读顺序计分。</td></tr>
+<tr class="dcat"><td class="l" colspan="3">Grounding 和检测</td></tr>
+<tr><td class="l">gRefCOCO</td><td>49,492</td><td class="l w">广义指代表达（GREC）：COCO 图片上一句话可能指一个、多个或零个物体，模型要输出所有匹配的框。按 Pr@(F1=1, IoU ≥ 0.5) 计分：目标全部找到且没有多余的框才算对；没有目标的句子必须不出框。</td></tr>
+<tr><td class="l">ODinW13</td><td>4,938</td><td class="l w">Object Detection in the Wild（来自 GLIP）：13 个 Roboflow 检测数据集，每个算 mAP 再平均。</td></tr>
+<tr class="dcat"><td class="l" colspan="3">感知</td></tr>
+<tr><td class="l">PerceptionBench</td><td>3,000</td><td class="l w">细粒度视觉感知，按标签分组（网格、表格、柱状图、点、方块堆、箭头、交点等），含 330 题的计数子集；judge 是 gpt-oss-120b。</td></tr>
+<tr><td class="l">SparBench</td><td>7,211</td><td class="l w">SPAR-Bench（From Flatland to Space）：单视角和多视角的空间感知与推理：深度、距离、物体关系、相机位姿等。</td></tr>
+<tr><td class="l">TimeLens</td><td>9,404</td><td class="l w">视频时间定位：给一句描述，输出它的起止时间；重新标注过的 Charades-STA（3,363）、ActivityNet Captions（4,500）、QVHighlights（1,541）三个子集取平均。</td></tr>
+<tr class="dcat"><td class="l" colspan="3">机器人和具身推理</td></tr>
+<tr><td class="l">ERQA</td><td>400</td><td class="l w">Google DeepMind 随 Gemini Robotics 发布的具身推理选择题：空间关系、轨迹、动作、状态估计、任务推理、指点、多视角等。</td></tr>
+<tr class="dcat"><td class="l" colspan="3">多图理解</td></tr>
+<tr><td class="l">MUIRBench</td><td>2,600</td><td class="l w">多图理解多选题：每题给多张图，12 类多图任务（场景理解、排序、找差异等）。</td></tr>
+<tr class="dcat"><td class="l" colspan="3">视频理解</td></tr>
+<tr><td class="l">Video-MME_2fps</td><td>2,700</td><td class="l w">900 个短、中、长视频，每个 3 道多选题；按 2 fps 抽帧，最多 64 帧。</td></tr>
+<tr class="dcat"><td class="l">25 项合计</td><td>120,238</td><td class="l w">每个模式（instruct、thinking 等）各发一遍；不支持视频的模型不测 TimeLens 和 Video-MME</td></tr>
+</tbody></table></div></div>
+<h3>评测设置</h3>
+<div class="card">
+<ul>
+<li>一个 4 GPU 节点上一条命令：先用 vLLM 起我们的 checkpoint，再用 i4 的 vlmeval-metric（NVIDIA 的 VLMEvalKit fork）对着本机 endpoint 跑，不经过 Lepton。</li>
+<li>一次启动出几个分数由 checkpoint 的 chat template 决定：template 里有 reasoning_effort 的出 instruct / high / max，没有的出 instruct / thinking。instruct 关 thinking、temperature 0；其余开 thinking、temperature 1.0、top_p 0.95、top_k 20。Mistral 5 是 low / high / max（reasoning_effort），Hy4 FP8 是 instruct / high，MiMo 是 instruct / thinking；Hy4 base 是预训练 base，只测 instruct。</li>
+<li>vLLM 的上下文长度所有模型统一设成 262,144 token，不跟 checkpoint 配置里的长度走（N4 Pretrain 配置里是 8K）。回答写到输出上限还没停、或被重复检测掐断的，按答错算。</li>
+<li>每个任务每道题的回答都存盘，断了重跑只补没答的题。</li>
+<li>ODinW13 按 i4 的 vlm-evaluation skill 的做法，在题目后面追加固定的 ODinW13 user prompt addendum，所有模型、所有模式都一样；没加这段提示词时测的分数不显示。</li>
+<li>ODinW13 和 gRefCOCO 都要求 0–1000 的归一化坐标。模型写成像素坐标或 0–1 小数的框按答错算，照样出分；评分脚本原来"越界超过 5% 就整项不出分"的检查不再用，所有模型一样。</li>
+<li>重试后仍没回答的题不超过 1% 时按答错算、照常出分；超过 1% 不出分。</li>
+<li>TimeLens 的分数是 Charades、ActivityNet、QVHighlights 三个子集的平均；三个子集没出齐时不显示。</li>
+<li>用 LLM 判分的任务走 NVIDIA inference gateway，judge 固定：BabyVision_avg3、SimpleVQA、WorldVQA、CharXiv_reasoning_val 用 gpt-5.2，PerceptionBench 用 gpt-oss-120b。</li>
+<li>OmniDocBench 的分数 = 100 × (1 − 中英文总编辑距离的平均)，越高越好，公式 CDM 没算。它和 SimpleVQA 的评分代码在 fork 里有 bug，是在我们的 launcher 里补的，fork 没改。</li>
+<li>Hy4 base 的权重是 BF16（1.5 TB），一个节点放不下，起服务时即时量化成 FP8，分数是量化后的；Hy4 和 Mistral 5 不支持视频，不测 TimeLens 和 Video-MME。</li>
+</ul>
+<div class="scroll" style="margin-top:10px"><table class="full">
+<thead><tr><th class="l">任务</th><th class="l">我们（i4）的 judge</th><th class="l">N4 的 judge</th><th class="l">是否一样</th></tr></thead>
+<tbody>
+<tr><td class="l">PerceptionBench</td><td class="l">gpt-oss-120b</td><td class="l">gpt-oss-120b（temperature 0.3）</td><td class="l">模型一样</td></tr>
+<tr><td class="l">BabyVision</td><td class="l">gpt-5.2（单轮问答，3 次平均）</td><td class="l w">gpt-4o-mini（N4 测的是 OpenCode + Python 的 agent 版，不是单轮问答）</td><td class="l">不一样，协议也不一样，分数不能直接比</td></tr>
+<tr><td class="l">LogicVista</td><td class="l">配置里没有指定</td><td class="l">gpt-4o-mini（VLMEvalKit 默认）</td><td class="l">待确认</td></tr>
+<tr><td class="l">MathVision、MMMU-Pro</td><td class="l">配置里没有指定</td><td class="l">走 VLMEvalKit，配置里没写模型名</td><td class="l">待确认</td></tr>
+<tr><td class="l">OCRBench v2</td><td class="l">规则打分</td><td class="l">规则打分</td><td class="l">一样</td></tr>
+</tbody></table></div>
+<p class="muted small" style="margin-top:8px">N4 的设置来自 nvidia-eval-factory-benchmarking 仓库 2026-12-21 的 configs/benchmarks。</p>
+</div>
+</div>
+
+<script type="application/json" id="data">{"updated": "2026-12-26 21:42 PST", "medias": ["Image", "Video", "Video+Audio", "Audio"], "cats": [["gen", "综合理解"], ["know", "世界知识"], ["math", "数学和推理"], ["count", "计数"], ["ocr", "OCR、文档和图表"], ["ground", "Grounding 和检测"], ["percep", "感知"], ["robot", "机器人和具身推理"], ["multi", "多图理解"], ["video", "视频理解"]], "refs": [{"code": "sai", "ck": "sa", "mode": "instruct", "name": "C4_Super_Derisk_After_Merger · instruct", "size": "59B-A4B", "iter": "1,000", "col": "--c-salign", "on": false}, {"code": "s104i", "ck": "s104", "mode": "instruct", "name": "C4_Super_030_104_lc · instruct", "size": "59B-A4B", "iter": "4,544", "col": "--c-old", "on": false}, {"code": "s104t", "ck": "s104", "mode": "thinking", "name": "C4_Super_030_104_lc · thinking", "size": "59B-A4B", "iter": "4,544", "col": "--c-old", "on": false}, {"code": "s111i", "ck": "s111", "mode": "instruct", "name": "C4_Super_030_111 · instruct", "size": "59B-A4B", "iter": "7,504", "col": "--c-super", "on": true}, {"code": "s111t", "ck": "s111", "mode": "thinking", "name": "C4_Super_030_111 · thinking", "size": "59B-A4B", "iter": "7,504", "col": "--c-super", "on": true}, {"code": "n4i", "ck": "n4", "mode": "instruct", "name": "C4_Super_Train_on_N4SFT · instruct", "size": "59B-A4B", "iter": "", "col": "--c-n4", "on": false}, {"code": "n4h", "ck": "n4", "mode": "high", "name": "C4_Super_Train_on_N4SFT · high", "size": "59B-A4B", "iter": "5,496", "col": "--c-n4", "on": false}, {"code": "n4x", "ck": "n4", "mode": "max", "name": "C4_Super_Train_on_N4SFT · max", "size": "59B-A4B", "iter": "5,496", "col": "--c-n4", "on": false}, {"code": "uai", "ck": "ua", "mode": "instruct", "name": "C4_Ultra_Branched_After_Merger · instruct", "size": "461B-A26B", "iter": "1,000", "col": "--c-ullm", "on": false}, {"code": "uat", "ck": "ua", "mode": "thinking", "name": "C4_Ultra_Branched_After_Merger · thinking", "size": "461B-A26B", "iter": "1,000", "col": "--c-ullm", "on": false}, {"code": "u101i", "ck": "u101", "mode": "instruct", "name": "C4_Ultra_031_101_lc · instruct", "size": "461B-A26B", "iter": "4,352", "col": "--c-ultra", "on": false}, {"code": "u101t", "ck": "u101", "mode": "thinking", "name": "C4_Ultra_031_101_lc · thinking", "size": "461B-A26B", "iter": "4,352", "col": "--c-ultra", "on": false}, {"code": "n4pi", "ck": "n4p", "mode": "instruct", "name": "N4_Super_Pretrain（8K_context） · instruct", "size": "", "iter": "601,014", "col": "--c-n4p", "on": false}, {"code": "n4mi", "ck": "n4m", "mode": "instruct", "name": "N4_Super_Mid_1M_NVSA · instruct", "size": "", "iter": "2,000", "col": "--c-n4m", "on": false}, {"code": "n4mh", "ck": "n4m", "mode": "high", "name": "N4_Super_Mid_1M_NVSA · high", "size": "", "iter": "2,000", "col": "--c-n4m", "on": false}, {"code": "n4mx", "ck": "n4m", "mode": "max", "name": "N4_Super_Mid_1M_NVSA · max", "size": "", "iter": "", "col": "--c-n4m", "on": false}, {"code": "n4si", "ck": "n4s", "mode": "instruct", "name": "N4_Super_SFT_v11 · instruct", "size": "", "iter": "50,000", "col": "--c-n4s", "on": true}, {"code": "n4sh", "ck": "n4s", "mode": "high", "name": "N4_Super_SFT_v11 · high", "tname": "N4_Super_SFT_v11 · thinking", "size": "", "iter": "50,000", "col": "--c-n4s", "on": true}, {"code": "n4sx", "ck": "n4s", "mode": "max", "name": "N4_Super_SFT_v11 · max", "size": "", "iter": "", "col": "--c-n4s", "on": false}, {"code": "n4ri", "ck": "n4r", "mode": "instruct", "name": "N4_Super_Vision_RL · instruct", "size": "", "iter": "50", "col": "--c-n4r", "on": true}, {"code": "n4rh", "ck": "n4r", "mode": "high", "name": "N4_Super_Vision_RL · high", "tname": "N4_Super_Vision_RL · thinking", "size": "", "iter": "50", "col": "--c-n4r", "on": true}, {"code": "n4rx", "ck": "n4r", "mode": "max", "name": "N4_Super_Vision_RL · max", "size": "", "iter": "", "col": "--c-n4r", "on": false}, {"code": "m5nl", "ck": "m5n", "mode": "instruct", "label": "low", "name": "Mistral_5_Nano_Preview · low", "size": "", "iter": "", "col": "--c-m5n", "on": false}, {"code": "m5nh", "ck": "m5n", "mode": "high", "name": "Mistral_5_Nano_Preview · high", "size": "", "iter": "", "col": "--c-m5n", "on": false}, {"code": "m5nx", "ck": "m5n", "mode": "max", "name": "Mistral_5_Nano_Preview · max", "size": "", "iter": "", "col": "--c-m5n", "on": false}, {"code": "m5fl", "ck": "m5f", "mode": "instruct", "label": "low", "name": "Mistral_5_Flash_Preview · low", "size": "", "iter": "", "col": "--c-m5f", "on": false}, {"code": "m5fh", "ck": "m5f", "mode": "high", "name": "Mistral_5_Flash_Preview · high", "size": "", "iter": "", "col": "--c-m5f", "on": false}, {"code": "m5fx", "ck": "m5f", "mode": "max", "name": "Mistral_5_Flash_Preview · max", "size": "", "iter": "", "col": "--c-m5f", "on": false}, {"code": "hy4bi", "ck": "hy4b", "mode": "instruct", "name": "Hy4_base · instruct", "size": "", "iter": "", "col": "--c-hy4b", "on": false}, {"code": "hy4i", "ck": "hy4", "mode": "instruct", "name": "Hy4_FP8 · instruct", "size": "", "iter": "", "col": "--c-hy4", "on": false}, {"code": "hy4h", "ck": "hy4", "mode": "high", "name": "Hy4_FP8 · high", "size": "", "iter": "", "col": "--c-hy4", "on": false}, {"code": "mimoi", "ck": "mimo", "mode": "instruct", "name": "MiMo_V2.6_Pro_RL · instruct", "size": "1.02T-A42B", "iter": "", "col": "--c-mimo", "on": false}, {"code": "mimot", "ck": "mimo", "mode": "thinking", "name": "MiMo_V2.6_Pro_RL · thinking", "size": "1.02T-A42B", "iter": "", "col": "--c-mimo", "on": false}, {"code": "mopdi", "ck": "mopd", "mode": "instruct", "name": "MiMo_V2.6_Pro_MOPD · instruct", "size": "1.02T-A42B", "iter": "", "col": "--c-mopd", "on": false}, {"code": "mopdt", "ck": "mopd", "mode": "thinking", "name": "MiMo_V2.6_Pro_MOPD · thinking", "size": "1.02T-A42B", "iter": "", "col": "--c-mopd", "on": false}], "cks": [{"code": "sa", "grp": "super", "name": "C4_Super_Derisk_After_Merger", "nolv": true, "size": "59B-A4B", "iter": "1,000", "col": "--c-salign", "on": false, "st": ["ok", "跑完", "instruct 25 个任务全部出分；pre_exp030_101_cosmos4_231_audio_stage1_alignment 第 1,000 步，VL midtrain 的起点：Derisk LLM 再训 1,000 步 LC 文本后，做完 merger 适配的第 1,000 步（只训 vision merger 和 audio projector，lr 5e-4）"], "prog": "25 / 25", "cprog": "18 / 18", "xprog": "7 / 7"}, {"code": "s104", "grp": "super", "name": "C4_Super_030_104_lc", "size": "59B-A4B", "iter": "4,544", "col": "--c-old", "on": false, "st": ["ok", "跑完", "instruct 和 thinking 全部 25 个任务出分；ODinW13 用新提示词重测（job 182200，2026-12-23 21:20 PST 前结束）"], "prog": "50 / 50", "cprog": "36 / 36", "xprog": "14 / 14"}, {"code": "s111", "grp": "super", "name": "C4_Super_030_111", "size": "59B-A4B", "iter": "7,504", "col": "--c-super", "on": true, "st": ["ok", "跑完", "instruct 和 thinking 全部 25 个任务出分；thinking 的 ODinW13 = 29.49（job 187802 只重新算分，没有重新问模型）：481 张宽图里有 34 张写了像素坐标，共 60 / 18,246 个框越界，这些框按答错算"], "prog": "50 / 50", "cprog": "36 / 36", "xprog": "14 / 14"}, {"code": "n4", "grp": "super", "name": "C4_Super_Train_on_N4SFT", "size": "59B-A4B", "iter": "5,496", "col": "--c-n4", "on": false, "st": ["ok", "跑完", "全部任务出分"], "prog": "75 / 75", "cprog": "54 / 54", "xprog": "21 / 21"}, {"code": "ua", "grp": "ultra", "name": "C4_Ultra_Branched_After_Merger", "size": "461B-A26B", "iter": "1,000", "col": "--c-ullm", "on": false, "st": ["run", "在测", "Ultra VL midtrain 的起点：pre_exp031_101_cosmos4_ultra_stage1_alignment 第 1,000 步（ultra461b step 374,000 直接做 merger 适配）；MIS job 636839 导出，924 GB 拷到 gb300b 后按字节数核对一致；thinking 差 OCRBench_v2、gRefCOCO、TimeLens"], "prog": "47 / 50", "cprog": "33 / 36", "xprog": "14 / 14"}, {"code": "u101", "grp": "ultra", "name": "C4_Ultra_031_101_lc", "size": "461B-A26B", "iter": "4,352", "col": "--c-ultra", "on": false, "st": ["ok", "跑完", "全部任务出分"], "prog": "50 / 50", "cprog": "36 / 36", "xprog": "14 / 14"}, {"code": "n4p", "grp": "n4", "name": "N4_Super_Pretrain（8K_context）", "col": "--c-n4p", "on": false, "size": "422B-A24B", "iter": "601,014", "st": ["ok", "跑完", "instruct 23 个任务全部出分；没有视频 token 所以不测 TimeLens 和 Video-MME；评测上下文 262144（和其他模型一致）：之前按 8K 起服务时被拒的 2 题、被截断的 628 个回答已在 job 183124 重问，现在没有未答题；仍有 365 个回答因为模型不停笔（输出到 8192 token 上限或重复）被截断，按答错算"], "prog": "23 / 23", "cprog": "17 / 17", "xprog": "6 / 6"}, {"code": "n4m", "grp": "n4", "name": "N4_Super_Mid_1M_NVSA（Nemotron_官方_base）", "col": "--c-n4m", "on": false, "size": "422B-A24B", "iter": "2,000", "st": ["run", "在测", "接力任务在跑；max 差 TimeLens"], "prog": "74 / 75", "cprog": "53 / 54", "xprog": "21 / 21"}, {"code": "n4s", "grp": "n4", "name": "N4_Super_SFT_v11", "size": "422B-A24B", "sizenote": "官方口径 422B-A24B（GTC 公布的 Nemotron 4 Super 规格）。和我们从 SFT v11 的 safetensors 数出来的一致：文本模型不算 MTP 头是 422.2B，每个 token 用 512 个 expert 里的 10 个，激活 24.2B。整个 checkpoint 含 MTP 头和 vision 塔是 435,409,787,947", "iter": "50,000", "col": "--c-n4s", "on": false, "st": ["run", "在测", "接力任务在跑；max 差 gRefCOCO"], "prog": "74 / 75", "cprog": "53 / 54", "xprog": "21 / 21"}, {"code": "n4r", "grp": "n4", "name": "N4_Super_Vision_RL", "size": "422B-A24B", "sizenote": "官方口径 422B-A24B（GTC 公布的 Nemotron 4 Super 规格）。和我们从 SFT v11 的 safetensors 数出来的一致：文本模型不算 MTP 头是 422.2B，每个 token 用 512 个 expert 里的 10 个，激活 24.2B。整个 checkpoint 含 MTP 头和 vision 塔是 435,409,787,947", "iter": "50", "col": "--c-n4r", "on": true, "st": ["run", "在测", "接力任务在跑；instruct 差 OmniDocBench，max 差 gRefCOCO"], "prog": "73 / 75", "cprog": "53 / 54", "xprog": "20 / 21"}, {"code": "m5n", "grp": "m5", "name": "Mistral_5_Nano_Preview", "col": "--c-m5n", "on": false, "size": "95B-A7B", "iter": "", "st": ["ok", "跑完", "全部任务出分"], "prog": "69 / 69", "cprog": "51 / 51", "xprog": "18 / 18"}, {"code": "m5f", "grp": "m5", "name": "Mistral_5_Flash_Preview", "col": "--c-m5f", "on": false, "size": "422B-A24B", "iter": "", "st": ["ok", "跑完", "全部任务出分"], "prog": "69 / 69", "cprog": "51 / 51", "xprog": "18 / 18"}, {"code": "hy4b", "grp": "hy4", "nolv": true, "name": "Hy4_base", "col": "--c-hy4b", "on": false, "size": "771B", "iter": "", "st": ["run", "在测", "tencent/Hy4-base（预训练 base，不是 instruct 模型），只测 instruct；权重是 BF16 1.5 TB，一个节点放不下，起服务时即时量化成 FP8（每卡 194 GiB）；不测 TimeLens；instruct 差 BabyVision_avg3"], "prog": "22 / 23", "cprog": "16 / 17", "xprog": "6 / 6"}, {"code": "hy4", "grp": "hy4", "lv": "instruct/high", "name": "Hy4_FP8", "col": "--c-hy4", "on": false, "size": "774B", "iter": "", "st": ["run", "在测", "tencent/Hy4-FP8（官方 instruct 模型的 FP8 版）；不支持视频，不测 TimeLens；温度按测试集统一设 0；instruct 差 BabyVision_avg3，high 差 10 项"], "prog": "35 / 46", "cprog": "24 / 34", "xprog": "11 / 12"}, {"code": "mimo", "grp": "mimo", "name": "MiMo_V2.6_Pro_RL", "col": "--c-mimo", "on": false, "size": "1.02T-A42B", "iter": "", "st": ["ok", "跑完", "全部任务出分"], "prog": "50 / 50", "cprog": "36 / 36", "xprog": "14 / 14"}, {"code": "mopd", "grp": "mimo", "name": "MiMo_V2.6_Pro_MOPD", "col": "--c-mopd", "on": false, "size": "1.02T-A42B", "iter": "", "st": ["run", "在测", "XiaomiMiMo/MiMo-V2.6-Pro-MOPD：Pro-RL 之后再做一轮 MOPD 蒸馏的版本，结构和参数量与 Pro-RL 相同；支持视频；thinking 差 11 项"], "prog": "39 / 50", "cprog": "25 / 36", "xprog": "14 / 14"}], "todo": [], "tasks": [{"name": "MMBench_DEV_EN_V11", "cat": "gen", "media": "Image", "judge": "", "sheet": {"s111i": 89.01, "s111t": 89.32, "u101i": 88.16, "u101t": 88.78, "s104i": 86.46, "s104t": 87.23, "n4i": 83.44, "n4h": 86.38, "n4x": 87.69, "n4si": 88.62, "n4sh": 88.39, "n4ri": 90.09, "n4rh": 90.63}, "gb": {"s111i": 88.54, "s111t": 88.47, "u101i": 89.78, "s104i": 86.07, "s104t": 86.84, "sai": 68.42, "n4h": 85.37, "n4i": 83.05, "n4x": 83.28, "uai": 76.24, "uat": 17.03, "u101t": 88.85, "hy4bi": 84.44, "hy4i": 88.0, "mopdi": 81.27, "mimoi": 82.51, "mimot": 80.26, "m5fh": 88.93, "m5fl": 89.4, "m5fx": 88.78, "m5nh": 87.31, "m5nl": 86.53, "m5nx": 84.91, "n4mh": 88.0, "n4mi": 88.93, "n4mx": 89.32, "n4pi": 81.81, "n4sh": 85.76, "n4si": 88.62, "n4sx": 86.76, "n4rh": 87.31, "n4ri": 90.02, "n4rx": 89.55}}, {"name": "RealWorldQA", "cat": "gen", "media": "Image", "judge": "", "sheet": {"s111i": 80.0, "s111t": 81.31, "u101i": 80.78, "u101t": 80.65, "s104i": 77.65, "s104t": 80.0, "n4i": 73.2, "n4h": 79.61, "n4x": 80.0, "n4si": 74.77, "n4sh": 80.65, "n4ri": 76.99, "n4rh": 84.84}, "gb": {"s111i": 79.61, "s111t": 81.31, "u101i": 81.18, "s104i": 77.91, "s104t": 79.48, "sai": 65.23, "n4h": 79.48, "n4i": 73.59, "n4x": 78.82, "uai": 69.67, "uat": 39.35, "u101t": 82.61, "hy4bi": 71.63, "hy4h": 80.65, "hy4i": 75.82, "mopdi": 73.33, "mopdt": 73.59, "mimoi": 74.64, "mimot": 70.46, "m5fh": 82.35, "m5fl": 80.52, "m5fx": 84.05, "m5nh": 79.74, "m5nl": 78.3, "m5nx": 81.05, "n4mh": 79.48, "n4mi": 77.25, "n4mx": 81.44, "n4pi": 72.68, "n4sh": 82.09, "n4si": 74.9, "n4sx": 81.44, "n4rh": 84.58, "n4ri": 76.6, "n4rx": 85.1}}, {"name": "CVBench", "cat": "gen", "media": "Image", "judge": "", "sheet": {"s111i": 90.14, "s111t": 89.71, "u101i": 90.34, "u101t": 90.01, "s104i": 89.95, "s104t": 89.96, "n4i": 87.77, "n4h": 87.83, "n4x": 88.57, "n4si": 86.59, "n4sh": 85.9, "n4ri": 87.08, "n4rh": 88.62}, "gb": {"s111i": 89.12, "s111t": 87.52, "u101i": 88.63, "s104i": 88.23, "s104t": 86.24, "sai": 72.88, "n4h": 85.83, "n4i": 87.59, "n4x": 87.28, "uai": 77.38, "uat": 57.84, "u101t": 87.89, "hy4bi": 84.85, "hy4h": 87.98, "hy4i": 84.95, "mopdi": 47.68, "mimoi": 64.11, "mimot": 60.82, "m5fh": 89.01, "m5fl": 86.79, "m5fx": 89.29, "m5nh": 87.39, "m5nl": 85.59, "m5nx": 87.72, "n4mh": 87.66, "n4mi": 84.9, "n4mx": 87.96, "n4pi": 75.63, "n4sh": 85.73, "n4si": 86.65, "n4sx": 85.65, "n4rh": 89.31, "n4ri": 86.97, "n4rx": 89.05}}, {"name": "MMMU_Pro_10c", "cat": "gen", "media": "Image", "judge": "", "sheet": {"s111i": 48.15, "s111t": 67.57, "u101i": 51.73, "u101t": 69.94, "s104i": 44.97, "s104t": 63.93, "n4i": 48.09, "n4h": 69.31, "n4x": 68.96, "n4si": 58.44, "n4sh": 78.32, "n4ri": 58.09, "n4rh": 79.19}, "gb": {"s111i": 47.69, "s111t": 68.27, "u101i": 51.85, "u101t": 70.12, "s104i": 44.1, "s104t": 63.58, "sai": 30.92, "n4h": 70.17, "n4i": 47.92, "n4x": 69.42, "uai": 38.32, "uat": 17.23, "hy4bi": 46.99, "hy4h": 78.84, "hy4i": 68.44, "mopdi": 62.6, "mimoi": 62.72, "mimot": 65.2, "m5fh": 81.27, "m5fl": 79.42, "m5fx": 80.58, "m5nh": 78.09, "m5nl": 75.26, "m5nx": 77.34, "n4mh": 76.94, "n4mi": 56.94, "n4mx": 78.27, "n4pi": 56.36, "n4sh": 78.9, "n4si": 57.51, "n4sx": 78.38, "n4rh": 79.77, "n4ri": 57.51, "n4rx": 77.8}}, {"name": "HallusionBench", "cat": "gen", "media": "Image", "judge": "", "sheet": {"s111i": 60.98, "s111t": 64.35, "u101i": 60.53, "u101t": 62.94, "s104i": 57.63, "s104t": 62.67, "n4i": 50.5, "n4h": 62.43, "n4x": 65.76, "n4si": 59.71, "n4sh": 64.57, "n4ri": 60.09, "n4rh": 70.56}, "gb": {"s111i": 60.65, "s111t": 65.02, "u101i": 59.94, "s104i": 56.96, "s104t": 61.09, "sai": 43.6, "n4h": 64.11, "n4i": 50.95, "n4x": 66.34, "uai": 44.88, "uat": 27.26, "u101t": 63.95, "hy4bi": 60.36, "hy4h": 69.92, "hy4i": 62.72, "mopdi": 54.37, "mopdt": 59.39, "mimoi": 56.82, "mimot": 60.44, "m5fh": 71.1, "m5fl": 68.23, "m5fx": 69.86, "m5nh": 68.24, "m5nl": 67.19, "m5nx": 64.67, "n4mh": 65.86, "n4mi": 55.11, "n4mx": 66.51, "n4pi": 49.98, "n4sh": 66.48, "n4si": 59.46, "n4sx": 65.59, "n4rh": 68.05, "n4ri": 60.89, "n4rx": 68.67}}, {"name": "MathVision", "cat": "math", "media": "Image", "judge": "", "sheet": {"s111i": 41.35, "s111t": 71.22, "u101i": 44.01, "u101t": 78.68, "s104i": 31.97, "s104t": 70.13, "n4i": 39.38, "n4h": 81.64, "n4x": 80.69, "n4si": 53.85, "n4sh": 86.88, "n4ri": 54.28, "n4rh": 86.32}, "gb": {"s111i": 40.76, "s111t": 71.38, "u101i": 44.14, "s104i": 31.68, "s104t": 72.04, "sai": 32.37, "n4h": 81.09, "n4i": 40.0, "n4x": 80.49, "uai": 33.52, "uat": 27.17, "u101t": 77.96, "hy4bi": 67.96, "hy4i": 74.24, "mopdi": 52.47, "mimoi": 52.53, "mimot": 69.97, "m5fh": 86.09, "m5fl": 86.22, "m5fx": 83.12, "m5nh": 83.68, "m5nl": 82.96, "m5nx": 80.16, "n4mh": 77.76, "n4mi": 51.68, "n4mx": 78.88, "n4pi": 40.16, "n4sh": 86.68, "n4si": 54.24, "n4sx": 84.51, "n4rh": 86.48, "n4ri": 53.19, "n4rx": 85.1}}, {"name": "LogicVista", "cat": "math", "media": "Image", "judge": "", "sheet": {"s111i": 53.47, "s111t": 73.83, "u101i": 50.11, "u101t": 76.29, "s104i": 45.86, "s104t": 72.26, "n4i": 43.85, "n4h": 81.88, "n4x": 82.55, "n4si": 50.34, "n4sh": 88.14, "n4ri": 51.23, "n4rh": 88.14}, "gb": {"s111i": 53.02, "s111t": 73.38, "u101i": 50.56, "s104i": 44.74, "s104t": 69.35, "sai": 35.79, "n4h": 81.43, "n4i": 44.3, "n4x": 82.33, "uai": 38.7, "uat": 22.37, "u101t": 75.62, "hy4bi": 67.79, "hy4h": 82.33, "hy4i": 61.97, "mopdi": 60.85, "mopdt": 67.11, "mimoi": 59.28, "mimot": 65.55, "m5fh": 87.02, "m5fl": 85.68, "m5fx": 84.12, "m5nh": 80.54, "m5nl": 81.88, "m5nx": 79.42, "n4mh": 80.31, "n4mi": 56.6, "n4mx": 80.31, "n4pi": 49.66, "n4sh": 88.14, "n4si": 50.78, "n4sx": 86.13, "n4rh": 88.37, "n4ri": 51.9, "n4rx": 86.58}}, {"name": "BabyVision_avg3", "cat": "math", "media": "Image", "judge": "gpt-5.2", "sheet": {"s111i": 17.61, "s111t": 23.63, "u101i": 15.81, "u101t": 25.95, "s104i": 8.25, "s104t": 14.6, "n4i": 17.53, "n4h": 51.55, "n4x": 47.51, "n4si": 21.99, "n4sh": 65.64, "n4ri": 23.54, "n4rh": 70.62}, "gb": {"s111i": 16.75, "s111t": 22.94, "u101i": 16.07, "s104i": 8.51, "s104t": 16.24, "sai": 8.51, "n4h": 52.41, "n4i": 17.35, "n4x": 47.42, "uai": 6.62, "uat": 6.01, "u101t": 27.06, "mopdi": 17.35, "mimoi": 15.64, "mimot": 13.49, "m5fh": 54.12, "m5fl": 52.66, "m5fx": 47.16, "m5nh": 45.1, "m5nl": 43.21, "m5nx": 35.14, "n4mh": 28.01, "n4mi": 9.62, "n4mx": 28.87, "n4pi": 14.18, "n4sh": 66.75, "n4si": 22.16, "n4sx": 64.09, "n4rh": 70.19, "n4ri": 22.51, "n4rx": 67.96}}, {"name": "CountBenchQA", "cat": "count", "media": "Image", "judge": "", "sheet": {"s111i": 96.3, "s111t": 95.07, "u101i": 95.28, "u101t": 94.66, "s104i": 91.38, "s104t": 91.99, "n4i": 81.31, "n4h": 95.07, "n4x": 95.69, "n4si": 91.17, "n4sh": 95.89, "n4ri": 83.57, "n4rh": 96.51}, "gb": {"s111i": 96.1, "s111t": 96.51, "u101i": 94.87, "u101t": 93.84, "s104i": 92.2, "s104t": 91.79, "sai": 64.89, "n4h": 94.46, "n4i": 81.93, "n4x": 95.07, "uai": 60.78, "uat": 25.26, "hy4bi": 91.38, "hy4h": 94.25, "hy4i": 84.6, "mopdi": 70.43, "mopdt": 81.31, "mimoi": 73.92, "mimot": 79.26, "m5fh": 96.1, "m5fl": 95.69, "m5fx": 97.95, "m5nh": 97.74, "m5nl": 95.48, "m5nx": 97.54, "n4mh": 93.84, "n4mi": 91.79, "n4mx": 93.84, "n4pi": 89.32, "n4sh": 95.48, "n4si": 91.17, "n4sx": 96.51, "n4rh": 96.71, "n4ri": 83.16, "n4rx": 96.3}}, {"name": "OCRBench_v2", "cat": "ocr", "media": "Image", "judge": "", "sheet": {"s111i": 67.02, "s111t": 67.28, "u101i": 67.61, "u101t": 64.79, "s104i": 64.54, "s104t": 66.74, "n4i": 49.78, "n4h": 67.03, "n4x": 68.5, "n4si": 60.66, "n4sh": 67.96, "n4ri": 62.94, "n4rh": 70.52}, "gb": {"s111i": 66.94, "s111t": 67.75, "u101i": 67.78, "s104i": 64.36, "s104t": 66.4, "sai": 36.92, "n4h": 66.85, "n4i": 50.39, "n4x": 68.67, "uai": 40.85, "u101t": 64.44, "hy4bi": 56.08, "hy4i": 66.15, "mopdi": 53.6, "mimoi": 53.33, "mimot": 53.93, "m5fh": 71.23, "m5fl": 69.07, "m5fx": 72.43, "m5nh": 68.63, "m5nl": 66.03, "m5nx": 68.89, "n4mh": 69.15, "n4mi": 67.17, "n4mx": 68.87, "n4pi": 47.98, "n4sh": 67.96, "n4si": 60.98, "n4sx": 68.43, "n4rh": 70.67, "n4ri": 63.26, "n4rx": 71.62}}, {"name": "InfoVQA_VAL", "cat": "ocr", "media": "Image", "judge": "", "sheet": {"s111i": 88.51, "s111t": 88.16, "u101i": 87.42, "u101t": 87.39, "s104i": 85.28, "s104t": 86.23, "n4i": 66.4, "n4h": 87.19, "n4x": 87.35, "n4si": 86.32, "n4sh": 87.68, "n4ri": 86.57, "n4rh": 88.38}, "gb": {"s111i": 88.83, "s111t": 88.7, "u101i": 87.87, "s104i": 85.47, "s104t": 86.76, "sai": 50.03, "n4h": 86.98, "n4i": 66.6, "n4x": 87.77, "uai": 59.81, "uat": 43.87, "u101t": 87.43, "hy4bi": 87.86, "hy4h": 75.23, "hy4i": 88.33, "mopdi": 85.19, "mimoi": 85.28, "mimot": 58.11, "m5fh": 79.27, "m5fl": 81.29, "m5fx": 82.11, "m5nh": 73.27, "m5nl": 73.87, "m5nx": 74.76, "n4mh": 76.7, "n4mi": 76.68, "n4mx": 76.23, "n4pi": 66.49, "n4sh": 87.77, "n4si": 86.75, "n4sx": 88.26, "n4rh": 87.93, "n4ri": 86.58, "n4rx": 88.56}}, {"name": "AI2D_TEST", "cat": "ocr", "media": "Image", "judge": "", "sheet": {"s111i": 89.31, "s111t": 90.64, "u101i": 89.15, "u101t": 90.35, "s104i": 87.24, "s104t": 88.99, "n4i": 84.55, "n4h": 90.87, "n4x": 91.81, "n4si": 89.96, "n4sh": 94.3, "n4ri": 90.25, "n4rh": 94.53}, "gb": {"s111i": 89.28, "s111t": 90.61, "u101i": 89.15, "s104i": 87.24, "s104t": 88.6, "sai": 72.83, "n4h": 91.87, "n4i": 84.55, "n4x": 91.39, "uai": 75.62, "uat": 41.77, "u101t": 90.67, "hy4bi": 87.14, "hy4i": 89.9, "mopdi": 84.2, "mimoi": 84.75, "mimot": 84.52, "m5fh": 94.53, "m5fl": 93.94, "m5fx": 93.98, "m5nh": 93.62, "m5nl": 92.29, "m5nx": 93.17, "n4mh": 94.14, "n4mi": 92.52, "n4mx": 94.37, "n4pi": 90.51, "n4sh": 94.01, "n4si": 89.93, "n4sx": 94.17, "n4rh": 94.17, "n4ri": 90.09, "n4rx": 94.59}}, {"name": "gRefCOCO", "cat": "ground", "media": "Image", "judge": "", "sheet": {"s111i": null, "s111t": null, "u101i": null, "u101t": null, "s104i": null, "s104t": null, "n4i": null, "n4h": null, "n4x": null, "n4si": null, "n4sh": null, "n4ri": null, "n4rh": null}, "gb": {"s111i": 37.45, "s111t": 43.25, "u101i": 36.57, "s104i": 59.42, "s104t": 50.34, "sai": 23.86, "n4h": 63.7, "n4i": 38.61, "n4x": 63.96, "uai": 33.05, "u101t": 17.73, "hy4bi": 22.34, "hy4i": 47.62, "mopdi": 15.63, "mopdt": 23.68, "mimoi": 15.58, "mimot": 23.23, "m5fh": 60.66, "m5fl": 56.36, "m5fx": 63.6, "m5nh": 66.38, "m5nl": 52.85, "m5nx": 66.89, "n4mh": 68.08, "n4mi": 56.95, "n4mx": 68.76, "n4pi": 22.66, "n4sh": 62.88, "n4si": 31.9, "n4rh": 66.49, "n4ri": 42.22}}, {"name": "ODinW13", "cat": "ground", "media": "Image", "judge": "", "sheet": {"s111i": 42.87, "s111t": 36.11, "u101i": 43.28, "u101t": 33.91, "s104i": 38.39, "s104t": 35.55, "n4i": 31.63, "n4h": 29.57, "n4x": 37.05, "n4si": 7.98, "n4sh": 34.38, "n4ri": 9.55, "n4rh": 38.55}, "gb": {"s104i": 41.17, "s104t": 33.18, "s111i": 44.14, "s111t": 29.49, "sai": 8.33, "n4h": 37.21, "n4i": 6.6, "n4x": 38.55, "uai": 9.94, "uat": 2.95, "u101i": 45.75, "u101t": 30.45, "hy4bi": 31.25, "hy4i": 34.09, "mopdi": 7.92, "mimoi": 7.23, "mimot": 8.11, "m5fh": 41.36, "m5fl": 28.74, "m5fx": 42.97, "m5nh": 33.34, "m5nl": 20.41, "m5nx": 39.38, "n4mh": 46.55, "n4mi": 44.42, "n4mx": 45.27, "n4pi": 3.99, "n4sh": 38.03, "n4si": 33.48, "n4sx": 38.16, "n4rh": 42.95, "n4ri": 39.65, "n4rx": 44.67}}, {"name": "PerceptionBench", "cat": "percep", "media": "Image", "judge": "gpt-oss-120b", "sheet": {"s111i": 39.33, "s111t": 44.27, "u101i": 40.1, "u101t": 45.9, "s104i": 31.7, "s104t": 37.37, "n4i": 32.9, "n4h": 49.0, "n4x": 51.17, "n4si": 39.63, "n4sh": 54.77, "n4ri": 38.43, "n4rh": 60.03}, "gb": {"s111i": 39.53, "s111t": 44.43, "u101i": 40.37, "s104i": 31.67, "s104t": 37.8, "sai": 24.37, "n4h": 50.2, "n4i": 32.67, "n4x": 50.1, "uai": 25.0, "uat": 15.7, "u101t": 45.4, "hy4bi": 34.07, "hy4i": 37.73, "mopdi": 30.9, "mimoi": 32.03, "mimot": 31.03, "m5fh": 58.87, "m5fl": 56.03, "m5fx": 56.9, "m5nh": 53.93, "m5nl": 50.67, "m5nx": 50.73, "n4mh": 44.0, "n4mi": 34.17, "n4mx": 46.0, "n4pi": 31.37, "n4sh": 54.23, "n4si": 38.67, "n4sx": 53.67, "n4rh": 59.83, "n4ri": 38.5, "n4rx": 58.83}}, {"name": "SparBench", "cat": "percep", "media": "Image", "judge": "", "sheet": {"s111i": 58.89, "s111t": 61.2, "u101i": 60.84, "u101t": 61.26, "s104i": 58.36, "s104t": 60.33, "n4i": 51.65, "n4h": 47.56, "n4x": 38.66, "n4si": 51.9, "n4sh": 57.32, "n4ri": 52.1, "n4rh": 58.23}, "gb": {"s111i": 58.63, "s111t": 60.79, "u101i": 61.08, "s104i": 58.27, "s104t": 59.46, "sai": 37.79, "n4h": 48.19, "n4i": 51.49, "n4x": 39.01, "uai": 35.1, "uat": 26.41, "u101t": 61.58, "hy4bi": 56.96, "hy4i": 50.86, "mopdi": 53.16, "mopdt": 51.89, "mimoi": 53.96, "mimot": 51.31, "m5fh": 60.4, "m5fl": 58.79, "m5fx": 40.41, "m5nh": 52.9, "m5nl": 55.27, "m5nx": 33.52, "n4mh": 50.43, "n4mi": 43.89, "n4mx": 53.04, "n4pi": 36.64, "n4sh": 57.4, "n4si": 51.82, "n4sx": 51.97, "n4rh": 58.23, "n4ri": 52.18, "n4rx": 52.08}}, {"name": "TimeLens", "cat": "percep", "media": "Video", "judge": "", "sheet": {"s111i": 60.33, "s111t": 55.35, "u101i": 60.17, "u101t": 59.2, "s104i": 59.27, "s104t": 56.04, "n4i": 56.0, "n4h": 50.81, "n4x": 50.44, "n4si": 13.8, "n4sh": 29.64, "n4ri": 24.85, "n4rh": 34.38}, "gb": {"u101t": 59.15, "n4sx": 39.92, "n4mh": 40.97, "n4rh": 26.4, "mimot": 15.52, "uai": 43.96, "sai": 28.58, "n4h": 50.95, "n4rx": 27.3, "s104i": 59.38, "s111t": 54.9, "s104t": 55.97, "n4sh": 40.88, "n4x": 50.79, "s111i": 60.35, "n4ri": 39.9, "mimoi": 16.28, "n4si": 13.83, "u101i": 60.36, "n4i": 52.07, "n4mi": 36.4, "mopdi": 16.26}}, {"name": "ERQA", "cat": "robot", "media": "Image", "judge": "", "sheet": {"s111i": 56.0, "s111t": 64.0, "u101i": 57.25, "u101t": 66.0, "s104i": 56.75, "s104t": 61.75, "n4i": 48.5, "n4h": 62.75, "n4x": 60.0, "n4si": 54.0, "n4sh": 52.0, "n4ri": 55.25, "n4rh": 63.75}, "gb": {"s111i": 57.25, "s111t": 63.25, "u101i": 57.0, "s104i": 55.75, "s104t": 61.25, "sai": 37.0, "n4h": 60.5, "n4i": 48.75, "n4x": 60.0, "uai": 38.75, "uat": 33.25, "u101t": 63.25, "hy4bi": 51.25, "hy4h": 69.0, "hy4i": 55.0, "mopdi": 47.0, "mopdt": 46.75, "mimoi": 45.0, "mimot": 46.75, "m5fh": 69.5, "m5fl": 61.0, "m5fx": 69.5, "m5nh": 63.0, "m5nl": 53.5, "m5nx": 64.0, "n4mh": 59.0, "n4mi": 49.75, "n4mx": 62.0, "n4pi": 47.0, "n4sh": 54.75, "n4si": 53.25, "n4sx": 53.75, "n4rh": 65.5, "n4ri": 52.75, "n4rx": 63.75}}, {"name": "MMStar", "cat": "gen", "media": "Image", "judge": "", "sheet": {}, "gb": {"s104i": 70.87, "s104t": 76.27, "s111i": 73.6, "s111t": 77.8, "sai": 49.0, "n4h": 77.53, "n4i": 67.33, "n4x": 77.73, "uai": 53.8, "uat": 28.53, "u101i": 74.27, "u101t": 78.13, "hy4bi": 73.67, "hy4h": 79.87, "hy4i": 77.53, "mopdi": 69.33, "mopdt": 69.8, "mimoi": 70.33, "mimot": 68.73, "m5fh": 81.73, "m5fl": 82.2, "m5fx": 81.47, "m5nh": 80.93, "m5nl": 81.47, "m5nx": 80.67, "n4mh": 80.07, "n4mi": 73.13, "n4mx": 80.0, "n4pi": 64.07, "n4sh": 78.93, "n4si": 72.27, "n4sx": 79.93, "n4rh": 82.47, "n4ri": 73.0, "n4rx": 81.73}, "ext": true}, {"name": "SimpleVQA", "cat": "know", "media": "Image", "judge": "gpt-5.2", "sheet": {}, "gb": {"s104i": 34.72, "s104t": 37.98, "s111i": 38.37, "s111t": 39.11, "sai": 27.8, "n4h": 38.42, "n4i": 30.77, "n4x": 37.09, "uai": 29.68, "uat": 18.37, "u101i": 38.37, "u101t": 40.0, "hy4bi": 48.2, "hy4h": 56.79, "hy4i": 49.53, "mopdi": 30.72, "mopdt": 32.05, "mimoi": 37.14, "mimot": 37.28, "m5fh": 52.99, "m5fl": 52.49, "m5fx": 53.28, "m5nh": 44.44, "m5nl": 44.25, "m5nx": 45.63, "n4mh": 53.19, "n4mi": 47.11, "n4mx": 52.49, "n4pi": 47.56, "n4sh": 47.26, "n4si": 41.73, "n4sx": 47.21, "n4rh": 47.7, "n4ri": 43.11, "n4rx": 49.23}, "ext": true}, {"name": "WorldVQA", "cat": "know", "media": "Image", "judge": "gpt-5.2", "sheet": {}, "gb": {"s104i": 4.63, "s104t": 5.9, "s111i": 6.83, "s111t": 6.2, "sai": 4.67, "n4h": 5.97, "n4i": 3.3, "n4x": 5.7, "uai": 5.23, "uat": 2.87, "u101i": 6.47, "u101t": 6.77, "hy4bi": 13.6, "hy4i": 21.07, "mopdi": 6.3, "mopdt": 6.83, "mimoi": 6.23, "mimot": 6.87, "m5fh": 17.23, "m5fl": 16.67, "m5fx": 18.17, "m5nh": 9.9, "m5nl": 9.93, "m5nx": 10.97, "n4mh": 18.53, "n4mi": 13.07, "n4mx": 18.67, "n4pi": 15.23, "n4sh": 10.37, "n4si": 7.43, "n4sx": 10.87, "n4rh": 12.07, "n4ri": 8.1, "n4rx": 11.9}, "ext": true}, {"name": "CharXiv_reasoning_val", "cat": "ocr", "media": "Image", "judge": "gpt-5.2", "sheet": {}, "gb": {"s104i": 55.9, "s104t": 65.9, "s111i": 65.7, "s111t": 74.8, "sai": 27.7, "n4h": 79.0, "n4i": 61.6, "n4x": 81.1, "uai": 30.7, "uat": 17.3, "u101i": 68.1, "u101t": 76.2, "hy4bi": 67.6, "hy4h": 84.9, "hy4i": 68.4, "mopdi": 60.4, "mopdt": 61.1, "mimoi": 57.8, "mimot": 61.2, "m5fh": 86.0, "m5fl": 83.4, "m5fx": 86.3, "m5nh": 83.8, "m5nl": 81.6, "m5nx": 84.2, "n4mh": 81.4, "n4mi": 65.8, "n4mx": 81.8, "n4pi": 56.2, "n4sh": 83.3, "n4si": 68.8, "n4sx": 84.7, "n4rh": 84.8, "n4ri": 70.7, "n4rx": 85.5}, "ext": true}, {"name": "OmniDocBench", "cat": "ocr", "media": "Image", "judge": "", "sheet": {}, "gb": {"s104i": 74.5, "s104t": 79.25, "s111i": 78.8, "s111t": 80.9, "sai": 41.2, "n4h": 72.4, "n4i": 56.8, "n4x": 70.3, "uai": 50.7, "uat": 37.3, "u101i": 79.1, "u101t": 81.15, "hy4bi": 80.5, "hy4h": 75.25, "hy4i": 80.9, "mopdi": 77.55, "mopdt": 74.4, "mimoi": 78.05, "mimot": 72.85, "m5fh": 82.45, "m5fl": 83.3, "m5fx": 79.35, "m5nh": 79.25, "m5nl": 81.65, "m5nx": 74.2, "n4mh": 81.4, "n4mi": 77.5, "n4mx": 80.2, "n4pi": 64.5, "n4sh": 79.5, "n4si": 74.1, "n4sx": 77.55, "n4rh": 80.6, "n4rx": 78.55}, "ext": true}, {"name": "MUIRBench", "cat": "multi", "media": "Image", "judge": "", "sheet": {}, "gb": {"s104i": 66.12, "s104t": 69.54, "s111i": 74.27, "s111t": 72.42, "sai": 42.08, "n4h": 72.31, "n4i": 69.85, "n4x": 73.0, "uai": 43.0, "uat": 32.42, "u101i": 73.35, "u101t": 74.31, "hy4bi": 73.27, "hy4h": 74.35, "hy4i": 73.85, "mopdi": 69.81, "mopdt": 71.31, "mimoi": 69.92, "mimot": 70.35, "m5fh": 77.46, "m5fl": 77.35, "m5fx": 76.35, "m5nh": 74.23, "m5nl": 73.85, "m5nx": 73.96, "n4mh": 78.81, "n4mi": 71.77, "n4mx": 79.04, "n4pi": 61.04, "n4sh": 76.58, "n4si": 71.65, "n4sx": 77.5, "n4rh": 78.88, "n4ri": 72.08, "n4rx": 78.81}, "ext": true}, {"name": "Video-MME_2fps", "cat": "video", "media": "Video", "judge": "", "sheet": {}, "gb": {"s104i": 70.9, "s104t": 70.3, "s111i": 73.8, "s111t": 71.5, "sai": 57.9, "n4h": 67.9, "n4i": 69.2, "n4x": 68.0, "uai": 62.5, "uat": 56.9, "u101i": 74.0, "u101t": 73.6, "mopdi": 65.9, "mopdt": 61.0, "mimoi": 66.3, "mimot": 62.9, "n4mh": 70.6, "n4mi": 67.9, "n4mx": 71.4, "n4sh": 68.6, "n4si": 72.1, "n4sx": 68.1, "n4rh": 71.2, "n4ri": 71.7, "n4rx": 70.7}, "ext": true}], "llm": {"cats": ["知识 / 推理考试", "数学", "代码", "世界知识问答", "中文", "常识 / 阅读"], "models": [{"name": "C4_Ultra_Pretrain_LLM_Branched", "col": "--c-ullm", "iter": "372,000"}, {"name": "C4_Super_Pretrain_LLM", "col": "--c-sllm", "iter": ""}, {"name": "C4_Super_Pretrain_LLM_Derisk", "col": "--c-derisk", "iter": "97,330"}, {"name": "C4_Super_Derisk_After_Merger", "col": "--c-salign", "iter": ""}, {"name": "C4_Super_030_104_lc", "col": "--c-old", "iter": ""}, {"name": "C4_Super_030_111", "col": "--c-super", "iter": ""}, {"name": "C4_Super_Train_on_N4SFT", "col": "--c-n4", "iter": ""}, {"name": "C4_Ultra_Branched_After_Merger", "col": "--c-ullm", "iter": ""}, {"name": "C4_Ultra_031_101_lc", "col": "--c-ultra", "iter": ""}, {"name": "N4_Super_Pretrain（8K_context）", "col": "--c-n4p", "iter": ""}, {"name": "N4_Super_Mid_1M_NVSA（Nemotron_官方_base）", "col": "--c-n4m", "iter": ""}, {"name": "N4_Super_SFT_v11", "col": "--c-n4s", "iter": ""}, {"name": "N4_Super_Vision_RL", "col": "--c-n4r", "iter": ""}, {"name": "Mistral_5_Nano_Preview", "col": "--c-m5n", "iter": ""}, {"name": "Mistral_5_Flash_Preview", "col": "--c-m5f", "iter": ""}, {"name": "Hy4_base", "col": "--c-hy4b", "iter": ""}, {"name": "Hy4_FP8", "col": "--c-hy4", "iter": ""}, {"name": "MiMo_V2.6_Pro_RL", "col": "--c-mimo", "iter": ""}, {"name": "MiMo_V2.6_Pro_MOPD", "col": "--c-mopd", "iter": ""}], "tasks": [{"name": "MMLU-Pro", "metric": "EM（官方）", "cat": "知识 / 推理考试", "desc": "MMLU 的加难版：14 个学科的选择题，选项最多 10 个。", "v": [68.47, null, 67.77, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "MMLU", "metric": "acc 总分", "cat": "知识 / 推理考试", "desc": "57 个学科的四选一选择题，从初中到专业水平。", "v": [86.31, null, 84.69, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "MMLU-Redux", "metric": "acc", "cat": "知识 / 推理考试", "desc": "MMLU 里人工重新核对、修正过标注错误的子集。", "v": [88.65, null, 88.12, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "GPQA-Diamond 采样", "metric": "pass@1", "cat": "知识 / 推理考试", "desc": "研究生水平的物理、化学、生物选择题（Diamond 子集）；带温度采样作答。", "v": [45.2, null, 43.77, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "GPQA-Diamond greedy", "metric": "EM", "cat": "知识 / 推理考试", "desc": "同一套 GPQA-Diamond 题，greedy 作答。", "v": [42.86, null, 37.76, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "AGIEval-en", "metric": "EM 宏平均（官方）", "cat": "知识 / 推理考试", "desc": "英文的标准化考试题（SAT、LSAT、GRE / GMAT 类等），各科宏平均。", "v": [68.12, null, 68.11, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "SuperGPQA", "metric": "EM", "cat": "知识 / 推理考试", "desc": "覆盖两百多个研究生学科的选择题。", "v": [40.8, null, 38.87, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "MATH-500", "metric": "pass@1", "cat": "数学", "desc": "MATH 数据集里抽的 500 道竞赛风格数学题。", "v": [57.61, null, 60.99, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "Minerva MATH", "metric": "EM", "cat": "数学", "desc": "MATH 数据集，用 Minerva 论文的 few-shot 提示和答案判定。", "v": [65.2, null, 68.34, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "GSM8K NeMo 提示", "metric": "EM", "cat": "数学", "desc": "小学应用题；NeMo 的提示写法。", "v": [88.55, null, 89.01, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "GSM8K Wei 提示", "metric": "EM strict", "cat": "数学", "desc": "小学应用题；Wei 等人 chain-of-thought 论文的 few-shot 提示，严格匹配答案。", "v": [87.49, null, 89.16, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "AIME 2024 zero-shot", "metric": "strict@1（从框里读出且答对）", "cat": "数学", "desc": "2024 年 AIME 数学竞赛题；不给示例直接作答，答案要写在框里且正确才算对。", "v": [null, null, 54.9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "AIME 2025 zero-shot", "metric": "strict@1（从框里读出且答对）", "cat": "数学", "desc": "2025 年 AIME 数学竞赛题；不给示例直接作答，答案要写在框里且正确才算对。", "v": [null, null, 42.19, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "LiveCodeBench greedy", "metric": "pass@1", "cat": "代码", "desc": "持续更新的编程竞赛题，跑隐藏测试用例；greedy 作答。", "v": [38.86, null, 39.24, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "HumanEval", "metric": "pass@1", "cat": "代码", "desc": "164 道 Python 函数补全题，跑单元测试。", "v": [80.39, null, 77.67, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "MBPP", "metric": "pass@1", "cat": "代码", "desc": "入门级 Python 编程题，跑单元测试。", "v": [81.35, null, 80.84, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "LiveCodeBench 采样", "metric": "pass@1", "cat": "代码", "desc": "同一套 LiveCodeBench 题，带温度采样作答。", "v": [38.76, null, 39.72, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "TriviaQA", "metric": "EM", "cat": "世界知识问答", "desc": "知识问答题，答案是短实体。", "v": [86.16, null, 82.44, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "Natural Questions", "metric": "EM", "cat": "世界知识问答", "desc": "真实 Google 搜索问句的开放域问答。", "v": [44.57, null, 41.27, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "PopQA", "metric": "acc（子串，官方）", "cat": "世界知识问答", "desc": "按实体热门程度采样的知识问答，偏长尾实体。", "v": [46.39, null, 42.91, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "SimpleQA", "metric": "F1", "cat": "世界知识问答", "desc": "OpenAI 的短事实问答，答案唯一、容易核对。", "v": [17.42, null, 11.95, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "SimpleQA-Verified", "metric": "裁判准确率", "cat": "世界知识问答", "desc": "SimpleQA 重新核对过的版本；用 LLM 裁判判对错。", "v": [19.4, null, 13.4, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "FACTS-parametric", "metric": "裁判准确率", "cat": "世界知识问答", "desc": "FACTS 基准里只靠模型自身记忆回答的事实题；用 LLM 裁判判对错。", "v": [22.75, null, 15.87, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "Global-MMLU-zh", "metric": "acc", "cat": "中文", "desc": "Global-MMLU 的中文部分。", "v": [84.75, null, 78.5, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "INCLUDE-zh", "metric": "acc", "cat": "中文", "desc": "INCLUDE 的中文部分：来自本地考试的原生中文选择题。", "v": [76.15, null, 70.64, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "MGSM-zh", "metric": "EM", "cat": "中文", "desc": "GSM8K 的中文翻译版（MGSM）。", "v": [84.8, null, 84.0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "GAOKAO-Bench", "metric": "得分率", "cat": "中文", "desc": "历年高考题。", "v": [77.09, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "GAOKAO-Bench 2023-24", "metric": "得分率", "cat": "中文", "desc": "2023、2024 两年的高考题。", "v": [75.85, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "GAOKAO-Bench 主观题", "metric": "得分率（裁判模型打分）", "cat": "中文", "desc": "高考主观题，由裁判模型打分。", "v": [54.76, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "HellaSwag", "metric": "acc_norm", "cat": "常识 / 阅读", "desc": "给一段情境，选最合理的后续。", "v": [88.33, null, 86.34, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "WinoGrande", "metric": "acc", "cat": "常识 / 阅读", "desc": "代词指代消解，需要常识。", "v": [85.56, null, 83.58, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "ARC-Challenge", "metric": "acc_norm", "cat": "常识 / 阅读", "desc": "小学、初中科学选择题里较难的一组。", "v": [96.76, null, 95.22, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "CommonsenseQA", "metric": "acc", "cat": "常识 / 阅读", "desc": "常识选择题。", "v": [86.08, null, 84.85, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "PIQA", "metric": "acc_norm", "cat": "常识 / 阅读", "desc": "物理常识：两种做法里选更合理的一种。", "v": [85.36, null, 85.04, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "RACE-high", "metric": "acc", "cat": "常识 / 阅读", "desc": "高中英语阅读理解选择题。", "v": [89.11, null, 88.68, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "OpenBookQA", "metric": "acc_norm", "cat": "常识 / 阅读", "desc": "基础科学事实选择题。", "v": [50.2, null, 47.8, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "Social IQa", "metric": "acc", "cat": "常识 / 阅读", "desc": "社交情境里的常识推理选择题。", "v": [51.33, null, 50.61, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}, {"name": "TruthfulQA", "metric": "acc", "cat": "常识 / 阅读", "desc": "容易诱发常见误解的问题，看模型是否选真实的答案。", "v": [55.89, null, 56.67, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]}]}, "ext": [{"name": "MMBench_DEV_EN_V11", "cat": "综合理解", "judge": "", "note": "", "score": 88.54, "got": "33 / 35", "st": ["run", "在测"]}, {"name": "RealWorldQA", "cat": "综合理解", "judge": "", "note": "", "score": 79.61, "got": "35 / 35", "st": ["ok", "出分"]}, {"name": "CVBench", "cat": "综合理解", "judge": "", "note": "", "score": 89.12, "got": "34 / 35", "st": ["run", "在测"]}, {"name": "MMMU_Pro_10c", "cat": "综合理解", "judge": "", "note": "", "score": 47.69, "got": "34 / 35", "st": ["run", "在测"]}, {"name": "HallusionBench", "cat": "综合理解", "judge": "", "note": "", "score": 60.65, "got": "35 / 35", "st": ["ok", "出分"]}, {"name": "MMStar", "cat": "综合理解", "judge": "", "note": "", "score": 73.6, "got": "35 / 35", "st": ["ok", "出分"]}, {"name": "SimpleVQA", "cat": "世界知识", "judge": "gpt-5.2", "note": "评分走 harness 的 judge（原来写死调 gpt-4o，在 NVIDIA 网关上每次都失败）", "score": 38.37, "got": "35 / 35", "st": ["ok", "出分"]}, {"name": "WorldVQA", "cat": "世界知识", "judge": "gpt-5.2", "note": "", "score": 6.83, "got": "34 / 35", "st": ["run", "在测"]}, {"name": "MathVision", "cat": "数学和推理", "judge": "", "note": "", "score": 40.76, "got": "33 / 35", "st": ["run", "在测"]}, {"name": "LogicVista", "cat": "数学和推理", "judge": "", "note": "", "score": 53.02, "got": "35 / 35", "st": ["ok", "出分"]}, {"name": "BabyVision_avg3", "cat": "数学和推理", "judge": "gpt-5.2", "note": "", "score": 16.75, "got": "31 / 35", "st": ["run", "在测"]}, {"name": "CountBenchQA", "cat": "计数", "judge": "", "note": "", "score": 96.1, "got": "35 / 35", "st": ["ok", "出分"]}, {"name": "OCRBench_v2", "cat": "OCR、文档和图表", "judge": "", "note": "", "score": 66.94, "got": "32 / 35", "st": ["run", "在测"]}, {"name": "InfoVQA_VAL", "cat": "OCR、文档和图表", "judge": "", "note": "", "score": 88.83, "got": "34 / 35", "st": ["run", "在测"]}, {"name": "AI2D_TEST", "cat": "OCR、文档和图表", "judge": "", "note": "", "score": 89.28, "got": "33 / 35", "st": ["run", "在测"]}, {"name": "CharXiv_reasoning_val", "cat": "OCR、文档和图表", "judge": "gpt-5.2", "note": "", "score": 65.7, "got": "35 / 35", "st": ["ok", "出分"]}, {"name": "OmniDocBench", "cat": "OCR、文档和图表", "judge": "", "note": "分数 = 100 × (1 − 中英文总编辑距离的平均)，越高越好；公式 CDM 没算", "score": 78.8, "got": "34 / 35", "st": ["run", "在测"]}, {"name": "gRefCOCO", "cat": "Grounding 和检测", "judge": "", "note": "", "score": 37.45, "got": "31 / 35", "st": ["run", "在测"]}, {"name": "ODinW13", "cat": "Grounding 和检测", "judge": "", "note": "", "score": 44.14, "got": "33 / 35", "st": ["run", "在测"]}, {"name": "PerceptionBench", "cat": "感知", "judge": "gpt-oss-120b", "note": "", "score": 39.53, "got": "33 / 35", "st": ["run", "在测"]}, {"name": "SparBench", "cat": "感知", "judge": "", "note": "", "score": 58.63, "got": "34 / 35", "st": ["run", "在测"]}, {"name": "TimeLens", "cat": "感知", "judge": "", "note": "三个子集（Charades、ActivityNet、QVHighlights）都出分才算", "score": 60.35, "got": "22 / 25", "st": ["run", "在测"]}, {"name": "ERQA", "cat": "机器人和具身推理", "judge": "", "note": "", "score": 57.25, "got": "35 / 35", "st": ["ok", "出分"]}, {"name": "MUIRBench", "cat": "多图理解", "judge": "", "note": "", "score": 74.27, "got": "35 / 35", "st": ["ok", "出分"]}, {"name": "Video-MME_2fps", "cat": "视频理解", "judge": "", "note": "", "score": 73.8, "got": "25 / 25", "st": ["ok", "出分"]}]}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('data').textContent);
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
+  var fmt = function (v) { return v == null ? '—' : v.toFixed(2); };
+  var on = {}, onre = {}, hasre = {};
+  D.refs.forEach(function (r) { if (D.tasks.some(function (t) { return t.gb[r.code] != null; })) hasre[r.ck] = true; });
+  D.cks.forEach(function (c) { onre[c.code] = c.on && !!hasre[c.code] && !c.ontable; on[c.code] = c.on && (!hasre[c.code] || !!c.ontable); });
+  var hassheet = function (c) { return D.refs.some(function (f) { return f.ck === c.code && D.tasks.some(function (x) { return x.sheet[f.code] != null; }); }); };
+  var val = function (t, r) { return r.re ? t.gb[r.code] : t.sheet[r.code]; };
+  var ck = (D.cks.filter(function (c) { return c.on; })[0] || D.cks[0]).code; if (hasre[ck]) ck += ':re';
+  var HALVES = [['gen'], ['know', 'math', 'count'], ['ocr'], ['ground', 'percep', 'robot'], ['multi', 'video']];
+  var SLOTS = Math.max.apply(null, HALVES.map(function (cs) { return D.tasks.filter(function (t) { return cs.indexOf(t.cat) >= 0; }).length; }));
+  var VIEWS = [['max', 'thinking=max'], ['high', 'thinking=high'], ['instruct', 'instruct']];
+  var solo = {};
+  D.cks.forEach(function (c) { var rs = D.refs.filter(function (f) { return f.ck === c.code; }); solo[c.code] = rs.length > 0 && rs.every(function (f) { return f.mode === 'instruct'; }); });
+  var inView = function (r, v) { return r.mode === v || (v !== 'instruct' && r.mode === 'thinking') || (r.mode === 'instruct' && !!solo[r.ck]); };
+  var filled = function (r, own) { return D.tasks.some(function (t) { return (own ? t.gb : t.sheet)[r.code] != null; }); };
+  var view = (VIEWS.filter(function (m) { return D.cks.filter(function (c) { return c.on; }).every(function (c) {
+    return D.refs.some(function (r) { return r.ck === c.code && inView(r, m[0]) && filled(r, onre[c.code]); }); }); })[0] || VIEWS[0])[0];
+  var SHORT = {CharXiv_reasoning_val: 'CharXiv', 'Video-MME_2fps': 'Video-MME', MMLongBench_DOC: 'MMLongBench', OmniDocBench: 'OmniDoc', MMBench_DEV_EN_V11: 'MMBench', MMMU_Pro_10c: 'MMMU_Pro', HallusionBench: 'Hallusion', BabyVision_avg3: 'BabyVision', CountBenchQA: 'CountBench', InfoVQA_VAL: 'InfoVQA', AI2D_TEST: 'AI2D',
+    PerceptionBench: 'Perception', TimeLens_Charades: 'TL_Charades', TimeLens_ActivityNet: 'TL_ActivityNet', TimeLens_QVHighlights: 'TL_QVHighlights'};
+  var CSHORT = {gen: '综合理解', math: '数学和推理', count: '计数', ocr: 'OCR / 文档', ground: 'Grounding', percep: '感知', robot: '具身', know: '世界知识', multi: '多图理解', video: '视频理解'};
+  var hollow = function () { return false; };
+  var sq = function (r) { return '<i class="sq' + (r.hatch ? ' hatch' : hollow(r) ? ' hollow' : '') + '" style="--c:var(' + r.col + ')"></i>'; };
+  var shown = function () { return D.tasks; };
+  var barRefs = function () {
+    var o = [];
+    D.refs.forEach(function (r) {
+      if (!inView(r, view)) return;
+      if (onre[r.ck] && filled(r, true)) o.push({code: r.code, ck: r.ck, mode: r.mode, name: r.name, col: r.col, re: true});
+      if (on[r.ck] && filled(r, false)) o.push({code: r.code, ck: r.ck, mode: r.mode, name: (r.tname || r.name) + ' · table', col: r.col, hatch: true});
+    });
+    return o;
+  };
+  var GRP = {}; D.cks.forEach(function (c) { GRP[c.code] = c.grp; });
+  var nolv = function (c) { return c.lv ? ' <span class="muted">(' + c.lv + ')</span>' : c.nolv ? ' <span class="muted">(no high/max)</span>' : c.grp === 'm5' ? ' <span class="muted">(low/high/max)</span>' : c.grp !== 'n4' && D.refs.some(function (f) { return f.ck === c.code && f.mode === 'thinking'; }) ? ' <span class="muted">(no high/max)</span>' : ''; };
+
+  var dbase = '';
+  var baseRef = function () {
+    if (!dbase) return null;
+    var p = dbase.split(':'), own = p[1] === 're';
+    var r = D.refs.filter(function (f) { return f.ck === p[0] && inView(f, view) && filled(f, own); })[0];
+    return r ? (own ? {code: r.code, ck: r.ck, name: r.name, col: r.col, re: true} : {code: r.code, ck: r.ck, name: (r.tname || r.name) + ' · table', col: r.col, hatch: true}) : null;
+  };
+  var isBase = function (r, b) { return !!b && r.ck === b.ck && !!r.re === !!b.re; };
+  var dv = function (t, r, b) { var v = val(t, r); if (!b) return v; var u = val(t, b); return v == null || u == null ? null : v - u; };
+  var sgn = function (v, n) { return Math.abs(v) < 0.5 * Math.pow(10, -n) ? (0).toFixed(n) : (v > 0 ? '+' : '') + v.toFixed(n); };
+  function drawBar(k, rs, bref, R) {
+    var w = 1412, ml = 30, mr = 6, mb = 26, o = [];
+    var cats = D.cats.filter(function (c) { return HALVES[k].indexOf(c[0]) >= 0; });
+    var n = D.tasks.filter(function (t) { return HALVES[k].indexOf(t.cat) >= 0; }).length;
+    var gw = (w - ml - mr) / SLOTS, gap = 2, xe = ml + n * gw;
+    var bw = Math.min(26, (gw - 30 + gap) / Math.max(1, rs.length) - gap), rot = bw < 24, mt = rot ? 48 : 28, h = (bref ? 236 : 190) + mt, base = h - mb;
+    var Y = bref ? function (v) { return mt + (R - v) / (2 * R) * (base - mt); } : function (v) { return mt + (100 - v) / 100 * (base - mt); }, y0 = Y(0);
+    o.push('<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + (bref ? '各任务相对基准模型的分差' : '参考 checkpoint 在各任务上的分数') + '"><defs>' + rs.filter(function (r) { return r.hatch; }).map(function (r) {
+      return '<pattern id="h' + k + r.code + '" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" style="fill:var(--surface)"/><rect width="2.2" height="5" style="fill:var(' + r.col + ')"/></pattern>'; }).join('') + '</defs>');
+    (bref ? [-R, -R / 2, 0, R / 2, R] : [0, 25, 50, 75, 100]).forEach(function (v) {
+      o.push('<line x1="' + ml + '" x2="' + xe.toFixed(1) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="var(' + (v ? '--grid' : '--axis') + ')"/>');
+      o.push('<text x="' + (ml - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + (bref ? sgn(v, v % 1 ? 1 : 0) : v) + '</text>');
+    });
+    var x = ml;
+    cats.forEach(function (c, ci) {
+      var cts = D.tasks.filter(function (t) { return t.cat === c[0]; });
+      o.push('<text x="' + (x + cts.length * gw / 2).toFixed(1) + '" y="12" text-anchor="middle" style="fill:var(--muted)">' + esc(CSHORT[c[0]] || c[1]) + '</text>');
+      cts.forEach(function (t) {
+        var ps = rs.filter(function (r) { return dv(t, r, bref) != null; });
+        var tot = ps.length * bw + (ps.length - 1) * gap, bx = x + (gw - tot) / 2;
+        o.push('<rect class="hit" data-i="' + D.tasks.indexOf(t) + '" x="' + x.toFixed(1) + '" y="' + mt + '" width="' + gw.toFixed(1) + '" height="' + (base - mt) + '"/>');
+        ps.forEach(function (r, j) {
+          var v = dv(t, r, bref), up = v >= 0, X = bx + j * (bw + gap), W = bw, y = Y(v), rr = Math.max(0, Math.min(4, W / 2, Math.abs(y0 - y))), yc = up ? y + rr : y - rr;
+          o.push('<path class="b" fill="' + (r.hatch ? 'url(#h' + k + r.code + ')' : 'var(' + r.col + ')') + '"' + (r.hatch ? ' stroke="var(' + r.col + ')" stroke-width="1"' : '') + ' d="M' + X.toFixed(1) + ' ' + y0.toFixed(1) + 'V' + yc.toFixed(1) + 'Q' + X.toFixed(1) + ' ' + y.toFixed(1) + ' ' + (X + rr).toFixed(1) + ' ' + y.toFixed(1) + 'H' + (X + W - rr).toFixed(1) + 'Q' + (X + W).toFixed(1) + ' ' + y.toFixed(1) + ' ' + (X + W).toFixed(1) + ' ' + yc.toFixed(1) + 'V' + y0.toFixed(1) + 'Z"/>');
+          var cx = X + W / 2, ty = up ? y - 4 : y + 4, txt = Math.abs(v).toFixed(1), arr = bref && txt !== '0.0', P = function (a) { return a.map(function (q) { return q.toFixed(1); }).join(' '); };
+          var tri = function (pts) { return '<path class="b" d="M' + P(pts.slice(0, 2)) + 'L' + P(pts.slice(2, 4)) + 'L' + P(pts.slice(4)) + 'Z" fill="rgb(var(' + (up ? '--upc' : '--downc') + '))"/>'; };
+          if (rot) {
+            if (arr) o.push(tri(up ? [cx - 3, ty, cx + 3, ty, cx, ty - 6] : [cx - 3, ty, cx + 3, ty, cx, ty + 6]));
+            o.push('<text class="b bv" transform="translate(' + (cx + 3.5).toFixed(1) + ' ' + (ty + (arr ? (up ? -8 : 8) : 0)).toFixed(1) + ') rotate(-90)"' + (up ? '' : ' text-anchor="end"') + '>' + txt + '</text>');
+          } else {
+            var yb = up ? ty : ty + 8, tw = txt.length * 5.6 - 2.8, lx = cx - (tw + (arr ? 6.5 : 0)) / 2;
+            if (arr) o.push(tri(up ? [lx, yb - 1, lx + 5, yb - 1, lx + 2.5, yb - 6.5] : [lx, yb - 6.5, lx + 5, yb - 6.5, lx + 2.5, yb - 1]));
+            o.push('<text class="b bv" x="' + (lx + (arr ? 6.5 : 0)).toFixed(1) + '" y="' + yb.toFixed(1) + '">' + txt + '</text>');
+          }
+        });
+        o.push('<text class="b" x="' + (x + gw / 2).toFixed(1) + '" y="' + (base + 16) + '" text-anchor="middle">' + esc(SHORT[t.name] || t.name) + '</text>');
+        x += gw;
+      });
+      if (ci < cats.length - 1) o.push('<line class="b" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="2" y2="' + (base + 22) + '" stroke="var(--sep)" stroke-width="1.5" stroke-dasharray="5 4"/>');
+    });
+    o.push('</svg>');
+    document.getElementById('bar-' + k).innerHTML = o.join('');
+  }
+  function drawBars() {
+    var rs = barRefs();
+    document.getElementById('viewtog').innerHTML = VIEWS.map(function (m) {
+      return '<button class="sub' + (m[0] === view ? ' on' : '') + '" data-x="' + m[0] + '" role="tab" aria-selected="' + (m[0] === view) + '">' + m[1] + '</button>'; }).join('');
+    var chip = function (r, own) {
+      var y = own ? onre[r.ck] : on[r.ck];
+      return '<button class="chip' + (y ? '' : ' off') + '" type="button" data-ck="' + r.ck + '" data-own="' + (own ? 1 : 0) + '" aria-pressed="' + !!y + '">' + sq({col: r.col, hatch: !own}) + esc(own ? r.name : r.tname || r.name) + (dbase === r.ck + (own ? ':re' : ':tb') ? '<span class="muted">（基准）</span>' : '') + '</button>';
+    };
+    var vr = D.refs.filter(function (r) { return inView(r, view); });
+    var own = vr.filter(function (r) { return filled(r, true); }), tab = vr.filter(function (r) { return filled(r, false); });
+    var opts = own.map(function (r) { return [r.ck + ':re', r.name]; }).concat(tab.map(function (r) { return [r.ck + ':tb', (r.tname || r.name) + ' · table']; }));
+    if (!opts.some(function (p) { return p[0] === dbase; })) dbase = '';
+    document.getElementById('dsel').innerHTML = '<option value="">不选</option>' + opts.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === dbase ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('');
+    var bref = baseRef(), R = 1;
+    if (bref) {
+      rs = rs.filter(function (r) { return !isBase(r, bref); });
+      var m = 0; D.tasks.forEach(function (t) { rs.forEach(function (r) { var v = dv(t, r, bref); if (v != null) m = Math.max(m, Math.abs(v)); }); });
+      R = [1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 40, 50, 60, 80, 100].filter(function (x) { return x * 0.8 >= m; })[0] || 100;
+    }
+    var sec = function (lab, list, isOwn) {
+      if (!list.length) return '';
+      var fams = [['super'], ['ultra'], ['n4'], ['m5'], ['hy4'], ['mimo']].map(function (g) { return list.filter(function (r) { return g.indexOf(GRP[r.ck]) >= 0; }); }).filter(function (l) { return l.length; });
+      return '<div class="chipsec"><span class="lab">' + lab + '</span><div class="chiprows">' + fams.map(function (l) { return '<div class="chips">' + l.map(function (r) { return chip(r, isOwn); }).join('') + '</div>'; }).join('') + '</div></div>';
+    };
+    document.getElementById('barleg').innerHTML = sec('自测', own, true) + sec('table', tab, false) || '<div class="chips"><span class="muted">这个模式下还没有分数</span></div>';
+    HALVES.forEach(function (_, k) { drawBar(k, rs, bref, R); });
+  }
+  document.getElementById('barleg').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    var m = b.dataset.own === '1' ? onre : on; m[b.dataset.ck] = !m[b.dataset.ck];
+    drawExps(); drawBars();
+  });
+  document.getElementById('dsel').addEventListener('change', function (e) { dbase = e.target.value; drawBars(); });
+  document.getElementById('viewtog').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; view = b.dataset.x; drawBars();
+  });
+
+  var tip = document.getElementById('tip');
+  document.getElementById('bars').addEventListener('mousemove', function (e) {
+    var r = e.target.closest ? e.target.closest('.hit') : null;
+    if (!r) { tip.hidden = true; return; }
+    var t = D.tasks[+r.dataset.i], bref = baseRef(), rs = barRefs().filter(function (f) { return !isBase(f, bref); });
+    var none = rs.every(function (f) { return val(t, f) == null; });
+    tip.innerHTML = '<b>' + esc(t.name) + '</b><em>' + esc(t.media) + (t.judge ? ' · judge ' + esc(t.judge) : '') + (none ? ' · 没有分数' : '') + '</em>' + (bref ? '<div>' + sq(bref) + esc(bref.name) + '（基准）<span>' + fmt(val(t, bref)) + '</span></div>' : '') + rs.map(function (f) {
+      var d = dv(t, f, bref);
+      return '<div>' + sq(f) + esc(f.name) + '<span>' + fmt(val(t, f)) + (bref && d != null ? ' ' + (Math.abs(d) < 0.005 ? '' : '<i class="ar" style="color:rgb(var(' + (d > 0 ? '--upc' : '--downc') + '))">' + (d > 0 ? '▲' : '▼') + '</i>') + Math.abs(d).toFixed(2) : '') + '</span></div>'; }).join('');
+    tip.hidden = false;
+    var bx = tip.getBoundingClientRect(), px = e.clientX + 14, py = e.clientY + 14;
+    if (px + bx.width > window.innerWidth - 8) px = e.clientX - bx.width - 14;
+    if (py + bx.height > window.innerHeight - 8) py = e.clientY - bx.height - 14;
+    tip.style.left = px + 'px'; tip.style.top = py + 'px';
+  });
+  document.getElementById('bars').addEventListener('mouseleave', function () { tip.hidden = true; });
+
+  var GROUPS = ['super', 'ultra', 'n4', 'm5', 'hy4', 'mimo'], GL = {super: 'C4 Super', ultra: 'C4 Ultra', n4: 'N4', m5: 'Mistral 5', hy4: 'Hy4', mimo: 'MiMo'};
+  function grouped() {
+    var o = [];
+    GROUPS.forEach(function (g, gi) {
+      var rows = D.todo.filter(function (c) { return c.grp === g; }).map(function (c) { return {todo: true, c: c}; })
+        .concat(D.cks.filter(function (c) { return c.grp === g; }).map(function (c) { return {todo: false, c: c}; }));
+      rows.forEach(function (r, i) { r.first = gi > 0 && i === 0; o.push(r); });
+    });
+    return o;
+  }
+  function two(rows) {
+    var head = rows[0], body = rows.slice(1), cut = Math.ceil(body.length / 2), best = -1;
+    body.forEach(function (r, i) { if (r.indexOf('class="gsep"') > 0 && (best < 0 || Math.abs(i - cut) < Math.abs(best - cut))) best = i; });
+    if (best > 0) cut = best;
+    return [body.slice(0, cut), body.slice(cut)].map(function (b) { return '<table class="full">' + head + b.join('').replace('<tr class="gsep">', '<tr>') + '</tbody></table>'; }).join('');
+  }
+  function drawExps() {
+    var rows = ['<thead><tr><th class="l">显示（自测 | table）</th><th class="l">颜色</th><th class="l">模型</th><th class="l">大小</th><th class="l">iter</th></tr></thead><tbody>'];
+    grouped().forEach(function (r) {
+      var c = r.c, tr = '<tr' + (r.first ? ' class="gsep"' : '') + '>';
+      if (r.todo) { rows.push(tr + '<td class="l"><input type="checkbox" disabled aria-label="' + esc(c.name) + '"></td><td class="l"><i class="sq" style="--c:var(' + c.col + ')"></i></td><td class="l">' + esc(c.name) + nolv(c) + '</td><td class="l">' + c.size + '</td><td class="l"><span class="muted">-</span></td></tr>'); return; }
+      rows.push(tr + '<td class="l"><input type="checkbox" class="dcr" value="' + c.code + '"' + (onre[c.code] ? ' checked' : '') + (hasre[c.code] ? '' : ' disabled') + ' title="自测的分数" aria-label="' + esc(c.name) + ' 自测">' +
+        (hassheet(c) ? ' <input type="checkbox" class="dcb" value="' + c.code + '"' + (on[c.code] ? ' checked' : '') + ' title="table 的分数" aria-label="' + esc(c.name) + ' 表格">' : '') +
+        '</td><td class="l">' + sq(c) + '</td><td class="l">' + esc(c.name) + nolv(c) + '</td><td class="l"' + (c.sizenote ? ' title="' + esc(c.sizenote) + '"' : '') + '>' + c.size + '</td><td class="l">' + c.iter + (c.note ? ' <span class="muted">（' + esc(c.note) + '）</span>' : '') + '</td></tr>');
+    });
+    document.getElementById('exps').innerHTML = two(rows);
+  }
+  document.getElementById('exps').addEventListener('change', function (e) {
+    var c = e.target.classList, k = e.target.value, y = e.target.checked;
+    if (c.contains('dcb')) on[k] = y; else if (c.contains('dcr')) onre[k] = y; else return;
+    drawExps(); drawBars();
+  });
+  document.getElementById('expclr').addEventListener('click', function () { Object.keys(on).forEach(function (k) { on[k] = false; onre[k] = false; }); drawExps(); drawBars(); });
+
+  var ck2 = D.cks.some(function (c) { return c.code === 'n4r'; }) ? (hasre.n4r ? 'n4r:re' : 'n4r') : '';
+  function opts(sel, skip, none) {
+    return (none ? '<option value="">不对比</option>' : '') + GROUPS.map(function (g) {
+      var es = [];
+      D.cks.filter(function (c) { return c.grp === g; }).forEach(function (c) {
+        if (hasre[c.code]) es.push([c.code + ':re', c.name]);
+        if (hassheet(c)) es.push([c.code, c.name + ' · table']);
+      });
+      es = es.filter(function (e) { return e[0] !== skip; });
+      return es.length ? '<optgroup label="' + GL[g] + '">' + es.map(function (e) { return '<option value="' + e[0] + '"' + (e[0] === sel ? ' selected' : '') + '>' + esc(e[1]) + '</option>'; }).join('') + '</optgroup>' : '';
+    }).join('');
+  }
+  function refFor(v, m) {
+    var a = v.split(':'), r = D.refs.filter(function (f) { return f.ck === a[0] && inView(f, m); })[0];
+    return {code: r ? r.code : null, re: a[1] === 're'};
+  }
+  function drawCmp() {
+    document.getElementById('cksel').innerHTML = opts(ck, null, false);
+    document.getElementById('cksel2').innerHTML = opts(ck2, null, true);
+    var ts = shown();
+    var rs = VIEWS.map(function (m) { return {r: refFor(ck, m[0]), base: ck2 ? refFor(ck2, m[0]) : null, head: m[1]}; });
+    var o = ['<thead><tr><th class="l">任务</th><th class="l">媒体类型</th><th class="l">judge</th>' + rs.map(function (r) { return '<th class="gl">' + r.head + '</th>'; }).join('') + '</tr></thead><tbody>'];
+    var GRAY = 'background:var(--grid)';
+    var num = function (v, b, cmp) {
+      if (v == null) return [GRAY, '<span class="na">—</span>'];
+      if (!cmp) return ['', fmt(v)];
+      if (b == null) return [GRAY, fmt(v)];
+      var d = +(v - b).toFixed(2);
+      var a = (0.1 + 0.55 * Math.min(1, Math.abs(d) / 20)).toFixed(2);
+      return [d ? 'background:rgba(var(' + (d > 0 ? '--upc' : '--downc') + '),' + a + ')' : '', fmt(v) + ' (' + (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(2) + ')'];
+    };
+    D.cats.forEach(function (c) {
+      var cts = ts.filter(function (t) { return t.cat === c[0]; }); if (!cts.length) return;
+      o.push('<tr class="dcat"><td class="l" colspan="' + (3 + rs.length) + '">' + esc(c[1]) + '</td></tr>');
+      cts.forEach(function (t) {
+        o.push('<tr><td class="l">' + esc(t.name) + '</td><td class="l">' + esc(t.media) + '</td><td class="l' + (t.judge ? '' : ' na') + '">' + (t.judge ? esc(t.judge) : '') + '</td>' + rs.map(function (r) {
+          var x = num(val(t, r.r), r.base ? val(t, r.base) : null, !!r.base); return '<td class="gl"' + (x[0] ? ' style="' + x[0] + '"' : '') + '>' + x[1] + '</td>'; }).join('') + '</tr>');
+      });
+    });
+    document.getElementById('cmp').innerHTML = o.join('') + '</tbody>';
+  }
+  document.getElementById('cksel').addEventListener('change', function (e) { ck = e.target.value; drawCmp(); });
+  document.getElementById('cksel2').addEventListener('change', function (e) { ck2 = e.target.value; drawCmp(); });
+
+  function drawProg() {
+    var o = ['<thead><tr><th class="l">checkpoint</th><th class="l">大小</th><th class="l">iter</th><th class="l">模式</th><th class="l">状态</th><th class="l">已出分数</th></tr></thead><tbody>'];
+    grouped().forEach(function (r) {
+      var c = r.c, tr = '<tr' + (r.first ? ' class="gsep"' : '') + '>';
+      if (r.todo) { o.push(tr + '<td class="l">' + esc(c.name) + nolv(c) + '</td><td class="l">' + c.size + '</td><td class="l">' + (c.iter || '') + '</td><td class="l">' + (c.modes || '') + '</td><td class="l"><span class="pill ' + (c.st ? c.st[0] : 'idle') + '"' + (c.st && c.st[2] ? ' title="' + esc(c.st[2]) + '"' : '') + '>' + esc(c.st ? c.st[1] : '没开始') + '</span></td><td class="l' + (c.prog ? '">' + esc(c.prog) : ' na">—') + '</td></tr>'); return; }
+      var rs = D.refs.filter(function (f) { return f.ck === c.code; }), tot = rs.length * D.tasks.length, xs = 0, gs = 0;
+      rs.forEach(function (f) { D.tasks.forEach(function (t) { if (t.sheet[f.code] != null) xs++; if (t.gb[f.code] != null) gs++; }); });
+      var modes = rs.map(function (f) { return f.label ? f.label : f.mode; }).join('、');
+      o.push(tr + '<td class="l">' + esc(c.name) + nolv(c) + '</td><td class="l">' + c.size + '</td><td class="l">' + c.iter + '</td><td class="l">' + modes + '</td><td class="l"><span class="pill ' + c.st[0] + '"' + (c.st[2] ? ' title="' + esc(c.st[2]) + '"' : '') + '>' + esc(c.st[1]) + '</span></td><td class="l' + (c.prog ? '">' + esc(c.prog) : c.st[1] === '没开始' ? ' na">—' : '">' + gs + ' / ' + tot) + '</td></tr>');
+    });
+    document.getElementById('prog').innerHTML = o.join('') + '</tbody>';
+  }
+  function drawExt() {
+    var o = ['<thead><tr><th class="l">benchmark</th><th class="l">类别</th><th class="l">judge</th><th class="l">状态</th><th class="l">已出分</th><th>C4_Super_030_111 · instruct</th><th class="l">说明</th></tr></thead><tbody>'];
+    D.ext.forEach(function (e) {
+      o.push('<tr><td class="l">' + esc(e.name) + '</td><td class="l">' + esc(e.cat) + '</td><td class="l muted">' + esc(e.judge) + '</td><td class="l"><span class="pill ' + e.st[0] + '">' + esc(e.st[1]) + '</span></td><td class="l">' + esc(e.got) + '</td>' +
+        (e.score == null ? '<td class="na">—</td>' : '<td>' + e.score.toFixed(2) + '</td>') + '<td class="l w muted">' + esc(e.note) + '</td></tr>');
+    });
+    document.getElementById('ext').innerHTML = o.join('') + '</tbody>';
+  }
+
+  (function () {
+    var L = D.llm, has = {}, lon = {};
+    L.models.forEach(function (m, i) { has[m.name] = L.tasks.some(function (t) { return t.v[i] != null; }); lon[m.name] = has[m.name]; });
+    var so = ['<thead><tr><th class="l">任务</th><th class="l">指标</th><th class="l">测什么</th></tr></thead><tbody>'];
+    L.cats.forEach(function (c) {
+      so.push('<tr class="dcat"><td class="l" colspan="3">' + esc(c) + '</td></tr>');
+      L.tasks.filter(function (t) { return t.cat === c; }).forEach(function (t) { so.push('<tr><td class="l">' + esc(t.name) + '</td><td class="l muted">' + esc(t.metric) + '</td><td class="l w">' + esc(t.desc || '') + '</td></tr>'); });
+    });
+    document.getElementById('llmset').innerHTML = so.join('') + '</tbody>';
+    var ROWS = [['知识 / 推理考试', '数学'], ['代码', '世界知识问答', '中文'], ['常识 / 阅读']];
+    var LS = {'GPQA-Diamond 采样': 'GPQA 采样', 'GPQA-Diamond greedy': 'GPQA greedy', 'LiveCodeBench greedy': 'LCB greedy', 'LiveCodeBench 采样': 'LCB 采样', 'Natural Questions': 'NQ', 'SimpleQA-Verified': 'SimpleQA-V',
+      'FACTS-parametric': 'FACTS', 'GAOKAO-Bench 2023-24': 'GAOKAO 23-24', 'GAOKAO-Bench': 'GAOKAO', 'GAOKAO-Bench 主观题': 'GAOKAO 主观', 'AIME 2024 zero-shot': 'AIME24 0-shot', 'AIME 2025 zero-shot': 'AIME25 0-shot', 'Global-MMLU-zh': 'G-MMLU-zh', 'GSM8K NeMo 提示': 'GSM8K NeMo', 'GSM8K Wei 提示': 'GSM8K Wei', 'CommonsenseQA': 'CSQA',
+      'ARC-Challenge': 'ARC-C', 'OpenBookQA': 'OBQA'};
+    function drawL() {
+      var ms = L.models.map(function (m, i) { return {m: m, i: i}; }).filter(function (x) { return has[x.m.name] && lon[x.m.name]; });
+      var o = ['<thead><tr><th class="l">任务</th><th class="l">指标</th>' + ms.map(function (x) { var m = x.m; return '<th><i class="sq" style="--c:var(' + m.col + ')"></i> ' + esc(m.name) + (m.iter ? '<br><span class="muted">step ' + m.iter + '</span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>'];
+      L.cats.forEach(function (c) {
+        o.push('<tr class="dcat"><td class="l" colspan="' + (2 + ms.length) + '">' + esc(c) + '</td></tr>');
+        L.tasks.filter(function (t) { return t.cat === c; }).forEach(function (t) {
+          o.push('<tr><td class="l">' + esc(t.name) + '</td><td class="l muted">' + esc(t.metric) + '</td>' + ms.map(function (x) { var v = t.v[x.i]; return v == null ? '<td class="na">—</td>' : '<td>' + v.toFixed(2) + '</td>'; }).join('') + '</tr>');
+        });
+      });
+      document.getElementById('llmtab').innerHTML = o.join('') + '</tbody>';
+      var slots = Math.max.apply(null, ROWS.map(function (cs) { return L.tasks.filter(function (t) { return cs.indexOf(t.cat) >= 0; }).length; }));
+      document.getElementById('lbarleg').innerHTML = L.models.filter(function (m) { return has[m.name]; }).map(function (m) {
+        return '<button class="chip' + (lon[m.name] ? '' : ' off') + '" type="button" data-m="' + esc(m.name) + '" aria-pressed="' + !!lon[m.name] + '"><i class="sq" style="--c:var(' + m.col + ')"></i>' + esc(m.name) + '</button>'; }).join('');
+      ROWS.forEach(function (cs, k) {
+        var w = 1412, ml = 30, mr = 6, mb = 26, b = [], n = L.tasks.filter(function (t) { return cs.indexOf(t.cat) >= 0; }).length;
+        var gw = (w - ml - mr) / slots, gap = 2, xe = ml + n * gw, bw = Math.min(26, (gw - 30 + gap) / Math.max(1, ms.length) - gap), mt = 28, h = 190 + mt, base = h - mb;
+        var Y = function (v) { return mt + (100 - v) / 100 * (base - mt); };
+        b.push('<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="各 checkpoint 在语言任务上的分数">');
+        [0, 25, 50, 75, 100].forEach(function (v) {
+          b.push('<line x1="' + ml + '" x2="' + xe.toFixed(1) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="var(' + (v ? '--grid' : '--axis') + ')"/>');
+          b.push('<text x="' + (ml - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end">' + v + '</text>');
+        });
+        var x = ml;
+        cs.forEach(function (c, ci) {
+          var cts = L.tasks.filter(function (t) { return t.cat === c; });
+          b.push('<text x="' + (x + cts.length * gw / 2).toFixed(1) + '" y="12" text-anchor="middle" style="fill:var(--muted)">' + esc(c) + '</text>');
+          cts.forEach(function (t) {
+            var ps = ms.filter(function (q) { return t.v[q.i] != null; }), tot = ps.length * bw + (ps.length - 1) * gap, bx = x + (gw - tot) / 2;
+            b.push('<rect class="hit" x="' + x.toFixed(1) + '" y="' + mt + '" width="' + gw.toFixed(1) + '" height="' + (base - mt) + '"><title>' + esc(t.name + ' · ' + t.metric) + '</title></rect>');
+            ps.forEach(function (q, j) {
+              var v = t.v[q.i], X = bx + j * (bw + gap), y = Y(v), rr = Math.max(0, Math.min(4, bw / 2, base - y));
+              b.push('<path class="b" fill="var(' + q.m.col + ')" d="M' + X.toFixed(1) + ' ' + base + 'V' + (y + rr).toFixed(1) + 'Q' + X.toFixed(1) + ' ' + y.toFixed(1) + ' ' + (X + rr).toFixed(1) + ' ' + y.toFixed(1) + 'H' + (X + bw - rr).toFixed(1) + 'Q' + (X + bw).toFixed(1) + ' ' + y.toFixed(1) + ' ' + (X + bw).toFixed(1) + ' ' + (y + rr).toFixed(1) + 'V' + base + 'Z"/>');
+              b.push('<text class="b bv" x="' + (X + bw / 2).toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="middle">' + v.toFixed(1) + '</text>');
+            });
+            b.push('<text class="b" x="' + (x + gw / 2).toFixed(1) + '" y="' + (base + 16) + '" text-anchor="middle">' + esc(LS[t.name] || t.name) + '</text>');
+            x += gw;
+          });
+          if (ci < cs.length - 1) b.push('<line class="b" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="2" y2="' + (base + 22) + '" stroke="var(--sep)" stroke-width="1.5" stroke-dasharray="5 4"/>');
+        });
+        b.push('</svg>');
+        document.getElementById('lbar-' + k).innerHTML = b.join('');
+      });
+    }
+    var eo = ['<thead><tr><th class="l">显示</th><th class="l">颜色</th><th class="l">模型</th><th class="l">大小</th><th class="l">iter</th></tr></thead><tbody>'];
+    grouped().forEach(function (r) {
+      var c = r.c, m = L.models.filter(function (x) { return x.name === c.name; })[0] || {};
+      eo.push('<tr' + (r.first ? ' class="gsep"' : '') + '><td class="l"><input type="checkbox" class="lcb" value="' + esc(c.name) + '"' + (lon[c.name] ? ' checked' : '') + (has[c.name] ? '' : ' disabled') + ' aria-label="' + esc(c.name) + '"></td><td class="l"><i class="sq" style="--c:var(' + c.col + ')"></i></td><td class="l">' + esc(c.name) + '</td><td class="l">' + c.size + '</td><td class="l">' + (has[c.name] ? (m.iter || c.iter || '') : '<span class="muted">-</span>') + '</td></tr>');
+    });
+    document.getElementById('lexps').innerHTML = two(eo);
+    document.getElementById('lexps').addEventListener('change', function (e) { if (e.target.classList.contains('lcb')) { lon[e.target.value] = e.target.checked; drawL(); } });
+    document.getElementById('lbarleg').addEventListener('click', function (e) {
+      var b = e.target.closest('.chip'); if (!b) return;
+      var k = b.dataset.m; lon[k] = !lon[k];
+      Array.prototype.forEach.call(document.querySelectorAll('#lexps .lcb'), function (x) { if (x.value === k) x.checked = lon[k]; });
+      drawL();
+    });
+    document.getElementById('lexpclr').addEventListener('click', function () { Object.keys(lon).forEach(function (k) { lon[k] = false; }); Array.prototype.forEach.call(document.querySelectorAll('#lexps .lcb'), function (x) { x.checked = false; }); drawL(); });
+    drawL();
+  })();
+  var pg = document.getElementById('pagetabs');
+  function showpg(id) {
+    pg.querySelectorAll('.sub').forEach(function (b) { var y = b.dataset.s === id; b.classList.toggle('on', y); b.setAttribute('aria-selected', y); document.getElementById(b.dataset.s).hidden = !y; });
+  }
+  pg.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; showpg(b.dataset.s);
+    try { sessionStorage.setItem('pvlm-tab', b.dataset.s); } catch (err) {}
+  });
+  var want = location.hash.slice(1); try { want = want || sessionStorage.getItem('pvlm-tab'); } catch (err) {}
+  if (want && pg.querySelector('[data-s="' + want + '"]')) showpg(want);
+
+  drawBars(); drawExps(); drawCmp(); drawProg(); drawExt();
+})();
+</script>
+</main></body></html>

@@ -1,0 +1,92 @@
+<h2 id="note"><span class="en">11. An engineering note: a gradient that read the wrong weight</span><span class="zh">11. 一条工程备注：读错了权重的梯度</span></h2>
+
+<p class="en">With attention parameters per pass, one attention module serves all passes: for the call of a later pass that pass's parameters are put into the module, and the module's own are put back when the call returns. The norm of the queries and the norm of the keys, each with one weight per channel, read their weight again when their backward pass runs, which is after the swap back. The gradient at their input was therefore computed with the weight of pass 1:</p>
+<p class="zh">每次 loop 各一套 attention 参数时，所有各次 loop 共用一个 attention 模块：调用后面某次 loop 时，把那一次的参数放进模块，调用返回时再把模块自己的参数放回去。query 的 norm 和 key 的 norm（每个通道一个权重）在反向传播运行时会再读一次权重，而那时参数已经换回去了。于是它们输入处的梯度是用第 1 次 loop 的权重算的：</p>
+
+<div class="eq">$$ \frac{\partial \mathcal{L}}{\partial q}\bigg|_{\text{defect}} = J(q)^{\top}\big(\gamma_1 \odot \delta\big) \qquad\text{in place of}\qquad J(q)^{\top}\big(\gamma_t \odot \delta\big), $$</div>
+
+<p class="en">where the norm maps its input \(q\) to \(\gamma \odot q / \mathrm{rms}(q)\), \(J(q)\) is the Jacobian of \(q \mapsto q / \mathrm{rms}(q)\), \(\delta\) is the gradient that arrives at the norm's output, \(\gamma_t\) is the norm weight of pass \(t\) and \(\gamma_1\) that of pass 1. In other words, the incoming gradient was multiplied per channel by \(\gamma_1 / \gamma_t\).</p>
+<p class="zh">其中 norm 把它的输入 \(q\) 映射为 \(\gamma \odot q / \mathrm{rms}(q)\)，\(J(q)\) 是 \(q \mapsto q / \mathrm{rms}(q)\) 的 Jacobian，\(\delta\) 是到达 norm 输出处的梯度，\(\gamma_t\) 是第 \(t\) 次 loop 的 norm 权重，\(\gamma_1\) 是第 1 次的。换句话说，传进来的梯度在每个通道上被乘了 \(\gamma_1 / \gamma_t\)。</p>
+
+<p class="en">The forward pass, the losses and the evaluations were exact. The error is zero at the switch, where the copies are equal, and grows as they drift apart. In final checkpoints the relative distance of these norm weights from those of pass 1, in the median layer, is 0.033 to 0.036 for the 30-layer row with layers 8-22 (15 of 30) × 3 passes switched on at 75.0 %, 0.046 to 0.057 for the 24-layer row with layers 1-24 (24 of 24) × 3 passes switched on at 73.8 %, and 0.108 to 0.128 for the 18-layer row with layers 1-18 (18 of 18) × 3 passes switched on at 25.3 %. For a gradient that passes one such norm this is an error of 3 to 12 % in the median layer and 6 to 25 % in the worst layer. The error of a whole gradient, and its effect on the gains, is not measured.</p>
+<p class="zh">前向、loss 和评测都是精确的。在切换时拷贝彼此相等，误差为零；随着它们逐渐分开，误差变大。在最终的 checkpoint 里，这些 norm 权重与第 1 次 loop 的相对距离（取中位数的那一层）：30 层、layers 8-22 (15 of 30) × 3 次 loop、在 75.0 % 处打开的那一行是 0.033 到 0.036；24 层、layers 1-24 (24 of 24) × 3 次 loop、在 73.8 % 处打开的那一行是 0.046 到 0.057；18 层、layers 1-18 (18 of 18) × 3 次 loop、在 25.3 % 处打开的那一行是 0.108 到 0.128。对经过一个这种 norm 的梯度来说，这相当于中位数层 3 到 12 % 的误差，最差的层 6 到 25 %。整个梯度的误差以及它对 gain 的影响没有测量。</p>
+
+<p class="en">Who was affected? Every ladder row with attention parameters per pass. Not the 59B forks: the arm with 3 passes runs with an activation checkpoint per attention call, which holds the pass's parameters through the backward pass of the call, and the arm with 2 passes has one set of attention parameters.</p>
+<p class="zh">谁受到了影响？ladder 上所有「每次 loop 各一套 attention 参数」的行。59B 的分支不受影响：3 次 loop 的分支每次 attention 调用都带 activation checkpoint，它在该调用的反向过程中一直保持着那一次的参数；2 次 loop 的分支共用一套 attention 参数。</p>
+
+<p class="en">The fix: for the call of a later pass, each such norm is replaced, for that call, by a light instance that shares everything with the layer's norm but holds the pass's weight and stays in the graph of the call, so the backward pass reads the right weight. No parameter is added, and old checkpoints load with bit-equal outputs. Checked on the real kernels, with test weights 0.19 to 0.24 away from those of pass 1: in the old code the input gradient is off by 0.185 for the query norm and 0.232 for the key norm in float32, and equals the closed form with the weight of pass 1 to 6.6e-08; in the new code it is right to 6.5e-08 and 6.3e-08, and to 0.0017 in bf16, which is the rounding floor of that precision.</p>
+<p class="zh">修复办法：调用后面某次 loop 时，把每个这样的 norm 在这次调用期间换成一个轻量实例，它与该层的 norm 共享一切，但持有那一次 loop 的权重，并留在这次调用的计算图里，于是反向传播读到的是正确的权重。没有新增参数，旧的 checkpoint 加载后输出逐位相同。在真实的 kernel 上做了检验，测试用的权重与第 1 次 loop 的相差 0.19 到 0.24：旧代码里输入梯度在 float32 下 query norm 偏差 0.185、key norm 偏差 0.232，并且与「用第 1 次 loop 的权重」的闭式解相差只有 6.6e-08；新代码里误差是 6.5e-08 和 6.3e-08，bf16 下是 0.0017，即该精度的舍入下限。</p>
+
+<h2 id="related"><span class="en">12. Relation to other methods</span><span class="zh">12. 与其他方法的关系</span></h2>
+
+<p class="en">The table lists the public work on looped transformers that our survey holds, and where this page stands against each. The entries repeat our survey notes; they were not checked against the papers again for this page, so every number in the table is second-hand.</p>
+<p class="zh">下表列出我们的调研中记录的 looped transformer 公开工作，以及本页相对每一项的位置。各条目照录我们的调研笔记，写这一页时没有再对照原文核对，所以表中的每个数字都是二手的。</p>
+
+<div class="tablewrap wide"><table class="wideT">
+<thead><tr><th><span class="en">Work</span><span class="zh">工作</span></th><th><span class="en">What our survey records</span><span class="zh">调研记录的内容</span></th><th><span class="en">Here</span><span class="zh">本页</span></th></tr></thead>
+<tbody>
+<tr><td>GLM-5.4, “Gated Progressive Updates” (docs.z.ai/guides/llm/glm-5.4)</td>
+<td><span class="en">one gate per pass on a write-back, \(x_i = x_{i-1} + \beta_i\,(h_i - x_{i-1})\); a pretrained base is trained further into a looped model, 28 of 78 layers × 2 passes</span><span class="zh">每次 loop 在写回时用一个 gate，\(x_i = x_{i-1} + \beta_i\,(h_i - x_{i-1})\)；把预训练好的底座继续训练成带 loop 的模型，78 层中的 28 层 × 2 次 loop</span></td>
+<td><span class="en">the chained loop of Eq. (3); tried on the ladder, not kept</span><span class="zh">即式 (3) 的 chained loop；在 ladder 上试过，没有保留</span></td></tr>
+<tr><td>LoopRes (arXiv 2611.31094)</td>
+<td><span class="en">no write-back: every sub-layer in the range reads a weighted mix of the range's input, the blocks of the pass before, the finished blocks of this pass and the block's own update</span><span class="zh">不写回：范围内每个 sub-layer 读入范围输入、上一次 loop 各 block、本次已完成各 block 以及本 block 自身更新量的加权混合</span></td>
+<td><span class="en">the read structure of Definition 1; our weights are one trained scalar per source, \(c\,e^{w}\), in place of a softmax over logits of keys and queries (Section 4.4); the start values and the readout are ours</span><span class="zh">即 Definition 1 的 read 结构；我们的权重是每个 source 一个可训练标量 \(c\,e^{w}\)，取代了对 key 与 query 的 logit 做的 softmax（第 4.4 节）；初值和 readout 是我们自己的</span></td></tr>
+<tr><td>How to Loop MoE (Foil) (arXiv 2609.35751)</td>
+<td><span class="en">every pair of layer and pass has its own attention parameters, experts and routers are shared; a loss lower by 0.042 to 0.049 nats at equal shape on a 0.55 B model</span><span class="zh">每一对（layer，loop 次数）有自己的 attention 参数，experts 和 router 共用；在 0.55 B 的模型上，同样形状下 loss 低 0.042 到 0.049 nats</span></td>
+<td><span class="en">attention parameters per pass; worth 0.0020 to 0.0048 on our ladder</span><span class="zh">每次 loop 各一套 attention 参数；在我们的 ladder 上值 0.0020 到 0.0048</span></td></tr>
+<tr><td>Elastic Latent Recurrence (arXiv 2610.12582)</td>
+<td><span class="en">switching the passes on at 25 / 50 / 75 % of training keeps 97 / 90 / 84 % of the gain of 5 passes, at 1.60 / 1.40 / 1.20 times the training compute; from scratch 1.79 times</span><span class="zh">在训练的 25 / 50 / 75 % 处打开 loop，保留 5 次 loop 的 gain 的 97 / 90 / 84 %，训练计算量为 1.60 / 1.40 / 1.20 倍；从头训练为 1.79 倍</span></td>
+<td><span class="en">same direction: an earlier switch keeps more (Section 6.2)</span><span class="zh">方向一致：越早切换保留得越多（第 6.2 节）</span></td></tr>
+<tr><td>Dory1.0-4B (arXiv 2611.03998)</td>
+<td><span class="en">1 pass for the first 76 % of the training tokens, then the loop is opened; 16 / 40 / 16 layers</span><span class="zh">前 76 % 的训练 token 只用 1 次 loop，然后打开 loop；16 / 40 / 16 层</span></td>
+<td><span class="en">a late switch, as here</span><span class="zh">与本页一样是晚切换</span></td></tr>
+<tr><td>Inkling 2 Mini (thinkingmachines.ai/news/inkling-2-mini)</td>
+<td><span class="en">the middle 12 of 24 layers × 3 passes, with gates fully closed at the switch</span><span class="zh">24 层的中间 12 层 × 3 次 loop，切换时 gate 完全关闭</span></td>
+<td><span class="en">we start half open, because a closed gate cannot be trained in our construction; nearly closed starts ended 0.0019 to 0.0028 behind on the 18-layer model and, with the trained model in pass 1, level with the standard start on the 24-layer model (Section 4.3)</span><span class="zh">我们从 half-open 出发，因为在我们的结构里关闭的 gate 无法训练；接近关闭的初值在 18 层模型上最终落后 0.0019 到 0.0028，在 24 层模型上（训练好的模型放在第 1 次时）与 standard start 持平（第 4.3 节）</span></td></tr>
+<tr><td>UpLoop (arXiv 2610.25004, arXiv 2610.41720)</td>
+<td><span class="en">a retrofit with gates per channel; opening the loop at 44 % of training beats looping from scratch</span><span class="zh">用按通道的 gate 做改装；在训练的 44 % 处打开 loop 优于从头 loop</span></td>
+<td><span class="en">our gates are scalars; on the 24-layer model, for layers 1-24 (24 of 24) × 3 passes, the recipe switched on at 49.2 % ended at −0.0615 and the standard loop from scratch at −0.0591, but these two rows differ in more than the switch time (Section 6.2)</span><span class="zh">我们的 gate 是标量；在 24 层模型上，对 layers 1-24 (24 of 24) × 3 次 loop，49.2 % 处打开的 recipe 最终是 −0.0615，从头训练的 standard loop 是 −0.0591，但这两行之间不同的不只是切换时刻（第 6.2 节）</span></td></tr>
+<tr><td>SMELT (arXiv 2609.01343)</td>
+<td><span class="en">the middle half × 2 passes saves 6.8 to 18.0 % of the training FLOPs at equal validation loss, up to a 54 B model; a middle block beats looping the whole stack there</span><span class="zh">中间一半的层 × 2 次 loop，在相同 validation loss 下节省 6.8 到 18.0 % 的训练 FLOPs，模型最大到 54 B；在那里，中间一段优于整个网络都 loop</span></td>
+<td><span class="en">differs: on our ladder more looped layers are better at every size (Section 6.3)</span><span class="zh">不同：在我们的 ladder 上，每个尺寸都是 loop 的层越多越好（第 6.3 节）</span></td></tr>
+<tr><td>Sparse Layers are Critical (arXiv 2605.09165)</td>
+<td><span class="en">with a shared router, 25 to 53 % of the tokens choose completely different experts in 2 passes; looped dense models are worse than unlooped ones, looped mixtures of experts are not</span><span class="zh">共用 router 时，25 到 53 % 的 token 在 2 次 loop 里选了完全不同的 experts；带 loop 的 dense 模型不如不带 loop 的，带 loop 的 mixture of experts 则不然</span></td>
+<td><span class="en">on the 59B, as shares of pairs of token and router, we read 0.1545 and 0.2817 at 10 steps after the switch and 0.0145 and 0.0395 at 500 steps (Remark 3)</span><span class="zh">在 59B 上，按（token，router）对的比例，我们读到的是：切换后 10 步时 0.1545 和 0.2817，500 步时 0.0145 和 0.0395（Remark 3）</span></td></tr>
+<tr><td>LatentLoop (arXiv 2610.19975)</td>
+<td><span class="en">attention per pass with shared experts is the best variant there; for pass 1 a coefficient of 0.25 beats a coefficient of 1</span><span class="zh">在那里，每次 loop 各一套 attention、共用 experts 是最好的变体；第 1 次 loop 的系数取 0.25 优于取 1</span></td>
+<td><span class="en">we start pass 1 at 1 and let it be trained; it stood at 0.512 at the end of the 24-layer row with layers 1-24 (24 of 24) × 3 passes (Section 9)</span><span class="zh">我们让第 1 次 loop 从 1 开始并让它被训练；24 层、layers 1-24 (24 of 24) × 3 次 loop 的那一行训练结束时它是 0.512（第 9 节）</span></td></tr>
+<tr><td>Shared Memory in Looped Transformers (arXiv 2610.02383)</td>
+<td><span class="en">later passes read the keys and values of pass 1 plus a small window of their own</span><span class="zh">后几次 loop 读第 1 次的 key 和 value，外加自己的一个小窗口</span></td>
+<td><span class="en">not used here</span><span class="zh">本页没有用</span></td></tr>
+<tr><td>There Is No Free Loop (arXiv 2610.42030)</td>
+<td><span class="en">a negative result: with small retrofit budgets only the 0.8 B model gains, and at equal inference compute a larger unlooped model is better</span><span class="zh">负面结果：改装预算小时只有 0.8 B 的模型有收益；在相同推理计算量下，更大的不带 loop 的模型更好</span></td>
+<td><span class="en">we have no row at equal compute (Remark 7)</span><span class="zh">我们没有同等计算量的实验行（Remark 7）</span></td></tr>
+</tbody></table></div>
+
+<h2 id="open"><span class="en">13. Limits and open questions</span><span class="zh">13. 局限与未解问题</span></h2>
+
+<div class="callout rem">
+<p class="en"><span class="ct">Remark 9 (Limits of what is shown).</span> Everything about the 59B is a difference of training losses over 500 steps of one run. The ladder is one seed per row, trained with CE only, while the 59B is distilled, so carrying the recipe over includes a change of loss. The ladder rows with attention parameters per pass carry the gradient defect of Section 11. In the code as it is, the looped range cannot be combined with context parallelism, with pipeline or tensor parallelism, or with decoding from a key and value cache; these are needed before a 461B model of 94 layers can use it, and memory at that depth is not measured.</p>
+<p class="zh"><span class="ct">Remark 9（所展示内容的局限）。</span>关于 59B 的一切，都是一次运行在 500 步内训练 loss 的差。ladder 上每行只有一个 seed，只用 CE 训练，而 59B 是蒸馏训练的，所以把 recipe 搬过去的同时也换了 loss。ladder 上「每次各一套 attention 参数」的行带着第 11 节的梯度缺陷。按现在的代码，loop 范围不能与 context parallelism、pipeline 或 tensor parallelism 一起用，也不能配合 key 和 value cache 做解码；要让 94 层的 461B 模型用上它，这些都得先解决，而且那个深度下的显存还没有测量。</p>
+</div>
+
+<div class="callout oq">
+<p class="en"><span class="ct">Open Questions</span></p>
+<p class="zh"><span class="ct">Open Questions</span></p>
+<ol>
+<li><span class="en"><b>The end of the late switch.</b> How large is the gain of the 59B arm at the end of its run? After 500 steps it is 0.0058 and still falling, more slowly than before (Section 7.2); the run's own progress over the same last 15.75 % is 0.0287 in training CE and 0.0396 in in-run validation.</span><span class="zh"><b>晚切换的终点。</b>59B 分支在训练结束时的 gain 有多大？500 步后是 0.0058，还在下降，但比之前慢（第 7.2 节）；原训练在同样这最后 15.75 % 里自身的进步是训练 CE 0.0287、训练中 validation 0.0396。</span></li>
+<li><span class="en"><b>The pace.</b> Which parameters set the pace of the transient, and can it be shortened without changing the end (Section 10)?</span><span class="zh"><b>节奏。</b>过渡过程的节奏由哪些参数决定？能否在不改变终点的前提下缩短它（第 10 节）？</span></li>
+<li><span class="en"><b>Pass 3.</b> Does it come into use after a late switch (Section 9)?</span><span class="zh"><b>第 3 次 loop。</b>晚切换之后它会被用起来吗（第 9 节）？</span></li>
+<li><span class="en"><b>2 passes against 3.</b> Which is better at 59B per unit of compute? The arm with 2 passes at 84.25 % was stopped after 120 steps. At 14.38 % the arm with 3 passes ran behind the arm with 2 passes over its first 90 steps, at −0.0030 against −0.0074. No comparison at the end of a run exists at this size.</span><span class="zh"><b>2 次 loop 对 3 次。</b>在 59B 上按单位计算量算哪个更好？84.25 % 处 2 次 loop 的分支在 120 步后就停了。在 14.38 % 处，3 次 loop 的分支在它的前 90 步里落后于 2 次 loop 的分支：−0.0030 对 −0.0074。在这个尺寸上没有训练结束时的比较。</span></li>
+<li><span class="en"><b>The control.</b> How much of the 59B gain is the read structure alone? The one-pass twin ran for 10 steps only.</span><span class="zh"><b>对照。</b>59B 的 gain 里有多少只来自 read 结构？one-pass twin 只跑了 10 步。</span></li>
+<li><span class="en"><b>Validation and downstream.</b> Does the gain in training CE carry over to validation and to downstream tasks?</span><span class="zh"><b>Validation 与下游。</b>训练 CE 上的 gain 能否延续到 validation 和下游任务上？</span></li>
+<li><span class="en"><b>Size.</b> Does the gain keep shrinking with model size? At a switch near 75 %, 3 passes with one set of attention parameters gain 0.0326 on layers 5-13 (9 of 18), 0.0299 on layers 7-18 (12 of 24) and 0.0273 on layers 8-22 (15 of 30), and attention parameters per pass add 0.0048, 0.0029 and 0.0020 on the 18-, 24- and 30-layer models.</span><span class="zh"><b>尺寸。</b>gain 会不会随模型变大继续缩小？在约 75 % 处切换时，loop 3 次、共用一套 attention 参数，在 layers 5-13 (9 of 18) 上的 gain 是 0.0326，在 layers 7-18 (12 of 24) 上是 0.0299，在 layers 8-22 (15 of 30) 上是 0.0273；每次各一套 attention 参数带来的增量在 18、24、30 层模型上分别是 0.0048、0.0029 和 0.0020。</span></li>
+<li><span class="en"><b>Which layers at 59B.</b> On the ladder more looped layers are better, against the public consensus of a middle block. Only layers 1-48 (48 of 48) have been run at 59B. Is all of the stack the right range there?</span><span class="zh"><b>59B 上 loop 哪些层。</b>在 ladder 上 loop 的层越多越好，这与公开文献中「loop 中间一段」的共识相反。59B 上只跑过 layers 1-48 (48 of 48)。在那里整个网络都 loop 是合适的范围吗？</span></li>
+<li><span class="en"><b>The gradient defect.</b> How large was the error in a whole gradient of a trained ladder row, and does the gain of attention parameters per pass move when a row is trained again with exact gradients?</span><span class="zh"><b>梯度缺陷。</b>在训练好的 ladder 实验行里，整个梯度的误差有多大？用精确的梯度重新训练一行，每次各一套 attention 参数的 gain 会不会变？</span></li>
+<li><span class="en"><b>Routing across passes.</b> The expert bias balances the load summed over the passes. Do single passes stay unbalanced over a long run at 59B?</span><span class="zh"><b>跨 loop 的路由。</b>expert bias 平衡的是各次 loop 加在一起的负载。在 59B 的长时间训练里，单独一次 loop 的负载会一直不均衡吗？</span></li>
+<li><span class="en"><b>Memory.</b> Why does a checkpoint around a whole layer execution run out of memory at 59B when it had the lowest peak on a 12-layer model?</span><span class="zh"><b>显存。</b>把整个 layer 的一次执行包成 checkpoint，在 12 层模型上峰值最低，为什么在 59B 上却显存不足？</span></li>
+<li><span class="en"><b>Back to 1 pass.</b> Can a model trained with 3 passes be distilled into 1 pass, so that the cost returns to that of the plain model, and is the gain then kept? We have no measurement.</span><span class="zh"><b>回到 1 次 loop。</b>用 3 次 loop 训练的模型能否蒸馏回 1 次 loop，使代价回到 plain model 的水平，同时保住 gain？我们没有这方面的测量。</span></li>
+<li><span class="en"><b>Where the gain comes from.</b> Is it the extra computation at inference, or the training signal that the later passes give to the shared parameters? The two could be separated by running a model trained with 3 passes with 1 pass. We have no measurement.</span><span class="zh"><b>gain 从哪里来。</b>是推理时多做的计算，还是后几次 loop 给共用参数带来的训练信号？把用 3 次 loop 训练的模型改用 1 次 loop 运行，可以把这两者分开。我们没有这方面的测量。</span></li>
+<li><span class="en"><b>The directions of the changes.</b> Do the changes of the three passes point the same way, or do the later passes add directions that pass 1 does not have (Section 5)? Only their sizes were read.</span><span class="zh"><b>改变量的方向。</b>三次 loop 的改变量指向同一个方向吗，还是后几次 loop 加进了第 1 次所没有的方向（第 5 节）？我们只读了它们的大小。</span></li>
+</ol>
+</div>

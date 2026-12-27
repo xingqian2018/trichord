@@ -1,0 +1,120 @@
+NOTES of the fact gathering for the page on the looped-transformer work (2026-12-01, about 21:58 - 22:50).
+Everything here is read from the sources named; nothing is from memory. U = /scratch/fsw/portfolios/cosmos/projects/cosmos_base_training/users/xingqianx
+
+FILES OF THIS FOLDER
+  NOTES.txt            this file
+  build_data.py        writes data/fork*.json (4), run59b_reference.json, ladder24_switch74_window.json, ladder_rows_all.json,
+                       ladder_gain_along_run.json; re-run it to refresh the running arm:  python3 -I -B build_data.py
+  build_tables.py      writes data/ladder_key_rows.json from data/ladder_rows_all.json (grouping + wording only)
+  build_readers.py     writes data/fork_reader_weights.json (the trained reader weights over time, from the "readers i/n" log lines)
+  dump_plan.py, dump_plan2.py   the full notes / options of the ladder plan rows (-> raw/plan_notes.txt, raw/plan_rows.txt)
+  raw/                 saved outputs of the tools: f85_*.txt, f59_*.txt (fork compare tools), status_q*.txt (status.py), table_q*.tsv /
+                       .txt (table.py, today), at_step_q*.txt (at_step.py), plan_rows.txt, snapshot_time.txt
+DATA FILES (../data): cost.json, gradient_fix.json, method_schematic.json, related_work.json, open_questions.json were written by
+  hand from the sources listed in their "source" field; the others by the scripts above.
+
+1. THE CODE (authority): $U/share/megatron-lm-loop, branch loop, HEAD 3affeaaede85746a9f95ab8a28c178509b5c7173
+   megatron/core/transformer/loop_gate.py (3,272 lines); line numbers at this HEAD:
+     3-10      the chained write: x_i = x_{i-1} + beta_i (h_i - x_{i-1})  (NOT the recipe)
+     17-35     gate types none / token / channel / scalar (the gates of the chained and anchored writes)
+     37-50     loop_write chained / anchored (formulas u_{i+1} = x_0 + alpha_i d_i; out = x_0 + sum beta_i d_i)
+     52-77     loop_write res, block level: u(t,b) = x_0 + sum_s r_s d_s; out = x_0 + sum_s rho_s d_s; r_s = c_s exp(w_s); constants
+     78-88     loop_res_level sublayer (THE RECIPE'S READ STRUCTURE): no residual stream inside the range; attention and MLP of every
+               layer each read x_0 + sum_s r_s d_s + r_U U over the previous pass's blocks, this pass's finished blocks and the block's
+               update sum U (constant 1; not for the first attention of a block); they add their output to U; d(t,b) = U at the end
+     90-133    loop_res_window (default 1: pass 3 does not read pass 1); a constant 0 is refused (112-117)
+     186-267   loop_res_accum native | fp32 (how a read is added up; the recipe runs native)
+     269-287   routing across passes: one router and one bias per looped layer, the bias update balances the sum over the passes;
+               per-pass MaxVio, overlap, disjoint are logs only
+     289-358   loop_kv (what the attention of a pass reads; the recipe: own = every pass reads its own keys and values)
+     360-423   loop_untie_attention: per pass t >= 2 its own set of the attention module's parameters (linear_qkv.weight,
+               linear_proj.weight, q / k norm weights, softmax offset); MLP / MoE, router, expert bias, norms outside the attention,
+               the pre-attention norm (also where it is fused into the QKV projection) stay shared; initial values = exact copies (416-419)
+     425-461   how a pass runs with its set (in_place swap) and the per-call instance of a Transformer Engine operation (THE FIX)
+     503-531   switching the per-pass sets on at a load: copies of the checkpoint's tensors with the source's fp32 main copy and
+               optimizer moments ("at the instant of the switch the model computes exactly what the TIED model ... computes": 529-530)
+     564-652   loop_recompute none | attn | layer: what is checkpointed, what stays alive (612-635), what runs twice (637-652)
+     730-740   n(x), c = logit(init) for the sigmoid gates, initial values of gate parameters
+     742-779   loop_scalar_lr_mult M: which parameters (758-768), how (a parameter group with lr_mult = M: 774-779)
+     1026-1044 switching a range on over a checkpoint WITHOUT a range (--loop-switch-on-new-params): the parameters that match
+               LOOP_GATE_KEPT are created at zero with zero moments at the step of the run
+     1060-1064 GATE_TYPES, LOOP_WRITES, RES_GATE_TYPES, RES_INIT_MAX = 8.0 (a res constant is in (0, 8])
+     1110      LOOP_GATE_KEPT;  1138 LOOP_ATTENTION_SHARED;  1146-1150 LOOP_LR_SCALARS
+     1228-1257 parse_gate_init;  1270-1434 validate_loop_config (layers counted from 1, both ends inclusive: 1311-1315; loop_res_blocks a
+               divisor of the range: 1326-1335; what the range refuses: 1382-1434, e.g. context parallel 1393, pipeline 1387, tensor
+               parallel 1391, CUDA graphs 1399, fp8 1417)
+     1735-1748 layer_schedule: layers before the range once, then pass by pass the whole range, then the layers behind it
+     2588-2735 LoopResRead: weights() 2632-2647 (r = c * exp(w): 2647); forward 2687-2735 (native sum: 2713-2716)
+     2746-2844 LoopRes.__init__: the constants of every reader (previous pass = read_init[t-1]: 2800; this pass's finished blocks and
+               the update sum = 1: 2830-2831; the very first attention has no reader: 2832-2833; readout = keep_init per pass: 2841)
+     2858-2875 readout(); the per-pass statistics LOOP_STATS[t] = mean / min / max of the pass's readout weights + update: 2866-2870
+     2956      pass_operation;  2997 class LoopAttention;  3079 _find_operations;  3144-3187 in_place
+   megatron/core/transformer/transformer_block.py: _loop_res_enter 734-760 (update sum starts at zero: 756); _loop_res_read_sub 762-774
+     (order of the sources: previous pass | this pass | update sum | far: 768-771); _loop_res_leave 786-811 (the change = the update
+     sum: 792; update statistic = ||sum of the pass's changes|| / ||x_0||: 801-803; readout over all passes: 806-809); the loop over the
+     schedule 1293-1445 (per-pass attention only for pass > 0: 1353-1360; inference_context refused: 1265-1272)
+   megatron/core/transformer/transformer_layer.py: attention reads loop_read("attn", update sum) 842-851; the swap around the attention
+     call 897; MLP / MoE reads loop_read("mlp", update sum) 1524-1531
+   megatron/core/transformer/loop_recompute.py: LoopCheckpointFunction 43-97 (forward without a graph inside scope(): 57-58; recompute +
+     backward inside scope(): 79-96; random state restored: 80-81)
+   megatron/core/optimizer/__init__.py: get_loop_scalar_lr_overrides 140-180
+   megatron/training/checkpointing.py: _loop_state 181; _loop_new_params_decide 660; _loop_new_params_prepare 877;
+     _loop_untie_copies_read 1067; _loop_new_params_finish 1131.  megatron/core/dist_checkpointing/loop_new_params.py:
+     keep_new_params_local 299, keep_copies_local 722
+   examples/hyperp_layerwise/loop_logging.py 1-58: the meaning of the [loop] log line (beta, update, attn drift, MaxVio, overlap, disjoint;
+     values of the LAST forward of the logging rank)
+
+2. THE RECIPE AS IT RUNS (option strings: $U/lp/fork85/scripts/f85_arms.sh lines 19-34; runs/<arm>/arm_options.txt)
+   three passes: --loop-layer-start 1 --loop-layer-end 48 --loop-num-passes 3 --loop-gate-type scalar --loop-gate-init 1,0.1,0.1
+     --loop-write res --loop-res-blocks 48 --loop-res-level sublayer --loop-read-init 0.5 --loop-switch-on-new-params
+     --loop-scalar-lr-mult 16 --loop-untie-attention --loop-recompute attn
+   one-pass twin: --loop-num-passes 1 --loop-gate-type scalar --loop-gate-init 1 --loop-write res --loop-res-blocks n
+     --loop-res-level sublayer --loop-switch-on-new-params   (no scalar-LR multiple, nothing to untie)
+   switch-on lines of the arms' logs (grep "[loop]" without "iteration"): 3 passes: 288 parameters (16,272 numbers) created, 480
+     attention parameters per pass (1,811,966,976 numbers) are copies; 2 passes: 192 parameters (9,312 numbers) created.
+     My formula for the count, checked against both: n^2 (3K - 2) + K n.
+
+3. THE LADDER (CE only; rows of lp/ladder/runs; plan lp/stack/plan_cal.json, options lp/stack/arms.tsv)
+   rungs: q0 12 layers / hidden 512 / 4,915 steps (screen); q1 18 / 768 / 15,824; q2 24 / 1024 / 36,606; q3 30 / 1280 / 35,219
+   tools run today: status.py q0..q3 (raw/status_q*.txt), table.py <rung> --tsv --no-squeue (raw/table_q*.tsv; the numbers of
+   data/ladder_rows_all.json and ladder_key_rows.json), at_step.py (raw/at_step_q*.txt; data/ladder_gain_along_run.json)
+   reading rules: docstrings of status.py and table.py, memory notes loop-ladder-reading-rules.md, loop-gate-is-a-direction.md,
+   loop-summary-layers-passes-cost.md; the cleaned overview of 11-30 ($U/share/loop_package_20261130: README.md, results/OVERVIEW.md)
+   The 24-layer window after the switch at 27,000: recomputed from the rows' logs (build_data.py ladder_window); my means reproduce
+   the runbook's "LADDER REFERENCE" note (12-01 13:20) to the printed digits: three passes +0.0082, -0.0005, -0.0071, -0.0155,
+   -0.0215, -0.0262, -0.0319; two passes +0.0038, -0.0011, -0.0069, -0.0130, -0.0170, -0.0201, -0.0237.
+   Learning rate of the ladder rows: linear from the peak to 1 % of the peak, no warm-up (checked: 24-layer rung, peak 8.466e-3,
+   step 27,001 of 36,606 gives 2.2838e-3 = the logged 2.283829E-03).
+
+4. THE 59B FORKS
+   the run: 48 layers, 97,330 steps; facts in $U/lp/fork59/FACTS.json (model shape, schedule lr(s) = 7.9e-3 - 7.821e-3 x s / 97,330,
+   KD alpha 0.75) and the runbook note of 12-01 10:17
+   fork at 82,000 (84.25 %): $U/lp/fork85 (README.txt; scripts/f85_compare.py; ref/first_run_iters.tsv, first_run_val.tsv);
+   fork at 14,000 (14.38 %): $U/lp/fork59 (scripts/f59_compare.py; ref/). My series (build_data.py) use the tools' pairing rule and
+   agree with the tools' printed tables on every row (self-check printed by the script: 39 + 12 + 28 rows, 0 different).
+   The three-pass arm at 84 % is RUNNING: the files hold what was logged when build_data.py last ran.
+   Segments of that arm (runs/l1_48x3a/launches.tsv, SETUP_CHANGES.txt): steps 82,001-82,100 on 64 nodes in rack groups; 82,101-
+   82,305 on 128 scattered nodes; 82,306-82,400 on 64 scattered nodes (row 82,310 holds 5 steps: left out); from 82,401 on 128.
+
+5. COST: runbook notes listed in data/cost.json "source"; memory lines per log segment read from the arms' logs
+   ("[mem world-max]"): 172,672 MB (64 nodes, rack groups), 177,564 (128 scattered), 178,483 (64 scattered).
+
+6. THE GRADIENT DEFECT AND ITS FIX: $U/lp/review/qknorm/RESULT.json, FIX_RESULT.json, gpu_out/kernel_*_129849.json; runbook
+   notes 12-01 13:14, 20:28, 20:30. The first agent's sentence "the larger part is scale" was corrected by the verifier (16 of 20
+   cells: direction larger); the page should use the corrected wording (data/gradient_fix.json).
+
+7. PUBLIC WORK: $U/share/loop_xx/LOOP_SURVEY.md (sections 2.1-2.11, table of section 5). Not re-checked against the papers.
+
+8. RUNBOOK: $U/lp/WATCH.md (5,592 lines), read by grep and by section: 12-01 01:55 - 07:20 (memory / speed / activation
+   checkpoints at 14 %), 09:16, 09:40 (the correction: the fork is for the last 15 %), 10:17 (the run's reference numbers),
+   11:16 - 12:57 (smoke test and first rows at 84 %), 13:14 (gradient defect), 13:20 (ladder reference), 14:24, 14:26 (forecast,
+   fallback), 20:28, 20:30 (fix, kernel check), 21:46 (latest decision).
+
+THINGS A READER OF THE DATA MUST KNOW
+  - "gate" in the logs (beta) of the recipe = the mean readout weight rho of a pass over its layers; there is no sigmoid gate in the recipe.
+  - The loss numbers of a row are 10-step means; the gate numbers are from one forward of one rank at that step.
+  - gain on the ladder = validation CE difference (mean of three readings); the fork's numbers are TRAINING-loss differences
+    (paired at equal steps); the fork has no validation reading yet.
+  - arm tokens (f3zw3sdl16t ...) are internal labels: describe a row by its numbers.
+  - Extrapolations in the runbook (zero crossing about +130..250 steps, -0.008 about +500..1,000) are forecasts, not measurements;
+    the crossing was measured at about +190 steps.

@@ -1,0 +1,1652 @@
+{
+ "models": [
+  {
+   "title": "GLM-5.4（30B 消融）",
+   "meta": "30B MoE；对照：同参数的不循环模型，训练算力多约 10 %；循环第 27–54 层（28 / 78 层）× 2 轮。",
+   "compute": {
+    "name": "GLM-5.4",
+    "size": "30B 消融",
+    "layers": 78,
+    "block": 28,
+    "rounds": 2,
+    "note": "30B 消融的训练总算力只多约 10 %：循环在预训练完成后才打开"
+   },
+   "charts": [
+    {
+     "base": "不循环",
+     "loop": "循环 2 轮",
+     "rows": [
+      {
+       "name": "AIME25",
+       "base": 19.17,
+       "loop": 30.42
+      },
+      {
+       "name": "GPQA-Diamond",
+       "base": 47.58,
+       "loop": 56.26
+      },
+      {
+       "name": "AA-LCR",
+       "base": 40.33,
+       "loop": 47.67
+      },
+      {
+       "name": "MMLU-Pro",
+       "base": 71.65,
+       "loop": 75.05
+      },
+      {
+       "name": "IFBench",
+       "base": 50.2,
+       "loop": 53.47
+      }
+     ]
+    }
+   ],
+   "length": {
+    "title": "平均输出长度变化（循环相对不循环）",
+    "rows": [
+     [
+      "AIME25",
+      -2.0,
+      "−635 tokens"
+     ],
+     [
+      "GPQA-Diamond",
+      -11.7,
+      "−2,473 tokens"
+     ],
+     [
+      "AA-LCR",
+      -9.7,
+      "−539 tokens"
+     ],
+     [
+      "MMLU-Pro",
+      -14.9,
+      "−863 tokens"
+     ],
+     [
+      "IFBench",
+      -13.0,
+      "−763 tokens"
+     ]
+    ]
+   },
+   "caption": "数字取自 Z.ai GLM-5.4 文档的消融表（refs/glm54/ablation.png）。"
+  },
+  {
+   "title": "Inkling 2 Mini",
+   "meta": "26.4B MoE（1 轮激活 3.4B）；没有公开同尺寸的不循环对照，这里用研究版 TML-d24-varloop-research 的 1 轮和 3 轮比较（同一模型，发布版固定 3 轮）；循环第 7–18 层（12 / 24 层）。",
+   "compute": {
+    "name": "Inkling 2 Mini",
+    "size": "26.4B MoE",
+    "layers": 24,
+    "block": 12,
+    "rounds": 3,
+    "note": "模型卡：激活参数 1 轮 3.4B、3 轮 5.4B，每多一轮约多 1.0B"
+   },
+   "charts": [
+    {
+     "title": "智能体编程",
+     "base": "1 轮",
+     "loop": "3 轮",
+     "extra_labels": [
+      "2 轮",
+      "4 轮",
+      "5 轮"
+     ],
+     "rows": [
+      {
+       "name": "DeepSWE v1.1",
+       "base": 0.7,
+       "loop": 47.4,
+       "extra": [
+        28.3,
+        46.9,
+        48.2
+       ]
+      },
+      {
+       "name": "SWE-Bench Pro v2 (Hard)",
+       "base": 39.7,
+       "loop": 78.9,
+       "extra": [
+        69.1,
+        76.0,
+        78.4
+       ]
+      },
+      {
+       "name": "SWE-Bench Multilingual",
+       "base": 40.8,
+       "loop": 71.8,
+       "extra": [
+        68.5,
+        72.8,
+        72.0
+       ]
+      },
+      {
+       "name": "SWE-Bench Verified",
+       "base": 56.3,
+       "loop": 78.7,
+       "extra": [
+        76.5,
+        79.3,
+        79.6
+       ]
+      },
+      {
+       "name": "SWE-Bench Multimodal v2",
+       "base": 23.1,
+       "loop": 34.8,
+       "extra": [
+        32.9,
+        35.4,
+        36.0
+       ]
+      }
+     ]
+    },
+    {
+     "title": "搜索、工具与知识工作",
+     "base": "1 轮",
+     "loop": "3 轮",
+     "extra_labels": [
+      "2 轮",
+      "4 轮",
+      "5 轮"
+     ],
+     "rows": [
+      {
+       "name": "BrowseComp",
+       "base": 29.4,
+       "loop": 65.7,
+       "extra": [
+        53.8,
+        69.4,
+        71.0
+       ]
+      },
+      {
+       "name": "DeepSearchQA",
+       "base": 58.5,
+       "loop": 78.9,
+       "extra": [
+        74.8,
+        83.4,
+        83.0
+       ]
+      },
+      {
+       "name": "MCP Atlas",
+       "base": 70.0,
+       "loop": 79.4,
+       "extra": [
+        77.6,
+        79.7,
+        80.0
+       ]
+      },
+      {
+       "name": "JobBench",
+       "base": 22.8,
+       "loop": 63.8,
+       "extra": [
+        55.1,
+        61.8,
+        63.3
+       ]
+      },
+      {
+       "name": "EnterpriseOps-Gym",
+       "base": 25.7,
+       "loop": 36.6,
+       "extra": [
+        34.4,
+        36.5,
+        37.6
+       ]
+      },
+      {
+       "name": "Diligence Bench",
+       "base": 16.1,
+       "loop": 27.9,
+       "extra": [
+        22.2,
+        29.4,
+        32.3
+       ]
+      }
+     ]
+    },
+    {
+     "title": "视觉",
+     "base": "1 轮",
+     "loop": "3 轮",
+     "extra_labels": [
+      "2 轮",
+      "4 轮",
+      "5 轮"
+     ],
+     "rows": [
+      {
+       "name": "GDP.pdf",
+       "base": 4.6,
+       "loop": 19.6,
+       "extra": [
+        11.2,
+        18.0,
+        20.0
+       ]
+      },
+      {
+       "name": "PerceptionBench",
+       "base": 45.5,
+       "loop": 53.9,
+       "extra": [
+        51.3,
+        53.7,
+        52.7
+       ]
+      },
+      {
+       "name": "MMMU Pro",
+       "base": 63.6,
+       "loop": 71.4,
+       "extra": [
+        69.8,
+        72.1,
+        73.2
+       ]
+      },
+      {
+       "name": "OmniDocBench v1.6",
+       "base": 86.6,
+       "loop": 92.1,
+       "extra": [
+        90.5,
+        91.8,
+        92.5
+       ]
+      },
+      {
+       "name": "BabyVision",
+       "base": 32.7,
+       "loop": 50.3,
+       "extra": [
+        44.9,
+        50.3,
+        49.2
+       ]
+      },
+      {
+       "name": "BabyVision + Python",
+       "base": 67.2,
+       "loop": 88.9,
+       "extra": [
+        84.1,
+        88.8,
+        89.5
+       ]
+      },
+      {
+       "name": "ScreenSpot Pro",
+       "base": 54.4,
+       "loop": 72.0,
+       "extra": [
+        66.0,
+        73.4,
+        73.1
+       ]
+      },
+      {
+       "name": "ScreenSpot Pro + Python",
+       "base": 80.7,
+       "loop": 87.7,
+       "extra": [
+        86.5,
+        87.2,
+        88.1
+       ]
+      },
+      {
+       "name": "CharXiv RQ",
+       "base": 75.0,
+       "loop": 79.9,
+       "extra": [
+        78.3,
+        79.2,
+        80.4
+       ]
+      },
+      {
+       "name": "CharXiv RQ + Python",
+       "base": 84.7,
+       "loop": 87.6,
+       "extra": [
+        87.7,
+        89.3,
+        87.9
+       ]
+      },
+      {
+       "name": "Chartography",
+       "base": 14.5,
+       "loop": 21.6,
+       "extra": [
+        17.8,
+        21.4,
+        22.6
+       ]
+      },
+      {
+       "name": "Chartography + Python",
+       "base": 49.1,
+       "loop": 72.3,
+       "extra": [
+        69.1,
+        73.7,
+        72.3
+       ]
+      },
+      {
+       "name": "ZeroBench",
+       "base": 9.0,
+       "loop": 19.0,
+       "extra": [
+        13.0,
+        18.0,
+        17.0
+       ]
+      },
+      {
+       "name": "ZeroBench + Python",
+       "base": 16.0,
+       "loop": 40.0,
+       "extra": [
+        31.0,
+        35.0,
+        37.0
+       ]
+      },
+      {
+       "name": "Humanity's Sixth Sense",
+       "base": 22.4,
+       "loop": 25.5,
+       "extra": [
+        24.8,
+        26.5,
+        27.0
+       ]
+      },
+      {
+       "name": "MathVision",
+       "base": 74.8,
+       "loop": 86.6,
+       "extra": [
+        84.9,
+        87.8,
+        88.1
+       ]
+      },
+      {
+       "name": "MuirBench",
+       "base": 73.6,
+       "loop": 77.1,
+       "extra": [
+        76.1,
+        76.4,
+        77.8
+       ]
+      },
+      {
+       "name": "BVB",
+       "base": 58.1,
+       "loop": 68.5,
+       "extra": [
+        64.4,
+        69.2,
+        69.5
+       ]
+      }
+     ]
+    },
+    {
+     "title": "推理、知识与长上下文",
+     "base": "1 轮",
+     "loop": "3 轮",
+     "extra_labels": [
+      "2 轮",
+      "4 轮",
+      "5 轮"
+     ],
+     "rows": [
+      {
+       "name": "HLE-Diamond",
+       "base": 6.3,
+       "loop": 9.5,
+       "extra": [
+        8.5,
+        9.7,
+        11.1
+       ]
+      },
+      {
+       "name": "HLE（纯文本）",
+       "base": 10.5,
+       "loop": 24.9,
+       "extra": [
+        20.0,
+        25.4,
+        25.9
+       ]
+      },
+      {
+       "name": "GPQA Diamond",
+       "base": 69.6,
+       "loop": 84.2,
+       "extra": [
+        79.2,
+        81.9,
+        83.1
+       ]
+      },
+      {
+       "name": "Apex 2025",
+       "base": 3.1,
+       "loop": 19.8,
+       "extra": [
+        10.4,
+        15.6,
+        18.8
+       ]
+      },
+      {
+       "name": "ComplexConstraints v1.1",
+       "base": 4.5,
+       "loop": 37.9,
+       "extra": [
+        26.0,
+        39.6,
+        38.9
+       ]
+      },
+      {
+       "name": "SimpleQA Verified",
+       "base": 6.3,
+       "loop": 7.3,
+       "extra": [
+        6.5,
+        6.8,
+        6.7
+       ]
+      },
+      {
+       "name": "AA-Omniscience 准确率",
+       "base": 15.5,
+       "loop": 18.4,
+       "extra": [
+        16.3,
+        18.0,
+        17.4
+       ]
+      },
+      {
+       "name": "AA-Omniscience 不幻觉率",
+       "base": 79.3,
+       "loop": 84.0,
+       "extra": [
+        85.0,
+        85.7,
+        85.9
+       ]
+      },
+      {
+       "name": "SimpleVQA",
+       "base": 39.0,
+       "loop": 42.4,
+       "extra": [
+        41.8,
+        42.9,
+        41.3
+       ]
+      },
+      {
+       "name": "WorldVQA",
+       "base": 11.3,
+       "loop": 14.2,
+       "extra": [
+        13.0,
+        14.3,
+        13.5
+       ]
+      },
+      {
+       "name": "AA-LCR v1.1",
+       "base": 55.5,
+       "loop": 74.8,
+       "extra": [
+        73.5,
+        75.5,
+        76.8
+       ]
+      },
+      {
+       "name": "LongBench v2",
+       "base": 50.6,
+       "loop": 66.5,
+       "extra": [
+        61.8,
+        66.2,
+        66.4
+       ]
+      },
+      {
+       "name": "GraphWalks BFS 256K",
+       "base": 21.1,
+       "loop": 63.2,
+       "extra": [
+        54.5,
+        64.3,
+        64.9
+       ]
+      },
+      {
+       "name": "GraphWalks BFS 1M",
+       "base": 5.7,
+       "loop": 52.1,
+       "extra": [
+        39.4,
+        56.2,
+        57.8
+       ]
+      },
+      {
+       "name": "MRCR v2 256K–512K",
+       "base": 26.2,
+       "loop": 89.2,
+       "extra": [
+        65.2,
+        93.4,
+        92.1
+       ]
+      },
+      {
+       "name": "MRCR v2 512K–1M",
+       "base": 20.6,
+       "loop": 72.3,
+       "extra": [
+        49.7,
+        81.4,
+        79.9
+       ]
+      },
+      {
+       "name": "ARC-AGI-1",
+       "base": 29.5,
+       "loop": 71.5,
+       "extra": [
+        59.3,
+        72.6,
+        75.3
+       ]
+      },
+      {
+       "name": "ARC-AGI-2",
+       "base": 0.8,
+       "loop": 22.1,
+       "extra": [
+        12.2,
+        20.3,
+        27.1
+       ]
+      }
+     ]
+    },
+    {
+     "title": "安全",
+     "base": "1 轮",
+     "loop": "3 轮",
+     "extra_labels": [
+      "2 轮",
+      "4 轮",
+      "5 轮"
+     ],
+     "rows": [
+      {
+       "name": "FORTRESS（对抗）",
+       "base": 89.0,
+       "loop": 90.0,
+       "extra": [
+        90.4,
+        89.9,
+        89.4
+       ]
+      },
+      {
+       "name": "FORTRESS（正常）",
+       "base": 95.0,
+       "loop": 95.3,
+       "extra": [
+        95.9,
+        95.7,
+        95.0
+       ]
+      },
+      {
+       "name": "StrongREJECT",
+       "base": 98.8,
+       "loop": 98.2,
+       "extra": [
+        98.4,
+        99.4,
+        98.4
+       ]
+      },
+      {
+       "name": "PatchEval",
+       "base": 55.7,
+       "loop": 73.9,
+       "extra": [
+        73.9,
+        75.2,
+        73.5
+       ]
+      },
+      {
+       "name": "破坏性操作 ↓",
+       "base": 26.6,
+       "loop": 7.8,
+       "extra": [
+        16.4,
+        3.1,
+        7.0
+       ],
+       "note": "越低越好"
+      }
+     ]
+    }
+   ],
+   "caption": "数字取自 Thinking Machines 的 TML-d24-varloop-research 模型卡，是各评测图上标注的数值；轮数与数值的对应按图例顺序读出，与正文（1 轮 16 秒、3 轮 37 秒）一致。PMPP-Hard 是 AUC（1 轮 49.5、3 轮 401.8），不是百分比，没有画。"
+  },
+  {
+   "title": "ELR 30B-A3B",
+   "meta": "30B MoE，300B tokens；对照：同数据同 token 数单独训练的不循环模型；循环 24 / 52 层 × 4 轮。",
+   "compute": {
+    "name": "ELR",
+    "size": "30B-A3B",
+    "layers": 52,
+    "block": 24,
+    "rounds": 4,
+    "note": "在训练 25 / 50 / 75 % 处才打开时，训练总算力 1.60 / 1.40 / 1.20 倍"
+   },
+   "charts": [
+    {
+     "base": "不循环",
+     "loop": "循环 4 轮",
+     "extra_labels": [
+      "1 轮",
+      "2 轮",
+      "3 轮"
+     ],
+     "rows": [
+      {
+       "name": "MMLU",
+       "base": 62.04,
+       "loop": 69.28,
+       "extra": [
+        65.55,
+        68.48,
+        69.32
+       ]
+      },
+      {
+       "name": "MMLU-Pro",
+       "base": 39.07,
+       "loop": 45.94,
+       "extra": [
+        38.4,
+        44.35,
+        45.78
+       ]
+      },
+      {
+       "name": "ARC-Challenge",
+       "base": 77.39,
+       "loop": 84.73,
+       "extra": [
+        79.78,
+        83.7,
+        84.73
+       ]
+      },
+      {
+       "name": "WinoGrande",
+       "base": 74.74,
+       "loop": 78.69,
+       "extra": [
+        74.03,
+        76.72,
+        77.19
+       ]
+      },
+      {
+       "name": "CommonsenseQA",
+       "base": 69.53,
+       "loop": 77.72,
+       "extra": [
+        72.56,
+        77.31,
+        78.13
+       ]
+      },
+      {
+       "name": "RACE-high",
+       "base": 75.12,
+       "loop": 83.06,
+       "extra": [
+        77.89,
+        83.54,
+        83.64
+       ]
+      },
+      {
+       "name": "GSM8K",
+       "base": 79.68,
+       "loop": 86.96,
+       "extra": [
+        80.44,
+        86.13,
+        86.35
+       ]
+      },
+      {
+       "name": "MATH-500",
+       "base": 60.78,
+       "loop": 65.95,
+       "extra": [
+        63.34,
+        65.84,
+        65.9
+       ]
+      },
+      {
+       "name": "HumanEval",
+       "base": 49.39,
+       "loop": 50.61,
+       "extra": [
+        45.73,
+        50.0,
+        47.56
+       ]
+      },
+      {
+       "name": "MBPP",
+       "base": 62.65,
+       "loop": 65.37,
+       "extra": [
+        63.04,
+        66.15,
+        65.37
+       ]
+      }
+     ]
+    }
+   ],
+   "caption": "论文（arXiv 2610.12582）表 9。逐项分数由网页摘要取出，没有逐字核对；按它们算出的平均（65.04 / 70.83）与原文一致。「1 轮」是 ELR 模型只跑一轮，和不循环模型不是同一个。"
+  },
+  {
+   "title": "ELR 4B",
+   "meta": "4B dense，1T tokens；对照：同数据同 token 数单独训练的不循环模型；循环 24 / 52 层 × 4 轮。",
+   "compute": {
+    "name": "ELR",
+    "size": "4B",
+    "layers": 52,
+    "block": 24,
+    "rounds": 4,
+    "note": "在训练 25 / 50 / 75 % 处才打开时，训练总算力 1.60 / 1.40 / 1.20 倍"
+   },
+   "charts": [
+    {
+     "base": "不循环",
+     "loop": "循环 4 轮",
+     "extra_labels": [
+      "1 轮",
+      "2 轮",
+      "3 轮"
+     ],
+     "rows": [
+      {
+       "name": "MMLU",
+       "base": 62.1,
+       "loop": 67.6,
+       "extra": [
+        62.5,
+        66.7,
+        67.2
+       ]
+      },
+      {
+       "name": "MMLU-Pro",
+       "base": 41.3,
+       "loop": 47.3,
+       "extra": [
+        39.5,
+        45.0,
+        47.0
+       ]
+      },
+      {
+       "name": "ARC-Challenge",
+       "base": 79.5,
+       "loop": 85.0,
+       "extra": [
+        79.8,
+        83.8,
+        84.6
+       ]
+      },
+      {
+       "name": "WinoGrande",
+       "base": 70.8,
+       "loop": 75.6,
+       "extra": [
+        73.5,
+        74.8,
+        75.2
+       ]
+      },
+      {
+       "name": "CommonsenseQA",
+       "base": 71.4,
+       "loop": 77.8,
+       "extra": [
+        68.8,
+        75.5,
+        77.2
+       ]
+      },
+      {
+       "name": "RACE-high",
+       "base": 76.9,
+       "loop": 82.4,
+       "extra": [
+        74.4,
+        80.9,
+        81.2
+       ]
+      },
+      {
+       "name": "GSM8K",
+       "base": 76.3,
+       "loop": 82.8,
+       "extra": [
+        71.0,
+        81.0,
+        82.3
+       ]
+      },
+      {
+       "name": "MATH-500",
+       "base": 64.1,
+       "loop": 80.6,
+       "extra": [
+        69.3,
+        75.5,
+        79.6
+       ]
+      },
+      {
+       "name": "HumanEval",
+       "base": 57.3,
+       "loop": 64.0,
+       "extra": [
+        56.1,
+        66.5,
+        64.6
+       ]
+      },
+      {
+       "name": "MBPP",
+       "base": 56.8,
+       "loop": 60.7,
+       "extra": [
+        56.4,
+        58.8,
+        61.9
+       ]
+      }
+     ]
+    }
+   ],
+   "caption": "论文（arXiv 2610.12582）表 8。逐项分数由网页摘要取出，没有逐字核对；按它们算出的平均（65.65 / 72.38）与原文一致。"
+  },
+  {
+   "title": "Dory1.0-4B",
+   "meta": "4B dense；没有单独训练的不循环模型，对照是同一模型只跑 1 轮；循环 40 / 72 层，训练时轮数在 1–4 间均匀采样，前 76 % 的 tokens 只跑一轮。",
+   "compute": {
+    "name": "Dory1.0",
+    "size": "4B",
+    "layers": 72,
+    "block": 40,
+    "rounds": 4,
+    "note": "前 76 % 的 tokens 只跑一轮，之后打开循环，轮数在 1–4 间均匀采样"
+   },
+   "charts": [
+    {
+     "title": "后训练模型（论文表 2）",
+     "base": "1 轮",
+     "loop": "4 轮",
+     "extra_labels": [
+      "2 轮"
+     ],
+     "rows": [
+      {
+       "name": "SciCode",
+       "base": 27.3,
+       "loop": 35.11,
+       "extra": [
+        34.94
+       ]
+      },
+      {
+       "name": "SWE-Bench Verified",
+       "base": 50.3,
+       "loop": 61.8,
+       "extra": [
+        59.5
+       ]
+      },
+      {
+       "name": "Terminal-Bench v2.1",
+       "base": 12.5,
+       "loop": 22.2,
+       "extra": [
+        18.1
+       ]
+      },
+      {
+       "name": "τ3-Banking",
+       "base": 11.6,
+       "loop": 14.69,
+       "extra": [
+        12.89
+       ]
+      },
+      {
+       "name": "GDPval-AA v2（归一化）",
+       "base": 15.75,
+       "loop": 23.35,
+       "extra": [
+        22.3
+       ],
+       "note": "Elo 815 → 967，按 (Elo − 500) ÷ 20 归一化"
+      },
+      {
+       "name": "GPQA Diamond",
+       "base": 69.19,
+       "loop": 72.16,
+       "extra": [
+        72.41
+       ]
+      },
+      {
+       "name": "HLE（纯文本）",
+       "base": 8.25,
+       "loop": 10.43,
+       "extra": [
+        10.89
+       ]
+      },
+      {
+       "name": "IFBench",
+       "base": 74.29,
+       "loop": 79.0,
+       "extra": [
+        77.94
+       ]
+      },
+      {
+       "name": "AA-LCR",
+       "base": 63.0,
+       "loop": 73.0,
+       "extra": [
+        71.0
+       ]
+      },
+      {
+       "name": "GDP.pdf",
+       "base": 3.4,
+       "loop": 6.0,
+       "extra": [
+        6.2
+       ]
+      },
+      {
+       "name": "AA-Omniscience 准确率",
+       "base": 10.03,
+       "loop": 10.03,
+       "extra": [
+        10.08
+       ]
+      },
+      {
+       "name": "AA-Omniscience 不幻觉率",
+       "base": 76.42,
+       "loop": 79.38,
+       "extra": [
+        79.74
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Base 模型（论文表 1）",
+     "base": "1 轮",
+     "loop": "4 轮",
+     "extra_labels": [
+      "2 轮",
+      "6 轮",
+      "8 轮"
+     ],
+     "rows": [
+      {
+       "name": "MMLU",
+       "base": 68.2,
+       "loop": 71.19,
+       "extra": [
+        70.77,
+        71.22,
+        71.17
+       ]
+      },
+      {
+       "name": "MMLU-Pro",
+       "base": 51.52,
+       "loop": 56.09,
+       "extra": [
+        55.06,
+        55.72,
+        55.86
+       ]
+      },
+      {
+       "name": "GSM8K",
+       "base": 86.43,
+       "loop": 89.84,
+       "extra": [
+        89.99,
+        89.01,
+        89.99
+       ]
+      },
+      {
+       "name": "MATH-500",
+       "base": 60.6,
+       "loop": 69.4,
+       "extra": [
+        65.0,
+        68.4,
+        69.4
+       ]
+      },
+      {
+       "name": "HumanEval",
+       "base": 58.33,
+       "loop": 62.34,
+       "extra": [
+        59.76,
+        60.52,
+        61.9
+       ]
+      },
+      {
+       "name": "MBPP-Sanitized",
+       "base": 57.09,
+       "loop": 60.89,
+       "extra": [
+        61.5,
+        59.13,
+        61.73
+       ]
+      },
+      {
+       "name": "ARC-Challenge",
+       "base": 87.63,
+       "loop": 88.74,
+       "extra": [
+        89.08,
+        89.85,
+        88.91
+       ]
+      },
+      {
+       "name": "HellaSwag",
+       "base": 78.52,
+       "loop": 79.76,
+       "extra": [
+        79.53,
+        79.75,
+        79.91
+       ]
+      },
+      {
+       "name": "WinoGrande",
+       "base": 74.11,
+       "loop": 77.43,
+       "extra": [
+        76.24,
+        77.35,
+        77.82
+       ]
+      },
+      {
+       "name": "RACE-H",
+       "base": 83.06,
+       "loop": 86.03,
+       "extra": [
+        85.26,
+        86.03,
+        85.74
+       ]
+      }
+     ]
+    }
+   ],
+   "caption": "论文（arXiv 2611.03998）表 1、表 2，原文逐字取出。6、8 轮超出训练用的 1–4 轮，是推理时外推。"
+  },
+  {
+   "title": "UpLoop（蚂蚁）· Qwen3-4B",
+   "meta": "Qwen3-4B Base，SFT 约 13B tokens；对照：不循环模型（论文没写它怎么训练）；首尾各 3 层不循环，其余 30 / 36 层逐层循环 × 3 轮，带逐通道门。",
+   "compute": {
+    "name": "UpLoop",
+    "size": "Qwen3-4B",
+    "layers": 36,
+    "block": 30,
+    "rounds": 3,
+    "note": "论文写首尾各 3 层不循环；Qwen3-4B 共 36 层"
+   },
+   "charts": [
+    {
+     "base": "不循环",
+     "loop": "循环 3 轮（带门）",
+     "extra_labels": [
+      "3 轮不带门",
+      "2 轮",
+      "4 轮"
+     ],
+     "rows": [
+      {
+       "name": "Math500",
+       "base": 81.4,
+       "loop": 85.6,
+       "extra": [
+        82.2,
+        84.0,
+        84.0
+       ]
+      },
+      {
+       "name": "GSM-Plus",
+       "base": 81.28,
+       "loop": 84.97,
+       "extra": [
+        83.61,
+        83.63,
+        85.03
+       ]
+      },
+      {
+       "name": "OlympiadBench",
+       "base": 53.19,
+       "loop": 60.81,
+       "extra": [
+        56.46,
+        58.22,
+        59.0
+       ]
+      },
+      {
+       "name": "AIME 2025",
+       "base": 26.67,
+       "loop": 36.61,
+       "extra": [
+        31.72,
+        33.18,
+        39.53
+       ]
+      },
+      {
+       "name": "AIME 2026",
+       "base": 26.67,
+       "loop": 36.09,
+       "extra": [
+        26.98,
+        32.45,
+        39.27
+       ]
+      },
+      {
+       "name": "HumanEval+",
+       "base": 64.85,
+       "loop": 68.29,
+       "extra": [
+        62.2,
+        70.12,
+        73.78
+       ]
+      },
+      {
+       "name": "MBPP+",
+       "base": 49.74,
+       "loop": 60.32,
+       "extra": [
+        58.85,
+        63.76,
+        64.29
+       ]
+      },
+      {
+       "name": "LiveCodeBench v6",
+       "base": 23.45,
+       "loop": 25.77,
+       "extra": [
+        24.17,
+        25.28,
+        26.43
+       ]
+      },
+      {
+       "name": "BigCodeBench",
+       "base": 29.72,
+       "loop": 33.28,
+       "extra": [
+        30.88,
+        29.47,
+        30.88
+       ]
+      },
+      {
+       "name": "CruxEval",
+       "base": 63.44,
+       "loop": 65.75,
+       "extra": [
+        65.12,
+        66.32,
+        66.81
+       ]
+      },
+      {
+       "name": "Aider",
+       "base": 33.31,
+       "loop": 43.61,
+       "extra": [
+        41.37,
+        37.85,
+        37.59
+       ]
+      },
+      {
+       "name": "MuSR",
+       "base": 76.37,
+       "loop": 80.18,
+       "extra": [
+        79.0,
+        76.91,
+        83.36
+       ]
+      },
+      {
+       "name": "BBH",
+       "base": 75.5,
+       "loop": 79.66,
+       "extra": [
+        78.07,
+        77.72,
+        79.71
+       ]
+      },
+      {
+       "name": "GPQA-Diamond",
+       "base": 39.02,
+       "loop": 44.48,
+       "extra": [
+        43.32,
+        40.88,
+        46.88
+       ]
+      },
+      {
+       "name": "ZebraLogic",
+       "base": 55.3,
+       "loop": 70.03,
+       "extra": [
+        51.95,
+        58.42,
+        69.33
+       ]
+      },
+      {
+       "name": "BFCL-v3",
+       "base": 58.8,
+       "loop": 66.14,
+       "extra": [
+        62.24,
+        64.28,
+        63.21
+       ]
+      },
+      {
+       "name": "PIQA",
+       "base": 80.32,
+       "loop": 84.33,
+       "extra": [
+        83.73,
+        83.95,
+        84.6
+       ]
+      },
+      {
+       "name": "KorBench",
+       "base": 45.6,
+       "loop": 56.56,
+       "extra": [
+        53.04,
+        48.72,
+        57.52
+       ]
+      },
+      {
+       "name": "IFBench",
+       "base": 19.0,
+       "loop": 21.47,
+       "extra": [
+        21.27,
+        19.53,
+        23.13
+       ]
+      },
+      {
+       "name": "MMLU-Pro",
+       "base": 54.37,
+       "loop": 57.54,
+       "extra": [
+        55.81,
+        56.44,
+        59.56
+       ]
+      }
+     ]
+    }
+   ],
+   "caption": "论文（arXiv 2610.25004）表 1，原文逐字取出。"
+  },
+  {
+   "title": "UpLoop（蚂蚁）· Ling-3.0 Tiny",
+   "meta": "MoE，约 7B 总参数、1B 激活，24 层；对照：不循环模型；循环第 3–20 层（18 / 24 层）× 3 轮。",
+   "compute": {
+    "name": "UpLoop",
+    "size": "Ling-3.0 Tiny",
+    "layers": 24,
+    "block": 18,
+    "rounds": 3,
+    "note": "循环第 3–20 层出自网页摘要，没有逐字核对"
+   },
+   "charts": [
+    {
+     "base": "不循环",
+     "loop": "循环 3 轮",
+     "rows": [
+      {
+       "name": "Math500",
+       "base": 74.8,
+       "loop": 79.6
+      },
+      {
+       "name": "GSM8K-Plus",
+       "base": 70.77,
+       "loop": 78.02
+      },
+      {
+       "name": "OlympiadBench",
+       "base": 49.37,
+       "loop": 52.7
+      },
+      {
+       "name": "HumanEval+",
+       "base": 77.59,
+       "loop": 79.46
+      },
+      {
+       "name": "MBPP+",
+       "base": 66.68,
+       "loop": 72.55
+      },
+      {
+       "name": "LiveCodeBench v6",
+       "base": 23.51,
+       "loop": 25.61
+      },
+      {
+       "name": "BigCodeBench",
+       "base": 30.53,
+       "loop": 34.47
+      },
+      {
+       "name": "CruxEval",
+       "base": 51.31,
+       "loop": 56.62
+      },
+      {
+       "name": "Aider",
+       "base": 30.34,
+       "loop": 39.85
+      },
+      {
+       "name": "BFCL Live",
+       "base": 37.92,
+       "loop": 40.96
+      },
+      {
+       "name": "PIQA",
+       "base": 79.75,
+       "loop": 85.85
+      },
+      {
+       "name": "MuSR",
+       "base": 60.02,
+       "loop": 63.57
+      },
+      {
+       "name": "BBH",
+       "base": 61.71,
+       "loop": 66.86
+      },
+      {
+       "name": "KorBench",
+       "base": 39.84,
+       "loop": 47.2
+      },
+      {
+       "name": "IFBench",
+       "base": 20.13,
+       "loop": 21.2
+      },
+      {
+       "name": "GPQA",
+       "base": 45.01,
+       "loop": 45.71
+      },
+      {
+       "name": "MMLU-Pro",
+       "base": 47.13,
+       "loop": 53.41
+      }
+     ]
+    }
+   ],
+   "caption": "论文（arXiv 2610.25004）表 5，原文逐字取出。原文的 17 项平均是 50.97 / 55.51；上表里的 50.98 / 55.01 是调研抄错了，已在上表更正。"
+  },
+  {
+   "title": "Closing the Loop · Qwen3-1.7B",
+   "meta": "Qwen3-1.7B 改造，60B tokens；对照：同数据同步数继续训练的不循环模型；整个 28 层解码器循环，训练 3 轮，评测在第 2 轮退出。",
+   "compute": {
+    "name": "Closing the Loop",
+    "size": "Qwen3-1.7B",
+    "layers": 28,
+    "block": 28,
+    "rounds": 2,
+    "note": "训练时 3 轮（+200 %），评测在第 2 轮退出（+100 %），这里按评测算"
+   },
+   "charts": [
+    {
+     "base": "不循环",
+     "loop": "循环（第 2 轮退出）",
+     "extra_labels": [
+      "循环 + 每轮 LoRA-32"
+     ],
+     "rows": [
+      {
+       "name": "GSM8K",
+       "base": 66.64,
+       "loop": 70.96,
+       "extra": [
+        69.9
+       ]
+      },
+      {
+       "name": "MATH",
+       "base": 51.14,
+       "loop": 53.34,
+       "extra": [
+        54.46
+       ]
+      },
+      {
+       "name": "MMLU",
+       "base": 60.62,
+       "loop": 61.05,
+       "extra": [
+        60.99
+       ]
+      },
+      {
+       "name": "MMLU-Pro",
+       "base": 30.76,
+       "loop": 34.52,
+       "extra": [
+        36.24
+       ]
+      },
+      {
+       "name": "ARC-Challenge",
+       "base": 53.84,
+       "loop": 55.46,
+       "extra": [
+        54.95
+       ]
+      },
+      {
+       "name": "ARC-Easy",
+       "base": 79.97,
+       "loop": 80.13,
+       "extra": [
+        80.51
+       ]
+      },
+      {
+       "name": "HellaSwag",
+       "base": 63.35,
+       "loop": 64.13,
+       "extra": [
+        64.29
+       ]
+      },
+      {
+       "name": "Winogrande",
+       "base": 62.9,
+       "loop": 63.61,
+       "extra": [
+        64.01
+       ]
+      },
+      {
+       "name": "BoolQ",
+       "base": 80.28,
+       "loop": 79.08,
+       "extra": [
+        80.06
+       ]
+      },
+      {
+       "name": "DROP (F1)",
+       "base": 28.85,
+       "loop": 29.17,
+       "extra": [
+        28.07
+       ]
+      },
+      {
+       "name": "CRUXEval-O",
+       "base": 30.48,
+       "loop": 29.9,
+       "extra": [
+        28.58
+       ]
+      }
+     ]
+    }
+   ],
+   "caption": "论文（arXiv 2610.00673 v2）表 3。逐项分数由网页摘要取出（两次抓取一致），没有逐字核对；GSM8K、MMLU-Pro 与调研原文一致。"
+  },
+  {
+   "title": "SMELT · 200M",
+   "meta": "200M 档，12 层 MoE；对照：每 token 训练 FLOPs、参数、KV 都相等的不循环模型（循环版更窄）；中间 6 / 12 层 × 2 轮。",
+   "compute": {
+    "name": "SMELT",
+    "size": "200M",
+    "value": 2.9,
+    "sub": "同 FLOPs 对照",
+    "note": "循环版更窄（hidden 更小、expert 更多）：层执行次数 12 → 18，但每 token 训练 FLOPs 只多 2.9 %"
+   },
+   "charts": [
+    {
+     "base": "不循环",
+     "loop": "循环 2 轮",
+     "rows": [
+      {
+       "name": "DCLM Core，稀疏度 85 %",
+       "base": 24.92,
+       "loop": 27.57,
+       "note": "val loss 1.9445 → 1.9257"
+      },
+      {
+       "name": "DCLM Core，稀疏度 95 %",
+       "base": 29.34,
+       "loop": 29.68,
+       "note": "val loss 1.8735 → 1.8517"
+      }
+     ]
+    }
+   ],
+   "caption": "论文（arXiv 2609.01343）表 3.3，原文逐字取出。DCLM Core 是 22 项任务的居中准确率均值。循环结果是按 val loss 从几种循环跨度里选出的最好值。其他档（100M、600M、1.6B）论文只给了图，没有逐项数字。"
+  },
+  {
+   "title": "Foil · 0.55B",
+   "meta": "0.55B MoE；对照：同参数（520.2M）的不循环模型，每 token 的 expert 调用 16 次对 32 次，不是同算力；8 层核心 × 2 轮。",
+   "compute": {
+    "name": "Foil",
+    "size": "0.55B",
+    "layers": 10,
+    "block": 8,
+    "rounds": 2,
+    "note": "层执行次数 10 → 18；每 token 的 expert 调用 16 → 32"
+   },
+   "charts": [],
+   "text": "论文只报 loss，没有不循环模型的评测分数，所以没有图。20B tokens 时训练流 loss：不循环 2.752，循环 2 轮 2.688，低 0.064 nat（0.064 是原文，两个 loss 值出自网页摘要）。"
+  }
+ ]
+}

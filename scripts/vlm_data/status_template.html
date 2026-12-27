@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VLMDB 数据统计</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #fcfcfb; --ink: #111418; --ink-2: #4b535d; --muted: #78808a; --rule: #e2e6eb;
+  --c-pre: #2a78d6; --c-mid: #eb6834; --c-no: #aab2bc; --c-legal: #d6457a; --c-un: #c99a10; --focus: #2a78d6;
+  --f-display: "Noto Serif SC", "Songti SC", serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30;
+    --c-pre: #3987e5; --c-mid: #e07040; --c-no: #5d636b; --c-legal: #e0628f; --c-un: #e0b232; --focus: #6da7ec; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121315; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30;
+  --c-pre: #3987e5; --c-mid: #e07040; --c-no: #5d636b; --c-legal: #e0628f; --c-un: #e0b232; --focus: #6da7ec; color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--f-body); overflow-x: clip; }
+.wrap { max-width: 1680px; margin: 0 auto; padding: 32px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+h1 { font: 700 clamp(26px, 4vw, 38px)/1.15 var(--f-display); margin: 0 0 10px; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--f-display); margin: 0; }
+.lede { color: var(--ink-2); margin: 0; max-width: 70ch; }
+.path { font-family: var(--f-mono); font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; margin-top: 8px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; }
+.card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 12px; }
+.note { color: var(--muted); font-size: 13px; }
+.kpis { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; }
+.kpi .label { color: var(--ink-2); font-size: 13px; display: block; }
+.kpi .value { font: 700 28px/1.2 var(--f-display); display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi .sub { color: var(--muted); font-size: 12.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--ink-2); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.axis { position: relative; height: 56px; border-radius: 6px; overflow: hidden; background: var(--rule); }
+.axis div { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--surface); }
+.ticks { position: relative; height: 18px; font: 11.5px var(--f-mono); color: var(--muted); }
+.ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.ticks span:first-child { transform: none; }
+.ticks span:last-child { transform: translateX(-100%); }
+.zoom { margin-top: 18px; }
+.zoom h3 { font-size: 14px; font-weight: 500; margin: 0 0 8px; color: var(--ink-2); }
+.cats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.cat { border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--ink-2); }
+.cat b { display: block; font: 700 20px/1.3 var(--f-display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.filters button { font: inherit; font-size: 13.5px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.filters input { font: inherit; font-size: 16px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 6px 10px; min-height: 36px; flex: 1 1 200px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 500; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.mono { font-family: var(--f-mono); font-size: 12.5px; }
+td.nw { white-space: nowrap; }
+#tbl td.mono { overflow-wrap: anywhere; }
+#tbl td.dn { max-width: 340px; }
+#tbl td.fi { max-width: 300px; }
+#dupTbl td.dn, #dupqTbl td.dn { max-width: 460px; overflow-wrap: anywhere; }
+#captTbl td.dn, #poolTbl td.dn { min-width: 190px; max-width: 240px; overflow-wrap: anywhere; }
+#captTbl td.mt, #poolTbl td.mt { min-width: 140px; }
+#captTbl th.num, #poolTbl th.num { min-width: 72px; }
+#captTbl td.vd, #poolTbl td.vd { min-width: 110px; }
+#captTbl td.ex, #poolTbl td.ex { min-width: 260px; max-width: 360px; overflow-wrap: anywhere; font-family: var(--f-mono); font-size: 12px; color: var(--ink-2); }
+#poolTbl td.mono:nth-child(2) { max-width: 170px; overflow-wrap: anywhere; }
+#poolTbl td.ex { min-width: 240px; max-width: 320px; }
+#captTbl th, #poolTbl th, #atomTbl th { white-space: normal; }
+#atomTbl td.mt { min-width: 180px; }
+#dupTbl td.vl { font-family: var(--f-mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; line-height: 1.55; }
+h3.fh { font-size: 15px; font-weight: 600; margin: 16px 0 6px; }
+h3.fh:first-child { margin-top: 0; }
+select.sel { font: inherit; font-size: 14px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 6px 10px; min-height: 36px; }
+td.mt { min-width: 240px; font-size: 13px; color: var(--ink-2); }
+.more { font: inherit; font-size: 13.5px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 14px; min-height: 36px; cursor: pointer; margin-top: 10px; }
+.tag { display: inline-flex; align-items: center; white-space: nowrap; font-size: 12.5px; color: var(--ink-2); }
+.hltmp { background: rgba(224, 178, 50, .38); color: var(--ink); border-radius: 4px; padding: 0 4px; margin: 0 2px; font-weight: 700; }
+.badge { font-size: 11.5px; border: 1px solid var(--c-mid); color: var(--c-mid); border-radius: 4px; padding: 0 5px; margin-left: 6px; white-space: nowrap; }
+.warn { color: var(--c-legal); }
+.empty { color: var(--muted); padding: 16px 10px; }
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 12.5px; line-height: 1.5; padding: 6px 9px; border-radius: 6px; max-width: 300px; }
+footer { color: var(--muted); font-size: 12.5px; }
+.pies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pie h3 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+.pie .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; min-height: 36px; }
+.pie select.sel { width: 100%; margin-bottom: 10px; font-size: 13px; }
+.pie svg.click path { cursor: pointer; }
+.pie svg path.sel { stroke: var(--ink); stroke-width: 2.5; }
+.tabbar { display: flex; gap: 6px; border-bottom: 1px solid var(--rule); margin-bottom: 14px; }
+.tabbar button { font: inherit; font-size: 14px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-2); padding: 8px 12px; cursor: pointer; margin-bottom: -1px; }
+.tabbar button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+.pies[hidden] { display: none; }
+.pvlnote { margin: -6px 2px 0; }
+.tabbar.sub { border-bottom: 0; gap: 4px; margin-bottom: 10px; }
+.tabbar.sub button { font-size: 13px; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 6px; margin-bottom: 0; }
+.tabbar.sub button[aria-selected="true"] { border-color: var(--ink); }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.page[hidden] { display: none; }
+.pagetabs { margin-bottom: -4px; }
+.pagetabs { flex-wrap: wrap; }
+.pagetabs button { font-size: 16px; padding: 10px 14px; white-space: nowrap; }
+.pies.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pie svg { display: block; width: 100%; max-width: 600px; height: auto; margin: 0 auto 12px; overflow: visible; }
+.pie svg .ll { fill: none; stroke: var(--muted); stroke-width: 1; }
+.pie svg .lt { font: 11.5px var(--f-mono); fill: var(--ink-2); }
+.pie svg .lp { font: 11px var(--f-body); fill: var(--muted); }
+.pie svg path { stroke: var(--surface); stroke-width: 2; cursor: default; }
+.pie svg path:hover, .pie svg path.hl { opacity: .8; }
+.pie .ctr1 { font: 700 20px var(--f-display); fill: var(--ink); }
+.pie .ctr2 { font-size: 11.5px; fill: var(--muted); }
+.pies.one { grid-template-columns: minmax(0, 1fr); }
+.tokchk { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-2); cursor: pointer; user-select: none; }
+.tokchk input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
+.tokchk[hidden] { display: none; }
+.toksum { display: grid; gap: 10px; margin-bottom: 14px; }
+.toksum[hidden] { display: none; }
+.toknote { margin: 0 2px; line-height: 1.6; }
+.pies .pie h3, .pies .pie .sub { text-align: center; }
+.pies .pie .sub { min-height: 0; }
+.pies .ctl { grid-column: 1 / -1; display: flex; justify-content: center; }
+.pies .ctl select.sel { min-width: 420px; max-width: 100%; font-size: 13px; }
+.pies.two .rank.full { columns: 2 260px; }
+.lang { float: right; font-size: 13px; color: var(--ink-2); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 10px; text-decoration: none; }
+.lang:hover { color: var(--ink); border-color: var(--ink-2); }
+.rank { max-width: 760px; margin: 0 auto; }
+.rank.full { max-width: none; columns: 3 300px; column-gap: 36px; }
+.ri { display: grid; grid-template-columns: 12px minmax(0, 1fr) 64px 46px; gap: 2px 8px; align-items: center; font-size: 12.5px; break-inside: avoid; padding: 2px 0; }
+.ri[data-k] { cursor: pointer; }
+.ri[data-k]:hover .nm { color: var(--ink); text-decoration: underline; }
+.ri .nm { font-family: var(--f-mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.ri .bar { grid-column: 2 / 5; height: 6px; border-radius: 3px; background: var(--rule); margin: -2px 0 4px; overflow: hidden; }
+.ri .bar i { display: block; height: 100%; border-radius: 3px; }
+.ri .v { text-align: right; font-variant-numeric: tabular-nums; }
+.ri .pc { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 960px) { .pies { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="lang" href="__ALT__" onclick="this.href = this.getAttribute('href').split('#')[0] + location.hash">__ALTLABEL__</a>
+    <h1>VLMDB 数据统计</h1>
+    <p class="lede">VLMDB prod（v1.1）conversations 表全表扫描，__DATE__。</p>
+    <div class="path">__PATH__</div>
+  </header>
+
+  <nav class="tabbar pagetabs" role="tablist" id="pageTabs">
+    <button type="button" role="tab" data-pg="overview" aria-selected="true">总览</button>
+    <button type="button" role="tab" data-pg="pvl" aria-selected="false">PretrainVLM子集</button>
+    <button type="button" role="tab" data-pg="pvlopt" aria-selected="false">PretrainVLM可选</button>
+    <button type="button" role="tab" data-pg="mid" aria-selected="false">Midtrain SC/LC</button>
+    <button type="button" role="tab" data-pg="atom" aria-selected="false">Atomic说明</button>
+    <button type="button" role="tab" data-pg="datasets" aria-selected="false">Frag范围</button>
+    <button type="button" role="tab" data-pg="gen" aria-selected="false">生成相关能力排除</button>
+    <button type="button" role="tab" data-pg="spec" aria-selected="false">专项能力排除</button>
+    <button type="button" role="tab" data-pg="tmpl" aria-selected="false">模板排除</button>
+    <button type="button" role="tab" data-pg="think" aria-selected="false">Thinking trace<span class="hltmp">暂时</span>排除</button>
+    <button type="button" role="tab" data-pg="agent" aria-selected="false">Agentic trace排除</button>
+    <button type="button" role="tab" data-pg="text" aria-selected="false">Text only排除</button>
+    <button type="button" role="tab" data-pg="bench" aria-selected="false">Benchmark排除</button>
+    <button type="button" role="tab" data-pg="dup" aria-selected="false">重复版本排除</button>
+    <button type="button" role="tab" data-pg="lost" aria-selected="false">数据丢失</button>
+  </nav>
+
+  <div class="page" data-pg="overview">
+  <div class="kpis" id="kpis"></div>
+
+  <section class="card">
+    <div class="card-head"><h2>数据构成（全库）</h2></div>
+    <div class="tabs" id="allTabs"></div>
+  </section>
+
+
+  </div>
+
+  <div class="page" data-pg="pvl" hidden>
+  <div class="kpis" id="pkpis"></div>
+  <p class="note pvlnote" id="pvlNote"></p>
+  <section class="card">
+    <div class="card-head"><h2>数据构成（PretrainVLM 子集）</h2><label class="tokchk"><input type="checkbox" id="pvlTabsChk"> Token 预估</label></div>
+    <div class="toksum" id="pvlTabsSum" hidden></div>
+    <div class="tabs" id="pvlTabs"></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="pvlopt" hidden>
+  <div class="kpis" id="okpis"></div>
+  <p class="note pvlnote" id="optNote"></p>
+  <section class="card">
+    <div class="card-head"><h2>数据构成（PretrainVLM 可选）</h2><label class="tokchk"><input type="checkbox" id="optTabsChk"> Token 预估</label></div>
+    <div class="toksum" id="optTabsSum" hidden></div>
+    <div class="tabs" id="optTabs"></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="mid" hidden>
+  <div class="kpis" id="mkpis"></div>
+  <p class="note pvlnote">Cosmos4 Ultra midtrain（<code>pre_exp031_101</code>，Xuan Li）SC / LC 两个阶段实际用的数据配方，取自 MIS 集群上的 recipe_cache_manifest 和 Inventory 11/30 表格快照。采样量 = 子集条数 × epoch 权重（manifest 的 weight），单位是 conversation，不是 token。SC 只有 cascade2 按 16K token 过滤，其余子集靠 offline pack 的 16K 上下文预算剔除超长样本；LC 的 replay 是 SC 的全部子集（cascade2 除外）统一降采样后回放，量定为长上下文数据的 50%。</p>
+  <section class="card">
+    <div class="card-head"><h2>Short context（SC）</h2><span class="note" id="mscNote"></span></div>
+    <div class="tabs" id="msc"></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Long context（LC）</h2><span class="note" id="mlcNote"></span></div>
+    <div class="tabs" id="mlc"></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>和 PretrainVLM 子集的重合</h2><span class="note" id="movNote"></span></div>
+    <p class="note" style="margin:0 0 8px">manifest 的子集按 dataset_name 对到 VLMDB：先精确匹配，再去掉 _0825 / _0611 等日期后缀和 valley_stage 前缀后找唯一匹配。音频数据、perceptionbench25、PCB AOI 缺陷检测等不在 VLMDB v1.1 的子集对不上。表里按 PretrainVLM 子集的 data_collection 列出被 SC / LC 用到的数据集数和采样量。</p>
+    <div class="scroll"><table id="movTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="datasets" hidden>
+  <section class="card" id="dsCard">
+    <div class="card-head"><h2>数据集 → fragment 范围</h2><span class="note">按最早的 fragment ID 排序</span></div>
+    <div class="filters" id="filters"></div>
+    <div class="scroll"><table id="tbl"></table></div>
+    <button type="button" class="more" id="tmore"></button>
+  </section>
+  </div>
+
+  <div class="page" data-pg="gen" hidden>
+  <section class="card">
+    <div class="card-head"><h2>已排除：生成相关能力（Gen）数据</h2><span class="note" id="genNote"></span></div>
+    <p class="note" style="margin:0 0 8px">和生成能力相关的数据（prompt upsampling、多参考图生成、图像编辑 agent、VFM caption、生成视频的评测与评判），和 PretrainVLM 的目的不同，整块排除。表里列出全库所有 Gen 相关数据。各类排除可以重叠，同一个数据集可能同时出现在几个排除 tab 里。点击一行跳到「Frag范围」tab 查看具体数据集。</p>
+    <div class="scroll"><table id="genTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="spec" hidden>
+  <section class="card">
+    <div class="card-head"><h2>已排除：专项能力数据</h2><span class="note" id="specNote"></span></div>
+    <p class="note" style="margin:0 0 8px">面向特定领域的专项能力数据（机器人 / 具身、自动驾驶、智慧城市 / 仓储监控、工业质检、3D 感知），不属于通用 PretrainVLM，整块排除。按 data_collection 和数据集名的规则判定（例如 robo、agibot、droid、bridge、language_table、avp、nexar、metropolis_its、aoi，以及 3D grounding / metric depth / 3D track 的 collection）。表里列出全库所有命中的数据。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。</p>
+    <div class="scroll"><table id="specTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="atom" hidden>
+  <div class="kpis" id="akpis"></div>
+  <section class="card">
+    <div class="card-head"><h2>Midtrain Atomic 包含的数据</h2><span class="note" id="atomNote"></span></div>
+    <p class="note" style="margin:0 0 8px">Cosmos4 Ultra midtrain SC 配方里的 Atomic 组（LC 阶段整组 replay），子集名按「Midtrain SC/LC」tab 的规则对到 VLMDB。这里只说明这组数据包含什么，不作为排除依据。prompt 模板类型：每个数据集抽首尾 fragment 各 12 条，看第一轮 user 问题。几乎每条都一样算「固定 prompt」；4-gram 大量重复（同一模板的近义改写轮换）算「模板（含近义改写）」；再抽首尾 fragment 各 100 条，30% 以上的样本落在重复出现的问题上算「有限模板池」；内容不同但都要求固定输出格式（JSON 框、0–1000 坐标、\boxed、选项字母等）算「自由内容 + 固定输出格式」；其余算「自由问题」。</p>
+    <div class="pies two" id="atomPies"></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Atomic 按 data_collection</h2><span class="note" id="atomColNote"></span></div>
+    <p class="note" style="margin:0 0 8px">prompt 模板类型按条数占比。点击一行跳到「Frag范围」tab 查看具体数据集。</p>
+    <div class="scroll"><table id="atomTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="tmpl" hidden>
+  <section class="card">
+    <div class="card-head"><h2>已排除：模板数据</h2><span class="note" id="tmplNote"></span></div>
+    <p class="note" style="margin:0 0 8px">问题或回答套固定模板生成的数据，排除。除 Caption 和 Interleave 外的数据集按问题判断：每个数据集抽首尾 fragment 各 12 条，看第一轮 user 问题，几乎每条都一样算「固定 prompt」，4-gram 大量重复（同一模板的近义改写轮换）算「模板（含近义改写）」；再抽首尾 fragment 各 100 条，30% 以上的样本落在重复出现的问题上算「有限模板池」（从有限的指令池里随机抽，见下方核验记录）。这三类排除；内容不同但要求固定输出格式（JSON 框、0–1000 坐标、\boxed、选项字母等）的和自由问题保留。Caption 的问题本来就是一句固定指令，所以按回答判断，见下方核验记录。表里列出全库所有命中的数据。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。</p>
+    <div class="scroll"><table id="tmplTbl"></table></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Caption 模板核验记录</h2><span class="note" id="captNote"></span></div>
+    <p class="note" style="margin:0 0 8px">全库 Caption 类（Image / Video Captioning）数据集逐个看回答：抽首尾 fragment 各 12 条第一轮 assistant 回答（去掉 think）。去重后不到一半、或同一条回答占 1/4 以上，算「回答大量重复」（由少量标签拼成，或是占位文本）；回答里 4-gram 在至少 1/8 样本中重复出现的比例 ≥ 0.5，算「回答套模板」。只有固定 JSON 外壳、里面是自由描述的（例如 temporal localization 的 start / end / caption）不算模板。下表列出全部 Caption 数据集，按模板程度排序，附一条抽样回答。点击一行跳到「Frag范围」tab。</p>
+    <div class="scroll"><table id="captTbl"></table></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Prompt 模板池核验记录</h2><span class="note" id="poolNote"></span></div>
+    <p class="note" style="margin:0 0 8px">有些数据集的问题不是一句固定 prompt，而是每条从一个有限的指令池里随机抽一句（例如几十条多语言改写的「请识别图中文字」），只看 12 条样本时每条都不一样，4-gram 也不一定重复。所以对这些数据集再抽首尾 fragment 各 100 条第一轮 user 问题，数字归一化后统计重复率：落在出现 ≥ 2 次的问题上的样本占比。重复率 ≥ 30% 判为「有限模板池」并排除；抽满 200 条时这大约对应指令池不超过 550 条（只有 1 个 fragment 的数据集抽 100 条，约 280 条）。自由问答的重复率通常在 5% 以下。下表列出没被「固定 prompt」「模板（含近义改写）」命中、重复率 ≥ 15% 的数据集（15–30% 是保留的边界样本），附最常见的问题和出现次数。点击一行跳到「Frag范围」tab。</p>
+    <div class="scroll"><table id="poolTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="think" hidden>
+  <section class="card">
+    <div class="card-head"><h2><span class="hltmp">暂时</span>排除：Thinking trace</h2><span class="note" id="thinkNote"></span></div>
+    <p class="note" style="margin:0 0 8px">conv_text 里出现 thinking（<code>&lt;think&gt;</code>、<code>reasoning_content</code>，包括空的 <code>&lt;think&gt;&lt;/think&gt;</code>）、但没有 tool call 的数据集，暂时整个排除；有 tool call 的归到「Agentic trace排除」。每个数据集抽样首尾 fragment 各 6 条判断，标记列是命中的种类。表里列出全库所有命中的 collection。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。</p>
+    <div class="scroll"><table id="thinkTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="agent" hidden>
+  <section class="card">
+    <div class="card-head"><h2>已排除：Agentic trace</h2><span class="note" id="agentNote"></span></div>
+    <p class="note" style="margin:0 0 8px">conv_text 里出现 tool call（<code>&lt;tool_call&gt;</code>、<code>tool_calls</code>、<code>role: tool</code> 等）的数据集整个排除，不管有没有 thinking。每个数据集抽样首尾 fragment 各 6 条判断，标记列是命中的种类。表里列出全库所有命中的 collection。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。</p>
+    <div class="scroll"><table id="agentTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="text" hidden>
+  <section class="card">
+    <div class="card-head"><h2>已排除：Text only</h2><span class="note" id="textNote"></span></div>
+    <p class="note" style="margin:0 0 8px">抽样的 conversation 里一条都没有图片或视频（media_files 为空，conv_text 里也没有 image / video 引用）的数据集整个排除。每个数据集抽样首尾 fragment 各 6 条判断。datasets 表的 media_type 不可靠（大量「未标注」其实有 media），所以按实际数据判断。表里列出全库所有 text only 的 collection。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。</p>
+    <div class="scroll"><table id="textTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="bench" hidden>
+  <section class="card">
+    <div class="card-head"><h2>已排除：面向 benchmark 造的数据</h2><span class="note" id="benchNote"></span></div>
+    <p class="note" style="margin:0 0 8px">这些数据集是专门为某个 benchmark 构造或改写的，不算 PretrainVLM。各类排除可以重叠，这里列出全部命中的数据集，包括已在其他 tab 里出现的。点击一行跳到「Frag范围」tab 查看具体数据集。</p>
+    <div class="scroll"><table id="benchTbl"></table></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>同源核验记录</h2><span class="note" id="srcNote"></span></div>
+    <p class="note" style="margin:0 0 8px">和内部 / 公开 benchmark 疑似同源的数据集逐个核验：比较问题模板和数据来源，并把媒体文件的 sha256 和 benchmarks.lance 的 media_key 比对（size、分辨率、时长都相同的候选全部读出字节算 sha256）。字节比对只能发现完全相同的文件，重新编码过的同一张图查不出来。结论为「排除」的，同名系列的其他版本按同一条名字规则一并标记；「保留」和「待定」的不按 benchmark 排除，当前状态列显示它们是否被其他规则排除。</p>
+    <div class="scroll"><table id="srcTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="dup" hidden>
+  <section class="card">
+    <div class="card-head"><h2>已排除：重复版本</h2><span class="note" id="dupNote"></span></div>
+    <p class="note" style="margin:0 0 8px">同一个 data_collection 里，去掉 <code>_rinsed</code>、<code>_vN</code>、<code>_dedup</code>、<code>_nosys</code>、日期等版本后缀后名字相同的数据集归为一个家族，只保留最新的版本（quality_kept &gt; 日期 &gt; 版本号 &gt; dedup / nosys 等修饰），其余版本排除。是否真的重复用 media_key 验证：旧版本抽样 2,000 条，至少一半的 media_key 出现在保留版本里才算重复。<code>quality_failed</code>（NOT for training）一律排除。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看这个家族的所有版本。</p>
+    <div class="scroll"><table id="dupTbl"></table></div>
+  </section>
+  <section class="card" id="dupqCard">
+    <div class="card-head"><h2>名字像版本、但没确认重复（未排除）</h2><span class="note" id="dupqNote"></span></div>
+    <p class="note" style="margin:0 0 8px">这些数据集和保留版本的 media_key 重合不到一半，可能是重新 ingest 换了 key，也可能确实是不同的数据，暂时保留。</p>
+    <div class="scroll"><table id="dupqTbl"></table></div>
+  </section>
+  </div>
+
+  <div class="page" data-pg="lost" hidden>
+  <section class="card" id="nCard">
+    <div class="card-head"><h2>数据丢失：datasets 表登记但主表没有数据</h2><span class="note" id="lostNote"></span></div>
+    <p class="note" style="margin:0 0 8px">这些数据集在 datasets.lance 里有登记，但 conversations 表里一条都没有，ingestion 没完成或报错。主表里没有数据，所以不进入任何统计，也不在 PretrainVLM 子集里。</p>
+    <div class="scroll"><table id="ntbl"></table></div>
+  </section>
+  <section class="card" id="nbCard">
+    <div class="card-head"><h2>不算丢失：benchmarks collection</h2><span class="note" id="nbNote"></span></div>
+    <p class="note" style="margin:0 0 8px">data_collection = benchmarks 的数据集同样在 conversations 表里没有行，但 ingestion 已完成，数据存放在单独的 benchmarks.lance 里，不是丢失。</p>
+    <div class="scroll"><table id="nbtbl"></table></div>
+  </section>
+  </div>
+
+  <footer>__DATE__ 全表扫描 · scripts/vlm_data/vlmdb_fragment_stats.py + vlmdb_trace_probe.py + vlmdb_version_dups.py → build_vlmdb_status_report.py</footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+{
+const D = __DATA__;
+const S = D.S, R = D.R;
+const CATS = [["image", "var(--c-pre)"], ["video", "var(--c-mid)"], ["text", "var(--c-un)"], ["interleaved", "var(--c-legal)"], ["未标注", "var(--c-no)"]];
+const COLOR = Object.fromEntries(CATS);
+const nf = new Intl.NumberFormat("en-US");
+const fmt = n => n == null ? "—" : nf.format(n);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const big = n => n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : nf.format(n);
+
+const tip = document.getElementById("tip");
+function showTip(ev, html) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+
+
+
+const PAL = ["#2a78d6", "#eb6834", "#c99a10", "#1f9e89", "#d6457a", "#7b5cd6", "#4a9a3a", "#a0673a", "#2aa7c9"], GREY = "#aab2bc";
+function pieData(items) {
+  const sorted = [...items].sort((a, b) => b.v - a.v);
+  const n = sorted.length <= 9 ? 9 : 8;
+  const top = sorted.slice(0, n), rest = sorted.slice(n);
+  const out = top.map(x => ({ ...x }));
+  if (rest.length) out.push({ k: `其他（${fmt(rest.length)} 个）`, v: rest.reduce((a, x) => a + x.v, 0), other: true });
+  return out;
+}
+function arc(cx, cy, r0, r1, a0, a1) {
+  const p = (r, a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
+  return `M${x0},${y0}A${r1},${r1} 0 ${large} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${large} 0 ${x3},${y3}Z`;
+}
+function renderPie(el, title, sub, items, opts = {}) {
+  const data = pieData(items), tot = data.reduce((a, x) => a + x.v, 0);
+  const W = 600, H = 320, cx = W / 2, cy = H / 2, r0 = 72, r1 = 118;
+  let a = 0, paths = "";
+  data.forEach((d, i) => {
+    const b = a + 2 * Math.PI * d.v / tot;
+    d.col = d.other ? GREY : PAL[i];
+    d.mid = (a + b) / 2;
+    paths += `<path data-i="${i}" class="${opts.selected && d.k === opts.selected ? "sel" : ""}" d="${arc(cx, cy, r0, r1, a, Math.max(a + 0.004, b - 0.0001))}" fill="${d.col}"></path>`;
+    a = b;
+  });
+  const short = t => t.length > 26 ? t.slice(0, 25) + "…" : t;
+  const labs = data.filter(d => d.v / tot >= 0.008).map(d => {
+    const sx = cx + (r1 + 2) * Math.sin(d.mid), sy = cy - (r1 + 2) * Math.cos(d.mid);
+    const ex = cx + (r1 + 16) * Math.sin(d.mid), ey = cy - (r1 + 16) * Math.cos(d.mid);
+    return { d, right: Math.sin(d.mid) >= 0, sx, sy, ex, ey, y: ey };
+  });
+  [true, false].forEach(side => {
+    const g = labs.filter(l => l.right === side).sort((p, q) => p.y - q.y);
+    for (let i = 1; i < g.length; i++) if (g[i].y - g[i - 1].y < 26) g[i].y = g[i - 1].y + 26;
+    const over = g.length ? g[g.length - 1].y - (H - 10) : 0;
+    if (over > 0) { g.forEach(l => { l.y -= over; }); for (let i = g.length - 2; i >= 0; i--) if (g[i + 1].y - g[i].y < 26) g[i].y = g[i + 1].y - 26; }
+  });
+  const labels = labs.map(l => {
+    const tx = l.right ? cx + r1 + 34 : cx - r1 - 34, anchor = l.right ? "start" : "end", dx = l.right ? 4 : -4;
+    return `<polyline class="ll" points="${l.sx.toFixed(1)},${l.sy.toFixed(1)} ${l.ex.toFixed(1)},${l.y.toFixed(1)} ${tx},${l.y.toFixed(1)}"></polyline>`
+      + `<text class="lt" x="${tx + dx}" y="${(l.y - 2).toFixed(1)}" text-anchor="${anchor}">${esc(short(l.d.k))}</text>`
+      + `<text class="lp" x="${tx + dx}" y="${(l.y + 11).toFixed(1)}" text-anchor="${anchor}">${big(l.d.v)} · ${(100 * l.d.v / tot).toFixed(1)}%</text>`;
+  }).join("");
+  const colOf = new Map(data.filter(d => !d.other).map(d => [d.k, d.col]));
+  const list = opts.full ? [...items].sort((p, q) => q.v - p.v).map(x => ({ ...x, col: colOf.get(x.k) || GREY })) : data;
+  const max = Math.max(...list.map(d => d.v));
+  const rank = list.map(d => `<div class="ri"${opts.onClick && !d.other ? ` data-k="${esc(d.k)}"` : ""}><i class="sw" style="background:${d.col};margin:0"></i><span class="nm" title="${esc(d.k)}">${esc(d.k)}</span><span class="v">${big(d.v)}</span><span class="pc">${(100 * d.v / tot).toFixed(1)}%</span>`
+    + `<span class="bar"><i style="width:${(100 * d.v / max).toFixed(2)}%;background:${d.col}"></i></span></div>`).join("");
+  el.className = "pie";
+  el.innerHTML = `<h3>${title}</h3><div class="sub">${sub}</div>${opts.control || ""}<svg class="${opts.onClick ? "click" : ""}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${paths}${labels}<text class="ctr1" x="${cx}" y="${cy + 2}" text-anchor="middle">${big(tot)}</text><text class="ctr2" x="${cx}" y="${cy + 20}" text-anchor="middle">${opts.unit || "conversation"}</text></svg><div class="rank${list.length > 12 ? " full" : ""}">${rank}</div>`;
+  const svg = el.querySelector("svg");
+  svg.addEventListener("pointermove", ev => {
+    const pth = ev.target.closest("path[data-i]"); if (!pth) return hideTip();
+    const d = data[+pth.dataset.i];
+    showTip(ev, `<b>${esc(d.k)}</b><br>${opts.unit ? `${big(d.v)} ${opts.unit}` : `${fmt(d.v)} 条`} · ${(100 * d.v / tot).toFixed(2)}%${opts.unit && d.c ? `<br>${fmt(d.c)} 条 conversation · 平均每条 ${fmt(Math.round(d.v / d.c))} token` : ""}${d.n != null ? `<br>${fmt(d.n)} 个数据集` : ""}${opts.onClick && !d.other ? "<br>点击查看其下的 source" : ""}`);
+  });
+  svg.addEventListener("pointerleave", hideTip);
+  if (opts.onClick) svg.addEventListener("click", ev => {
+    const pth = ev.target.closest("path[data-i]"); if (!pth) return;
+    const d = data[+pth.dataset.i]; if (!d.other) opts.onClick(d.k);
+  });
+  if (opts.onClick) el.querySelector(".rank").addEventListener("click", ev => {
+    const it = ev.target.closest(".ri[data-k]"); if (it) opts.onClick(it.dataset.k);
+  });
+  return el;
+}
+function colStats(rows, val = r => r.rows) {
+  const m = new Map();
+  rows.forEach(r => { const c = m.get(r.col) || { k: r.col, v: 0, n: 0, c: 0 }; c.v += val(r); c.n += 1; c.c += r.rows; m.set(r.col, c); });
+  return [...m.values()].sort((a, b) => b.v - a.v);
+}
+function typeStats(rows, val = r => r.rows) {
+  const m = new Map();
+  rows.forEach(r => { const c = m.get(r.type) || { k: r.type, v: 0, n: 0, c: 0 }; c.v += val(r); c.n += 1; c.c += r.rows; m.set(r.type, c); });
+  return [...m.values()].sort((a, b) => b.v - a.v);
+}
+function mediaStats(rows, val = r => r.rows) {
+  const m = new Map();
+  rows.forEach(r => { const c = m.get(r.mt) || { k: r.mt, v: 0, n: 0, c: 0 }; c.v += val(r); c.n += 1; c.c += r.rows; m.set(r.mt, c); });
+  return [...m.values()].sort((a, b) => b.v - a.v);
+}
+function buildTabs(host, rows, label, mode = {}) {
+  const val = mode.val || (r => r.rows), unit = mode.unit;
+  const names = ["prefix", "prefix 下的 source", "数据类型", "媒体类型"];
+  host.innerHTML = `<div class="tabbar sub" role="tablist">${names.map((n, i) => `<button type="button" role="tab" data-t="${i}" aria-selected="${i === 0}">${n}</button>`).join("")}</div>`
+    + names.map((n, i) => `<div class="pies ${i === 1 ? "two" : "one"}" data-p="${i}"${i ? " hidden" : ""}></div>`).join("");
+  const bar = host.querySelector(".tabbar"), panes = host.querySelectorAll("[data-p]");
+  const show = t => { bar.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.t === String(t)))); panes.forEach(p => { p.hidden = p.dataset.p !== String(t); }); };
+  bar.addEventListener("click", ev => { const b = ev.target.closest("button[data-t]"); if (b) show(+b.dataset.t); });
+  const cols = colStats(rows, val), total = cols.reduce((a, x) => a + x.v, 0);
+  const elA = document.createElement("div"), elB = document.createElement("div"), elBT = document.createElement("div"), elT = document.createElement("div"), elM = document.createElement("div"), ctl = document.createElement("div");
+  ctl.className = "ctl";
+  panes[0].append(elA); panes[1].append(ctl, elB, elBT); panes[2].append(elT); panes[3].append(elM);
+  let cur = mode.col && cols.some(x => x.k === mode.col) ? mode.col : cols[0].k;
+  function drawSrc() {
+    const inCol = rows.filter(r => r.col === cur);
+    const src = inCol.map(r => ({ k: r.name, v: val(r), c: r.rows }));
+    const c = cols.find(x => x.k === cur);
+    ctl.innerHTML = `<select class="sel" aria-label="选择 collection">${cols.map(x => `<option value="${esc(x.k)}"${x.k === cur ? " selected" : ""}>${esc(x.k)}（${big(x.v)}）</option>`).join("")}</select>`;
+    ctl.querySelector("select").addEventListener("change", ev => { cur = ev.target.value; drawSrc(); });
+    renderPie(elB, `${esc(cur)} 下的 source`, `${fmt(src.length)} 个数据集 · 占${label} ${(100 * c.v / total).toFixed(1)}%`, src, { full: true, unit });
+    const cts = typeStats(inCol, val);
+    renderPie(elBT, `${esc(cur)} 的数据类型`, `${cts.length} 类，由 conv_type 归并`, cts, { full: true, unit });
+  }
+  renderPie(elA, "按 data_collection（prefix）", `${label} · ${fmt(cols.length)} 个 collection；点击扇区或下方列表查看其下的 source`, cols, { full: true, unit, onClick: k => { cur = k; drawSrc(); show(1); } });
+  drawSrc();
+  const ts = typeStats(rows, val);
+  renderPie(elT, "按数据类型（type）", `${label} · ${ts.length} 类，由 conv_type 归并`, ts, { full: true, unit });
+  renderPie(elM, "按媒体类型", `${label} · 按实际 media 文件判断，视频按有无音轨细分`, mediaStats(rows, val), { full: true, unit });
+  show(mode.tab || 0);
+}
+const tokOf = r => r.tk ? r.tk[0] + r.tk[1] + r.tk[2] + r.tk[3] : 0;
+function tokSummary(rows, label, optional) {
+  const sum = f => rows.reduce((a, r) => a + f(r), 0);
+  const T = sum(tokOf), C = sum(r => r.rows), part = i => sum(r => r.tk ? r.tk[i] : 0), pct = x => `${(100 * x / T).toFixed(1)}%`;
+  const over = sum(r => r.tko || 0), TB = sum(r => r.tkb || 0), TH = sum(r => r.th || 0), SND = sum(r => r.snd || 0);
+  const tiles = [
+    ["Token 总数", big(T), `平均每条 ${fmt(Math.round(T / C))} · 超过 16K 的约 ${(100 * over / C).toFixed(2)}%`],
+    ["文本（含 chat 模板）", big(part(0)), pct(part(0))],
+    ["图像", big(part(1)), pct(part(1))],
+    ["视频", big(part(2) + part(3)), `${pct(part(2) + part(3))} · 其中时间戳和分隔 ${big(part(3))}`],
+  ];
+  const thinkNote = optional ? `其中 thinking ${big(TH)}，去掉后约 ${big(T - TH)}。` : "";
+  return `<div class="kpis" style="--n:4">${tiles.map(([l, v, s]) => `<div class="kpi"><span class="label">${l}</span><span class="value">${v}</span><span class="sub">${s}</span></div>`).join("")}</div>`
+    + `<p class="note toknote">${label}：${fmt(rows.filter(r => r.tk).length)} 个数据集、${big(C)} 条 conversation 的估算，按 C4 Super 当前训练设置：tokenizer 和 chat template 与训练一致（Qwen 词表 + 视觉 token + 新增的 &lt;audio_start&gt; / &lt;audio_pad&gt; / &lt;audio_end&gt;）；图像 32×32 像素 = 1 token；视频 4 fps 抽帧、每 2 帧 1 组，每组带一个时间戳；每条 conversation 的图像、视频各最多 8,192 token。${thinkNote}视频音轨目前不转 audio token，打开的话再加 ${big(SND)}。如果图像、视频都按原尺寸不封顶（per_item），总数是 ${big(TB)}。</p>`;
+}
+function tokToggle(id, rows, label, optional) {
+  const host = document.getElementById(id), chk = document.getElementById(id + "Chk"), box = document.getElementById(id + "Sum");
+  if (!D.TK) { chk.closest("label").hidden = true; return; }
+  box.innerHTML = tokSummary(rows, label, optional);
+  chk.addEventListener("change", () => {
+    const t = +(host.querySelector('.tabbar button[aria-selected="true"]') || { dataset: { t: 0 } }).dataset.t;
+    const col = (host.querySelector("select.sel") || {}).value;
+    box.hidden = !chk.checked;
+    buildTabs(host, rows, label, chk.checked ? { val: tokOf, unit: "token", tab: t, col } : { tab: t, col });
+  });
+}
+buildTabs(document.getElementById("allTabs"), R, "全库");
+
+const pvlAll = R;
+const typeMix = rows => [...rows.reduce((m, r) => m.set(r.type, (m.get(r.type) || 0) + r.rows), new Map())].sort((a, b) => b[1] - a[1]).map(([t, v]) => `${t} ${big(v)}`);
+const EXCL = [["gen", "生成相关能力（Gen）"], ["spec", "专项能力"], ["tmpl", "模板数据"], ["think", "thinking trace"], ["tool", "agentic trace"], ["text", "text only"], ["bench", "面向 benchmark"], ["dup", "重复版本"]];
+const excluded = r => EXCL.some(([k]) => r[k]);
+const pvlRows = pvlAll.filter(r => !excluded(r));
+const benchRows = pvlAll.filter(r => r.bench);
+const genAll = R.filter(r => r.gen);
+const specAll = R.filter(r => r.spec);
+const atomAll = R.filter(r => r.atom);
+const tmplAll = R.filter(r => r.tmpl);
+const agentAll = R.filter(r => r.agent);
+const textAll = R.filter(r => r.text);
+const dupAll = R.filter(r => r.dup);
+const others = (r, me) => EXCL.filter(([k]) => k !== me && r[k]).map(([, l]) => l);
+const pvlTot = pvlRows.reduce((a, r) => a + r.rows, 0);
+const pvlByType = typeMix(pvlRows).join("、");
+document.getElementById("pvlNote").textContent = `全库 ${fmt(R.length)} 个数据集，排除${EXCL.map(([, l]) => l).join("、")} ${EXCL.length} 类数据（可重叠，见对应 tab）· ${fmt(pvlRows.length)} 个数据集 · ${big(pvlTot)} 条，占全库 ${(100 * pvlTot / S.total).toFixed(1)}%（${pvlByType}）`;
+buildTabs(document.getElementById("pvlTabs"), pvlRows, "PretrainVLM 子集");
+tokToggle("pvlTabs", pvlRows, "PretrainVLM 子集", false);
+const kpis = (id, items) => {
+  const el = document.getElementById(id);
+  el.style.setProperty("--n", items.length);
+  el.innerHTML = items.map(([l, v, s]) => `<div class="kpi"><span class="label">${l}</span><span class="value">${v}</span><span class="sub">${s}</span></div>`).join("");
+};
+kpis("kpis", [
+  ["conversation 总数", big(S.total), fmt(S.total) + " 条"],
+  ["数据集", fmt(S.nds), `平均每个 ${fmt(Math.round(S.total / S.nds))} 条`],
+  ["data_collection", fmt(S.ncol), `平均每个 ${(S.nds / S.ncol).toFixed(1)} 个数据集`],
+]);
+{
+  const ex = pvlAll.filter(excluded), exTot = ex.reduce((a, r) => a + r.rows, 0);
+  kpis("pkpis", [
+    ["conversation 数", big(pvlTot), `${fmt(pvlTot)} 条 · 占全库 ${(100 * pvlTot / S.total).toFixed(1)}%`],
+    ["数据集", fmt(pvlRows.length), `占全库 ${fmt(S.nds)} 个的 ${(100 * pvlRows.length / S.nds).toFixed(1)}%`],
+    ["data_collection", fmt(new Set(pvlRows.map(r => r.col)).size), `全库共 ${fmt(S.ncol)} 个`],
+    ["已排除", big(exTot), `全库 ${fmt(ex.length)} 个数据集被 ${EXCL.length} 类规则排除`],
+  ]);
+}
+const OPT = ["think"];
+const optRows = pvlAll.filter(r => OPT.some(k => r[k]) && !EXCL.some(([k]) => !OPT.includes(k) && r[k]));
+const optTot = optRows.reduce((a, r) => a + r.rows, 0);
+document.getElementById("optNote").textContent = `其他规则都符合、只因为${EXCL.filter(([k]) => OPT.includes(k)).map(([, l]) => l).join("、")}被暂时排除的数据集；去掉 thinking 等少量 reformat 后可能可以加回 PretrainVLM 子集 · ${fmt(optRows.length)} 个数据集 · ${big(optTot)} 条（${typeMix(optRows).join("、")}）`;
+kpis("okpis", [
+  ["conversation 数", big(optTot), `${fmt(optTot)} 条 · 占全库 ${(100 * optTot / S.total).toFixed(1)}%`],
+  ["数据集", fmt(optRows.length), `${fmt(new Set(optRows.map(r => r.col)).size)} 个 data_collection`],
+  ["加回后的 PretrainVLM", big(pvlTot + optTot), `比现在的子集多 ${(100 * optTot / pvlTot).toFixed(1)}%`],
+]);
+buildTabs(document.getElementById("optTabs"), optRows, "PretrainVLM 可选");
+tokToggle("optTabs", optRows, "PretrainVLM 可选", true);
+{
+  const MT = D.MT || [], byName = new Map(R.map(r => [r.name, r])), inPvl = new Set(pvlRows.map(r => r.name));
+  const dr = x => x[4] * x[5];
+  const sum = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
+  const agg = (xs, f) => { const m = new Map(); xs.forEach(x => { const k = f(x) || "未标注"; const c = m.get(k) || { k, v: 0, n: 0 }; c.v += dr(x); c.n += 1; m.set(k, c); }); return [...m.values()].sort((a, b) => b.v - a.v); };
+  function buildStage(host, st) {
+    const xs = st.streams, tot = sum(xs, dr);
+    const names = ["分组", "data_collection", "模态", "子集列表"];
+    host.innerHTML = `<div class="tabbar sub" role="tablist">${names.map((n, i) => `<button type="button" role="tab" data-t="${i}" aria-selected="${i === 0}">${n}</button>`).join("")}</div>`
+      + names.map((n, i) => `<div class="${i === 3 ? "" : "pies one"}" data-p="${i}"${i ? " hidden" : ""}></div>`).join("");
+    const bar = host.querySelector(".tabbar"), panes = host.querySelectorAll("[data-p]");
+    bar.addEventListener("click", ev => { const b = ev.target.closest("button[data-t]"); if (!b) return; bar.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", String(x === b))); panes.forEach(p => { p.hidden = p.dataset.p !== b.dataset.t; }); });
+    const mk = i => { const el = document.createElement("div"); panes[i].append(el); return el; };
+    renderPie(mk(0), "按分组", `${st.label} · ${agg(xs, x => x[1]).length} 组`, agg(xs, x => x[1]), { full: true });
+    renderPie(mk(1), "按 data_collection", `${st.label} · ${fmt(agg(xs, x => x[2]).length)} 个 collection（表格里的 Collection 列，没有的用子集名前缀）`, agg(xs, x => x[2]), { full: true });
+    renderPie(mk(2), "按模态", `${st.label} · 表格里的 Media type 列`, agg(xs, x => x[3]), { full: true });
+    const sorted = [...xs].sort((a, b) => dr(b) - dr(a));
+    const wrap = document.createElement("div"), more = document.createElement("button");
+    wrap.className = "scroll"; more.type = "button"; more.className = "more";
+    panes[3].append(wrap, more);
+    let all = false;
+    const draw = () => {
+      const show = all ? sorted : sorted.slice(0, 150);
+      wrap.innerHTML = `<table><thead><tr><th>子集</th><th>分组</th><th>data_collection</th><th>模态</th><th class="num">条数</th><th class="num">epoch</th><th class="num">采样量</th><th class="num">占比</th><th>VLMDB dataset_name</th><th>PretrainVLM 子集</th></tr></thead><tbody>`
+        + show.map(x => `<tr><td class="mono dn">${esc(x[0])}</td><td class="nw">${esc(x[1])}</td><td class="mono">${esc(x[2])}</td><td class="nw">${esc(x[3])}</td><td class="num">${fmt(x[4])}</td><td class="num">${x[5].toFixed(3).replace(/\.?0+$/, "")}</td><td class="num">${fmt(Math.round(dr(x)))}</td><td class="num">${(100 * dr(x) / tot).toFixed(2)}%</td><td class="mono dn">${x[6] ? esc(x[6]) : "—"}</td><td class="nw">${x[6] ? (inPvl.has(x[6]) ? "在" : "否") : "—"}</td></tr>`).join("")
+        + "</tbody></table>";
+      more.hidden = sorted.length <= 150;
+      more.textContent = all ? "只看前 150 个" : `显示全部 ${fmt(sorted.length)} 个子集`;
+    };
+    more.addEventListener("click", () => { all = !all; draw(); });
+    draw();
+    return `${fmt(xs.length)} 个子集 · 采样量 ${big(tot)} · ${st.ctx} 上下文 · 实验 ${st.exp}`;
+  }
+  MT.forEach(st => { const el = document.getElementById("m" + st.id); if (el) document.getElementById("m" + st.id + "Note").textContent = buildStage(el, st); });
+  const S1 = MT.find(st => st.id === "sc"), S2 = MT.find(st => st.id === "lc");
+  if (S1 && S2) {
+    const used = st => { const m = new Map(); st.streams.forEach(x => { if (x[6] && inPvl.has(x[6])) m.set(x[6], (m.get(x[6]) || 0) + dr(x)); }); return m; };
+    const u1 = used(S1), u2 = used(S2), t1 = sum(S1.streams, dr), t2 = sum(S2.streams, dr);
+    const p1 = sum([...u1.values()], v => v), p2 = sum([...u2.values()], v => v);
+    const m1 = sum(S1.streams.filter(x => x[6]), dr), m2 = sum(S2.streams.filter(x => x[6]), dr);
+    const pu = pvlRows.filter(r => u1.has(r.name) || u2.has(r.name));
+    kpis("mkpis", [
+      ["SC 采样量", big(t1), `${fmt(S1.streams.length)} 个子集 · 16K 上下文`],
+      ["LC 采样量", big(t2), `${fmt(S2.streams.length)} 个子集 · 256K 上下文`],
+      ["来自 PretrainVLM 子集", `${(100 * p1 / t1).toFixed(1)}% / ${(100 * p2 / t2).toFixed(1)}%`, `SC / LC 采样量中能对到 PretrainVLM 子集的部分`],
+      ["PretrainVLM 子集被用到", fmt(pu.length), `${fmt(pvlRows.length)} 个数据集中 · ${big(sum(pu, r => r.rows))} 条（${(100 * sum(pu, r => r.rows) / pvlTot).toFixed(1)}%）`],
+    ]);
+    document.getElementById("movNote").textContent = `能对到 VLMDB 的采样量：SC ${big(m1)}（${(100 * m1 / t1).toFixed(1)}%）· LC ${big(m2)}（${(100 * m2 / t2).toFixed(1)}%）`;
+    const g = new Map();
+    pvlRows.forEach(r => {
+      const x = g.get(r.col) || { col: r.col, n: 0, v: 0, n1: 0, d1: 0, n2: 0, d2: 0 };
+      x.n += 1; x.v += r.rows;
+      if (u1.has(r.name)) { x.n1 += 1; x.d1 += u1.get(r.name); }
+      if (u2.has(r.name)) { x.n2 += 1; x.d2 += u2.get(r.name); }
+      g.set(r.col, x);
+    });
+    const list = [...g.values()].sort((a, b) => b.d1 - a.d1 || b.v - a.v);
+    const tt = k => sum(list, x => x[k]);
+    const cell = (n, d) => n ? `<td class="num">${fmt(n)}</td><td class="num">${fmt(Math.round(d))}</td>` : `<td class="num">—</td><td class="num">—</td>`;
+    document.getElementById("movTbl").innerHTML = `<thead><tr><th>data_collection</th><th class="num">PretrainVLM 数据集数</th><th class="num">PretrainVLM 条数</th><th class="num">SC 用到的数据集</th><th class="num">SC 采样量</th><th class="num">LC 用到的数据集</th><th class="num">LC 采样量</th></tr></thead><tbody>`
+      + list.map(x => `<tr data-m='${esc(JSON.stringify({ col: x.col }))}' style="cursor:pointer"><td class="mono">${esc(x.col)}</td><td class="num">${fmt(x.n)}</td><td class="num">${fmt(x.v)}</td>${cell(x.n1, x.d1)}${cell(x.n2, x.d2)}</tr>`).join("")
+      + `</tbody><tfoot><tr><td>合计</td><td class="num">${fmt(tt("n"))}</td><td class="num">${fmt(tt("v"))}</td><td class="num">${fmt(tt("n1"))}</td><td class="num">${fmt(Math.round(tt("d1")))}</td><td class="num">${fmt(tt("n2"))}</td><td class="num">${fmt(Math.round(tt("d2")))}</td></tr></tfoot>`;
+    document.getElementById("movTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-m]"); if (tr) jumpTo(JSON.parse(tr.dataset.m)); });
+  }
+}
+{
+  const g = new Map();
+  genAll.forEach(r => {
+    const k = r.gen + "\u0000" + r.col;
+    const x = g.get(k) || { c: r.gen, col: r.col, n: 0, v: 0, types: new Map() };
+    x.n += 1; x.v += r.rows;
+    x.types.set(r.type, (x.types.get(r.type) || 0) + r.rows);
+    g.set(k, x);
+  });
+  const list = [...g.values()].sort((a, b) => b.v - a.v);
+  const gt = genAll.reduce((a, r) => a + r.rows, 0);
+  const go = genAll.filter(r => others(r, "gen").length).length;
+  document.getElementById("genNote").textContent = `全库 ${fmt(genAll.length)} 个数据集 · ${fmt(gt)} 条（${fmt(go)} 个数据集与其他排除项重叠）`;
+  document.getElementById("genTbl").innerHTML = `<thead><tr><th>生成能力类别</th><th>data_collection</th><th>按数据类型</th><th class="num">数据集数</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + list.map(x => `<tr data-g='${esc(JSON.stringify({ bench: "gen", col: x.col }))}' style="cursor:pointer"><td class="nw">${esc(x.c)}</td><td class="mono">${esc(x.col)}</td>`
+      + `<td class="mt">${[...x.types].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} <span class="note">${big(n)}</span>`).join("、")}</td>`
+      + `<td class="num">${fmt(x.n)}</td><td class="num">${fmt(x.v)}</td></tr>`).join("")
+    + `</tbody><tfoot><tr><td colspan="3">合计</td><td class="num">${fmt(genAll.length)}</td><td class="num">${fmt(gt)}</td></tr></tfoot>`;
+  document.getElementById("genTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-g]"); if (tr) jumpTo(JSON.parse(tr.dataset.g)); });
+}
+{
+  const g = new Map();
+  specAll.forEach(r => {
+    const k = r.spec + "\u0000" + r.col;
+    const x = g.get(k) || { c: r.spec, col: r.col, n: 0, v: 0, types: new Map() };
+    x.n += 1; x.v += r.rows;
+    x.types.set(r.type, (x.types.get(r.type) || 0) + r.rows);
+    g.set(k, x);
+  });
+  const order = [...new Set(specAll.map(r => r.spec))].map(c => [c, [...g.values()].filter(x => x.c === c).reduce((a, x) => a + x.v, 0)]).sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  const list = [...g.values()].sort((a, b) => order.indexOf(a.c) - order.indexOf(b.c) || b.v - a.v);
+  const st = specAll.reduce((a, r) => a + r.rows, 0);
+  const so = specAll.filter(r => others(r, "spec").length).length;
+  const sn = specAll.filter(r => !others(r, "spec").length);
+  document.getElementById("specNote").textContent = `全库 ${fmt(specAll.length)} 个数据集 · ${fmt(st)} 条；其中 ${fmt(sn.length)} 个数据集 · ${fmt(sn.reduce((a, r) => a + r.rows, 0))} 条只被这一类排除`;
+  document.getElementById("specTbl").innerHTML = `<thead><tr><th>专项能力类别</th><th>data_collection</th><th>按数据类型</th><th class="num">数据集数</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + list.map(x => `<tr data-s='${esc(JSON.stringify({ bench: "spec", col: x.col }))}' style="cursor:pointer"><td class="nw">${esc(x.c)}</td><td class="mono">${esc(x.col)}</td>`
+      + `<td class="mt">${[...x.types].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} <span class="note">${big(n)}</span>`).join("、")}</td>`
+      + `<td class="num">${fmt(x.n)}</td><td class="num">${fmt(x.v)}</td></tr>`).join("")
+    + `</tbody><tfoot><tr><td colspan="3">合计</td><td class="num">${fmt(specAll.length)}</td><td class="num">${fmt(st)}</td></tr></tfoot>`;
+  document.getElementById("specTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-s]"); if (tr) jumpTo(JSON.parse(tr.dataset.s)); });
+}
+{
+  const sum = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
+  const at = sum(atomAll, r => r.rows);
+  const sc = (D.MT || []).find(st => st.id === "sc");
+  const xs = sc ? sc.streams.filter(x => x[1] === "Atomic") : [];
+  const miss = xs.filter(x => !x[6]);
+  kpis("akpis", [
+    ["Atomic 数据集", fmt(atomAll.length), `SC 配方 Atomic 组 ${fmt(xs.length)} 个子集，${fmt(miss.length)} 个对不上 VLMDB`],
+    ["conversation 数", big(at), `${fmt(at)} 条 · 占全库 ${(100 * at / S.total).toFixed(1)}%`],
+    ["data_collection", fmt(new Set(atomAll.map(r => r.col)).size), `全库共 ${fmt(S.ncol)} 个`],
+  ]);
+  document.getElementById("atomNote").textContent = `${fmt(atomAll.length)} 个数据集 · ${fmt(at)} 条（全库口径，不是 SC 采样量）`;
+  const agg = (rows, f) => { const m = new Map(); rows.forEach(r => { const k = f(r); const c = m.get(k) || { k, v: 0, n: 0 }; c.v += r.rows; c.n += 1; m.set(k, c); }); return [...m.values()].sort((a, b) => b.v - a.v); };
+  const host = document.getElementById("atomPies");
+  const mk = () => { const el = document.createElement("div"); host.append(el); return el; };
+  renderPie(mk(), "按 prompt 模板类型", `Atomic · 每个数据集抽样第一轮 user 问题`, agg(atomAll, r => r.atom), { full: true });
+  renderPie(mk(), "按数据类型", `Atomic · 由 conv_type 归并`, agg(atomAll, r => r.type), { full: true });
+  const CLS = ["固定 prompt", "模板（含近义改写）", "有限模板池", "自由内容 + 固定输出格式", "自由问题", "未抽到"];
+  const g = new Map();
+  atomAll.forEach(r => {
+    const x = g.get(r.col) || { col: r.col, n: 0, v: 0, cls: new Map(), types: new Map() };
+    x.n += 1; x.v += r.rows;
+    x.cls.set(r.atom, (x.cls.get(r.atom) || 0) + r.rows);
+    x.types.set(r.type, (x.types.get(r.type) || 0) + r.rows);
+    g.set(r.col, x);
+  });
+  const list = [...g.values()].sort((a, b) => b.v - a.v);
+  document.getElementById("atomColNote").textContent = `${fmt(list.length)} 个 data_collection，按 conversation 数排序`;
+  document.getElementById("atomTbl").innerHTML = `<thead><tr><th>data_collection</th><th>按数据类型</th><th>prompt 模板类型</th><th class="num">数据集数</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + list.map(x => `<tr data-a='${esc(JSON.stringify({ bench: "atom", col: x.col }))}' style="cursor:pointer"><td class="mono">${esc(x.col)}</td>`
+      + `<td class="mt">${[...x.types].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} <span class="note">${big(n)}</span>`).join("、")}</td>`
+      + `<td class="mt">${CLS.filter(c => x.cls.get(c)).map(c => `${esc(c)} <span class="note">${Math.round(100 * x.cls.get(c) / x.v)}%</span>`).join("、")}</td>`
+      + `<td class="num">${fmt(x.n)}</td><td class="num">${fmt(x.v)}</td></tr>`).join("")
+    + `</tbody><tfoot><tr><td colspan="3">合计</td><td class="num">${fmt(atomAll.length)}</td><td class="num">${fmt(at)}</td></tr></tfoot>`;
+  document.getElementById("atomTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-a]"); if (tr) jumpTo(JSON.parse(tr.dataset.a)); });
+}
+{
+  const g = new Map();
+  tmplAll.forEach(r => {
+    const k = r.tmpl + "\u0000" + r.col;
+    const x = g.get(k) || { c: r.tmpl, col: r.col, n: 0, v: 0, types: new Map() };
+    x.n += 1; x.v += r.rows;
+    x.types.set(r.type, (x.types.get(r.type) || 0) + r.rows);
+    g.set(k, x);
+  });
+  const order = [...new Set(tmplAll.map(r => r.tmpl))].map(c => [c, [...g.values()].filter(x => x.c === c).reduce((a, x) => a + x.v, 0)]).sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  const list = [...g.values()].sort((a, b) => order.indexOf(a.c) - order.indexOf(b.c) || b.v - a.v);
+  const tt = tmplAll.reduce((a, r) => a + r.rows, 0);
+  const tn = tmplAll.filter(r => !others(r, "tmpl").length);
+  document.getElementById("tmplNote").textContent = `全库 ${fmt(tmplAll.length)} 个数据集 · ${fmt(tt)} 条；其中 ${fmt(tn.length)} 个数据集 · ${fmt(tn.reduce((a, r) => a + r.rows, 0))} 条只被这一类排除`;
+  document.getElementById("tmplTbl").innerHTML = `<thead><tr><th>模板类别</th><th>data_collection</th><th>按数据类型</th><th class="num">数据集数</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + list.map(x => `<tr data-t='${esc(JSON.stringify({ bench: "tmpl", col: x.col }))}' style="cursor:pointer"><td class="nw">${esc(x.c)}</td><td class="mono">${esc(x.col)}</td>`
+      + `<td class="mt">${[...x.types].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} <span class="note">${big(n)}</span>`).join("、")}</td>`
+      + `<td class="num">${fmt(x.n)}</td><td class="num">${fmt(x.v)}</td></tr>`).join("")
+    + `</tbody><tfoot><tr><td colspan="3">合计</td><td class="num">${fmt(tmplAll.length)}</td><td class="num">${fmt(tt)}</td></tr></tfoot>`;
+  document.getElementById("tmplTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-t]"); if (tr) jumpTo(JSON.parse(tr.dataset.t)); });
+  const sum = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
+  const CT = D.CT || [], byName = new Map(R.map(r => [r.name, r]));
+  const ex = CT.filter(c => c.capt), exR = ex.map(c => byName.get(c.name));
+  const newly = exR.filter(r => !others(r, "tmpl").length);
+  document.getElementById("captNote").textContent = `检查 ${fmt(CT.length)} 个 Caption 数据集，${fmt(ex.length)} 个判为模板生成 · ${fmt(sum(ex, c => c.rows))} 条；其中 ${fmt(newly.length)} 个 · ${fmt(sum(newly, r => r.rows))} 条只被这一类排除`;
+  const state = r => { const o = EXCL.filter(([k]) => k !== "tmpl" && r[k]).map(([, l]) => l); return o.length ? `另被排除：${o.map(esc).join("、")}` : r.tmpl ? "只被这一类排除" : "在 PretrainVLM 子集"; };
+  const clip = t => esc(t.length > 180 ? t.slice(0, 179) + "…" : t);
+  document.getElementById("captTbl").innerHTML = `<thead><tr><th>dataset_name</th><th>data_collection</th><th class="num">4-gram 重复率</th><th class="num">去重占比</th><th class="num">最多重复</th><th>结论</th><th>抽样回答 / 说明</th><th>当前状态</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + CT.map(c => `<tr data-c='${esc(JSON.stringify({ q: c.name }))}' style="cursor:pointer"><td class="mono dn">${esc(c.name)}</td><td class="mono">${esc(c.col)}</td>`
+      + `<td class="num${c.a.rec >= D.TH.rec ? " warn" : ""}">${c.a.rec.toFixed(2)}</td><td class="num${c.a.distinct <= D.TH.distinct ? " warn" : ""}">${c.a.distinct.toFixed(2)}</td><td class="num${c.a.top >= D.TH.top ? " warn" : ""}">${c.a.top.toFixed(2)}</td>`
+      + `<td class="vd"${c.capt ? ' style="color:var(--c-legal)"' : ""}>${c.capt ? "排除：" + esc(c.capt) : "保留"}</td>`
+      + `<td class="ex">${c.note ? `<b>${esc(c.note)}</b><br>` : ""}${clip((c.ax[0] || "").replace(/\s+/g, " "))}</td>`
+      + `<td class="mt">${state(byName.get(c.name))}</td><td class="num">${fmt(c.rows)}</td></tr>`).join("")
+    + `</tbody>`;
+  document.getElementById("captTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-c]"); if (tr) jumpTo(JSON.parse(tr.dataset.c)); });
+  const PT = D.PT || [], POOLC = "有限模板池";
+  const pex = PT.filter(c => c.tc === POOLC), pnew = pex.map(c => byName.get(c.name)).filter(r => !others(r, "tmpl").length);
+  document.getElementById("poolNote").textContent = `${fmt(pex.length)} 个数据集判为有限模板池 · ${fmt(sum(pex, c => c.rows))} 条；其中 ${fmt(pnew.length)} 个 · ${fmt(sum(pnew, r => r.rows))} 条只被这一类排除`;
+  document.getElementById("poolTbl").innerHTML = `<thead><tr><th>dataset_name</th><th>data_collection</th><th>数据类型</th><th class="num">抽样数</th><th class="num">不同问题数</th><th class="num">重复率</th><th>结论</th><th>最常见问题（出现次数）</th><th>当前状态</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + PT.map(c => `<tr data-c='${esc(JSON.stringify({ q: c.name }))}' style="cursor:pointer"><td class="mono dn">${esc(c.name)}</td><td class="mono">${esc(c.col)}</td><td>${esc(c.type)}</td>`
+      + `<td class="num">${fmt(c.pool.n)}</td><td class="num">${fmt(c.pool.kinds)}</td><td class="num${c.pool.dup >= D.TH.pool ? " warn" : ""}">${c.pool.dup.toFixed(2)}</td>`
+      + `<td class="vd"${c.tc === POOLC ? ' style="color:var(--c-legal)"' : ""}>${c.tc === POOLC ? "排除" : "保留"}</td>`
+      + `<td class="ex">${c.pool.top.map(([q, n]) => `${clip(q.replace(/\s+/g, " "))} <b>×${n}</b>`).join("<br>")}</td>`
+      + `<td class="mt">${state(byName.get(c.name))}</td><td class="num">${fmt(c.rows)}</td></tr>`).join("")
+    + `</tbody>`;
+  document.getElementById("poolTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-c]"); if (tr) jumpTo(JSON.parse(tr.dataset.c)); });
+}
+function traceTab(all, key, tbl, note) {
+  const g = new Map();
+  all.forEach(r => {
+    const x = g.get(r.col) || { col: r.col, n: 0, v: 0, kinds: new Map(), types: new Map() };
+    x.n += 1; x.v += r.rows;
+    x.kinds.set(r.agent, (x.kinds.get(r.agent) || 0) + 1);
+    x.types.set(r.type, (x.types.get(r.type) || 0) + r.rows);
+    g.set(r.col, x);
+  });
+  const list = [...g.values()].sort((a, b) => b.v - a.v);
+  const at = all.reduce((a, r) => a + r.rows, 0);
+  const ao = all.filter(r => others(r, key).length).length;
+  document.getElementById(note).textContent = `全库 ${fmt(all.length)} 个数据集 · ${fmt(at)} 条（${fmt(ao)} 个数据集与其他排除项重叠）`;
+  document.getElementById(tbl).innerHTML = `<thead><tr><th>data_collection</th><th>标记（数据集数）</th><th>按数据类型</th><th class="num">数据集数</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + list.map(x => `<tr data-a='${esc(JSON.stringify({ bench: key, col: x.col }))}' style="cursor:pointer"><td class="mono">${esc(x.col)}</td>`
+      + `<td class="nw">${[...x.kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} <span class="note">${n}</span>`).join("、")}</td>`
+      + `<td class="mt">${[...x.types].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} <span class="note">${big(n)}</span>`).join("、")}</td>`
+      + `<td class="num">${fmt(x.n)}</td><td class="num">${fmt(x.v)}</td></tr>`).join("")
+    + `</tbody><tfoot><tr><td colspan="3">合计</td><td class="num">${fmt(all.length)}</td><td class="num">${fmt(at)}</td></tr></tfoot>`;
+  document.getElementById(tbl).addEventListener("click", ev => { const tr = ev.target.closest("tr[data-a]"); if (tr) jumpTo(JSON.parse(tr.dataset.a)); });
+}
+traceTab(R.filter(r => r.think), "think", "thinkTbl", "thinkNote");
+traceTab(R.filter(r => r.tool), "tool", "agentTbl", "agentNote");
+{
+  const g = new Map();
+  textAll.forEach(r => {
+    const x = g.get(r.col) || { col: r.col, n: 0, v: 0, types: new Map() };
+    x.n += 1; x.v += r.rows;
+    x.types.set(r.type, (x.types.get(r.type) || 0) + r.rows);
+    g.set(r.col, x);
+  });
+  const list = [...g.values()].sort((a, b) => b.v - a.v);
+  const tt = textAll.reduce((a, r) => a + r.rows, 0);
+  document.getElementById("textNote").textContent = `全库 ${fmt(textAll.length)} 个数据集 · ${fmt(tt)} 条`;
+  document.getElementById("textTbl").innerHTML = `<thead><tr><th>data_collection</th><th>按数据类型</th><th class="num">数据集数</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + list.map(x => `<tr data-t='${esc(JSON.stringify({ bench: "text", col: x.col }))}' style="cursor:pointer"><td class="mono">${esc(x.col)}</td>`
+      + `<td class="mt">${[...x.types].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} <span class="note">${big(n)}</span>`).join("、")}</td>`
+      + `<td class="num">${fmt(x.n)}</td><td class="num">${fmt(x.v)}</td></tr>`).join("")
+    + `</tbody><tfoot><tr><td colspan="2">合计</td><td class="num">${fmt(textAll.length)}</td><td class="num">${fmt(tt)}</td></tr></tfoot>`;
+  document.getElementById("textTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-t]"); if (tr) jumpTo(JSON.parse(tr.dataset.t)); });
+}
+{
+  const fam = new Map();
+  R.filter(r => r.fam).forEach(r => {
+    const k = r.col + "\u0000" + r.fam;
+    const x = fam.get(k) || { fam: r.fam, col: r.col, kept: "", members: [], n: 0, v: 0 };
+    x.members.push(r);
+    if (r.famst === "kept") x.kept = r.name;
+    if (r.dup) { x.n += 1; x.v += r.rows; }
+    fam.set(k, x);
+  });
+  const list = [...fam.values()].filter(x => x.n).sort((a, b) => b.v - a.v);
+  const dt = dupAll.reduce((a, r) => a + r.rows, 0);
+  const sfx = (x, n) => n.slice(x.fam.length) || "（无后缀）";
+  document.getElementById("dupNote").textContent = `全库 ${fmt(list.length)} 个家族 · ${fmt(dupAll.length)} 个旧版本 · ${fmt(dt)} 条`;
+  document.getElementById("dupTbl").innerHTML = `<thead><tr><th>数据集家族</th><th>data_collection</th><th>保留的版本</th><th>排除的版本</th><th class="num">排除的条数</th></tr></thead><tbody>`
+    + list.map(x => `<tr data-d='${esc(JSON.stringify({ col: x.col, q: x.fam }))}' style="cursor:pointer"><td class="mono dn">${esc(x.fam)}</td><td class="mono">${esc(x.col)}</td>`
+      + `<td class="mono nw">${esc(sfx(x, x.kept))} <span class="note">${big(x.members.find(m => m.name === x.kept).rows)}</span></td>`
+      + `<td class="vl">${x.members.filter(m => m.dup).sort((a, b) => a.name.localeCompare(b.name)).map(m => `<div>${esc(sfx(x, m.name))}${m.famst === "failed" ? "（quality_failed）" : ""} <span class="note">${big(m.rows)}</span></div>`).join("")}</td>`
+      + `<td class="num">${fmt(x.v)}</td></tr>`).join("")
+    + `</tbody><tfoot><tr><td colspan="4">合计 ${fmt(list.length)} 个家族</td><td class="num">${fmt(dt)}</td></tr></tfoot>`;
+  document.getElementById("dupTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-d]"); if (tr) jumpTo(JSON.parse(tr.dataset.d)); });
+  const dq = R.filter(r => r.famst === "distinct").sort((a, b) => b.rows - a.rows);
+  document.getElementById("dupqNote").textContent = `${fmt(dq.length)} 个数据集 · ${fmt(dq.reduce((a, r) => a + r.rows, 0))} 条`;
+  document.getElementById("dupqTbl").innerHTML = `<thead><tr><th>dataset_name</th><th>数据类型</th><th>保留版本</th><th class="num">media_key 重合</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + dq.map(r => `<tr><td class="mono dn">${esc(r.name)}</td><td class="nw">${esc(r.type)}</td><td class="mono dn">${esc(r.dupk)}</td><td class="num">${(100 * r.dupov).toFixed(0)}%</td><td class="num">${fmt(r.rows)}</td></tr>`).join("") + "</tbody>";
+  document.getElementById("dupqCard").hidden = !dq.length;
+}
+{
+  const g = new Map();
+  benchRows.forEach(r => { const k = r.bench + "\u0000" + r.col; const x = g.get(k) || { b: r.bench, col: r.col, w: r.benchw, n: 0, v: 0 }; x.n += 1; x.v += r.rows; g.set(k, x); });
+  const list = [...g.values()].sort((a, b) => b.v - a.v);
+  const bt = benchRows.reduce((a, r) => a + r.rows, 0);
+  const bo = benchRows.filter(r => others(r, "bench").length).length;
+  document.getElementById("benchNote").textContent = `${fmt(benchRows.length)} 个数据集 · ${fmt(bt)} 条（${fmt(bo)} 个数据集与其他排除项重叠）`;
+  document.getElementById("benchTbl").innerHTML = `<thead><tr><th>针对的 benchmark</th><th>data_collection</th><th>判定依据</th><th class="num">数据集数</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + list.map(x => `<tr data-b='${esc(JSON.stringify({ bench: "yes", col: x.col }))}' style="cursor:pointer"><td>${esc(x.b)}</td><td class="mono">${esc(x.col)}</td><td class="mono mt">${esc(x.w)}</td><td class="num">${fmt(x.n)}</td><td class="num">${fmt(x.v)}</td></tr>`).join("")
+    + `</tbody><tfoot><tr><td colspan="3">合计</td><td class="num">${fmt(benchRows.length)}</td><td class="num">${fmt(bt)}</td></tr></tfoot>`;
+  document.getElementById("benchTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-b]"); if (tr) jumpTo(JSON.parse(tr.dataset.b)); });
+}
+{
+  const V = D.V || [], byName = new Map(R.map(r => [r.name, r]));
+  const VERD = { exclude: ["排除（同源训练集）", "var(--c-legal)"], pending: ["待定，暂未排除", "var(--c-un)"], keep: ["不算 benchmark 数据", "var(--ink-2)"] };
+  const state = r => { const o = EXCL.filter(([k]) => r[k]).map(([, l]) => l); return o.length ? `已排除：${o.map(esc).join("、")}` : "在 PretrainVLM 子集"; };
+  const cnt = v => V.filter(x => x.verdict === v).length;
+  document.getElementById("srcNote").textContent = `${fmt(V.length)} 个数据集：排除 ${cnt("exclude")} · 待定 ${cnt("pending")} · 不算 benchmark 数据 ${cnt("keep")}；${fmt(V.filter(x => x.shan > 0).length)} 个数据集含与 benchmark 字节相同的媒体`;
+  document.getElementById("srcTbl").innerHTML = `<thead><tr><th>dataset_name</th><th>对比的 benchmark</th><th>依据</th><th class="num">字节相同的媒体</th><th>结论</th><th>当前状态</th><th class="num">conversation 数</th></tr></thead><tbody>`
+    + V.map(x => `<tr data-v='${esc(JSON.stringify({ q: x.name }))}' style="cursor:pointer"><td class="mono dn">${esc(x.name)}</td><td class="mono">${x.bench.map(esc).join("<br>")}</td><td class="mt">${esc(x.basis)}</td>`
+      + `<td class="num${x.shan ? " warn" : ""}">${esc(x.sha)}</td><td class="nw" style="color:${VERD[x.verdict][1]}">${esc(VERD[x.verdict][0])}</td><td class="mt">${state(byName.get(x.name))}</td><td class="num">${fmt(x.rows)}</td></tr>`).join("")
+    + `</tbody>`;
+  document.getElementById("srcTbl").addEventListener("click", ev => { const tr = ev.target.closest("tr[data-v]"); if (tr) jumpTo(JSON.parse(tr.dataset.v)); });
+}
+
+
+
+const TYPES = D.T.map(t => t.type);
+let curT = "全部", curM = "", curC = "", curO = "", curB = "", q = "", tAll = false;
+const filters = document.getElementById("filters");
+const colNames = D.C.map(c => c.col).sort();
+const owners = [...new Set(R.map(r => r.owner))].sort();
+const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
+filters.innerHTML = ["全部", ...TYPES].map(c => `<button type="button" data-c="${esc(c)}" aria-pressed="${c === curT}">${esc(c)}</button>`).join("")
+  + `<select id="msel" class="sel" aria-label="media_type">${opt("", "全部 media_type")}${CATS.map(c => opt(c[0], c[0])).join("")}</select>`
+  + `<select id="osel" class="sel" aria-label="ingested_by">${opt("", "全部 ingested_by")}${owners.map(o => opt(o, o)).join("")}</select>`
+  + `<select id="bsel" class="sel" aria-label="排除项">${opt("", "全部（含排除项）")}${opt("no", "去掉所有排除项")}${opt("gen", "只看生成相关能力（Gen）")}${opt("spec", "只看专项能力")}${opt("tmpl", "只看模板数据")}${opt("atom", "只看 Midtrain Atomic")}${opt("think", "只看 thinking trace")}${opt("tool", "只看 agentic trace")}${opt("text", "只看 text only")}${opt("yes", "只看面向 benchmark")}${opt("dup", "只看重复版本")}</select>`
+  + `<select id="csel" class="sel" aria-label="data_collection">${opt("", "全部 data_collection")}${colNames.map(c => opt(c, c)).join("")}</select>`
+  + `<input id="q" type="search" placeholder="搜索数据集名" aria-label="搜索数据集名">`;
+function setType(t) {
+  curT = t;
+  filters.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.c === t)));
+}
+filters.addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-c]"); if (!b) return;
+  setType(b.dataset.c); renderTable();
+});
+const csel = document.getElementById("csel"), msel = document.getElementById("msel"), osel = document.getElementById("osel");
+csel.addEventListener("change", () => { curC = csel.value; renderTable(); });
+msel.addEventListener("change", () => { curM = msel.value; renderTable(); });
+osel.addEventListener("change", () => { curO = osel.value; renderTable(); });
+const bsel = document.getElementById("bsel");
+bsel.addEventListener("change", () => { curB = bsel.value; renderTable(); });
+document.getElementById("q").addEventListener("input", ev => { q = ev.target.value.trim().toLowerCase(); renderTable(); });
+const pageBar = document.getElementById("pageTabs");
+function showPage(id) {
+  pageBar.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.pg === id)));
+  document.querySelectorAll(".page").forEach(p => { p.hidden = p.dataset.pg !== id; });
+  history.replaceState(null, "", "#" + id);
+}
+pageBar.addEventListener("click", ev => { const b = ev.target.closest("button[data-pg]"); if (b) showPage(b.dataset.pg); });
+if (["#pvl", "#pvlopt", "#mid", "#atom", "#datasets", "#gen", "#spec", "#tmpl", "#think", "#agent", "#text", "#bench", "#dup", "#lost"].includes(location.hash)) showPage(location.hash.slice(1));
+function jumpTo(f) {
+  setType(f.type || "全部");
+  curM = f.media || ""; msel.value = curM;
+  curO = f.owner || ""; osel.value = curO;
+  curC = f.col || ""; csel.value = curC;
+  curB = f.bench || ""; bsel.value = curB;
+  q = (f.q || "").toLowerCase(); document.getElementById("q").value = f.q || "";
+  tAll = false; renderTable();
+  showPage("datasets");
+  window.scrollTo({ top: document.getElementById("pageTabs").offsetTop - 8 });
+}
+
+function renderTable() {
+  const rows = R.filter(r => (curT === "全部" || r.type === curT) && (!curM || r.media === curM) && (!curO || r.owner === curO) && (!curC || r.col === curC) && (!curB || (curB === "no" ? !excluded(r) : !!r[curB === "yes" ? "bench" : curB])) && (!q || r.name.toLowerCase().includes(q)));
+  const head = `<thead><tr><th>dataset_name</th><th>数据类型</th><th>conv_type</th><th>data_collection</th><th>media_type</th><th>ingested_by</th><th class="num">conversation 数</th><th class="num">fragment 数</th><th>fragment_ids</th><th>连续</th></tr></thead>`;
+  const body = rows.length ? rows.slice(0, tAll ? rows.length : 100).map(r => `<tr><td class="mono dn">${esc(r.name)}${r.status !== "ingestion_complete" ? `<span class="badge">${esc(r.status)}</span>` : ""}${r.gen ? `<span class="badge" style="border-color:var(--c-un);color:var(--c-un)">gen: ${esc(r.gen)}</span>` : ""}${r.spec ? `<span class="badge" style="border-color:var(--c-mid);color:var(--c-mid)">spec: ${esc(r.spec)}</span>` : ""}${r.atom ? `<span class="badge" style="border-color:var(--c-no);color:var(--c-no)">atomic: ${esc(r.atom)}</span>` : ""}${r.tmpl ? `<span class="badge" style="border-color:var(--c-legal);color:var(--c-legal)">模板: ${esc(r.tmpl)}</span>` : ""}${r.agent ? `<span class="badge" style="border-color:var(--c-pre);color:var(--c-pre)">trace: ${esc(r.agent)} ${esc(r.agentr)}</span>` : ""}${r.text ? `<span class="badge" style="border-color:var(--muted);color:var(--muted)">text only</span>` : ""}${r.bench ? `<span class="badge" style="border-color:var(--c-legal);color:var(--c-legal)">bench: ${esc(r.bench)}</span>` : ""}${r.dup ? `<span class="badge" style="border-color:var(--ink-2);color:var(--ink-2)">dup: ${esc(r.dup)}</span>` : ""}</td>`
+    + `<td class="nw">${esc(r.type)}</td><td>${esc(r.ctype)}</td><td class="mono dn">${esc(r.col)}</td>`
+    + `<td><span class="tag"><i class="sw" style="background:${COLOR[r.media] || "var(--c-no)"}"></i>${esc(r.media)}</span></td><td class="mono">${esc(r.owner)}</td>`
+    + `<td class="num">${fmt(r.rows)}</td><td class="num">${fmt(r.nf)}</td><td class="mono fi">${esc(r.ids)}</td><td>${r.nseg === 1 ? "是" : `<span class="warn">否（${r.nseg} 段）</span>`}</td></tr>`).join("")
+    : `<tr><td colspan="10" class="empty">没有匹配的数据集</td></tr>`;
+  const mb = document.getElementById("tmore");
+  mb.hidden = rows.length <= 100;
+  mb.textContent = tAll ? "只看前 100" : `展开全部 ${fmt(rows.length)} 个`;
+  const tot = rows.reduce((a, r) => a + r.rows, 0), tf = rows.reduce((a, r) => a + r.nf, 0);
+  document.getElementById("tbl").innerHTML = head + `<tbody>${body}</tbody><tfoot><tr><td colspan="6">${rows.length} 个数据集</td><td class="num">${fmt(tot)}</td><td class="num">${fmt(tf)}</td><td colspan="2"></td></tr></tfoot>`;
+}
+renderTable();
+document.getElementById("tmore").addEventListener("click", () => { tAll = !tAll; renderTable(); });
+
+
+{
+  const lost = D.N.filter(x => !x.bench), kept = D.N.filter(x => x.bench);
+  const tbl = xs => `<thead><tr><th>dataset_name</th><th>data_collection</th><th>ingestion_status</th></tr></thead><tbody>`
+    + xs.map(x => `<tr><td class="mono">${esc(x.name)}</td><td class="mono">${esc(x.col)}</td><td>${esc(x.status)}</td></tr>`).join("") + "</tbody>";
+  const byStatus = xs => [...xs.reduce((m, x) => m.set(x.status, (m.get(x.status) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join("、");
+  document.getElementById("ntbl").innerHTML = lost.length ? tbl(lost) : `<tbody><tr><td class="empty">没有</td></tr></tbody>`;
+  document.getElementById("lostNote").textContent = lost.length ? `${fmt(lost.length)} 个数据集 · ${byStatus(lost)}` : "没有";
+  document.getElementById("nbtbl").innerHTML = tbl(kept);
+  document.getElementById("nbNote").textContent = `${fmt(kept.length)} 个数据集 · ${byStatus(kept)}`;
+  document.getElementById("nbCard").hidden = !kept.length;
+}
+}
+</script>
+</body>
+</html>

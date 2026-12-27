@@ -1,0 +1,53 @@
+<h2 id="fork"><span class="en">7. Results at 59B</span><span class="zh">7. 59B 上的结果</span></h2>
+
+<div class="callout rem">
+<p class="en"><span class="ct">Background (The target).</span> The target is a finished training run of a 59B model: 48 layers (layer 1 dense, layers 2-48 mixtures of 512 experts with 16 experts per token), hidden size 2048, 58.81 B parameters, 97,330 steps of 33,554,432 tokens, trained by distillation with the loss of Eq. (7). Its learning rate falls linearly from 7.9e-3 to 7.9e-5, without warm-up. We fork the run from a kept checkpoint and switch the loop on; each such fork is called an arm. An arm reads the same data in the same order as the run, so the arm minus the run at the same step is a paired difference of 10-step means. A plain model in our code reproduces the run: its 10-step mean CE at step 82,010 (84.26 % of the run) is 0.901235 against 0.901237.</p>
+<p class="zh"><span class="ct">Background（目标模型）。</span>目标是一次已经完成的 59B 模型训练：48 层（layer 1 是 dense 层，layers 2-48 是 512 个 experts 的 mixture，每个 token 用 16 个 experts），hidden size 2048，58.81 B 参数，共 97,330 步，每步 33,554,432 个 token，按式 (7) 的 loss 做蒸馏训练。学习率从 7.9e-3 线性下降到 7.9e-5，没有 warm-up。我们从保留下来的 checkpoint 分出一个分支并打开 loop；每个这样的分支在英文版里叫作 arm。分支读取的数据及其顺序与原训练相同，所以同一步上「分支减原训练」是 10 步均值的成对差。用我们的代码跑 plain model 可以复现原训练：step 82,010（训练的 84.26 %）处的 10 步平均 CE 是 0.901235，原训练是 0.901237。</p>
+</div>
+
+<p class="en">What does the run do by itself? Over its last 15.75 %, which is 15,330 steps, the run lowers its CE by 0.0287 (means of 1,000 steps: from 0.902525 to 0.873819) and its in-run validation CE by 0.0396, from 1.039774 at step 82,000 (84.25 %) to 1.000129 at step 97,000 (99.66 %). Single validation readings scatter by about 0.01, so one reading is not a result. This is the scale against which a late gain should be read.</p>
+<p class="zh">原训练自己能做到什么？在最后的 15.75 %，也就是 15,330 步里，原训练的 CE 下降 0.0287（1,000 步均值：从 0.902525 到 0.873819），训练中的 validation CE 下降 0.0396，从 step 82,000（84.25 %）处的 1.039774 到 step 97,000（99.66 %）处的 1.000129。单次 validation 读数的波动约为 0.01，所以一次读数不能算结果。晚切换的 gain 应当对照这个尺度来读。</p>
+
+<h3><span class="en">7.1 An early switch, at 14.38 % of the run</span><span class="zh">7.1 早切换：训练的 14.38 % 处</span></h3>
+
+<p class="en">A fork at step 14,000 (14.38 % of the run) was trained for 280 steps and then stopped; we keep it as the measurement of an early switch. With layers 1-48 (48 of 48) × 2 passes and one set of attention parameters, \(\Delta\mathrm{CE}\) is +0.0075 in the first 10-step row, crosses zero after about 26 steps and is −0.0160 at 280 steps after the switch (step 14,280, 14.67 %), where the difference in training loss is −0.0142 and in KL −0.0136. An arm with layers 1-48 (48 of 48) × 3 passes and the recipe ran for 90 steps: +0.0142 in the first row, zero after about 45 steps, −0.0030 at 90 steps (step 14,090, 14.48 %). On the very first step after the switch (step 14,001, 14.39 %) the CE was 0.0039 above the run with 2 passes and 0.0166 above it with 3 passes.</p>
+<p class="zh">在 step 14,000（训练的 14.38 %）处做的分支训练了 280 步后停止；我们把它留作早切换的测量。用 layers 1-48 (48 of 48) × 2 次 loop、共用一套 attention 参数时，\(\Delta\mathrm{CE}\) 在第一个 10 步行里是 +0.0075，约 26 步后过零，切换后 280 步（step 14,280，14.67 %）时是 −0.0160，此时训练 loss 的差是 −0.0142，KL 的差是 −0.0136。用 layers 1-48 (48 of 48) × 3 次 loop 和 recipe 的分支跑了 90 步：第一行 +0.0142，约 45 步后过零，90 步（step 14,090，14.48 %）时是 −0.0030。切换后的第一步（step 14,001，14.39 %）上，2 次 loop 时 CE 比原训练高 0.0039，3 次 loop 时高 0.0166。</p>
+
+[[tv:fork14|The full series of the fork at 14.38 %|14.38 % 处分支的完整序列]]
+
+<h3><span class="en">7.2 A late switch, at 84.25 % of the run</span><span class="zh">7.2 晚切换：训练的 84.25 % 处</span></h3>
+
+<div class="sn en">A logged row is the mean of the 10 steps that end at its step. “At 500 steps” means the row that ends 500 steps after the switch.</div>
+<div class="sn zh">一个记录行是截止到该步的 10 步的均值。「500 步时」指的是切换后第 500 步结束的那一行。</div>
+
+<p class="en">At step 82,000 (84.25 % of the run) the learning rate is 1.31e-3, which is 0.166 of its peak. The arm with layers 1-48 (48 of 48) × 3 passes and the recipe is running. Its \(\Delta\mathrm{CE}\) is +0.0051 in the first row, reaches zero at about 190 steps after the switch, and is −0.0058 at 500 steps (step 82,500, 84.76 %), where the CE is 0.89338 against 0.89920, the difference in training loss is −0.0042 and in KL −0.0036. So after 500 steps, which is 0.51 % of the run and 3.3 % of the steps that remained at the switch, the arm holds 0.0058 nats of CE. The result is small so far and still growing. It grows more slowly than it did: \(\Delta\mathrm{CE}\) fell by 0.0022 between 200 and 300 steps, by 0.0020 between 300 and 400, and by 0.0014 between 400 and 500 (differences of the unrounded rows).</p>
+<p class="zh">在 step 82,000（训练的 84.25 %）处，学习率是 1.31e-3，为峰值的 0.166。用 layers 1-48 (48 of 48) × 3 次 loop 和 recipe 的分支正在训练。它的 \(\Delta\mathrm{CE}\) 在第一行是 +0.0051，切换后约 190 步时降到零，500 步（step 82,500，84.76 %）时是 −0.0058，此时 CE 是 0.89338，原训练是 0.89920，训练 loss 的差是 −0.0042，KL 的差是 −0.0036。所以在 500 步之后（占整段训练的 0.51 %，占切换时剩余步数的 3.3 %），这个分支拿到了 0.0058 nats 的 CE。这个结果目前还小，并且还在增长。但它增长得比之前慢：\(\Delta\mathrm{CE}\) 在 200 到 300 步之间下降 0.0022，300 到 400 步之间下降 0.0020，400 到 500 步之间下降 0.0014（按未舍入的行相减）。</p>
+
+<p class="en">An arm with layers 1-48 (48 of 48) × 2 passes and one set of attention parameters was stopped after 120 steps (step 82,120, 84.37 %) at +0.0010; it had not crossed zero.</p>
+<p class="zh">用 layers 1-48 (48 of 48) × 2 次 loop、共用一套 attention 参数的分支在 120 步后（step 82,120，84.37 %）停止，当时是 +0.0010；它还没有过零。</p>
+
+<figure id="F6">
+<div class="ctl">
+<span class="en">Difference in:</span><span class="zh">差值取自：</span>
+<div class="seg" data-fig="fig-fork84" role="group" aria-label="metric"><button type="button" data-spec="fork84.ce" class="on" aria-pressed="true">CE</button><button type="button" data-spec="fork84.tr" aria-pressed="false">Training loss</button><button type="button" data-spec="fork84.kl" aria-pressed="false">KL</button></div>
+</div>
+[[fig:fork84:fork84.ce]]
+<figcaption><span class="en"><b>Figure 6.</b> The fork of the 59B run at step 82,000 (84.25 % of the run): the arm minus the run at the same step, against steps after the switch. What to see: the loss is above the run at the switch, comes back to it at about 190 steps, and keeps falling; at 500 steps the curve still falls, with a smaller slope than between 200 and 400 steps. The row at step 82,310 (84.57 %) is left out because it holds only 5 steps after a restart.</span><span class="zh"><b>图 6.</b> 59B 训练在 step 82,000（训练的 84.25 %）处的分支：同一步上分支减原训练，横轴是切换后的步数。要看的是：切换时 loss 高于原训练，约 190 步时回到原训练的水平，之后继续下降；到 500 步时曲线仍在下降，斜率比 200 到 400 步之间小。step 82,310（84.57 %）那一行没有画，因为它只含重启后的 5 步。</span></figcaption>
+[[tv:fork84|The full series of the fork at 84.25 %|84.25 % 处分支的完整序列]]
+</figure>
+
+<div class="callout rem">
+<p class="en"><span class="ct">Remark 5 (What these numbers are, and are not).</span> Every fork number is a difference of training loss terms on the training stream. No validation reading of a looped arm exists yet; the first is due at step 83,000 (85.28 %). The one-pass twin was run on the 59B for 10 steps only, as a check of property 1, so the fork's gain is not net of the read structure; on the ladder the twin is worth 0.001 to 0.004 at a late switch. Each arm is one run. The scatter of the paired difference was not measured: we know only that single 10-step rows of the run scatter by about 0.002 around their trend. The series on this page stop at 500 steps after the switch; the arm has trained on since.</p>
+<p class="zh"><span class="ct">Remark 5（这些数字是什么，不是什么）。</span>分支的每个数字都是训练数据流上训练 loss 各项的差。带 loop 的分支目前还没有 validation 读数；第一次读数要到 step 83,000（85.28 %）。one-pass twin 在 59B 上只跑了 10 步，用来检验性质 1，所以分支的 gain 没有扣除 read 结构的贡献；在 ladder 上，晚切换时 twin 值 0.001 到 0.004。每个分支只有一次运行。成对差自身的波动没有测量：我们只知道原训练的单个 10 步行围绕其趋势波动约 0.002。本页的序列截止到切换后 500 步；那之后分支还在继续训练。</p>
+</div>
+
+<h3><span class="en">7.3 Is it the same course everywhere?</span><span class="zh">7.3 各处的过程都一样吗？</span></h3>
+
+<p class="en">Figure 7 puts three switches on one axis of steps after the switch: the 24-layer model with layers 1-24 (24 of 24) switched at 73.8 % of its run, and the 59B with layers 1-48 (48 of 48) switched at 14.38 % and at 84.25 %. All three follow the same course. The loss jumps up at the switch, falls back, and crosses below the reference. The speed differs widely: the crossing comes after about 26 to 31 steps on the 24-layer model, after about 26 to 45 steps on the 59B at 14.38 %, and after about 190 steps on the 59B at 84.25 %.</p>
+<p class="zh">图 7 把三次切换放在同一个「切换后步数」的横轴上：24 层模型（layers 1-24 (24 of 24)）在其训练的 73.8 % 处切换，59B（layers 1-48 (48 of 48)）在 14.38 % 和 84.25 % 处切换。三者走的是同一个过程。切换时 loss 向上跳，然后回落，再穿到参照之下。速度相差很大：24 层模型约 26 到 31 步后过零，59B 在 14.38 % 处约 26 到 45 步后过零，59B 在 84.25 % 处约 190 步后过零。</p>
+
+<figure class="wide" id="F7">
+[[fig:three:three]]
+<figcaption><span class="en"><b>Figure 7.</b> The first 500 steps after the switch in three settings, on one x-axis and one y-scale: \(\Delta\mathrm{CE}\) on the training stream against the reference at the same step. Here a colour is the number of passes of an arm or row. What to see: the same shape in every panel, and how flat panel (c) is on the scale of the other two. The standard start on the 24-layer model (layers 1-24 (24 of 24) × 3 passes), not drawn, is 0.309 above the plain model in its first row.</span><span class="zh"><b>图 7.</b> 三种情形下切换后的前 500 步，共用一个横轴和一个纵轴刻度：训练数据流上相对同一步参照的 \(\Delta\mathrm{CE}\)。这里颜色表示一个分支或一行的 loop 次数。要看的是：每一格的形状相同，以及在另外两格的刻度下 (c) 格有多平。24 层模型上的 standard start（layers 1-24 (24 of 24) × 3 次 loop）没有画出，它在第一行比 plain model 高 0.309。</span></figcaption>
+[[tv:ladder_window|Table view: the 24-layer rows, means over windows of steps after the switch|表格视图：24 层各行在切换后各步数窗口内的均值]]
+</figure>

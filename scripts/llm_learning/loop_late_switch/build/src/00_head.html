@@ -1,0 +1,30 @@
+<header class="top">
+<h1 class="en">Looping a Trained Transformer: What Does a Late Switch Buy?</h1>
+<h1 class="zh">给训练好的 Transformer 加 loop：晚切换能换来什么？</h1>
+
+<p class="status en"><b>Working draft</b>, 2026-12-02. The 59B run with the loop is still training; its series on this page stop at 500 steps after the switch. There is no validation reading and no downstream evaluation of a looped 59B model yet. The references are not complete.</p>
+<p class="status zh"><b>工作草稿</b>，2026-12-02。带 loop 的 59B 训练还在进行；本页中它的序列截止到切换后 500 步。带 loop 的 59B 模型目前没有 validation 读数，也没有下游评测。参考文献不完整。</p>
+
+<p class="lede en">We take a trained language model, let a range of its layers run two or three times inside one forward pass, and keep training. On small models this lowers the validation loss at the end of training by 0.028 to 0.048 nats, even when the loop is switched on at 75 % of the run. On a 59B model, switched on at 84.25 % of its run, the looped arm is 0.0058 nats below the reference in training CE after 500 steps; it is still falling, more slowly than before. How should the passes be joined so that the trained model survives the switch? What does a pass cost? And why is a late switch slow?</p>
+<p class="lede zh">我们取一个训练好的语言模型，让其中一段 layers 在一次前向里运行两次或三次，然后接着训练。在小模型上，即使到训练的 75 % 才打开 loop，训练末尾的 validation loss 也降低 0.028 到 0.048 nats。在 59B 模型上，在训练的 84.25 % 处打开 loop，500 步之后带 loop 的分支的训练 CE 比参照低 0.0058 nats；它还在下降，但比之前慢。各次 loop 该怎样接在一起，才能让训练好的模型在切换时不被破坏？一次 loop 的代价是多少？为什么晚切换会慢？</p>
+
+<nav class="toc" aria-label="Contents">
+<b class="en">Contents</b><b class="zh">目录</b>
+<ol>
+<li><a href="#overview"><span class="en">Overview</span><span class="zh">概览</span></a></li>
+<li><a href="#simplest"><span class="en">The simplest case</span><span class="zh">最简情形</span></a></li>
+<li><a href="#method"><span class="en">Method</span><span class="zh">方法</span></a></li>
+<li><a href="#iteration"><span class="en">Is the loop an iteration?</span><span class="zh">loop 核心思想</span></a></li>
+<li><a href="#ladder"><span class="en">Results on small models</span><span class="zh">小模型上的结果</span></a></li>
+<li><a href="#fork"><span class="en">Results at 59B</span><span class="zh">59B 上的结果</span></a></li>
+<li><a href="#cost"><span class="en">Cost</span><span class="zh">代价</span></a></li>
+<li><a href="#gates"><span class="en">What do the gates do?</span><span class="zh">gate 在做什么？</span></a></li>
+<li><a href="#slow"><span class="en">Why is a late switch slow?</span><span class="zh">为什么晚切换会慢？</span></a></li>
+<li><a href="#note"><span class="en">An engineering note</span><span class="zh">一条工程备注</span></a></li>
+<li><a href="#related"><span class="en">Relation to other methods</span><span class="zh">与其他方法的关系</span></a></li>
+<li><a href="#open"><span class="en">Limits and open questions</span><span class="zh">局限与未解问题</span></a></li>
+<li><a href="#appendix"><span class="en">Appendix: recipe, notation, derivations, references</span><span class="zh">附录：recipe、记号、推导、参考文献</span></a></li>
+</ol>
+</nav>
+</header>
+<main>

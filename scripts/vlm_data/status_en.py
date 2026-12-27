@@ -1,0 +1,388 @@
+TOKEN_PAIRS = [
+    ("`<br>${fmt(d.c)} 条 conversation · 平均每条 ${fmt(Math.round(d.v / d.c))} token`", "`<br>${fmt(d.c)} conversations · ${fmt(Math.round(d.v / d.c))} tokens each on average`"),
+    ("> Token 预估</label>", "> Token estimate</label>"),
+    ('optRows, "PretrainVLM 可选", true);', 'optRows, "PretrainVLM optional", true);'),
+    ('pvlRows, "PretrainVLM 子集", false);', 'pvlRows, "PretrainVLM subset", false);'),
+    ('["Token 总数", big(T), `平均每条 ${fmt(Math.round(T / C))} · 超过 16K 的约 ${(100 * over / C).toFixed(2)}%`]',
+     '["Total tokens", big(T), `${fmt(Math.round(T / C))} per conversation on average · about ${(100 * over / C).toFixed(2)}% over 16K`]'),
+    ('["文本（含 chat 模板）", big(part(0))', '["Text (incl. chat template)", big(part(0))'),
+    ('["图像", big(part(1))', '["Image", big(part(1))'),
+    ('["视频", big(part(2) + part(3)), `${pct(part(2) + part(3))} · 其中时间戳和分隔 ${big(part(3))}`]',
+     '["Video", big(part(2) + part(3)), `${pct(part(2) + part(3))} · incl. ${big(part(3))} timestamps and separators`]'),
+    ("`其中 thinking ${big(TH)}，去掉后约 ${big(T - TH)}。`", "`Thinking accounts for ${big(TH)}; without it, about ${big(T - TH)}. `"),
+    ("`<p class=\"note toknote\">${label}：${fmt(rows.filter(r => r.tk).length)} 个数据集、${big(C)} 条 conversation 的估算，按 C4 Super 当前训练设置：tokenizer 和 chat template 与训练一致（Qwen 词表 + 视觉 token + 新增的 &lt;audio_start&gt; / &lt;audio_pad&gt; / &lt;audio_end&gt;）；图像 32×32 像素 = 1 token；视频 4 fps 抽帧、每 2 帧 1 组，每组带一个时间戳；每条 conversation 的图像、视频各最多 8,192 token。${thinkNote}视频音轨目前不转 audio token，打开的话再加 ${big(SND)}。如果图像、视频都按原尺寸不封顶（per_item），总数是 ${big(TB)}。</p>`",
+     "`<p class=\"note toknote\">${label}: estimate for ${fmt(rows.filter(r => r.tk).length)} datasets and ${big(C)} conversations under the current C4 Super training settings. The tokenizer and chat template match training (Qwen vocabulary + vision tokens + the new &lt;audio_start&gt; / &lt;audio_pad&gt; / &lt;audio_end&gt;); an image costs 1 token per 32×32 pixels; video is sampled at 4 fps, 2 frames per group, each group with a timestamp; each conversation gets at most 8,192 image tokens and 8,192 video tokens. ${thinkNote}Video soundtracks are not turned into audio tokens today; turning them on would add ${big(SND)}. With images and videos at full size and no cap (per_item), the total is ${big(TB)}.</p>`"),
+]
+
+MID_PAIRS = [
+    ("Cosmos4 Ultra midtrain（<code>pre_exp031_101</code>，Xuan Li）SC / LC 两个阶段实际用的数据配方，取自 MIS 集群上的 recipe_cache_manifest 和 Inventory 11/30 表格快照。采样量 = 子集条数 × epoch 权重（manifest 的 weight），单位是 conversation，不是 token。SC 只有 cascade2 按 16K token 过滤，其余子集靠 offline pack 的 16K 上下文预算剔除超长样本；LC 的 replay 是 SC 的全部子集（cascade2 除外）统一降采样后回放，量定为长上下文数据的 50%。",
+     "The data recipes actually used in the two stages (SC / LC) of the Cosmos4 Ultra midtrain (<code>pre_exp031_101</code>, Xuan Li), read from the recipe_cache_manifest files on the MIS cluster and the Inventory 11/30 sheet snapshot. Draws = subset rows × epoch weight (the manifest weight), counted in conversations, not tokens. In SC only cascade2 is filtered to 16K tokens; other subsets drop over-long samples through the 16K context budget of the offline packs. LC replay is every SC subset except cascade2, uniformly downsampled, sized at 50% of the long-context data."),
+    ("<h2>Short context（SC）</h2>", "<h2>Short context (SC)</h2>"),
+    ("<h2>Long context（LC）</h2>", "<h2>Long context (LC)</h2>"),
+    ("<h2>和 PretrainVLM 子集的重合</h2>", "<h2>Overlap with the PretrainVLM subset</h2>"),
+    ("manifest 的子集按 dataset_name 对到 VLMDB：先精确匹配，再去掉 _0825 / _0611 等日期后缀和 valley_stage 前缀后找唯一匹配。音频数据、perceptionbench25、PCB AOI 缺陷检测等不在 VLMDB v1.1 的子集对不上。表里按 PretrainVLM 子集的 data_collection 列出被 SC / LC 用到的数据集数和采样量。",
+     "Manifest subsets are matched to VLMDB by dataset_name: exact match first, then a unique match after stripping date suffixes such as _0825 / _0611 and valley_stage prefixes. Subsets not in VLMDB v1.1 (audio, perceptionbench25, PCB AOI defect detection, etc.) do not match. The table lists, per data_collection of the PretrainVLM subset, how many datasets SC / LC use and their draws."),
+    ('|| "未标注"; const c = m.get(k)', '|| "unlabeled"; const c = m.get(k)'),
+    ('const names = ["分组", "data_collection", "模态", "子集列表"];', 'const names = ["Group", "data_collection", "Modality", "Subset list"];'),
+    ('"按分组", `${st.label} · ${agg(xs, x => x[1]).length} 组`', '"By group", `${st.label} · ${agg(xs, x => x[1]).length} groups`'),
+    ('"按 data_collection", `${st.label} · ${fmt(agg(xs, x => x[2]).length)} 个 collection（表格里的 Collection 列，没有的用子集名前缀）`',
+     '"By data_collection", `${st.label} · ${fmt(agg(xs, x => x[2]).length)} collections (the sheet\'s Collection column, else the subset name prefix)`'),
+    ('"按模态", `${st.label} · 表格里的 Media type 列`', '"By modality", `${st.label} · the sheet\'s Media type column`'),
+    ("<th>子集</th><th>分组</th><th>data_collection</th><th>模态</th><th class=\"num\">条数</th><th class=\"num\">epoch</th><th class=\"num\">采样量</th><th class=\"num\">占比</th><th>VLMDB dataset_name</th><th>PretrainVLM 子集</th>",
+     "<th>Subset</th><th>Group</th><th>data_collection</th><th>Modality</th><th class=\"num\">Rows</th><th class=\"num\">Epoch</th><th class=\"num\">Draws</th><th class=\"num\">Share</th><th>VLMDB dataset_name</th><th>PretrainVLM subset</th>"),
+    ('(inPvl.has(x[6]) ? "在" : "否")', '(inPvl.has(x[6]) ? "yes" : "no")'),
+    ('"只看前 150 个" : `显示全部 ${fmt(sorted.length)} 个子集`', '"Show first 150" : `Show all ${fmt(sorted.length)} subsets`'),
+    ("`${fmt(xs.length)} 个子集 · 采样量 ${big(tot)} · ${st.ctx} 上下文 · 实验 ${st.exp}`", "`${fmt(xs.length)} subsets · ${big(tot)} draws · ${st.ctx} context · experiment ${st.exp}`"),
+    ('["SC 采样量", big(t1), `${fmt(S1.streams.length)} 个子集 · 16K 上下文`]', '["SC draws", big(t1), `${fmt(S1.streams.length)} subsets · 16K context`]'),
+    ('["LC 采样量", big(t2), `${fmt(S2.streams.length)} 个子集 · 256K 上下文`]', '["LC draws", big(t2), `${fmt(S2.streams.length)} subsets · 256K context`]'),
+    ('["来自 PretrainVLM 子集", `${(100 * p1 / t1).toFixed(1)}% / ${(100 * p2 / t2).toFixed(1)}%`, `SC / LC 采样量中能对到 PretrainVLM 子集的部分`]',
+     '["From the PretrainVLM subset", `${(100 * p1 / t1).toFixed(1)}% / ${(100 * p2 / t2).toFixed(1)}%`, `Share of SC / LC draws that match the PretrainVLM subset`]'),
+    ('["PretrainVLM 子集被用到", fmt(pu.length), `${fmt(pvlRows.length)} 个数据集中 · ${big(sum(pu, r => r.rows))} 条（${(100 * sum(pu, r => r.rows) / pvlTot).toFixed(1)}%）`]',
+     '["PretrainVLM datasets used", fmt(pu.length), `of ${fmt(pvlRows.length)} datasets · ${big(sum(pu, r => r.rows))} conversations (${(100 * sum(pu, r => r.rows) / pvlTot).toFixed(1)}%)`]'),
+    ("`能对到 VLMDB 的采样量：SC ${big(m1)}（${(100 * m1 / t1).toFixed(1)}%）· LC ${big(m2)}（${(100 * m2 / t2).toFixed(1)}%）`",
+     "`Draws matched to VLMDB: SC ${big(m1)} (${(100 * m1 / t1).toFixed(1)}%) · LC ${big(m2)} (${(100 * m2 / t2).toFixed(1)}%)`"),
+    ('<th class="num">PretrainVLM 数据集数</th><th class="num">PretrainVLM 条数</th><th class="num">SC 用到的数据集</th><th class="num">SC 采样量</th><th class="num">LC 用到的数据集</th><th class="num">LC 采样量</th>',
+     '<th class="num">PretrainVLM datasets</th><th class="num">PretrainVLM conversations</th><th class="num">Datasets used in SC</th><th class="num">SC draws</th><th class="num">Datasets used in LC</th><th class="num">LC draws</th>'),
+    ("<tfoot><tr><td>合计</td><td class=\"num\">${fmt(tt(\"n\"))}", "<tfoot><tr><td>Total</td><td class=\"num\">${fmt(tt(\"n\"))}"),
+]
+
+TEMPLATE_PAIRS = TOKEN_PAIRS + MID_PAIRS + [
+    ("<h2>Prompt 模板池核验记录</h2>", "<h2>Prompt template pool check</h2>"),
+    ("有些数据集的问题不是一句固定 prompt，而是每条从一个有限的指令池里随机抽一句（例如几十条多语言改写的「请识别图中文字」），只看 12 条样本时每条都不一样，4-gram 也不一定重复。"
+     "所以对这些数据集再抽首尾 fragment 各 100 条第一轮 user 问题，数字归一化后统计重复率：落在出现 ≥ 2 次的问题上的样本占比。"
+     "重复率 ≥ 30% 判为「有限模板池」并排除；抽满 200 条时这大约对应指令池不超过 550 条（只有 1 个 fragment 的数据集抽 100 条，约 280 条）。自由问答的重复率通常在 5% 以下。"
+     "下表列出没被「固定 prompt」「模板（含近义改写）」命中、重复率 ≥ 15% 的数据集（15–30% 是保留的边界样本），附最常见的问题和出现次数。点击一行跳到「Frag范围」tab。",
+     "Some datasets do not use one fixed prompt; each row draws its instruction at random from a limited pool (e.g. a few dozen multilingual paraphrases of “read the text in the image”). "
+     "In 12 samples every question looks different and 4-grams need not repeat. So for these datasets we also sample 100 first user turns each from the first and last fragment, "
+     "normalize digits, and measure the repeat rate: the share of samples whose question appears at least twice. A repeat rate ≥ 30% = “limited template pool”, excluded; "
+     "with the full 200 samples this corresponds to a pool of roughly 550 instructions or fewer (datasets with one fragment get 100 samples, roughly 280). Free-form QA usually repeats under 5%. "
+     "The table lists datasets not already caught as “fixed prompt” or “template (incl. paraphrases)” whose repeat rate is ≥ 15% (15–30% are kept borderline cases), "
+     "with their most common questions and counts. Click a row to open it in the Fragment ranges tab."),
+    ("`${fmt(pex.length)} 个数据集判为有限模板池 · ${fmt(sum(pex, c => c.rows))} 条；其中 ${fmt(pnew.length)} 个 · ${fmt(sum(pnew, r => r.rows))} 条只被这一类排除`",
+     "`${fmt(pex.length)} datasets judged a limited template pool · ${fmt(sum(pex, c => c.rows))} conversations; ${fmt(pnew.length)} · ${fmt(sum(pnew, r => r.rows))} excluded by this rule alone`"),
+    ('PT = D.PT || [], POOLC = "有限模板池"', 'PT = D.PT || [], POOLC = "limited template pool"'),
+    ('<th class="num">抽样数</th><th class="num">不同问题数</th><th class="num">重复率</th>', '<th class="num">Samples</th><th class="num">Distinct questions</th><th class="num">Repeat rate</th>'),
+    ("<th>最常见问题（出现次数）</th>", "<th>Most common questions (count)</th>"),
+    ('${c.tc === POOLC ? "排除" : "保留"}', '${c.tc === POOLC ? "excluded" : "kept"}'),
+    ("<h2>数据构成（PretrainVLM 可选）</h2>", "<h2>Composition (PretrainVLM optional)</h2>"),
+    ('`其他规则都符合、只因为${EXCL.filter(([k]) => OPT.includes(k)).map(([, l]) => l).join("、")}被暂时排除的数据集；去掉 thinking 等少量 reformat 后可能可以加回 PretrainVLM 子集 · ${fmt(optRows.length)} 个数据集 · ${big(optTot)} 条（${typeMix(optRows).join("、")}）`',
+     '`Datasets that pass every other rule and are only temporarily excluded for ${EXCL.filter(([k]) => OPT.includes(k)).map(([, l]) => l).join(", ")}; after light reformatting such as removing the thinking they may be added back to the PretrainVLM subset · ${fmt(optRows.length)} datasets · ${big(optTot)} conversations (${typeMix(optRows).join(", ")})`'),
+    ('["conversation 数", big(optTot), `${fmt(optTot)} 条 · 占全库 ${(100 * optTot / S.total).toFixed(1)}%`]', '["Conversations", big(optTot), `${fmt(optTot)} · ${(100 * optTot / S.total).toFixed(1)}% of the whole DB`]'),
+    ('["数据集", fmt(optRows.length), `${fmt(new Set(optRows.map(r => r.col)).size)} 个 data_collection`]', '["Datasets", fmt(optRows.length), `${fmt(new Set(optRows.map(r => r.col)).size)} data_collections`]'),
+    ('["加回后的 PretrainVLM", big(pvlTot + optTot), `比现在的子集多 ${(100 * optTot / pvlTot).toFixed(1)}%`]', '["PretrainVLM if added back", big(pvlTot + optTot), `${(100 * optTot / pvlTot).toFixed(1)}% more than the current subset`]'),
+    ('optRows, "PretrainVLM 可选");', 'optRows, "PretrainVLM optional");'),
+    ("<title>VLMDB 数据统计</title>", "<title>VLMDB data stats</title>"),
+    ("<h1>VLMDB 数据统计</h1>", "<h1>VLMDB data stats</h1>"),
+    ("VLMDB prod（v1.1）conversations 表全表扫描，__DATE__。", "Full scan of the VLMDB prod (v1.1) conversations table, __DATE__."),
+    (">总览</button>", ">Overview</button>"),
+    (">PretrainVLM子集</button>", ">PretrainVLM subset</button>"),
+    (">PretrainVLM可选</button>", ">PretrainVLM optional</button>"),
+    (">Frag范围</button>", ">Fragment ranges</button>"),
+    (">生成相关能力排除</button>", ">Excluded: generation</button>"),
+    (">专项能力排除</button>", ">Excluded: specialized</button>"),
+    (">Text only排除</button>", ">Excluded: text only</button>"),
+    (">Benchmark排除</button>", ">Excluded: benchmark</button>"),
+    (">重复版本排除</button>", ">Excluded: duplicate versions</button>"),
+    (">数据丢失</button>", ">Missing data</button>"),
+    ("<h2>数据构成（全库）</h2>", "<h2>Composition (whole DB)</h2>"),
+    ("<h2>数据构成（PretrainVLM 子集）</h2>", "<h2>Composition (PretrainVLM subset)</h2>"),
+    ("<h2>数据集 → fragment 范围</h2>", "<h2>Dataset → fragment ranges</h2>"),
+    ("按最早的 fragment ID 排序", "Sorted by first fragment ID"),
+    ("<h2>已排除：生成相关能力（Gen）数据</h2>", "<h2>Excluded: generation-related data</h2>"),
+    ("和生成能力相关的数据（prompt upsampling、多参考图生成、图像编辑 agent、VFM caption、生成视频的评测与评判），和 PretrainVLM 的目的不同，整块排除。"
+     "表里列出全库所有 Gen 相关数据。各类排除可以重叠，同一个数据集可能同时出现在几个排除 tab 里。"
+     "点击一行跳到「Frag范围」tab 查看具体数据集。",
+     "Data built for generation capabilities (prompt upsampling, multi-reference image generation, image-editing agents, VFM captions, "
+     "evaluating and judging generated videos) serves a different purpose from PretrainVLM and is excluded as a whole. The table lists all "
+     "generation-related data in the DB. "
+     "Exclusions can overlap, so a dataset may appear in several exclusion tabs. Click a row to open its datasets in the Fragment ranges tab."),
+    ("<h2>已排除：专项能力数据</h2>", "<h2>Excluded: specialized-capability data</h2>"),
+    ("面向特定领域的专项能力数据（机器人 / 具身、自动驾驶、智慧城市 / 仓储监控、工业质检、3D 感知），不属于通用 PretrainVLM，整块排除。"
+     "按 data_collection 和数据集名的规则判定（例如 robo、agibot、droid、bridge、language_table、avp、nexar、metropolis_its、aoi，以及 3D grounding / metric depth / 3D track 的 collection）。"
+     "表里列出全库所有命中的数据。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。",
+     "Domain-specific capability data (robotics / embodied, autonomous driving, smart city / warehouse surveillance, industrial inspection, "
+     "3D perception) is not general PretrainVLM data and is excluded as a whole. Matches come from data_collection and dataset-name rules "
+     "(e.g. robo, agibot, droid, bridge, language_table, avp, nexar, metropolis_its, aoi, plus the 3D grounding / metric depth / 3D track "
+     "collections). The table lists every match in the DB; the last column is the part whose data type belongs to PretrainVLM and is therefore "
+     "excluded. Exclusions can overlap. Click a row to open its datasets in the Fragment ranges tab."),
+    ('>Thinking trace<span class="hltmp">暂时</span>排除</button>', '><span class="hltmp">Temporarily</span> excluded: thinking trace</button>'),
+    (">Agentic trace排除</button>", ">Excluded: agentic trace</button>"),
+    ('<h2><span class="hltmp">暂时</span>排除：Thinking trace</h2>', '<h2><span class="hltmp">Temporarily</span> excluded: thinking trace</h2>'),
+    ("<h2>已排除：Agentic trace</h2>", "<h2>Excluded: agentic trace</h2>"),
+    ("conv_text 里出现 thinking（<code>&lt;think&gt;</code>、<code>reasoning_content</code>，包括空的 <code>&lt;think&gt;&lt;/think&gt;</code>）、但没有 tool call 的数据集，暂时整个排除；有 tool call 的归到「Agentic trace排除」。"
+     "每个数据集抽样首尾 fragment 各 6 条判断，标记列是命中的种类。表里列出全库所有命中的 collection。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。",
+     "Datasets whose conv_text contains thinking (<code>&lt;think&gt;</code>, <code>reasoning_content</code>, including an empty <code>&lt;think&gt;&lt;/think&gt;</code>) but no tool calls are temporarily "
+     "excluded as a whole; those with tool calls go to the agentic trace tab. Each dataset is judged on 6 sampled conversations from its first and last fragment; the Markers column shows what matched. "
+     "The table lists every matching collection in the DB. Exclusions can overlap. "
+     "Click a row to open its datasets in the Fragment ranges tab."),
+    ("conv_text 里出现 tool call（<code>&lt;tool_call&gt;</code>、<code>tool_calls</code>、<code>role: tool</code> 等）的数据集整个排除，不管有没有 thinking。"
+     "每个数据集抽样首尾 fragment 各 6 条判断，标记列是命中的种类。表里列出全库所有命中的 collection。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。",
+     "Datasets whose conv_text contains tool calls (<code>&lt;tool_call&gt;</code>, <code>tool_calls</code>, <code>role: tool</code>, etc.) are excluded as a whole, with or without thinking. "
+     "Each dataset is judged on 6 sampled conversations from its first and last fragment; the Markers column shows what matched. The table lists every matching collection in the DB; "
+     "the last column is the part whose data type belongs to PretrainVLM and is therefore excluded. Exclusions can overlap. Click a row to open its datasets in the Fragment ranges tab."),
+    ("`全库 ${fmt(all.length)} 个数据集 · ${fmt(at)} 条（${fmt(ao)} 个数据集与其他排除项重叠）`",
+     "`Whole DB: ${fmt(all.length)} datasets · ${fmt(at)} conversations (${fmt(ao)} datasets overlap other exclusions)`"),
+    ('"只看 thinking trace"', '"Only thinking trace"'),
+    ('"只看 agentic trace"', '"Only agentic trace"'),
+    ("<h2>已排除：Text only</h2>", "<h2>Excluded: text only</h2>"),
+    ("抽样的 conversation 里一条都没有图片或视频（media_files 为空，conv_text 里也没有 image / video 引用）的数据集整个排除。每个数据集抽样首尾 fragment 各 6 条判断。"
+     "datasets 表的 media_type 不可靠（大量「未标注」其实有 media），所以按实际数据判断。表里列出全库所有 text only 的 collection。"
+     "各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。",
+     "A dataset is excluded as a whole if none of its sampled conversations has an image or video (empty media_files and no image / video "
+     "reference in conv_text). Each dataset is judged on 6 sampled conversations from its first and last fragment. media_type in the datasets "
+     "table is unreliable (many “unlabeled” datasets do have media), so the check uses the actual rows. The table lists every text-only collection "
+     "in the DB. Exclusions can overlap. Click a row "
+     "to open its datasets in the Fragment ranges tab."),
+    ("<h2>已排除：面向 benchmark 造的数据</h2>", "<h2>Excluded: data built for benchmarks</h2>"),
+    ("这些数据集是专门为某个 benchmark 构造或改写的，不算 PretrainVLM。"
+     "各类排除可以重叠，这里列出全部命中的数据集，包括已在其他 tab 里出现的。点击一行跳到「Frag范围」tab 查看具体数据集。",
+     "These datasets were built or rewritten for a specific "
+     "benchmark, so they do not count as PretrainVLM. Exclusions can overlap; this tab lists every match, including datasets already shown in other "
+     "tabs. Click a row to open its datasets in the Fragment ranges tab."),
+    ("<h2>同源核验记录</h2>", "<h2>Same-source verification log</h2>"),
+    ("和内部 / 公开 benchmark 疑似同源的数据集逐个核验：比较问题模板和数据来源，并把媒体文件的 sha256 和 benchmarks.lance 的 media_key 比对（size、分辨率、时长都相同的候选全部读出字节算 sha256）。"
+     "字节比对只能发现完全相同的文件，重新编码过的同一张图查不出来。结论为「排除」的，同名系列的其他版本按同一条名字规则一并标记；「保留」和「待定」的不按 benchmark 排除，当前状态列显示它们是否被其他规则排除。",
+     "Each dataset suspected to share a source with an internal or public benchmark is checked one by one: question templates and data sources are "
+     "compared, and media sha256 hashes are matched against the media_key in benchmarks.lance (every candidate with the same size, resolution and "
+     "duration is read and hashed). Byte matching only finds identical files; a re-encoded copy of the same image is not detected. For datasets "
+     "marked “exclude”, the other versions of the same series are labeled by the same name rule; “keep” and “pending” are not excluded as benchmark "
+     "data, and the Current status column shows whether another rule excludes them."),
+    ("<h2>已排除：重复版本</h2>", "<h2>Excluded: duplicate versions</h2>"),
+    ("同一个 data_collection 里，去掉 <code>_rinsed</code>、<code>_vN</code>、<code>_dedup</code>、<code>_nosys</code>、日期等版本后缀后名字相同的数据集归为一个家族，"
+     "只保留最新的版本（quality_kept &gt; 日期 &gt; 版本号 &gt; dedup / nosys 等修饰），其余版本排除。是否真的重复用 media_key 验证：旧版本抽样 2,000 条，"
+     "至少一半的 media_key 出现在保留版本里才算重复。<code>quality_failed</code>（NOT for training）一律排除。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看这个家族的所有版本。",
+     "Within one data_collection, datasets whose names match after stripping version suffixes (<code>_rinsed</code>, <code>_vN</code>, "
+     "<code>_dedup</code>, <code>_nosys</code>, dates, etc.) form a family. Only the newest version is kept (quality_kept &gt; date &gt; version "
+     "number &gt; modifiers such as dedup / nosys); the others are excluded. Duplication is verified with media_key: 2,000 rows are sampled from the "
+     "old version, and at least half of their media_keys must appear in the kept version. <code>quality_failed</code> (NOT for training) is "
+     "always excluded. Exclusions can overlap. Click a row to see all versions of the family in the Fragment ranges tab."),
+    ("<h2>名字像版本、但没确认重复（未排除）</h2>", "<h2>Look like versions but duplication not confirmed (kept)</h2>"),
+    ("这些数据集和保留版本的 media_key 重合不到一半，可能是重新 ingest 换了 key，也可能确实是不同的数据，暂时保留。",
+     "Less than half of these datasets' media_keys appear in the kept version. Either the keys changed on re-ingestion or the data really "
+     "differs, so they are kept for now."),
+    ("<h2>数据丢失：datasets 表登记但主表没有数据</h2>", "<h2>Missing data: registered in datasets but no rows in conversations</h2>"),
+    ("这些数据集在 datasets.lance 里有登记，但 conversations 表里一条都没有，ingestion 没完成或报错。主表里没有数据，所以不进入任何统计，也不在 PretrainVLM 子集里。",
+     "These datasets are registered in datasets.lance but have no rows in the conversations table; ingestion is unfinished or failed. With no "
+     "rows they are not part of any count, including the PretrainVLM subset."),
+    ("<h2>不算丢失：benchmarks collection</h2>", "<h2>Not missing: benchmarks collection</h2>"),
+    ("data_collection = benchmarks 的数据集同样在 conversations 表里没有行，但 ingestion 已完成，数据存放在单独的 benchmarks.lance 里，不是丢失。",
+     "Datasets with data_collection = benchmarks also have no rows in conversations, but their ingestion is complete and the data lives in the "
+     "separate benchmarks.lance table, so nothing is missing."),
+    ("__DATE__ 全表扫描 · ", "__DATE__ full scan · "),
+    ('["未标注", "var(--c-no)"]', '["unlabeled", "var(--c-no)"]'),
+    ("`其他（${fmt(rest.length)} 个）`", "`Other (${fmt(rest.length)})`"),
+    ("`${fmt(d.v)} 条`}", "`${fmt(d.v)} conversations`}"),
+    ("`<br>${fmt(d.n)} 个数据集`", "`<br>${fmt(d.n)} datasets`"),
+    ('"<br>点击查看其下的 source"', '"<br>Click to see its sources"'),
+    ('["prefix", "prefix 下的 source", "数据类型", "媒体类型"]', '["prefix", "sources under a prefix", "data type", "media type"]'),
+    ('renderPie(elM, "按媒体类型", `${label} · 按实际 media 文件判断，视频按有无音轨细分`', 'renderPie(elM, "By media type", `${label} · from the actual media files; video split by audio track`'),
+    ('aria-label="选择 collection"', 'aria-label="Choose a collection"'),
+    ("（${big(x.v)}）", " (${big(x.v)})"),
+    ("`${esc(cur)} 下的 source`", "`Sources under ${esc(cur)}`"),
+    ("`${fmt(src.length)} 个数据集 · 占${label} ${(100 * c.v / total).toFixed(1)}%`", "`${fmt(src.length)} datasets · ${(100 * c.v / total).toFixed(1)}% of ${label}`"),
+    ("`${esc(cur)} 的数据类型`", "`Data types in ${esc(cur)}`"),
+    ("`${cts.length} 类，由 conv_type 归并`", "`${cts.length} type${cts.length === 1 ? \"\" : \"s\"}, grouped from conv_type`"),
+    ('"按 data_collection（prefix）"', '"By data_collection (prefix)"'),
+    ("`${label} · ${fmt(cols.length)} 个 collection；点击扇区或下方列表查看其下的 source`", "`${label} · ${fmt(cols.length)} collections; click a slice or a row below to see its sources`"),
+    ('"按数据类型（type）"', '"By data type"'),
+    ("`${label} · ${ts.length} 类，由 conv_type 归并`", "`${label} · ${ts.length} types, grouped from conv_type`"),
+    ('R, "全库");', 'R, "whole DB");'),
+    ('["gen", "生成相关能力（Gen）"]', '["gen", "generation-related"]'),
+    ('["spec", "专项能力"]', '["spec", "specialized"]'),
+    ('["bench", "面向 benchmark"]', '["bench", "benchmark-targeted"]'),
+    ('["dup", "重复版本"]', '["dup", "duplicate versions"]'),
+    ("`全库 ${fmt(R.length)} 个数据集，排除${EXCL.map(([, l]) => l).join(\"、\")} ${EXCL.length} 类数据（可重叠，见对应 tab）· ${fmt(pvlRows.length)} 个数据集 · ${big(pvlTot)} 条，占全库 ${(100 * pvlTot / S.total).toFixed(1)}%（${pvlByType}）`",
+     "`Whole DB: ${fmt(R.length)} datasets, excluding ${EXCL.length} categories: ${EXCL.map(([, l]) => l).join(\", \")} (they can overlap, see the tabs) · ${fmt(pvlRows.length)} datasets · ${big(pvlTot)} conversations, ${(100 * pvlTot / S.total).toFixed(1)}% of the whole DB (${pvlByType})`"),
+    ('pvlRows, "PretrainVLM 子集");', 'pvlRows, "PretrainVLM subset");'),
+    ('["conversation 总数", big(S.total), fmt(S.total) + " 条"]', '["Conversations", big(S.total), fmt(S.total) + " conversations"]'),
+    ('["数据集", fmt(S.nds), `平均每个 ${fmt(Math.round(S.total / S.nds))} 条`]', '["Datasets", fmt(S.nds), `${fmt(Math.round(S.total / S.nds))} conversations each on average`]'),
+    ('`平均每个 ${(S.nds / S.ncol).toFixed(1)} 个数据集`', '`${(S.nds / S.ncol).toFixed(1)} datasets each on average`'),
+    ('["conversation 数", big(pvlTot), `${fmt(pvlTot)} 条 · 占全库 ${(100 * pvlTot / S.total).toFixed(1)}%`]',
+     '["Conversations", big(pvlTot), `${fmt(pvlTot)} · ${(100 * pvlTot / S.total).toFixed(1)}% of the whole DB`]'),
+    ('["数据集", fmt(pvlRows.length), `占全库 ${fmt(S.nds)} 个的 ${(100 * pvlRows.length / S.nds).toFixed(1)}%`]',
+     '["Datasets", fmt(pvlRows.length), `${(100 * pvlRows.length / S.nds).toFixed(1)}% of ${fmt(S.nds)} in the whole DB`]'),
+    ('`全库共 ${fmt(S.ncol)} 个`', '`${fmt(S.ncol)} in the whole DB`'),
+    ('["已排除", big(exTot), `全库 ${fmt(ex.length)} 个数据集被 ${EXCL.length} 类规则排除`]',
+     '["Excluded", big(exTot), `${fmt(ex.length)} datasets removed by ${EXCL.length} rules`]'),
+    ("`全库 ${fmt(genAll.length)} 个数据集 · ${fmt(gt)} 条（${fmt(go)} 个数据集与其他排除项重叠）`",
+     "`Whole DB: ${fmt(genAll.length)} datasets · ${fmt(gt)} conversations (${fmt(go)} datasets overlap other exclusions)`"),
+    ("`全库 ${fmt(specAll.length)} 个数据集 · ${fmt(st)} 条；其中 ${fmt(sn.length)} 个数据集 · ${fmt(sn.reduce((a, r) => a + r.rows, 0))} 条只被这一类排除`",
+     "`Whole DB: ${fmt(specAll.length)} datasets · ${fmt(st)} conversations; ${fmt(sn.length)} datasets · ${fmt(sn.reduce((a, r) => a + r.rows, 0))} conversations excluded by this rule alone`"),
+    ("`全库 ${fmt(textAll.length)} 个数据集 · ${fmt(tt)} 条`",
+     "`Whole DB: ${fmt(textAll.length)} datasets · ${fmt(tt)} conversations`"),
+    ("`全库 ${fmt(list.length)} 个家族 · ${fmt(dupAll.length)} 个旧版本 · ${fmt(dt)} 条`",
+     "`Whole DB: ${fmt(list.length)} families · ${fmt(dupAll.length)} old versions · ${fmt(dt)} conversations`"),
+    ("`${fmt(dq.length)} 个数据集 · ${fmt(dq.reduce((a, r) => a + r.rows, 0))} 条`", "`${fmt(dq.length)} datasets · ${fmt(dq.reduce((a, r) => a + r.rows, 0))} conversations`"),
+    ("`${fmt(benchRows.length)} 个数据集 · ${fmt(bt)} 条（${fmt(bo)} 个数据集与其他排除项重叠）`",
+     "`${fmt(benchRows.length)} datasets · ${fmt(bt)} conversations (${fmt(bo)} datasets overlap other exclusions)`"),
+    ("<th>生成能力类别</th>", "<th>Generation category</th>"),
+    ("<th>专项能力类别</th>", "<th>Specialized category</th>"),
+    ("<th>判定依据</th>", "<th>Rule matched</th>"),
+    ("<th>对比的 benchmark</th>", "<th>Compared benchmark</th>"),
+    ("<th>依据</th>", "<th>Basis</th>"),
+    ('<th class="num">字节相同的媒体</th>', '<th class="num">Byte-identical media</th>'),
+    ("<th>结论</th>", "<th>Verdict</th>"),
+    ("<th>当前状态</th>", "<th>Current status</th>"),
+    ('exclude: ["排除（同源训练集）", "var(--c-legal)"], pending: ["待定，暂未排除", "var(--c-un)"], keep: ["不算 benchmark 数据", "var(--ink-2)"]',
+     'exclude: ["exclude (same-source train set)", "var(--c-legal)"], pending: ["pending, not excluded yet", "var(--c-un)"], keep: ["not benchmark data", "var(--ink-2)"]'),
+    ("`已排除：${o.map(esc).join(\"、\")}`", "`excluded: ${o.map(esc).join(\", \")}`"),
+    ('"在 PretrainVLM 子集"', '"in the PretrainVLM subset"'),
+    ('`${fmt(V.length)} 个数据集：排除 ${cnt("exclude")} · 待定 ${cnt("pending")} · 不算 benchmark 数据 ${cnt("keep")}；${fmt(V.filter(x => x.shan > 0).length)} 个数据集含与 benchmark 字节相同的媒体`',
+     '`${fmt(V.length)} datasets: exclude ${cnt("exclude")} · pending ${cnt("pending")} · not benchmark data ${cnt("keep")}; ${fmt(V.filter(x => x.shan > 0).length)} with media byte-identical to the benchmark`'),
+    ("<th>标记（数据集数）</th>", "<th>Markers (datasets)</th>"),
+    ("<th>按数据类型</th>", "<th>By data type</th>"),
+    ('<th class="num">数据集数</th>', '<th class="num">Datasets</th>'),
+    ('<th class="num">conversation 数</th>', '<th class="num">Conversations</th>'),
+    ('<td colspan="4">合计 ${fmt(list.length)} 个家族</td>', '<td colspan="4">Total: ${fmt(list.length)} families</td>'),
+    (">合计</td>", ">Total</td>"),
+    ('"（无后缀）"', '"(no suffix)"'),
+    ('"（quality_failed）"', '" (quality_failed)"'),
+    ("<th>数据集家族</th>", "<th>Dataset family</th>"),
+    ("<th>保留的版本</th>", "<th>Kept version</th>"),
+    ("<th>排除的版本</th>", "<th>Excluded versions</th>"),
+    ('<th class="num">排除的条数</th>', '<th class="num">Excluded conversations</th>'),
+    ("<th>保留版本</th>", "<th>Kept version</th>"),
+    ('<th class="num">media_key 重合</th>', '<th class="num">media_key overlap</th>'),
+    ("<th>针对的 benchmark</th>", "<th>Targeted benchmark</th>"),
+    ("<th>数据类型</th>", "<th>Data type</th>"),
+    ('"全部 media_type"', '"All media_type"'),
+    ('"全部 ingested_by"', '"All ingested_by"'),
+    ('"全部 data_collection"', '"All data_collection"'),
+    ('aria-label="排除项"', 'aria-label="Exclusions"'),
+    ('"全部（含排除项）"', '"All (incl. excluded)"'),
+    ('"去掉所有排除项"', '"Drop all excluded"'),
+    ('"只看生成相关能力（Gen）"', '"Only generation-related"'),
+    ('"只看专项能力"', '"Only specialized"'),
+    ('"只看 text only"', '"Only text only"'),
+    ('"只看面向 benchmark"', '"Only benchmark-targeted"'),
+    ('"只看重复版本"', '"Only duplicate versions"'),
+    ('placeholder="搜索数据集名" aria-label="搜索数据集名"', 'placeholder="Search dataset name" aria-label="Search dataset name"'),
+    ('"全部"', '"All"'),
+    ('<th class="num">fragment 数</th>', '<th class="num">Fragments</th>'),
+    ("<th>连续</th>", "<th>Contiguous</th>"),
+    ('`<span class="warn">否（${r.nseg} 段）</span>`', '`<span class="warn">no (${r.nseg} segments)</span>`'),
+    ('? "是" :', '? "yes" :'),
+    ("没有匹配的数据集", "No matching datasets"),
+    ('"只看前 100"', '"Show first 100"'),
+    ("`展开全部 ${fmt(rows.length)} 个`", "`Show all ${fmt(rows.length)}`"),
+    ("${rows.length} 个数据集</td>", "${rows.length} datasets</td>"),
+    ('<td class="empty">没有</td>', '<td class="empty">None</td>'),
+    (': "没有";', ': "none";'),
+    ("`${fmt(lost.length)} 个数据集 · ${byStatus(lost)}`", "`${fmt(lost.length)} datasets · ${byStatus(lost)}`"),
+    ("`${fmt(kept.length)} 个数据集 · ${byStatus(kept)}`", "`${fmt(kept.length)} datasets · ${byStatus(kept)}`"),
+    ('.join("、")', '.join(", ")'),
+    (">Atomic说明</button>", ">Atomic notes</button>"),
+    (">模板排除</button>", ">Excluded: templated</button>"),
+    ("<h2>Midtrain Atomic 包含的数据</h2>", "<h2>What midtrain Atomic contains</h2>"),
+    ("Cosmos4 Ultra midtrain SC 配方里的 Atomic 组（LC 阶段整组 replay），子集名按「Midtrain SC/LC」tab 的规则对到 VLMDB。这里只说明这组数据包含什么，不作为排除依据。prompt 模板类型：每个数据集抽首尾 fragment 各 12 条，看第一轮 user 问题。"
+     "几乎每条都一样算「固定 prompt」；4-gram 大量重复（同一模板的近义改写轮换）算「模板（含近义改写）」；再抽首尾 fragment 各 100 条，30% 以上的样本落在重复出现的问题上算「有限模板池」；内容不同但都要求固定输出格式（JSON 框、0–1000 坐标、\\boxed、选项字母等）算「自由内容 + 固定输出格式」；"
+     "其余算「自由问题」。",
+     "The Atomic group of the Cosmos4 Ultra midtrain SC recipe (replayed as a whole in LC), matched to VLMDB by the rules in the Midtrain SC/LC tab. "
+     "This only describes what the group contains and is not used for any exclusion. Prompt template type: 12 rows each from the first and last fragment of every dataset, first user turn only. "
+     "Nearly identical every time = “fixed prompt”; heavily repeated 4-grams (paraphrases of one template in rotation) = “template (incl. paraphrases)”; "
+     "a further 100 rows each from the first and last fragment, with 30% or more landing on repeated questions = “limited template pool”; "
+     "different content but a fixed required output format (JSON boxes, 0–1000 coordinates, \\boxed, option letters, etc.) = “free content + fixed output format”; the rest = “free-form question”."),
+    ("<h2>Atomic 按 data_collection</h2>", "<h2>Atomic by data_collection</h2>"),
+    ("prompt 模板类型按条数占比。点击一行跳到「Frag范围」tab 查看具体数据集。", "Prompt template types as a share of conversations. Click a row to open its datasets in the Fragment ranges tab."),
+    ("<h2>已排除：模板数据</h2>", "<h2>Excluded: templated data</h2>"),
+    ("问题或回答套固定模板生成的数据，排除。除 Caption 和 Interleave 外的数据集按问题判断：每个数据集抽首尾 fragment 各 12 条，看第一轮 user 问题，几乎每条都一样算「固定 prompt」，4-gram 大量重复（同一模板的近义改写轮换）算「模板（含近义改写）」；再抽首尾 fragment 各 100 条，30% 以上的样本落在重复出现的问题上算「有限模板池」（从有限的指令池里随机抽，见下方核验记录）。这三类排除；内容不同但要求固定输出格式（JSON 框、0–1000 坐标、\\boxed、选项字母等）的和自由问题保留。Caption 的问题本来就是一句固定指令，所以按回答判断，见下方核验记录。"
+     "表里列出全库所有命中的数据。各类排除可以重叠。点击一行跳到「Frag范围」tab 查看具体数据集。",
+     "Data whose questions or answers come from fixed templates is excluded. Datasets other than Caption and Interleave are judged by their questions: 12 first user turns each from the first and last fragment; "
+     "nearly identical every time = “fixed prompt”, heavily repeated 4-grams (paraphrases of one template in rotation) = “template (incl. paraphrases)”; "
+     "a further 100 rows each from the first and last fragment, with 30% or more of them landing on repeated questions = “limited template pool” (drawn at random from a limited instruction pool, see the check below). All three are excluded; "
+     "different content with a fixed required output format (JSON boxes, 0–1000 coordinates, \\boxed, option letters, etc.) and free-form questions are kept. "
+     "A Caption question is a fixed instruction anyway, so captions are judged by their answers (see the check below). The table lists every match in the DB; the last column is the part whose "
+     "data type belongs to PretrainVLM and is therefore excluded. Exclusions can overlap. Click a row to open its datasets in the Fragment ranges tab."),
+    ("<h2>Caption 模板核验记录</h2>", "<h2>Caption template check</h2>"),
+    ("全库 Caption 类（Image / Video Captioning）数据集逐个看回答：抽首尾 fragment 各 12 条第一轮 assistant 回答（去掉 think）。去重后不到一半、或同一条回答占 1/4 以上，算「回答大量重复」（由少量标签拼成，或是占位文本）；"
+     "回答里 4-gram 在至少 1/8 样本中重复出现的比例 ≥ 0.5，算「回答套模板」。只有固定 JSON 外壳、里面是自由描述的（例如 temporal localization 的 start / end / caption）不算模板。下表列出全部 Caption 数据集，按模板程度排序，附一条抽样回答。点击一行跳到「Frag范围」tab。",
+     "Every Caption dataset (Image / Video Captioning) in the DB, checked by its answers: 12 first-turn assistant answers each from the first and last fragment (think removed). "
+     "Fewer than half distinct, or one answer making up a quarter or more = “answers mostly repeated” (assembled from a few labels, or placeholder text); "
+     "a share ≥ 0.5 of 4-grams that recur in at least 1/8 of the samples = “templated answers”. A fixed JSON wrapper around free descriptions (e.g. start / end / caption in temporal localization) does not count. "
+     "The table lists every Caption dataset, sorted by how templated it is, with one sampled answer. Click a row to open it in the Fragment ranges tab."),
+    ('["tmpl", "模板数据"]', '["tmpl", "templated data"]'),
+    ('["Atomic 数据集", fmt(atomAll.length), `SC 配方 Atomic 组 ${fmt(xs.length)} 个子集，${fmt(miss.length)} 个对不上 VLMDB`]',
+     '["Atomic datasets", fmt(atomAll.length), `${fmt(xs.length)} streams in the SC Atomic group, ${fmt(miss.length)} not found in VLMDB`]'),
+    ('["conversation 数", big(at), `${fmt(at)} 条 · 占全库 ${(100 * at / S.total).toFixed(1)}%`]', '["Conversations", big(at), `${fmt(at)} · ${(100 * at / S.total).toFixed(1)}% of the whole DB`]'),
+    ("`${fmt(atomAll.length)} 个数据集 · ${fmt(at)} 条（全库口径，不是 SC 采样量）`", "`${fmt(atomAll.length)} datasets · ${fmt(at)} conversations (rows in the DB, not SC draws)`"),
+    ('"按 prompt 模板类型", `Atomic · 每个数据集抽样第一轮 user 问题`', '"By prompt template type", `Atomic · sampled first user turns per dataset`'),
+    ('"按数据类型", `Atomic · 由 conv_type 归并`', '"By data type", `Atomic · grouped from conv_type`'),
+    ('const CLS = ["固定 prompt", "模板（含近义改写）", "有限模板池", "自由内容 + 固定输出格式", "自由问题", "未抽到"];',
+     'const CLS = ["fixed prompt", "template (incl. paraphrases)", "limited template pool", "free content + fixed output format", "free-form question", "not sampled"];'),
+    ("`${fmt(list.length)} 个 data_collection，按 conversation 数排序`", "`${fmt(list.length)} data_collections, sorted by conversations`"),
+    ("<th>prompt 模板类型</th>", "<th>Prompt template type</th>"),
+    ("`全库 ${fmt(tmplAll.length)} 个数据集 · ${fmt(tt)} 条；其中 ${fmt(tn.length)} 个数据集 · ${fmt(tn.reduce((a, r) => a + r.rows, 0))} 条只被这一类排除`",
+     "`Whole DB: ${fmt(tmplAll.length)} datasets · ${fmt(tt)} conversations; ${fmt(tn.length)} datasets · ${fmt(tn.reduce((a, r) => a + r.rows, 0))} conversations excluded by this rule alone`"),
+    ("<th>模板类别</th>", "<th>Template category</th>"),
+    ("`检查 ${fmt(CT.length)} 个 Caption 数据集，${fmt(ex.length)} 个判为模板生成 · ${fmt(sum(ex, c => c.rows))} 条；其中 ${fmt(newly.length)} 个 · ${fmt(sum(newly, r => r.rows))} 条只被这一类排除`",
+     "`${fmt(CT.length)} Caption datasets checked, ${fmt(ex.length)} judged template-generated · ${fmt(sum(ex, c => c.rows))} conversations; ${fmt(newly.length)} · ${fmt(sum(newly, r => r.rows))} excluded by this rule alone`"),
+    ("另被排除：", "also excluded: "),
+    ('"只被这一类排除"', '"excluded by this rule alone"'),
+    ('<th class="num">4-gram 重复率</th>', '<th class="num">Recurring 4-grams</th>'),
+    ('<th class="num">去重占比</th>', '<th class="num">Distinct share</th>'),
+    ('<th class="num">最多重复</th>', '<th class="num">Top answer share</th>'),
+    ("<th>抽样回答 / 说明</th>", "<th>Sampled answer / note</th>"),
+    ('"排除：" + esc(c.capt) : "保留"', '"excluded: " + esc(c.capt) : "kept"'),
+    ("模板: ${esc(r.tmpl)}", "templated: ${esc(r.tmpl)}"),
+    ('"只看模板数据"', '"Only templated data"'),
+    ('"只看 Midtrain Atomic"', '"Only midtrain Atomic"'),
+]
+
+DATA_PAIRS = [
+    ("固定 prompt", "fixed prompt"),
+    ("模板（含近义改写）", "template (incl. paraphrases)"),
+    ("无 media", "no media"),
+    ("video 部分有声", "video, partly with audio"),
+    ("video 音轨未知", "video, audio unknown"),
+    ("有限模板池", "limited template pool"),
+    ("自由内容 + 固定输出格式", "free content + fixed output format"),
+    ("自由问题", "free-form question"),
+    ("未抽到", "not sampled"),
+    ("回答大量重复", "answers mostly repeated"),
+    ("回答套模板", "templated answers"),
+    ("全量扫描：90,862 / 127,813 条（71%）回答是占位文本 “Placeholder for visual caption.”", "Full scan: 90,862 / 127,813 answers (71%) are the placeholder “Placeholder for visual caption.”"),
+    ("视觉推理", "Visual reasoning"),
+    ("问题原文和 benchmark 一样（只少了 benchmark 的 system prompt）", "Question text identical to the benchmark (only the benchmark's system prompt is missing)"),
+    ("RoboSpatial 官方训练集，问题模板和 RoboSpatial-Home 相同", "Official RoboSpatial training set; same question templates as RoboSpatial-Home"),
+    ("RoboPoint 训练集，Where2Place 和它出自同一篇论文", "RoboPoint training set; Where2Place comes from the same paper"),
+    ("RefSpatial 训练集，和 RefSpatial-Bench 出自同一篇论文；point_2d JSON 模板是 Qwen 通用格式，不算证据",
+     "RefSpatial training set, from the same paper as RefSpatial-Bench; the point_2d JSON template is Qwen's generic format and is not evidence"),
+    ("MVPBench 的来源数据集（source_url 在 cosmos_reason2/mvpbench/ 下），问题是原数据集自带的 QA，和 MVPBench 题型不同",
+     "A source dataset of MVPBench (source_url under cosmos_reason2/mvpbench/); the questions are the original dataset's own QA, not MVPBench's format"),
+    ("同是交通监控领域，题型不同（计数 vs 选择题 / 时间定位）", "Same traffic-camera domain, different tasks (counting vs multiple choice / temporal grounding)"),
+    ("仓储视频 caption，和 near-miss 判断任务不同", "Warehouse video captions, a different task from near-miss detection"),
+    ("机器人视频 caption，和事件时间定位任务不同", "Robot video captions, a different task from event temporal localization"),
+    ("数据集名匹配", "name matches"),
+    ("同源训练集", "same-source train set"),
+    ("，", ", "),
+    ("3D 感知（深度 / 3D 框 / 3D 轨迹）", "3D perception (depth / 3D boxes / 3D trajectories)"),
+    ("机器人 / 具身", "Robotics / embodied"),
+    ("自动驾驶", "Autonomous driving"),
+    ("智慧城市 / 仓储监控", "Smart city / warehouse surveillance"),
+    ("工业质检（AOI）", "Industrial inspection (AOI)"),
+    ("纯文本", "Text"),
+    ("其他 benchmark", "other benchmark"),
+    ("benchmark 验证/污染检查", "benchmark val / contamination check"),
+    ("其他", "Other"),
+    ("生成视频评测", "Generated-video evaluation"),
+    ("生成视频物理合理性评判", "Generated-video physics judging"),
+    ("生成视频瑕疵评判", "Generated-video artifact judging"),
+    ("多参考图生成", "Multi-reference image generation"),
+    ("图像编辑 agent", "Image-editing agent"),
+    ("Cosmos 生成模型", "Cosmos generation models"),
+    ("图像编辑", "image editing"),
+    ("多视角", "multi-view"),
+    ("多参考图", "multi-reference"),
+    ("视频", "video"),
+    ("生成", "Generation"),
+    ("（datasets 表中无记录）", "(not in datasets table)"),
+    ("未标注", "unlabeled"),
+    ("未知", "unknown"),
+    ("无记录", "no record"),
+    ("内部", "internal"),
+    ("空 think", "empty think"),
+    ("旧版本", "old version"),
+    ("、", ", "),
+    ("（", " ("),
+    ("）", ")"),
+]

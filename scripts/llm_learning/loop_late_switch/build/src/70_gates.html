@@ -1,0 +1,79 @@
+<h2 id="gates"><span class="en">9. What do the gates do?</span><span class="zh">9. gate 在做什么？</span></h2>
+
+<div class="sn en">The weights and the sizes of the changes in this section are read from the last forward pass of one worker at each logged step. They are readings on one batch, not means of 10 steps.</div>
+<div class="sn zh">这一节的权重和改变量的大小取自每个记录步上一个 worker 的最后一次前向。它们是一个 batch 上的读数，不是 10 步的均值。</div>
+
+<p class="en">The loop enters half open. What does training do with it? On the 59B, after the switch at 84.25 % of the run, three things happen (Figure 10). The readout weight of pass 1 falls slowly, from 1 to 0.8664 at 500 steps. The gates of the later passes first fall: the mean of pass 2 from 0.1 to its lowest value, 0.0802, at 80 steps, and the mean of pass 3 to 0.0441 at 300 steps. Then they turn. At 500 steps pass 2 stands at 0.1417, above its start value, while pass 3 stands at 0.0514, about half of its start value. Meanwhile the attention parameters of the later passes move away from those of pass 1: their relative distance is 0.0085 at 10 steps and, at 500 steps, 0.1939 for pass 2 and 0.2251 for pass 3.</p>
+<p class="zh">loop 是半开着进入的。训练把它怎么样了？在 59B 上，在训练的 84.25 % 处切换之后，发生了三件事（图 10）。第 1 次 loop 的 readout 权重缓慢下降，从 1 降到 500 步时的 0.8664。后几次 loop 的 gate 先下降：第 2 次的均值从 0.1 降到最低值 0.0802（80 步时），第 3 次的均值降到 0.0441（300 步时）。然后它们掉头。500 步时第 2 次是 0.1417，高于初值；第 3 次是 0.0514，约为初值的一半。与此同时，后几次 loop 的 attention 参数逐渐离开第 1 次的：相对距离在 10 步时是 0.0085，500 步时第 2 次是 0.1939，第 3 次是 0.2251。</p>
+
+<figure class="wide" id="F10">
+[[fig:gates84:gates84]]
+<figcaption><span class="en"><b>Figure 10.</b> The 59B fork at 84.25 % of the run, layers 1-48 (48 of 48) × 3 passes: (a) the readout weight of pass 1, (b) the gates of pass 2 and pass 3, (c) how far the attention parameters of pass 2 and pass 3 have moved from those of pass 1. Here a colour is a pass. What to see: in (b) the gates fall first and turn later, pass 2 at about 80 steps and pass 3 at about 300; in (c) the attention parameters of the later passes are already 0.15 and 0.17 away from those of pass 1 at 200 steps, while both gates are still below their start value. Panel (c) measures a distance between parameters, not between the functions that the passes compute.</span><span class="zh"><b>图 10.</b> 59B 在训练的 84.25 % 处的分支，layers 1-48 (48 of 48) × 3 次 loop：(a) 第 1 次 loop 的 readout 权重；(b) 第 2、3 次 loop 的 gate；(c) 第 2、3 次 loop 的 attention 参数离第 1 次有多远。这里颜色表示第几次 loop。要看的是：(b) 中 gate 先降后升，第 2 次约在 80 步掉头，第 3 次约在 300 步；(c) 中到 200 步时，后几次 loop 的 attention 参数与第 1 次的相对距离已经是 0.15 和 0.17，而此时两个 gate 都还低于初值。(c) 格量的是参数之间的距离，不是各次 loop 所算函数之间的距离。</span></figcaption>
+</figure>
+
+<p class="en">Note that a gate alone does not say how much a later pass adds to the output, because it multiplies a change whose size also moves. \(\Delta\mathrm{CE}\) crosses zero at about 190 steps, when the gate of pass 2 is still below its start value (0.0873 at 200 steps) and the gate of pass 3 is at half of it (0.0490). But the size of the change of pass 2, \(\lVert\Delta_2\rVert / \lVert x_0\rVert\), has grown from 4.9 at 10 steps to 7.7 at 200 steps, while that of pass 3 went from 4.8 to 4.0. A rough measure of what a later pass adds is its mean gate times the size of its change: 0.45 for pass 2 and 0.44 for pass 3 at 10 steps, 0.67 and 0.19 at 200 steps. The sum of the two is 0.89 at 10 steps and 0.87 at 200 steps. In other words, at the zero crossing the later passes add about as much to the output as at the switch, pass 2 more and pass 3 less. So the fall of the loss in this stretch is not explained by wider gates. What did move is what the passes compute with: the attention parameters of the later passes (panel c), the read weights, and the shared parameters. By 500 steps the same measure has grown to 1.30 for pass 2 and 0.53 for pass 3. At 500 steps the mean read weight of the pass before is 0.551 in pass 2 and 0.553 in pass 3, from 0.5, and the mean read weight of a layer's own attention output is 1.17, 1.72 and 1.76 in pass 1, 2, 3, from 1.</p>
+<p class="zh">注意，单看 gate 并不能知道后面某次 loop 给输出加了多少，因为它乘的那个改变量的大小也在变。\(\Delta\mathrm{CE}\) 约在 190 步时过零，此时第 2 次 loop 的 gate 还低于初值（200 步时是 0.0873），第 3 次的 gate 只有初值的一半（0.0490）。但第 2 次 loop 改变量的大小 \(\lVert\Delta_2\rVert / \lVert x_0\rVert\) 从 10 步时的 4.9 涨到了 200 步时的 7.7，第 3 次的则从 4.8 变成 4.0。衡量后面某次 loop 加了多少，一个粗略的量是它的平均 gate 乘以它改变量的大小：10 步时第 2 次是 0.45、第 3 次是 0.44，200 步时是 0.67 和 0.19。两者之和在 10 步时是 0.89，200 步时是 0.87。换句话说，过零时后几次 loop 加到输出上的量与切换时差不多，第 2 次更多、第 3 次更少。所以这一段里 loss 的下降不能用 gate 开得更大来解释。真正变了的是各次 loop 用来计算的东西：后几次 loop 的 attention 参数（见 (c) 格）、read 权重，以及共用参数。到 500 步时，同样这个量在第 2 次已经涨到 1.30，第 3 次是 0.53。500 步时，读上一次 loop 的平均权重在第 2 次是 0.551，在第 3 次是 0.553（初值 0.5）；读本层 attention 输出的平均权重在第 1、2、3 次分别是 1.17、1.72 和 1.76（初值 1）。</p>
+
+<h3><span class="en">Which layers use the later passes?</span><span class="zh">哪些层在用后几次 loop？</span></h3>
+
+<figure id="F11">
+<div class="ctl">
+<span class="en">Steps after the switch:</span><span class="zh">切换后的步数：</span>
+<input type="range" class="stepper" min="0" max="[[profile:max]]" step="1" value="[[profile:max]]" data-fig="fig-profile" data-specs="[[profile:specs]]" data-out="profile-out" aria-label="steps after the switch">
+<span class="readout" id="profile-out">[[label:profile.LAST]]</span>
+</div>
+[[fig:profile:profile.LAST]]
+<figcaption><span class="en"><b>Figure 11.</b> The readout weight of every layer of the range, for each pass, on the 59B fork at 84.25 % of the run (layers 1-48 (48 of 48) × 3 passes); the slider moves through six logged steps, from 10 to 500 steps after the switch. Here a colour is a pass. What to see at 500 steps: pass 1 is turned down most in layers 14-22 (0.71 to 0.81); pass 2 is lowest in layers 8-15 (0.07 to 0.10) and rises to 0.22 in the last layers; pass 3 stays near 0.01 in layers 2-16 and rises to 0.11 in the last layers. Layer 1, the only dense layer, is the exception, with 0.18 in pass 2 and 0.17 in pass 3.</span><span class="zh"><b>图 11.</b> 59B 在训练的 84.25 % 处的分支（layers 1-48 (48 of 48) × 3 次 loop）：范围内每一层、每次 loop 的 readout 权重；滑块在六个记录的步数之间切换，从切换后 10 步到 500 步。这里颜色表示第几次 loop。500 步时要看的是：第 1 次 loop 在 layers 14-22 被调低得最多（0.71 到 0.81）；第 2 次在 layers 8-15 最低（0.07 到 0.10），到最后几层升到 0.22；第 3 次在 layers 2-16 停在 0.01 附近，到最后几层升到 0.11。layer 1 是唯一的 dense 层，也是例外：这一层第 2 次是 0.18，第 3 次是 0.17。</span></figcaption>
+[[tv:profile]]
+</figure>
+
+<h3><span class="en">Do the gates behave the same way elsewhere?</span><span class="zh">在别处 gate 的行为也一样吗？</span></h3>
+
+<p class="en">They follow the same course at other speeds (Figure 12). On the 24-layer model, with layers 1-24 (24 of 24) × 3 passes switched on at 73.8 % of the run, the gate of pass 2 is lowest at 30 steps after the switch (0.0784) and that of pass 3 at 50 steps (0.0600). By the end of that run the readout has moved from pass 1 towards the last pass: the mean weights are 0.512 for pass 1, 0.572 for pass 2 and 1.0104 for pass 3. On the 59B at 14.38 %, with layers 1-48 (48 of 48) × 2 passes, the gate of pass 2 is lowest at 30 steps (0.0633) and reaches 0.3823 at 280 steps.</p>
+<p class="zh">它们走的是同一个过程，只是速度不同（图 12）。在 24 层模型上（layers 1-24 (24 of 24) × 3 次 loop，在训练的 73.8 % 处打开），第 2 次 loop 的 gate 在切换后 30 步时最低（0.0784），第 3 次在 50 步时最低（0.0600）。到那次训练结束时，readout 已经从第 1 次 loop 移向最后一次：平均权重在第 1 次是 0.512，第 2 次是 0.572，第 3 次是 1.0104。在 59B 的 14.38 % 处（layers 1-48 (48 of 48) × 2 次 loop），第 2 次的 gate 在 30 步时最低（0.0633），280 步时达到 0.3823。</p>
+
+<figure class="wide" id="F12">
+[[fig:gates3:gates3]]
+<figcaption><span class="en"><b>Figure 12.</b> The gates of the later passes in the three settings of Figure 7, on one x-axis and one y-scale. Here a colour is a pass (orange: pass 2, green: pass 3), not a number of passes as in Figure 7. What to see: a dip below the start value of 0.1 and then a rise in every panel; the dip lasts tens of steps in (a) and (b) and hundreds in (c).</span><span class="zh"><b>图 12.</b> 图 7 的三种情形下后几次 loop 的 gate，共用一个横轴和一个纵轴刻度。这里颜色表示第几次 loop（橙色：第 2 次，绿色：第 3 次），不像图 7 那样表示 loop 次数。要看的是：每一格都先跌到初值 0.1 以下再回升；这段下跌在 (a)、(b) 中持续几十步，在 (c) 中持续几百步。</span></figcaption>
+</figure>
+
+<div class="callout oq">
+<p class="en"><span class="ct">Open Question:</span> Does pass 3 come into use after a late switch on the 59B? At 500 steps its gate is at 0.0514, about half of its start value, while on the 24-layer model, with layers 1-24 (24 of 24) × 3 passes, pass 3 ended with the largest readout weight of the three passes.</p>
+<p class="zh"><span class="ct">Open Question：</span>59B 晚切换之后，第 3 次 loop 会被用起来吗？500 步时它的 gate 是 0.0514，约为初值的一半；而在 24 层模型上（layers 1-24 (24 of 24) × 3 次 loop），训练结束时第 3 次 loop 的 readout 权重是三次里最大的。</p>
+</div>
+
+<h2 id="slow"><span class="en">10. Why is a late switch slow?</span><span class="zh">10. 为什么晚切换会慢？</span></h2>
+
+<p class="en">At the switch at 84.25 % of the run the learning rate is 1.31e-3; at the switch at 14.38 % it was 6.77e-3, which is 5.17 times as much. In steps, the late switch is several times slower. The arm with layers 1-48 (48 of 48) × 3 passes and the recipe crosses zero after about 190 steps at 84.25 % and after about 45 steps at 14.38 %, a ratio of 4.2.</p>
+<p class="zh">在训练的 84.25 % 处切换时，学习率是 1.31e-3；在 14.38 % 处切换时是 6.77e-3，是前者的 5.17 倍。按步数算，晚切换慢好几倍。用 layers 1-48 (48 of 48) × 3 次 loop 和 recipe 的分支在 84.25 % 处约 190 步后过零，在 14.38 % 处约 45 步后过零，比值是 4.2。</p>
+
+<p class="en">Why does this happen? One reading is that the step count is the wrong clock. The step of every parameter is proportional to the learning rate, and a trained scalar under Adam moves by about its learning rate per step. So a natural clock after the switch is the learning rate summed over the steps taken:</p>
+<p class="zh">为什么会这样？一种读法是：步数不是合适的时钟。每个参数每步的移动量都与学习率成正比，Adam 下的可训练标量每步大约移动一个学习率的量。所以切换之后一个自然的时钟是把已走各步的学习率加起来：</p>
+
+<div class="eq">$$ T(\tau) \;=\; \sum_{s = s_0 + 1}^{s_0 + \tau} \eta(s), \tag{9} $$</div>
+
+<p class="en">where \(s_0\) is the step of the switch and \(\tau\) counts the steps after it. Figure 13 plots the same measured points against both clocks. On this reading the zero crossings of the arm with 3 passes come close: \(T = 0.25\) at 84.25 % and \(T = 0.31\) at 14.38 %, where in steps the two crossings are a factor of 4.2 apart. So the learning rate accounts for most of the factor in steps. However, the clock does not put the arms on one curve. The gate of pass 2 is lowest at \(T = 0.105\) after the late switch and at \(T = 0.203\) after the early one: on this clock the gate turns twice as early after the late switch. At a clock value of 0.61 the arm with 3 passes stands at −0.0053 after the late switch (470 steps) and at −0.0030 after the early one (90 steps), while the arm with 2 passes at 14.38 % stands at −0.0074. And a forecast that we made with this clock ran ahead of the data: the curve of the fork at 14.38 %, stretched by the ratio of the learning rates, gave about −0.008 at 500 steps after the late switch, and the measured value is −0.0058.</p>
+<p class="zh">其中 \(s_0\) 是切换的那一步，\(\tau\) 是切换后的步数。图 13 把同一批测量点分别画在两种时钟下。按这种读法，3 次 loop 的分支的过零点靠得很近：在 84.25 % 处是 \(T = 0.25\)，在 14.38 % 处是 \(T = 0.31\)，而按步数算这两次过零相差 4.2 倍。所以按步数算的那个倍数，大部分可以由学习率来解释。然而这个时钟并没有把几个分支放到同一条曲线上。第 2 次 loop 的 gate 在晚切换之后于 \(T = 0.105\) 时最低，在早切换之后于 \(T = 0.203\) 时最低：按这个时钟，晚切换之后 gate 掉头早了一倍。在时钟值 0.61 处，3 次 loop 的分支在晚切换之后是 −0.0053（470 步），在早切换之后是 −0.0030（90 步），而 14.38 % 处 2 次 loop 的分支是 −0.0074。另外，我们用这个时钟做过的一次预测跑在了数据前面：把 14.38 % 处分支的曲线按学习率之比拉伸，得到晚切换后 500 步时约 −0.008，而实测值是 −0.0058。</p>
+
+<figure id="F13">
+[[fig:clock:clock]]
+<figcaption><span class="en"><b>Figure 13.</b> The transient of the four arms of the 59B, all over layers 1-48 (48 of 48), against two clocks: (a) steps after the switch, (b) the learning rate summed over those steps, Eq. (9). Thick lines: switch at 84.25 %; thin lines with rings: switch at 14.38 %. Here a colour is the number of passes of an arm. What to see: far apart in (a); in (b) the two arms with 3 passes cross zero close together, and the arm with 2 passes at 14.38 % runs ahead of both. Panel (b) is a re-plot of every point of panel (a), not a new measurement.</span><span class="zh"><b>图 13.</b> 59B 的四个分支（范围都是 layers 1-48 (48 of 48)）的过渡过程，画在两种时钟下：(a) 切换后的步数；(b) 这些步的学习率之和，即式 (9)。粗线：在 84.25 % 处切换；带圆圈的细线：在 14.38 % 处切换。这里颜色表示一个分支的 loop 次数。要看的是：在 (a) 中相距很远；在 (b) 中，3 次 loop 的两个分支过零的位置靠得很近，而 14.38 % 处 2 次 loop 的分支跑在两者前面。(b) 格只是把 (a) 格的每个点换了横轴重画，不是新的测量。</span></figcaption>
+</figure>
+
+[[table:clock:wide]]
+
+<div class="callout rem">
+<p class="en"><span class="ct">Remark 8 (How far this reading goes).</span> The comparison rests on nine rows of the arm with 3 passes at 14.38 %, and the two forks differ in more than the learning rate: at 14.38 % the model is far from trained. The clock also does not carry across models. The 24-layer row with layers 1-24 (24 of 24) × 3 passes, switched on at 73.8 %, crosses zero at \(T = 0.07\) and stands at −0.0228 at \(T = 0.65\), where the 59B arm stands at −0.0058. And we do not know which parameters set the pace, the trained scalars at 16 times the learning rate, by Eq. (6), or the matrices of the later passes at the learning rate itself.</p>
+<p class="zh"><span class="ct">Remark 8（这种读法能走多远）。</span>这个比较只依据 14.38 % 处 3 次 loop 的分支的九行数据，而且两个分支之间不同的不只是学习率：在 14.38 % 处模型还远没有训练好。这个时钟也不能跨模型使用。24 层的那一行（layers 1-24 (24 of 24) × 3 次 loop，在 73.8 % 处打开）在 \(T = 0.07\) 时过零，在 \(T = 0.65\) 时是 −0.0228，而 59B 的分支在同一处是 −0.0058。另外我们不知道是哪些参数决定了节奏：是按式 (6) 用 16 倍学习率的可训练标量，还是后几次 loop 里用原学习率的矩阵。</p>
+</div>
+
+<p class="en">How much clock is left? From the switch at step 82,000 (84.25 %) to the end of the run the schedule holds \(T = 10.65\). After 500 steps the arm has used 0.65 of it, which is 6.1 %, while it has used 3.3 % of the steps. For comparison, the 24-layer row of Remark 8 had \(T = 11.38\) between its switch and the end of its run.</p>
+<p class="zh">时钟还剩多少？从 step 82,000（84.25 %）处的切换到训练结束，学习率日程一共提供 \(T = 10.65\)。500 步之后分支用掉了其中的 0.65，即 6.1 %，而步数只用掉了 3.3 %。作为对比，Remark 8 中 24 层的那一行从切换到训练结束共有 \(T = 11.38\)。</p>
+
+<p class="en">What can be said about the steps to come? As an extrapolation, not a measurement: if \(\Delta\mathrm{CE}\) kept falling at its last rate, 0.0014 per 100 steps, the arm would stand near −0.013 at 1,000 steps after the switch; the rate has been falling, so the gain at that point is more likely smaller than this than larger, and we do not know by how much. We make no forecast of the end of the run. The gains of 0.028 to 0.048 on the ladder were measured on other models, with another loss, and are not a prediction for this one.</p>
+<p class="zh">对后面的步数能说什么？以下是外推，不是测量：如果 \(\Delta\mathrm{CE}\) 保持最近的下降速度，即每 100 步 0.0014，那么切换后 1,000 步时分支会在 −0.013 附近；而这个速度一直在变小，所以那一处的 gain 比这个数小的可能性大于比它大的可能性，差多少我们不知道。我们不对训练结束时的结果做预测。ladder 上 0.028 到 0.048 的 gain 是在别的模型上、用另一种 loss 测得的，不是对这个模型的预测。</p>
+
+<div class="callout oq">
+<p class="en"><span class="ct">Open Question:</span> Would a larger learning-rate multiple for the trained scalars, such as 80 in place of 16, or a higher start value of the gates shorten the transient at a late switch? And would the end of the run change? Neither has been run on the 59B. On the 18-layer model a multiple of 64 ended where 16 ended (Section 4.4); the transients of those rows were not compared.</p>
+<p class="zh"><span class="ct">Open Question：</span>给可训练标量更大的学习率倍数（比如用 80 代替 16），或者给 gate 更高的初值，能否缩短晚切换时的过渡过程？训练结束时的结果会不会变？这两种在 59B 上都还没有跑过。在 18 层模型上，倍数 64 与 16 的最终结果相同（第 4.4 节）；这些行的过渡过程没有比较过。</p>
+</div>

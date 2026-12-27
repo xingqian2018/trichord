@@ -1,0 +1,60 @@
+{
+ "source": {
+  "written": "2026-12-01 22:35",
+  "code_head": "branch loop, commit 3affeaaed",
+  "from": [
+   "megatron/core/transformer/loop_gate.py: module docstring lines 52-88 (the res write, level sublayer), 360-423 (attention parameters per pass), 503-531 (switch-on of the copies), 564-652 (activation checkpoints), 742-779 (learning rate of the trained scalars), 1026-1044 (switch-on over a checkpoint without a range); LoopResRead lines 2588-2735 (weights(): 2632-2647, forward: 2687-2735); LoopRes.__init__ lines 2746-2844 (the constants of every reader: 2798-2843); layer_schedule lines 1735-1748",
+   "megatron/core/transformer/transformer_block.py: _loop_res_enter 734-760, _loop_res_read_sub 762-774, _loop_res_leave 786-811, the loop over the schedule 1293-1445",
+   "megatron/core/transformer/transformer_layer.py: the attention's read 842-851, the MLP / MoE's read 1524-1531, the swap of a pass's attention parameters 897",
+   "megatron/core/transformer/loop_recompute.py: LoopCheckpointFunction 43-97",
+   "megatron/core/optimizer/__init__.py: get_loop_scalar_lr_overrides 140-180",
+   "the switch-on lines of the fork arms' training logs (parameter counts)"
+  ]
+ },
+ "what": "the looped range as it runs in the 59B fork (the recipe), in a form a diagram can be drawn from",
+ "symbols": {
+  "N": "layers of the model", "a_b": "first and last looped layer (counted from 1, both inclusive)", "n": "b - a + 1 looped layers",
+  "K": "passes over the range (1, 2 or 3)", "x0": "the residual state that enters the range (after layer a - 1)",
+  "d_tj": "the change layer j made in pass t = its attention output + its MLP / MoE output",
+  "r": "a read weight, c * exp(w): c a constant of the run, w one trained number, 0 at the start",
+  "rho_tj": "the readout weight of the change of layer j in pass t"
+ },
+ "passes_run_in_this_order": "layers 1 .. a-1 once; then pass 1: layers a .. b; pass 2: layers a .. b; pass 3: layers a .. b (the same layer objects called again); then layers b+1 .. N once from the readout. The loss is taken once, after the last layer; autograd carries the gradient through all passes",
+ "inside_the_range_there_is_no_residual_stream": "every sub-layer reads its own weighted mix of x0 and earlier changes, and adds its output to the layer's change",
+ "sources_of_a_reader": [
+  {"source": "x0", "weight_at_start": 1, "trained": false, "note": "always weight one"},
+  {"source": "the changes d(t-1, 1..n) of ALL layers of the previous pass", "weight_at_start": 0.5, "trained": true, "only_for": "pass 2 and pass 3"},
+  {"source": "the changes d(t, 1..j-1) of the layers of this pass that are finished", "weight_at_start": 1, "trained": true},
+  {"source": "the layer's own attention output (its update sum so far)", "weight_at_start": 1, "trained": true, "only_for": "the MLP / MoE's read"}
+ ],
+ "readout": {"formula": "y = x0 + sum over passes t and layers j of rho(t,j) * d(t,j)", "weight_at_start": {"pass_1": 1, "pass_2": 0.1, "pass_3": 0.1}, "trained": true},
+ "not_read": "pass 3 does not read pass 1 (read window 1); a constant 0 is refused (the weight c * exp(w) could never be switched on)",
+ "at_the_start_values": {
+  "pass_1": "every read is the plain residual stream at that sub-layer: pass 1 computes exactly the plain model",
+  "pass_2_and_3": "x0 + 0.5 * (the whole change of the previous pass) + this pass's finished changes",
+  "output": "the plain model's state + 0.1 * (change of pass 2) + 0.1 * (change of pass 3): the first step is NOT the plain model"
+ },
+ "parameters": {
+  "shared_by_all_passes": ["the MoE / MLP of every layer: experts, shared expert, latent projections", "the router and its expert bias", "the norms outside the attention module (pre-attention norm, pre-MLP norm, final norm)", "every layer outside the range", "embedding and output layer"],
+  "per_pass_from_pass_2_on": ["query / key / value projection", "attention output projection", "norm weight of the queries", "norm weight of the keys", "the attention sink (softmax offset, one number per head)"],
+  "per_pass_start": "exact copies of the trained attention parameters of the layer, with their optimizer state (fp32 master copy, moments)",
+  "new_trained_scalars": "one number w per (reader, source), 0 at the start; stepped with 16 x the learning rate (an optimizer group of their own; same optimizer, moments, weight decay, clipping)",
+  "nothing_else": "no pass embedding, no per-pass router, no content-dependent gate in the recipe"
+ },
+ "counts_59b_layers_1_48": {
+  "three_passes": {"readers": 288, "trained_scalars": 16272, "formula": "n^2 (3K - 2) + K n with n = 48, K = 3", "per_pass_attention_tensors": 480, "per_pass_attention_numbers": 1811966976, "share_of_58_81_billion_parameters_pct": 3.08},
+  "two_passes": {"readers": 192, "trained_scalars": 9312, "formula": "n^2 (3K - 2) + K n with n = 48, K = 2"},
+  "layer_executions_per_forward": {"plain": 48, "two_passes": 96, "three_passes": 144}
+ },
+ "moe": {
+  "routing": "the router of a looped layer routes every token again in every pass, with ONE set of router weights and ONE expert bias",
+  "balancing": "the expert-bias update balances the load summed over the passes; one pass alone can be unbalanced (logged per pass)",
+  "measured_at_the_switch_59b_three_passes": "load imbalance (max load / mean load - 1, mean over 47 routers) 9.55 at the first update, 1.52 and 1.41 at the next two (the run: 0.51-0.57); two passes: 7.76, 1.18, 0.79",
+  "measured_overlap_59b_three_passes": "share of (token, router) pairs whose 16 experts in a pass and in the pass before have no expert in common: pass 2 against pass 1 0.1545 at step 82,010 and 0.0180 at step 82,400; pass 3 against pass 2 0.2817 and 0.0607"
+ },
+ "activation_checkpoint_per_attention_call": {
+  "what": "every attention call of a range layer (every pass) runs without a graph in the forward and once more with a graph when its gradient arrives; between the two only its input and output are kept",
+  "also": "it holds the pass's attention parameters in the module around the recomputed call and its backward",
+  "values": "the forward values are those without the option, bit for bit; gradients equal up to rounding"
+ }
+}

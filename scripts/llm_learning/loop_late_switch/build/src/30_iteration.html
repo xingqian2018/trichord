@@ -1,0 +1,55 @@
+<h2 id="iteration"><span class="en">5. Is the loop an iteration?</span><span class="zh">5. loop 核心思想</span></h2>
+
+<p class="en">This section is one way to read Definition 1. It is not a result. The statements about the start values are exact; what training does to them is measured in Sections 6 to 10.</p>
+<p class="zh">这一节是对 Definition 1 的一种读法，不是结果。关于初值的陈述是精确的；训练把它们变成什么，见第 6 到第 10 节的测量。</p>
+
+<h3><span class="en">Is a pass an Euler step?</span><span class="zh">一次 loop 是一个 Euler 步吗？</span></h3>
+
+<p class="en">For the chained loop of Eq. (3), yes: \(K\) passes are \(K\) Euler steps along one trajectory of \(\dot x = V(x)\), and the gate \(\beta_t\) is the step size (Figure 2a). For our range, no. By property 3 a pass does not continue from where the last one ended. It evaluates the same field again, from a point between \(x_0\) and the previous result, and the output combines the evaluations:</p>
+<p class="zh">对式 (3) 的 chained loop，是的：\(K\) 次 loop 就是沿 \(\dot x = V(x)\) 的一条轨迹走 \(K\) 个 Euler 步，gate \(\beta_t\) 就是步长（图 2a）。对我们的范围，不是。由性质 3，一次 loop 并不从上一次的终点接着走。它从 \(x_0\) 与上一次结果之间的一个点出发，把同一个场再算一遍，输出则把这几次的计算结果组合起来：</p>
+
+<div class="eq">$$ \htmlClass{k1}{\Delta_1 = V(x_0)},\qquad \htmlClass{k2}{\Delta_2 = V\big(x_0 + 0.5\,\Delta_1\big)},\qquad \htmlClass{k3}{\Delta_3 = V\big(x_0 + 0.5\,\Delta_2\big)}, $$</div>
+<div class="eq">$$ y \;=\; x_0 + \htmlClass{k1}{\Delta_1} + \htmlClass{k2}{0.1\,\Delta_2} + \htmlClass{k3}{0.1\,\Delta_3}. \tag{8} $$</div>
+
+<h3><span class="en">Runge–Kutta</span><span class="zh">Runge–Kutta</span></h3>
+
+<p class="en">(Background added to the original page.) Runge–Kutta (RK) methods solve an ordinary differential equation \(\dot x = V(x)\) step by step. An Euler step uses only the direction at the start, \(x_1 = x_0 + V(x_0)\). An RK step first probes the field a few times inside the step, in stages. Stage 1 takes the direction at the start, \(k_1 = V(x_0)\). Each later stage first moves a little along an earlier direction and takes the direction there, for example \(k_2 = V(x_0 + \kappa\,k_1)\). The step then adds the directions of all stages with weights, \(x_1 = x_0 + \sum_t \lambda_t\,k_t\). Different coefficients \(\kappa, \lambda\) give different RK methods. The explicit midpoint method, for instance, is \(k_2 = V(x_0 + 0.5\,k_1)\) and \(x_1 = x_0 + k_2\): go half a step, then take the whole step with the direction found there.</p>
+<p class="zh">（这段背景介绍是补充的，原文没有。）Runge–Kutta（RK）是一步一步求解常微分方程 \(\dot x = V(x)\) 的一类数值方法。Euler 法每一步只用起点的方向：\(x_1 = x_0 + V(x_0)\)。RK 在一步之内先对场做几次试探，叫作 stage。第 1 个 stage 取起点的方向 \(k_1 = V(x_0)\)；后面每个 stage 先沿前面的方向走一小段，再取那里的方向，例如 \(k_2 = V(x_0 + \kappa\,k_1)\)；整步把各个 stage 的方向加权相加：\(x_1 = x_0 + \sum_t \lambda_t\,k_t\)。系数 \(\kappa\)、\(\lambda\) 取不同的值，就是不同的 RK 方法。例如显式中点法：\(k_2 = V(x_0 + 0.5\,k_1)\)，\(x_1 = x_0 + k_2\)，即先走半步，再用半步处的方向走完整步。</p>
+
+<p class="en">This has the shape of one explicit Runge–Kutta step with three stages: stage \(t\) is evaluated at \(x_0 + \kappa_{t,t-1}\,\Delta_{t-1}\), and the step is \(x_0 + \sum_t \lambda_t\,\Delta_t\), with</p>
+<p class="zh">这正是一个有三个 stage 的显式 Runge–Kutta 步的形状：第 \(t\) 个 stage 在 \(x_0 + \kappa_{t,t-1}\,\Delta_{t-1}\) 处求值，整步是 \(x_0 + \sum_t \lambda_t\,\Delta_t\)，其中</p>
+
+<div class="eq">$$ \kappa_{2,1} = \kappa_{3,2} = 0.5,\qquad \lambda = (1,\ 0.1,\ 0.1). $$</div>
+
+<p class="en">In other words, at the start values a pass is a stage, the read weight of the pass before is a stage coefficient \(\kappa\), and a gate is a weight \(\lambda_t\) of the final combination. Note that the weights \(\lambda\) do not sum to 1, so this is not a consistent integrator of anything. It is the trained model, \(\lambda_1 = 1\), plus two corrections.</p>
+<p class="zh">换句话说，在初值处，一次 loop 是一个 stage，读上一次 loop 的权重是 stage 系数 \(\kappa\)，gate 是最后组合时的权重 \(\lambda_t\)。注意权重 \(\lambda\) 之和不等于 1，所以它不是任何方程的相容积分格式。它是训练好的模型（\(\lambda_1 = 1\)）加上两个修正项。</p>
+
+<figure id="F2">
+[[fig:join:join]]
+<figcaption><span class="en"><b>Figure 2.</b> Two ways to join 3 passes, drawn on a toy field in two dimensions (a schematic, not model data). (a) Chained write: each pass starts where the last one ended, three Euler steps along one path. (b) The read structure at its start values: every pass starts again from \(x_0\), shifted by half of the previous change (rings), and the output is the plain output plus the two later changes with weight 0.1 (thick segments).</span><span class="zh"><b>图 2.</b> 把 3 次 loop 接在一起的两种方式，画在一个二维玩具向量场上（示意图，不是模型数据）。(a) Chained write：每次 loop 从上一次的终点出发，即沿一条路径走三个 Euler 步。(b) 初值处的 read 结构：每次 loop 都重新从 \(x_0\) 出发，再平移上一次改变量的一半（圆圈），输出等于 plain 输出加上后两次的改变量、各乘权重 0.1（粗线段）。</span></figcaption>
+</figure>
+
+<h3><span class="en">What plays the role of time?</span><span class="zh">什么扮演时间的角色？</span></h3>
+
+<p class="en">In Eq. (8) the field \(V\) is the same in every stage: with one set of attention parameters, the passes differ only in their read weights. Attention parameters per pass make the field depend on the stage, \(V_t\), in the way a velocity \(v_t\) depends on \(t\). On the small models this dependence is worth 0.0020 to 0.0048 nats (Section 6.4).</p>
+<p class="zh">在式 (8) 中，每个 stage 用的是同一个场 \(V\)：共用一套 attention 参数时，各次 loop 之间只有 read 权重不同。每次 loop 各一套 attention 参数，则让场依赖于 stage，即 \(V_t\)，就像速度 \(v_t\) 依赖于 \(t\) 一样。在小模型上，这种依赖值 0.0020 到 0.0048 nats（第 6.4 节）。</p>
+
+<h3><span class="en">What does training do to the coefficients?</span><span class="zh">训练把这些系数变成什么？</span></h3>
+
+<p class="en">After the switch every pair of reader and source has its own weight: 16,272 numbers on the 59B in place of \(\kappa_{2,1}\), \(\kappa_{3,2}\) and \(\lambda\). Each sub-layer then has its own row of coefficients, and the picture of one field evaluated at three points holds only approximately. How far the weights move is measured in Section 9.</p>
+<p class="zh">切换之后，每一对 reader 与 source 都有自己的权重：在 59B 上是 16,272 个数，取代了 \(\kappa_{2,1}\)、\(\kappa_{3,2}\) 和 \(\lambda\)。于是每个 sub-layer 都有自己的一行系数，「同一个场在三个点上求值」这幅图只是近似成立。权重移动了多少，见第 9 节的测量。</p>
+
+<h3><span class="en">Is there a fixed point?</span><span class="zh">有不动点吗？</span></h3>
+
+<p class="en">We do not know. \(K\) is at most 3 here, so nothing can be said about large \(K\). What we can read is the size of the three changes, \(\lVert\Delta_t\rVert / \lVert x_0\rVert\), on single batches of the 59B arm with layers 1-48 (48 of 48) × 3 passes switched on at 84.25 % of the run: 10.5, 4.9 and 4.8 for pass 1, 2, 3 at 10 steps after the switch; 10.0, 7.7 and 4.0 at 200 steps; 8.3, 9.2 and 10.3 at 500 steps. Single batches scatter: at 390 and at 400 steps the same three numbers read 9.1, 9.7, 9.2 and 7.6, 8.0, 8.1. The later changes are about half of the first right after the switch, and as large as the first or larger at 500 steps. They do not shrink from pass to pass.</p>
+<p class="zh">我们不知道。这里 \(K\) 最多是 3，所以对很大的 \(K\) 无从谈起。我们能读到的是三次改变量的大小 \(\lVert\Delta_t\rVert / \lVert x_0\rVert\)，取自 59B 上 layers 1-48 (48 of 48) × 3 次 loop、在训练的 84.25 % 处打开的那个分支的单个 batch：切换后 10 步时，第 1、2、3 次分别是 10.5、4.9、4.8；200 步时是 10.0、7.7、4.0；500 步时是 8.3、9.2、10.3。单个 batch 的读数有波动：390 步和 400 步时同样这三个数是 9.1、9.7、9.2 和 7.6、8.0、8.1。刚切换时后几次的改变量大约是第一次的一半，到 500 步时与第一次一样大或更大。它们并不逐次缩小。</p>
+
+<div class="callout oq">
+<p class="en"><span class="ct">Open Question:</span> Does the trained range behave like an integrator of a field? For example, is the output stable when a model trained with 3 passes is run with 2, and is there a quantity that decreases from pass to pass? Neither has been measured.</p>
+<p class="zh"><span class="ct">Open Question：</span>训练后的范围是否表现得像某个场的积分格式？例如，用 3 次 loop 训练的模型改用 2 次运行时输出是否稳定，是否存在一个逐次下降的量？这两点都还没有测量。</p>
+</div>
+
+<div class="callout oq">
+<p class="en"><span class="ct">Open Question:</span> Do the three changes point the same way? We read only their sizes. The angles between \(\Delta_1\), \(\Delta_2\) and \(\Delta_3\) have not been measured, nor has a measure of straightness such as \(\lVert \Delta_1 + \Delta_2 + \Delta_3 \rVert \,/\, (\lVert\Delta_1\rVert + \lVert\Delta_2\rVert + \lVert\Delta_3\rVert)\), which is 1 when the three changes point the same way and smaller otherwise. If they pointed nearly the same way, the later passes would repeat pass 1 with another length, and a larger readout weight on a single pass might do the same work; if they do not, the later passes add directions that pass 1 does not have.</p>
+<p class="zh"><span class="ct">Open Question：</span>三次改变量指向同一个方向吗？我们只读了它们的大小。\(\Delta_1\)、\(\Delta_2\)、\(\Delta_3\) 之间的夹角没有测量，也没有测量像 \(\lVert \Delta_1 + \Delta_2 + \Delta_3 \rVert \,/\, (\lVert\Delta_1\rVert + \lVert\Delta_2\rVert + \lVert\Delta_3\rVert)\) 这样的直线度指标（三次改变量同向时它等于 1，否则更小）。如果它们几乎同向，后几次 loop 只是把第 1 次换个长度再做一遍，只给单独一次 loop 更大的 readout 权重也许就能起同样的作用；如果不同向，后几次 loop 就加进了第 1 次所没有的方向。</p>
+</div>

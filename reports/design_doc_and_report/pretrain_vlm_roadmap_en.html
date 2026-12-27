@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>General VLM Tasks: Data, Models, Benchmarks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Serif:wght@600;700&display=swap">
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #fcfcfb; --ink: #111418; --ink-2: #4b535d; --muted: #78808a; --rule: #e2e6eb;
+  --ok: #1f8a4c; --ok-bg: #e3f4ea;
+  --pending: #a86b00; --pending-bg: #fbefd2;
+  --record: #5b6470; --record-bg: #e9ecf0;
+  --accent: #2a78d6; --accent-bg: #e3eefb;
+  --orange: #d9661f; --orange-bg: #fde9da;
+  --f-display: "IBM Plex Serif", Georgia, serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --surface: #1a1b1c; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8e8d87; --rule: #2d2e30;
+    --ok: #6fd69a; --ok-bg: #173524;
+    --pending: #f0c060; --pending-bg: #3a2e12;
+    --record: #b3bac4; --record-bg: #2a2d31;
+    --accent: #6da7ec; --accent-bg: #18283b; color-scheme: dark;
+    --orange: #f0965a; --orange-bg: #3a2416;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.65; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 40px 16px 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .04em; color: var(--muted); }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw, 38px); line-height: 1.2; margin: 6px 0 10px; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 21px; margin: 0; }
+h3 { font-size: 15px; font-weight: 700; margin: 0; }
+p { margin: 0; }
+.lede { color: var(--ink-2); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13.5px; color: var(--ink-2); margin-top: 12px; }
+.meta b { color: var(--ink); font-weight: 500; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; display: grid; gap: 14px; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+.kpi .label { font-size: 13px; color: var(--ink-2); }
+.kpi .value { font-family: var(--f-display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .sub { font-size: 12.5px; color: var(--muted); }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+code { font-family: var(--f-mono); font-size: 13px; background: var(--record-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+.callout { border-left: 3px solid var(--pending); background: var(--pending-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 14px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 500; color: var(--ink-2); font-size: 13px; }
+td.k { font-weight: 500; white-space: nowrap; }
+.chip { font-family: var(--f-body); display: inline-block; font-size: 11.5px; font-weight: 500; padding: 0 7px; border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
+.chip.q { color: var(--pending); background: var(--pending-bg); }
+.chip.p { color: var(--record); background: var(--record-bg); }
+.chip.o { color: var(--ok); background: var(--ok-bg); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--ink-2); }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.pane { border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; }
+.pane .tag { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.phases { display: grid; grid-template-columns: 7.5rem repeat(4, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+.phases > div { padding: 10px 12px; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); min-width: 0; }
+.phases > .h { background: var(--bg); border-top: 0; font-weight: 500; }
+.phases > .h .when { display: block; font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.phases > .row { background: var(--bg); color: var(--ink-2); font-weight: 500; border-left: 0; }
+.phases > .corner { border-left: 0; }
+.phases ul { padding-left: 1.1em; gap: 3px; }
+.phases .empty { color: var(--muted); }
+pre { margin: 0; font-family: var(--f-mono); font-size: 12.5px; line-height: 1.5; background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+mark { background: var(--pending-bg); color: var(--pending); font-weight: 700; padding: 1px 4px; border-radius: 4px; }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--rule); }
+.tabs button { font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; margin-bottom: -1px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabpanel { display: grid; gap: 24px; min-width: 0; }
+.tabpanel[hidden] { display: none; }
+.figwrap { overflow-x: auto; }
+svg.arch { width: 100%; min-width: 720px; height: auto; display: block; }
+svg.arch .frz { fill: var(--surface); stroke: var(--muted); stroke-width: 1.2; }
+svg.arch .trn { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.6; }
+svg.arch .stripe { stroke: var(--rule); stroke-width: 1; }
+svg.arch .tap { stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 4 3; }
+svg.arch .t { font-family: var(--f-body); font-size: 13px; font-weight: 500; fill: var(--ink); text-anchor: middle; }
+svg.arch .s { font-family: var(--f-body); font-size: 11px; fill: var(--ink-2); text-anchor: middle; }
+svg.arch text.acct { fill: var(--accent); text-anchor: start; }
+svg.arch .ar { fill: none; stroke: var(--ink-2); stroke-width: 1.4; marker-end: url(#ah); }
+svg.arch .ar.acc { stroke: var(--accent); stroke-width: 1.8; }
+svg.arch .m { font-family: var(--f-mono); font-size: 11.5px; fill: var(--accent); text-anchor: middle; }
+svg.arch .ar2 { fill: none; stroke: var(--ink-2); stroke-width: 1.4; marker-end: url(#ah2); }
+svg.arch .plus { fill: var(--surface); stroke: var(--accent); stroke-width: 1.6; }
+svg.arch .pl { font-family: var(--f-mono); font-size: 15px; font-weight: 500; fill: var(--accent); text-anchor: middle; }
+.sw { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.n4 { color: var(--ok); font-weight: 500; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rule); }
+.subtabs button { font: inherit; white-space: nowrap; font-size: 13.5px; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; margin-bottom: -1px; cursor: pointer; }
+.subtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.subpanel { display: grid; gap: 12px; min-width: 0; }
+.subpanel[hidden] { display: none; }
+footer { font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) {
+  .phases { grid-template-columns: minmax(0, 1fr); }
+  .phases > .corner { display: none; }
+  .phases > div { border-left: 0; }
+}
+.xg th:nth-child(1), .xg td:nth-child(1), .xg th:nth-child(2), .xg td:nth-child(2) { width: 1%; white-space: nowrap; }
+.xd td.c, .xd td.b { width: 1%; white-space: nowrap; vertical-align: top; }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 2px 16px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header>
+  <div class="eyebrow">2026-12-16</div>
+  <h1>General VLM Tasks: Data, Models, Benchmarks</h1>
+  <p class="lede">Fine-tune the C4 LLM so it has strong basic visual ability. This doc covers only this month (through ~mid-January 2027): build the three data types (captions, interleaved image-text, VQA) from data we already have, get a VLM training stage working on the C4 LLM and run ablations, and set up benchmarks and a caption spec.</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="tab-doc" aria-selected="true">Home</button>
+  <button role="tab" data-tab="tab-roadmap" aria-selected="false">Roadmap</button>
+  <button role="tab" data-tab="tab-arms" aria-selected="false">Experiment arms</button>
+  <button role="tab" data-tab="tab-arch" aria-selected="false">Model architecture</button>
+</nav>
+
+<div class="tabpanel" id="tab-doc" role="tabpanel">
+
+<section class="card">
+  <h2>1. Motivation and goals</h2>
+  <p>Add a dedicated VL pretraining stage before C4 mid-training. Before GA, build VL pretraining data from existing sources, run ablations on the data and model recipe, settle the C4 Ultra pretraining recipe and hand it to prod training. After GA, study systematically when to introduce vision and whether the ViT needs separate pretraining, scale up our own crawling and data acquisition, and redraw the data split between pretraining and mid-training.</p>
+  <div class="goals">
+    <div class="goal"><div class="when">EA · Jan 6, 2027</div>Validate early Pretrain VLM results; if they go well, beat N4 on general VLM benchmarks right away.</div>
+    <div class="goal now"><div class="when">GA · end of Feb 2027 · <b style="color:var(--accent)">Primary goal</b></div>Beat N4 on general VLM benchmarks.</div>
+    <div class="goal"><div class="when">6 months</div><div class="what">Data flywheel</div>Build and finish a data flywheel that improves multimodal understanding and supplies the data Pretrain VLM needs.</div>
+  </div>
+  <h3 style="margin-top:18px">Current challenges</h3>
+  <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <div class="pane"><h3>General knowledge</h3><p>Broad knowledge of the visual world, learned from large-scale captions, interleaved documents and VQA. <mark>But we are badly short on data volume today.</mark></p></div>
+    <div class="pane"><h3>Mixed training</h3><p>Mixing VLM and LLM data must not hurt the model's language ability or intelligence.</p></div>
+  </div>
+  <h3 style="margin-top:18px">Other items</h3>
+  <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <div class="pane"><h3>Specialized skills</h3><p>Counting, smaller regions, OCR, 3D, robotics and so on. Not our responsibility and out of scope for this doc.</p></div>
+    <div class="pane"><h3>Midtrain / SFT / RL</h3><p>Building data and training for specialized benchmarks is out of scope for this doc.</p></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>2. Pretrain VLM data types</h2>
+  <h3>2.1 Data types and target scale</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Data type</th><th>Sources</th><th>Target scale</th><th>Owner</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Interleaved image-text</td><td>webpages, arXiv papers, video</td><td>~20T tokens</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td class="k">VQA (incl. OCR)</td><td>distillation on existing images</td><td>~4T tokens</td><td><span class="chip o">@Haotian Zhang</span></td></tr>
+      <tr><td class="k">Captions</td><td>existing image corpus (re-captioned and resampled)</td><td>500M + 500M pairs, ~0.3T tokens</td><td><span class="chip o">@Xingqian Xu</span> <span class="chip o">@Ting-Chun Wang</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>2.2 Possible data sources</h3>
+  <p>This month uses only data we already have:</p>
+  <ul>
+    <li><b>Distillation:</b> label images we already have with a strong teacher VLM to produce captions and VQA. The teacher's license has to allow this.</li>
+    <li><b>Resampling:</b> reselect from the existing corpus by category, generalization, semantics, scenes, size/quality, using the existing taxonomy (<code>taxonomy_tag_v0_subcategory</code>) and quality scores (Q-Judger, aesthetic score).</li>
+    <li><b>SOP:</b> use the template.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>3. Model study and training</h2>
+
+  <h3>3.1 Existing work: two-stage multimodal midtraining (<span class="chip o">@Shijie Wang</span>, <span class="chip o">@Xuan Li</span>)</h3>
+  <p>Doc: <a href="https://docs.google.com/document/d/1SSan9v7BvcFMUwHW_rUt4zYTXHbQZ7LqYhG8NJzyXFk/edit">Design Doc: Two-stage training of multi-modal midtraining</a> (2026-12)</p>
+  <p>Starts from <code>cosmos4_super_reasoner_init</code>: a 1,000-step alignment stage, then a short-context and a long-context stage. Each stage inherits only the previous stage's weights. 512 nodes, 2,048 GPUs, 22,896 steps, about 1.12T tokens in total.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Stage</th><th>What trains</th><th>Optimizer and LR</th><th>Data</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Alignment (1,000 steps)</td><td>Vision merger, deepstack mergers, audio projector only; decoder and encoders frozen</td><td>AdamW 5e-4</td><td>030_101 vision-audio mixture</td><td>Val 2.06 → 0.84; next stage starts at 0.62 (0.95 without alignment)</td></tr>
+      <tr><td class="k">Short context (17,672 steps)</td><td>All parameters; 16k packs, CP1</td><td>Decoder MuonH 1e-3; vision and audio towers AdamW 1e-4</td><td>240.8M conversations, 565.9B tokens; vision is 69% of tokens</td><td>No loss spikes; val 0.44 → 0.353</td></tr>
+      <tr><td class="k">Long context (4,224 steps)</td><td>All parameters; 256k packs, CP4</td><td>Half the LR (5e-4 / 5e-5)</td><td>41.9M samples, 553.8B tokens; new long data : short-context replay = 2 : 1</td><td>Val 0.69 → 0.585, no spikes</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>3.2 Pretrain VLM: expected setup</h3>
+  <p>Starts from a C4 LLM pretraining checkpoint (plan A uses the finished checkpoint, plan B the one at 95%): a 1,000-step alignment stage, then 5,000–10,000 steps of Pretrain VLM on a VL / LLM data blend. Then hand off to <span class="chip o">@Xuan Li</span>'s Midtrain (short context / long context). Each stage inherits only the previous stage's weights. Node count, GPU count and total tokens are TBD.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Stage</th><th>What trains</th><th>Optimizer and LR</th><th>Data</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Alignment (1,000 steps)</td><td>Mergers and projector only; decoder and encoders frozen (as in 3.1)</td><td>AdamW 5e-4 (as in 3.1)</td><td>VL / LLM data blend: captions, interleaved, VQA, plus LLM data</td></tr>
+      <tr><td class="k">Pretrain VLM (5,000–10,000 steps)</td><td>All layers except the ViT and audio encoder</td><td>Optimizer same as LLM pretraining; LR TBD</td><td>VL / LLM data blend: captions, interleaved, VQA, plus LLM data</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>4. Benchmarks</h2>
+  <nav class="subtabs" role="tablist">
+    <button role="tab" data-sub="bench-dyn" aria-selected="true">Pretrain VLM Training Dynamic</button>
+    <button role="tab" data-sub="bench-xuang" aria-selected="false">Pretrain VLM Downstream</button>
+    <button role="tab" data-sub="bench-n4" aria-selected="false">N4 eval (reference)</button>
+  </nav>
+  <div class="subpanel" id="bench-dyn" role="tabpanel">
+    <div class="tablewrap"><table>
+      <thead><tr><th>Validation set</th><th>Metrics</th></tr></thead>
+      <tbody>
+      <tr><td class="k">VQA (val_set)</td><td>val loss / perplexity / bits per byte</td></tr>
+      <tr><td class="k">Interleave (val_set)</td><td>val loss / perplexity / bits per byte</td></tr>
+      <tr><td class="k">Caption (val_set)</td><td>val loss / perplexity / bits per byte</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <div class="subpanel" id="bench-xuang" role="tabpanel" hidden>
+    <div class="tablewrap"><table class="xd">
+      <thead><tr><th>Category</th><th>Benchmark</th><th>Description</th></tr></thead>
+      <tbody>
+      <tr><td class="k c" rowspan="5">General understanding</td><td class="b">MMBench_DEV_EN_V11 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Shanghai AI Lab multiple-choice suite over about 20 ability dimensions (perception, reasoning, etc.), scored with CircularEval (shuffled options) to stop lucky guesses; English dev split v1.1.</td></tr>
+      <tr><td class="b">RealWorldQA <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Released by xAI: real-world photos (many from vehicle cameras), testing spatial understanding and common sense in real scenes.</td></tr>
+      <tr><td class="b">CVBench <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>From Cambrian-1, built from COCO, ADE20K, Omni3D annotations: 2D (spatial relation, counting) and 3D (depth order, relative distance).</td></tr>
+      <tr><td class="b">MMMU_Pro_10c <span class="chip p">Xuan</span></td><td>Harder MMMU: college-level multi-discipline questions, text-only-answerable ones removed, options expanded to 10 (10c).</td></tr>
+      <tr><td class="b">HallusionBench <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Hallucination: language-prior hallucination and visual illusion, mostly yes/no, often paired original vs edited images.</td></tr>
+      <tr><td class="k c" rowspan="3">Math and reasoning</td><td class="b">MathVision <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>MATH-Vision: problems with figures from real math competitions, graded by subject and difficulty.</td></tr>
+      <tr><td class="b">LogicVista <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Logical reasoning in visual contexts: inductive, deductive, numerical, spatial, mechanical, etc.</td></tr>
+      <tr><td class="b">BabyVision_avg3 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Basic language-free visual skills (fine-grained discrimination, tracking, spatial, patterns) that young children have and models often miss; avg3 is likely a 3-run average (to confirm).</td></tr>
+      <tr><td class="k c" rowspan="1">Counting</td><td class="b">CountBenchQA <span class="chip p">Xuan</span></td><td>From CountBench ("Teaching CLIP to Count"): count objects in natural images, counts 2–10.</td></tr>
+      <tr><td class="k c" rowspan="3">OCR, documents and charts</td><td class="b">OCRBench_v2 <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Comprehensive OCR suite, English and Chinese: text recognition, text localization, document parsing, text-centric reasoning, etc.</td></tr>
+      <tr><td class="b">InfoVQA_VAL <span class="chip p">Xuan</span></td><td>InfographicVQA: QA on infographics (mixed text, charts, layout), scored with ANLS; val split.</td></tr>
+      <tr><td class="b">AI2D_TEST <span class="chip p">Xuan</span></td><td>AI2 grade-school science diagrams (food chains, life cycles, etc.), multiple choice; test split.</td></tr>
+      <tr><td class="k c" rowspan="2">Grounding and detection</td><td class="b">gRefCOCO</td><td>Extension of RefCOCO (GRES/GREC, Henghui Ding's group at NTU): an expression may refer to several objects (output a set of boxes) or to none (output nothing, i.e. reject), testing multi-target grounding and hallucination.</td></tr>
+      <tr><td class="b">ODinW13 <span class="chip p">Xuan</span></td><td>Object Detection in the Wild (from GLIP): 13 Roboflow detection datasets, mAP per dataset then averaged.</td></tr>
+      <tr><td class="k c" rowspan="3">Perception</td><td class="b">PerceptionBench <span class="chip p">Xuan</span></td><td>Fine-grained visual perception, grouped by tag (Grid, Table, Bar Chart, Dot, Cube Stack, Arrows, Intersection Points, etc.), with a 330-question counting subset; official judge is GPT-oss-120B.</td></tr>
+      <tr><td class="b">SparBench <span class="chip p">Xuan</span></td><td>SPAR-Bench ("From Flatland to Space"): single- and multi-view spatial perception and reasoning: depth, distance, object relations, camera pose, etc.</td></tr>
+      <tr><td class="b">TimeLens <span class="chip p">Xuan</span></td><td>Video temporal grounding: given a description, output its start/end time; re-annotated Charades-STA, ActivityNet Captions, QVHighlights, averaged.</td></tr>
+      <tr><td class="k c" rowspan="1">Robotics and embodied reasoning</td><td class="b">ERQA <span class="chip p">Xuan</span> <span class="chip o">N4</span></td><td>Embodied reasoning multiple-choice set released by Google DeepMind with Gemini Robotics, about 400 questions: spatial relations, trajectory, action, state estimation, task reasoning, pointing, multi-view, etc.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The grouping is ours, by capability; in Xuan's sheet all 23 sit under a single General category. SparBench and TimeLens were added later by Xuan; his Leaderboard puts them under Perception. ERQA sits under Robotics in Xuan's sheet. gRefCOCO is our choice: it replaces RefCOCO from Xuan's sheet and is on neither Xuan's nor the N4 list.</p>
+    <p><span class="chip p">Xuan</span> means it comes from Xuan's sheet; <span class="chip o">N4</span> means it is also on the N4 list (see the "N4 eval (reference)" tab).</p>
+  </div>
+  <div class="subpanel" id="bench-n4" role="tabpanel" hidden>
+    <p>Nemotron keeps its own benchmark list, tiered P0 / P1. The N4 Super VL list was not found; the latest public release is Nemotron 3.5 Super VL (120B-A12B), and the table below is taken from the "P0 Benchmarks" tab of its <a href="https://docs.google.com/spreadsheets/d/1i6VAaub-JSDAZvLpyI8w8kKGYM1nUNBYcl-AxcAg-Ls/edit">Nemotron 3.5 Super VL Overall Tracker</a>, vision items only. For N4, what exists is the N4 Ultra P0 multimodal set in <a href="https://docs.google.com/document/d/1nXNbk_GtWdP5rmOjx2eIkQkusQmTMSGZdoFS3C-Ufrs/edit">Measuring the Right Capabilities for Nemotron</a>: Chart2Code, ChartQA-Pro, MMMU-Pro, OCRBenchV2, VideoMME2.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Capability</th><th>P0 (optimized)</th><th>P1 (measured only)</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Overall understanding</td><td>MMStar, <span class="n4">RealWorldQA</span>, <span class="n4">CVBench</span></td><td><span class="n4">MMBenchEN-DEV-v1.1</span>, MMMU, MMMU Pro, <span class="n4">HallusionBench</span>, CV-Bench 2D</td></tr>
+        <tr><td class="k">Math and reasoning</td><td><span class="n4">MathVision</span>, <span class="n4">LogicVista</span>, <span class="n4">BabyVision</span></td><td>MathVista-Mini, DynaMath</td></tr>
+        <tr><td class="k">Counting</td><td>—</td><td>CountBench</td></tr>
+        <tr><td class="k">OCR and documents</td><td><span class="n4">OCRBenchV2</span>, OCR reasoning, MMLongBench-Doc</td><td>OCRBench, CC-OCR, DocVQA, InfoVQA</td></tr>
+        <tr><td class="k">Charts</td><td>CharXiv (RQ / DQ), ChartMuseum, ChartQA Pro</td><td>ChartQA</td></tr>
+        <tr><td class="k">High resolution and detail</td><td>HRBench-8K, V* (without code), Dense200</td><td>—</td></tr>
+        <tr><td class="k">Grounding and spatial</td><td>—</td><td>RefCOCO, RefDrone, RefSpatialBench, EmbSpatialBench</td></tr>
+        <tr><td class="k">Robotics and embodied reasoning</td><td>—</td><td><span class="n4">ERQA</span></td></tr>
+        <tr><td class="k">Video</td><td>VideoMME (w/o subtitles), VideoMME2</td><td>LVBench, MLVU, VideoMMMU</td></tr>
+        <tr><td class="k">GUI and visual agents</td><td>OSWorld-Verified, ScreenSpot Pro, WebArena, WebVoyager</td><td>VisualWebArena, VideoWebArena, Vision2Web, SWE Bench Multimodal, ClawMultimodal-101</td></tr>
+        <tr><td class="k">VL safety</td><td>Dehumanization, RTVLM, VLGuard</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <p><span class="n4">Green</span> marks benchmarks that are also in the "Pretrain VLM Downstream" tab (same name after normalization).</p>
+    <p>Compared with the "Pretrain VLM Downstream" tab: 8 of our 23 are the same benchmark as on the Nemotron list (MMBench, MathVision, RealWorldQA, CVBench, OCRBench_v2, LogicVista, HallusionBench, BabyVision; ignoring only case, spaces and underscores). Nemotron's P0 weight is on charts, long documents, high resolution, video and GUI agents, which our general list barely covers.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>5. Named owners (first version)</h2>
+  <p>Based on <a href="https://docs.google.com/document/d/1vF4czttXE2u1CS4PsMI53j8UgLgFBjc_iPUxfkFQdSA/edit">Design Doc: Cosmos4 Multimodal VL Pre-training</a> (2026-12).</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Area</th><th>Owners</th></tr></thead>
+    <tbody>
+      <tr><td>Vision encoder selection</td><td><span class="chip o">@Xuan Li</span></td></tr>
+      <tr><td>Model training and ablation evidence</td><td><span class="chip o">@Qianli Ma</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Daniel Li</span> <span class="chip o">@Boxiang Wang</span> <span class="chip o">@Xuan Li</span></td></tr>
+      <tr><td>Attention and visual-token efficiency research</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Haotian Zhang</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td>Image caption data</td><td><span class="chip o">@Xingqian Xu</span> <span class="chip o">@Ting-Chun Wang</span></td></tr>
+      <tr><td>Interleaved and video caption data</td><td><span class="chip o">@Ruipu Luo</span> <span class="chip o">@Yatian Pang</span></td></tr>
+      <tr><td>VQA data</td><td><span class="chip o">@Haotian Zhang</span></td></tr>
+      <tr><td>Benchmark Downstream</td><td><span class="chip o">@Xuan Li</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Qianli Ma</span> <span class="chip o">@Paris Zhang</span></td></tr>
+      <tr><td>Benchmark Training Dynamic</td><td><span class="chip o">@Xuan Li</span> <span class="chip o">@Xingqian Xu</span> <span class="chip o">@Runlong Liao</span></td></tr>
+      <tr><td>Baseline comparison and eval system</td><td><span class="chip o">@Ke Ding</span> <span class="chip o">@Shumian Xin</span></td></tr>
+      <tr><td>Resource allocation</td><td><span class="chip o">@Daniel Li</span> <span class="chip o">@Tsung-Yi Lin</span> <span class="chip o">@Ming-Yu Liu</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</div>
+
+<div class="tabpanel" id="tab-roadmap" role="tabpanel" hidden>
+<style>
+.goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 4px; }
+.goal { border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
+.goal .when { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
+.goal .what { font-weight: 500; margin: 4px 0 2px; }
+.goal.now { border-color: var(--accent); background: var(--accent-bg); }
+.tl { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 18px 0 6px; }
+.tl::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 2px; background: var(--rule); }
+.tl .m { position: relative; padding-top: 26px; min-width: 0; font-size: 13px; }
+.tl .m::before { content: ""; position: absolute; top: 3px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
+.tl .m.key::before { background: var(--accent); border-color: var(--accent); }
+.tl .m.ga::before { background: var(--ok); border-color: var(--ok); }
+.tl .m.today::before { background: var(--pending); border-color: var(--pending); }
+.tl .d { font-family: var(--f-mono); font-size: 12px; color: var(--ink); font-weight: 500; }
+.tl .t { font-weight: 500; margin: 2px 0 4px; }
+.tl ul { padding-left: 1.1em; margin: 0; color: var(--ink-2); }
+.tl .tbd { color: var(--muted); }
+.plans { display: grid; gap: 0; margin-top: 12px; }
+.plan { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); min-width: 0; }
+.plan:first-child { border-top: 0; }
+.plan .pl { font-weight: 500; }
+.plan .pl small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.flow { display: flex; flex-direction: row; align-items: stretch; min-height: 78px; min-width: 0; }
+.flow .st { border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 0; border: 1.5px solid transparent; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.flow .st b { display: block; font-weight: 500; }
+.flow .st span { color: var(--ink-2); font-size: 12px; }
+.flow .ar { align-self: center; width: 24px; text-align: center; color: var(--muted); flex: none; }
+.flow .gate { flex: none; width: 0; margin: 0 8px 0 2px; position: relative; }
+.flow .gate::before { content: ""; position: absolute; left: -1px; top: -14px; bottom: -14px; border-left: 2px dashed var(--pending); }
+.plan:first-child .flow .gate::after { content: "Pretrain VLM general eval"; position: absolute; bottom: calc(100% + 16px); left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--pending); background: var(--pending-bg); padding: 2px 8px; border-radius: 999px; }
+.flow .ar.x { width: 44px; align-self: stretch; position: relative; display: flex; align-items: center; justify-content: center; margin: 0 3px; }
+.flow .ar.x i { position: absolute; left: 4px; right: 4px; top: 50%; height: 0; border-top: 1.5px solid var(--ink-2); z-index: 1; }
+.flow .ar.x i::after { content: ""; position: absolute; right: -1px; top: -5.5px; border: 5px solid transparent; border-left: 7px solid var(--ink-2); border-right: 0; }
+.flow .ar.x .gate { position: absolute; left: 50%; top: 0; bottom: 0; margin: 0; }
+.flow .gate.end { margin: 0; }
+.flow .gate.mt::before { border-left-color: var(--ok); }
+.plan:first-child .flow .gate.mt::after { content: "VLM full eval"; color: var(--ok); background: var(--ok-bg); }
+.flow .gate.end::before { border-left-color: var(--ok); }
+.plan:first-child .flow .gate.end::after { content: "VLM full eval (all metrics)"; color: var(--ok); background: var(--ok-bg); }
+.plans { padding-top: 22px; }
+.plan.later .flow .gate::before { opacity: 1; }
+.st.llm { background: var(--record-bg); border-color: var(--record); }
+.st.vl { background: var(--accent-bg); border-color: var(--accent); }
+.st.mix { background: linear-gradient(90deg, var(--record-bg), var(--accent-bg)); border-color: var(--accent); }
+.st.mid { background: var(--ok-bg); border-color: var(--ok); }
+.st.sft { background: var(--orange-bg); border-color: var(--orange); }
+.st.fin { background: var(--record-bg); border-color: var(--record); }
+.flow .st .chip { background: transparent; border-color: transparent; color: inherit; padding: 0; }
+.st.sft .chip { color: var(--orange); }
+.st.mid .chip { color: var(--ok); }
+.plan.later .flow { opacity: .72; }
+.plan.later .st { border-style: dashed; }
+.phases.p3 { grid-template-columns: 7.5rem repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .plan { grid-template-columns: minmax(0, 1fr); } .flow { flex-direction: column; } .flow .ar { transform: rotate(90deg); align-self: center; } .goals, .tl { grid-template-columns: minmax(0, 1fr); } .tl::before { display: none; } .phases.p3 { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<section class="card">
+  <h2>Training plans</h2>
+  <div class="legend"><span><i class="sw" style="background:var(--record-bg);border:1.5px solid var(--record)"></i>LLM data only</span><span><i class="sw" style="background:var(--accent-bg);border:1.5px solid var(--accent)"></i>VL / LLM data blend</span><span><i class="sw" style="background:var(--ok-bg);border:1.5px solid var(--ok)"></i>Midtrain / SFT (unchanged)</span><span><i class="sw" style="background:var(--orange-bg);border:1.5px solid var(--orange)"></i>RL for specialized skills</span></div>
+<div class="plans">
+    <div class="plan">
+      <div class="pl">Plan A<small>New VL pretraining stage</small></div>
+      <div class="flow"><div class="st llm" style="flex:1 1 0;min-width:110px"><b>LLM pretraining</b><span>run to completion</span></div><span class="ar x"><i></i></span><div class="st vl" style="flex:0 0 104px"><b>VL pretraining stage</b><span>VL / LLM data blend</span></div><span class="ar x"><span class="gate"></span><i></i></span><div class="st mid" style="flex:0 0 140px"><b>Midtrain / SFT</b><span>Short Context / Long Context</span><span><span class="chip o">@Xuan Li</span> <span class="chip o">@Shijie Wang</span></span></div><span class="ar x"><span class="gate mt"></span><i></i></span><div class="st sft" style="flex:0 0 128px"><b>RL</b><span>Specialized skills</span><span><span class="chip o">@Inception Team</span></span></div><span class="ar x"><span class="gate end"></span><i></i></span><div class="st fin" style="flex:0 0 76px"><b>Final model</b></div></div>
+    </div>
+    <div class="plan">
+      <div class="pl">Plan B<small>Cut at 95%</small></div>
+      <div class="flow"><div class="st llm" style="flex:1 1 0;min-width:110px"><b>LLM pretraining 0–95%</b><span>cut at 95%</span></div><div class="st vl" style="flex:0 0 78px"><b>Last 5%</b><span>VL blend</span></div><span class="ar x"><span class="gate"></span><i></i></span><div class="st mid" style="flex:0 0 140px"><b>Midtrain / SFT</b><span>Short Context / Long Context</span><span><span class="chip o">@Xuan Li</span> <span class="chip o">@Shijie Wang</span></span></div><span class="ar x"><span class="gate mt"></span><i></i></span><div class="st sft" style="flex:0 0 128px"><b>RL</b><span>Specialized skills</span><span><span class="chip o">@Inception Team</span></span></div><span class="ar x"><span class="gate end"></span><i></i></span><div class="st fin" style="flex:0 0 76px"><b>Final model</b></div></div>
+    </div>
+    <div class="plan later">
+      <div class="pl">Plan C<small>Long term, not in Cosmos4</small></div>
+      <div class="flow"><div class="st mix" style="flex:1 1 0;min-width:110px"><b>VL data mixed into all of pretraining</b><span>adjust the data blend so vision is there from the start</span></div><span class="ar x"><span class="gate"></span><i></i></span><div class="st mid" style="flex:0 0 140px"><b>Midtrain / SFT</b><span>Short Context / Long Context</span><span><span class="chip o">@Xuan Li</span> <span class="chip o">@Shijie Wang</span></span></div><span class="ar x"><span class="gate mt"></span><i></i></span><div class="st sft" style="flex:0 0 128px"><b>RL</b><span>Specialized skills</span><span><span class="chip o">@Inception Team</span></span></div><span class="ar x"><span class="gate end"></span><i></i></span><div class="st fin" style="flex:0 0 76px"><b>Final model</b></div></div>
+    </div>
+  </div>
+  <h3 style="margin-top:18px">Plan notes</h3>
+  <ul>
+    <li><b>Plan A:</b> after LLM pretraining finishes, add a Pretrain VLM stage on a VLM / LLM data blend, then hand off to <span class="chip o">@Xuan Li</span>'s Short Context / Long Context Midtrain.</li>
+    <li><b>Plan B:</b> cut LLM pretraining at 95% and finish the remaining 5% on a VLM data blend, then hand off to <span class="chip o">@Xuan Li</span>'s Short Context / Long Context Midtrain.</li>
+    <li><b>Plan C:</b> long-term plan: adjust the data blend so VL data is mixed into all of pretraining. Will not be done in the Cosmos4 cycle.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Near-term roadmap (version 1)</h2>
+  <div class="tl">
+    <div class="m key"><div class="d">12/28</div><div class="t">Yolo run</div><ul><li>Settle the training recipe: start from midtraining or from a middle checkpoint</li><li>First data mix: image captions, video captions, interleaved, VQA</li><li>Token budgets: text vs multimodal, and across data streams</li><li>Existing benchmarks ready; new caption / interleaved benchmarks (perplexity-based) partly ready</li></ul></div>
+    <div class="m key"><div class="d">1/5</div><div class="t">Scaling ladder and initial data</div><ul><li>Scaling ladder and basic ablation recipe: model size, checkpoints, data budget, token split across domains</li><li>Each data stream delivers its first data version as the team's shared initial dataset</li></ul></div>
+    <div class="m"><div class="d">1/19 · 1/26 · 2/2</div><div class="t">Ablations and scale-up</div><ul class="tbd"><li>Exact milestones TBD</li><li>Tune data and distribution within each stream; scale pipelines that pass the pilot</li></ul></div>
+    <div class="m"><div class="d">Data cutoff</div><div class="t">Ultra data freeze</div><ul class="tbd"><li>Date TBD, worked back from token budget and measured throughput</li><li>Data that lands later does not count toward the GA target</li></ul></div>
+    <div class="m ga"><div class="d">End of Feb</div><div class="t">GA</div><ul><li>VL pretraining stage ships into C4 Ultra prod training</li><li>Ultra evaluated on both benchmark panels</li></ul></div>
+  </div>
+  <p style="font-size:13px;color:var(--muted)">Development runs on two parallel tracks: <b>integration run</b> (all data, handed to Xuan for SFT recipe tuning and testing; tunes per-stream and text / multimodal token budgets) and <b>ablation and data collection</b> (smaller scale and token budgets; tunes the data recipe and pipelines).</p>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-arms" role="tabpanel" hidden>
+<div class="callout" style="margin:0 0 16px"><b>Setup:</b> most ablations are planned on <span class="chip o">@Rama Govindaraju</span> <span class="chip o">@Martin Ding Ma</span>'s i4 codebase, with a 59B model.</div>
+<section class="card">
+  <h2>1. Experiment arms: plan A vs plan B</h2>
+  <p>Compare plan A and plan B under the same Midtrain and evaluation pipeline, and see which works better.</p>
+</section>
+
+<section class="card">
+  <h2>2. Learning rate and other hyperparameters</h2>
+  <p>Grid search over learning rate and other hyperparameters. The number of runs is small, since the optimizer choice and routing mostly carry over from the LLM settings.</p>
+</section>
+
+<section class="card">
+  <h2>3. LLM / VLM data ratio</h2>
+  <p>Tune the ratio between the two kinds of data to reach the lowest val loss and the best downstream scores.</p>
+</section>
+
+<section class="card">
+  <h2>4. VLM data-type mix</h2>
+  <p>Balance the mix of VQA, caption and interleaved data, with a three-degree-of-freedom grid search.</p>
+</section>
+
+<section class="card">
+  <h2>5. Other architecture changes that may come from the LLM</h2>
+  <p>For example, replacing the global layers with DeepSeek Sparse Attention to speed up long-context use cases.</p>
+</section>
+</div>
+
+<div class="tabpanel" id="tab-arch" role="tabpanel" hidden>
+<section class="card">
+  <h2>How vision and audio connect to the C4 LLM</h2>
+  <p>Drawn from the configs of the actual C4 Reasoner checkpoints (Ultra: pre_exp031_101 long context, iter 4352; Super: Cosmos4-Super-Reasoner-1130). <b>There is no deepstack</b>: only 2 projectors in total, the vision merger and the audio projector. <span class="chip o">@Xuan Li</span>'s training first runs a 1,000-step alignment that trains only these 2 projectors, with the ViT, audio encoder and LLM frozen.</p>
+  <div class="legend"><span><i class="sw" style="background:var(--accent-bg);border:1.5px solid var(--accent)"></i>Trained in alignment</span><span><i class="sw" style="background:var(--surface);border:1.5px solid var(--muted)"></i>Frozen in alignment</span></div>
+  <div class="figwrap">
+<svg class="arch" viewBox="0 0 900 600" role="img" aria-label="How vision and audio connect to the C4 LLM"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/></marker></defs><rect class="frz" x="40" y="20" width="260" height="40" rx="8"/><text class="t" x="170.0" y="45.0">Image / video</text><path class="ar" d="M170 60 V83"/><rect class="frz" x="40" y="85" width="260" height="50" rx="8"/><text class="t" x="170.0" y="107.0">Patch embed</text><text class="s" x="170.0" y="123.0">3D conv: 2 frames × 16 × 16</text><path class="ar" d="M170 135 V163"/><rect class="frz" x="40" y="165" width="260" height="120" rx="8"/><text class="t" x="170.0" y="222.0">ViT (27 blocks, width 1152)</text><text class="s" x="170.0" y="238.0">Ultra initialized from the Qwen3.5-397B-A17B ViT</text><path class="ar" d="M170 285 V313"/><rect class="trn" x="40" y="315" width="260" height="56" rx="8"/><text class="t" x="170.0" y="340.0">vision merger</text><text class="s" x="170.0" y="356.0">2×2 merge → LN → 2-layer MLP → 4096</text><path class="ar acc" d="M170 371 V418"/><rect class="frz" x="360" y="20" width="180" height="40" rx="8"/><text class="t" x="450.0" y="45.0">Text</text><path class="ar" d="M450 60 V83"/><rect class="frz" x="360" y="85" width="180" height="50" rx="8"/><text class="t" x="450.0" y="115.0">Text embedding</text><path class="ar" d="M450 135 V418"/><rect class="frz" x="600" y="20" width="260" height="40" rx="8"/><text class="t" x="730.0" y="45.0">Audio</text><path class="ar" d="M730 60 V83"/><rect class="frz" x="600" y="85" width="260" height="50" rx="8"/><text class="t" x="730.0" y="107.0">Audio encoder</text><text class="s" x="730.0" y="123.0">Qwen3-Omni audio encoder, 32 layers</text><path class="ar" d="M730 135 V163"/><rect class="trn" x="600" y="165" width="260" height="56" rx="8"/><text class="t" x="730.0" y="190.0">audio projector</text><text class="s" x="730.0" y="206.0">MLP → 4096</text><path class="ar acc" d="M730 221 V418"/><rect class="frz" x="40" y="420" width="820" height="50" rx="8"/><text class="t" x="450.0" y="442.0">LLM input sequence</text><text class="s" x="450.0" y="458.0">text / image / audio tokens in original order</text><path class="ar" d="M450 470 V498"/><rect class="frz" x="40" y="500" width="820" height="70" rx="8"/><text class="t" x="450.0" y="532.0">C4 LLM (Ultra 461B)</text><text class="s" x="450.0" y="548.0">94 layers · hidden 4096 · MoE top-16 of 512 experts · sliding window 512, full attention every 6th layer</text></svg>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Projector</th><th>Input</th><th>Output goes to</th></tr></thead>
+    <tbody>
+      <tr><td class="k">vision merger</td><td>Output of the last ViT block</td><td>Image-token embeddings in the LLM input sequence</td></tr>
+      <tr><td class="k">audio projector</td><td>Output of the audio encoder</td><td>Audio-token embeddings in the LLM input sequence</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Xuan's training stages (C4 Ultra Reasoner)</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Stage</th><th>What trains</th><th>Steps and scale</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Alignment</td><td>Vision merger and audio projector only; ViT, audio encoder and LLM frozen</td><td>1,000 steps</td></tr>
+      <tr><td class="k">Short context</td><td>All parameters</td><td>17,048 steps, 16k, 512 nodes, 554.7B tokens</td></tr>
+      <tr><td class="k">Long context</td><td>All parameters</td><td>4,352 steps, 256k, CP4, 512 nodes, 571.3B tokens</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Difference from stock Qwen3-VL:</b> <code>deepstack_visual_indexes</code> is empty in the config, so middle ViT layers are no longer added into the LLM; only the last layer goes through the merger. The LLM is replaced with the C4 LLM.</li>
+    <li><b>Where the ViT comes from:</b> Ultra uses the Qwen3.5-397B-A17B ViT because its output dimension is exactly 4096. Per Xuan: the Qwen3 / 3.5 / 4 MoE ViTs share the same structure with a 2-layer projector, and only the last layer's output dimension changes with the LLM.</li>
+    <li><b>Why an alignment stage:</b> unlike the Qwen3 LLM, the C4 LLM is not naturally aligned with the ViT. Xuan saw the loss drop suddenly once during alignment, after which image QA starts working; on C4 it dropped twice, which Xuan thinks may be vision and audio each aligning once.</li>
+    <li><b>Super has the same structure:</b> merger and projector output 2048; the LLM has 48 layers, hidden 2048; also no deepstack.</li>
+    <li><b>Audio encoder:</b> the version <span class="chip o">@Elaine Wang</span> aligned to Qwen3-VL-235B-Thinking.</li>
+    <li><b>Images and video take the same path.</b> Video merges every 2 frames into one temporal patch; an image is duplicated into 2 frames. Both then share the same ViT and merger.</li>
+  </ul>
+  <p class="lede" style="font-size:13px">Sources: checkpoint config.json (gs://nv-00-10206-checkpoint/cosmos_reason2/pre_exp031/…/iter_000004352/safetensor_audio/, pre_exp030/…/iter_000004544/safetensor_audio/); Xuan's Slack posts (12-08, 12-10, 12-15).</p>
+</section>
+</div>
+
+</main>
+<script>
+(function(){
+  var btns=document.querySelectorAll('.tabs button');
+  function show(id){btns.forEach(function(b){var on=b.dataset.tab===id;b.setAttribute('aria-selected',on);document.getElementById(b.dataset.tab).hidden=!on;});}
+  btns.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.tab);history.replaceState(null,'','#'+b.dataset.tab);});});
+  show(['#tab-roadmap','#tab-arms','#tab-arch'].indexOf(location.hash)>=0?location.hash.slice(1):'tab-doc');
+  document.querySelectorAll('.subtabs').forEach(function(nav){var bs=nav.querySelectorAll('button');bs.forEach(function(b){b.addEventListener('click',function(){bs.forEach(function(x){var on=x===b;x.setAttribute('aria-selected',on);document.getElementById(x.dataset.sub).hidden=!on;});});});});
+})();
+</script>
+
+</body>
+</html>

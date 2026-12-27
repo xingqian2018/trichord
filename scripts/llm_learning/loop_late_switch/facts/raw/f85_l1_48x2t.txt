@@ -1,0 +1,22 @@
+first run, reference rows: 1734 (80000 .. 97330), validation readings: 18; row 82010 (84.26 %): lm loss 0.9012373, kd train loss 0.3117415, kd loss 0.1152429, learning rate 1.310046E-03
+arm l1_48x2t: 13 logged rows, 12 with a row of the first run at the same step
+starts: the extra row of the first step after a start (sums not reset) at [82001]; rows over fewer than 10 steps, left out: none; a row marked * holds a start-up in its time
+   step   share    lm arm    lm 1st     d lm  d train     d kd  d lm(5) d lm(20)  gn arm  gn 1st  s/step
+  82010  84.26%   0.90307   0.90124  +0.0018  +0.0016  +0.0015  +0.0018  +0.0018   0.386   0.340   120.5*
+  82020  84.27%   0.90158   0.90021  +0.0014  +0.0011  +0.0010  +0.0016  +0.0016   0.432   0.340    71.0
+  82030  84.28%   0.90206   0.90055  +0.0015  +0.0012  +0.0011  +0.0016  +0.0016   0.358   0.324    69.6
+  82040  84.29%   0.90132   0.89999  +0.0013  +0.0011  +0.0011  +0.0015  +0.0015   0.348   0.335    69.4
+  82050  84.30%   0.90489   0.90363  +0.0013  +0.0011  +0.0011  +0.0015  +0.0015   0.360   0.332    69.1
+  82060  84.31%   0.90249   0.90124  +0.0012  +0.0011  +0.0010  +0.0013  +0.0014   0.403   0.338    69.0
+  82070  84.32%   0.90163   0.90033  +0.0013  +0.0010  +0.0010  +0.0013  +0.0014   0.381   0.335    68.1
+  82080  84.33%   0.90107   0.89990  +0.0012  +0.0010  +0.0009  +0.0013  +0.0014   0.439   0.327    67.3
+  82090  84.34%   0.90098   0.89982  +0.0012  +0.0009  +0.0009  +0.0012  +0.0014   0.389   0.341    66.9
+  82100  84.35%   0.90118   0.90012  +0.0011  +0.0009  +0.0008  +0.0012  +0.0013   0.358   0.327    66.8
+  82110  84.36%   0.90200   0.90093  +0.0011  +0.0010  +0.0009  +0.0012  +0.0013   0.388   0.328    66.1
+  82120  84.37%   0.90227   0.90126  +0.0010  +0.0009  +0.0008  +0.0011  +0.0013   0.355   0.338    66.1
+seconds per step, rows without a start: median 68.1 (min 66.1, max 71.0; 11 rows)
+last row 82120 (84.37 %): lm loss 0.90227 against 0.90126; learning rate 1.301207E-03 against 1.301207E-03
+in-run validation (lm loss, 8 iterations; one reading scatters by about 0.01):
+    82000 (84.25 %)  arm        -  first run   1.0398  d -
+    83000 (85.28 %)  arm        -  first run   1.0385  d -
+memory: largest max allocated 238,163 MB, max reserved 240,732 MB (after 82100 iterations; 3 lines)

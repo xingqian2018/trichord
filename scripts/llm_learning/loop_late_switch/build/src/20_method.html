@@ -1,0 +1,155 @@
+<h2 id="method"><span class="en">4. Method</span><span class="zh">4. 方法</span></h2>
+
+<ol class="steps">
+<li><span class="en"><b>Train the plain model.</b> Until the switch step \(s_0\) nothing is new.</span><span class="zh"><b>训练 plain model。</b>在切换步 \(s_0\) 之前没有任何新东西。</span></li>
+<li><span class="en"><b>Switch the loop on.</b> At \(s_0\) every sub-layer of the range gets a reader, the trained weights with which it builds its input, all at their start values, and every later pass gets its own copy of the attention parameters.</span><span class="zh"><b>打开 loop。</b>在 \(s_0\) 处，范围内每个 sub-layer 得到一个 reader，也就是它用来拼出自己输入的那组可训练权重（全部取初值），后面的每次 loop 各得到一份 attention 参数的拷贝。</span></li>
+<li><span class="en"><b>Keep training.</b> Same data, same loss, same schedule; the new numbers are stepped at 16 times the learning rate.</span><span class="zh"><b>继续训练。</b>数据、loss、学习率日程都不变；新增的标量以 16 倍学习率更新。</span></li>
+</ol>
+
+<h3><span class="en">4.1 What does a pass compute?</span><span class="zh">4.1 一次 loop 算的是什么？</span></h3>
+
+<p class="en">Inside the range there is no residual stream. Every sub-layer builds its own input, and adds its output to the change of its layer. Let \(t = 1,\dots,K\) index the passes and \(j = 1,\dots,n\) the layers of the range.</p>
+<p class="zh">范围内部没有 residual stream。每个 sub-layer 自己拼出自己的输入，并把输出加到所在层的改变量上。用 \(t = 1,\dots,K\) 表示第几次 loop，\(j = 1,\dots,n\) 表示范围内的第几层。</p>
+
+<div class="callout def">
+<p class="en"><span class="ct">Definition 1 (The looped range).</span> For pass \(t\) and layer \(j\), in this order:</p>
+<p class="zh"><span class="ct">Definition 1（loop 范围）。</span>对第 \(t\) 次 loop 的第 \(j\) 层，依次计算：</p>
+<div class="eq">$$\begin{aligned}
+m^{A}_{t,j} &amp;= x_0 + [t\gt 1]\sum_{i=1}^{n} r^{A,\mathrm{prev}}_{t,j,i}\, d_{t-1,i} + \sum_{i\lt j} r^{A,\mathrm{cur}}_{t,j,i}\, d_{t,i} \\[2pt]
+u_{t,j} &amp;= A^{(t)}_{j}\big(m^{A}_{t,j}\big) \\[2pt]
+m^{F}_{t,j} &amp;= x_0 + \underbrace{[t\gt 1]\sum_{i=1}^{n} r^{F,\mathrm{prev}}_{t,j,i}\, d_{t-1,i}}_{\text{all layers of the pass before}} + \underbrace{\sum_{i\lt j} r^{F,\mathrm{cur}}_{t,j,i}\, d_{t,i}}_{\text{finished layers of this pass}} + \underbrace{r^{F,\mathrm{own}}_{t,j}\, u_{t,j}}_{\text{own attention}} \\[2pt]
+d_{t,j} &amp;= u_{t,j} + F_{j}\big(m^{F}_{t,j}\big)
+\end{aligned}$$</div>
+<p class="en">and the range hands on</p>
+<p class="zh">范围向后传递的是</p>
+<div class="eq">$$ y \;=\; x_0 + \sum_{t=1}^{K}\sum_{j=1}^{n} \rho_{t,j}\, d_{t,j}. \tag{4} $$</div>
+</div>
+
+<p class="en">Here \(x_0\) is the state that enters the range; \(A^{(t)}_j\) is the attention sub-layer of layer \(j\) with the attention parameters of pass \(t\), and \(F_j\) is its MLP or mixture-of-experts sub-layer, each with its pre-norm; \(u_{t,j}\) is the attention output and \(d_{t,j}\) the change that layer \(j\) makes in pass \(t\); \(m^{A}\) and \(m^{F}\) are the inputs the two sub-layers build; every \(r\) and \(\rho\) is a trained weight; \([t\gt 1]\) is 1 for the later passes and 0 for pass 1. In words: a sub-layer sees the original input, what every layer did in the pass before, and what the layers before it did in this pass.</p>
+<p class="zh">这里 \(x_0\) 是进入范围的状态；\(A^{(t)}_j\) 是第 \(j\) 层的 attention sub-layer，用的是第 \(t\) 次 loop 的 attention 参数，\(F_j\) 是该层的 MLP 或 mixture-of-experts sub-layer，两者都带各自的 pre-norm；\(u_{t,j}\) 是 attention 的输出，\(d_{t,j}\) 是第 \(j\) 层在第 \(t\) 次 loop 里造成的改变量；\(m^{A}\) 和 \(m^{F}\) 是两个 sub-layer 各自拼出的输入；每个 \(r\) 和 \(\rho\) 都是训练出来的权重；\([t\gt 1]\) 在后几次 loop 取 1，在第 1 次取 0。用白话说：一个 sub-layer 看到的是原始输入、上一次 loop 里每一层做了什么、以及这一次 loop 里它前面各层做了什么。</p>
+
+<p class="en">Every weight is one trained number in an exponential:</p>
+<p class="zh">每个权重都是放在指数里的一个可训练标量：</p>
+
+<div class="eq">$$ r \;=\; c\,e^{w}, \qquad w = 0 \ \text{at the switch}, \tag{5} $$</div>
+
+<p class="en">where \(w\) is the trained number of that pair of reader and source, and \(c\) is a constant of the run: \(c = 0.5\) for a layer of the pass before, \(c = 1\) for a finished layer of the same pass and for the layer's own attention output, and \(c_t = (1,\ 0.1,\ 0.1)\) for the readout weights \(\rho_{t,j}\) of pass 1, 2, 3. The input \(x_0\) always has weight 1. A pass reads the pass before it and no earlier one: pass 3 does not read pass 1.</p>
+<p class="zh">其中 \(w\) 是这一对 reader 与 source 的可训练标量，\(c\) 是整段训练中不变的常数：读上一次 loop 的某一层时 \(c = 0.5\)，读本次 loop 已完成的某一层以及本层 attention 输出时 \(c = 1\)，第 1、2、3 次 loop 的 readout 权重 \(\rho_{t,j}\) 用 \(c_t = (1,\ 0.1,\ 0.1)\)。输入 \(x_0\) 的权重恒为 1。一次 loop 只读它的前一次，不读更早的：第 3 次不读第 1 次。</p>
+
+<div class="callout rem">
+<p class="en"><span class="ct">Remark 2 (Why not \(c = 0\)?).</span> A closed gate would make the switch exact. Unfortunately \(c\,e^{w}\) and its derivative in \(w\) are zero for every \(w\) when \(c = 0\): such a gate could never open, so the construction refuses it. Nearly closed starts are possible; we come back to them in Section 4.3.</p>
+<p class="zh"><span class="ct">Remark 2（为什么不取 \(c = 0\)？）。</span>关闭的 gate 会让切换完全精确。可惜当 \(c = 0\) 时，\(c\,e^{w}\) 及其对 \(w\) 的导数对任何 \(w\) 都是零：这样的 gate 永远打不开，所以这个结构拒绝它。接近关闭的初值是可以的，第 4.3 节再谈。</p>
+</div>
+
+<h3><span class="en">4.2 Where does the switch start?</span><span class="zh">4.2 切换从哪里开始？</span></h3>
+
+<div class="callout thm">
+<p class="en"><span class="ct">Key Properties</span> (at the start values, all \(w = 0\))</p>
+<p class="zh"><span class="ct">Key Properties</span>（在初值处，所有 \(w = 0\)）</p>
+<ol>
+<li><span class="en"><span class="prop">[Reduction at K = 1]</span> With one pass the range computes the plain model, \(\texttt{Loop}_1(S) = S\) (Figure 1 with the button K = 1). Measured on the 59B: over 10 steps the CE of the one-pass twin differs from the plain model by at most 0.000036 per step.</span><span class="zh"><span class="prop">[Reduction at K = 1]</span> 只 loop 一次时，范围算出的就是 plain model，\(\texttt{Loop}_1(S) = S\)（图 1，按钮 K = 1）。在 59B 上的测量：10 步之内，one-pass twin 的 CE 与 plain model 每步最多相差 0.000036。</span></li>
+<li><span class="en"><span class="prop">[Pass 1 is the trained model]</span> In pass 1 every read is the residual stream of the plain model at that sub-layer, so \(x_0 + \sum_j d_{1,j} = S(x_0)\) (the top row of Figure 1; derivation in the appendix). In the arithmetic of the model the equality holds up to rounding, because the sums are taken in another order.</span><span class="zh"><span class="prop">[Pass 1 is the trained model]</span> 第 1 次 loop 里每个 read 都等于 plain model 在该 sub-layer 处的 residual stream，所以 \(x_0 + \sum_j d_{1,j} = S(x_0)\)（图 1 最上面一行；推导见附录）。在模型实际的数值运算里，这个等式只差舍入误差，因为求和的顺序不同。</span></li>
+<li><span class="en"><span class="prop">[A pass is a stage]</span> A later pass is the plain stack started again from \(x_0\) plus half of the change of the pass before: with \(\Delta_t = \sum_j d_{t,j}\), \(\ \Delta_t = V\big(x_0 + 0.5\,\Delta_{t-1}\big)\) for \(t \ge 2\) (Figure 2; derivation in the appendix).</span><span class="zh"><span class="prop">[A pass is a stage]</span> 后面的一次 loop 等于把 plain 的这段 layers 从 \(x_0\) 加上前一次改变量的一半重新跑一遍：记 \(\Delta_t = \sum_j d_{t,j}\)，则 \(t \ge 2\) 时 \(\ \Delta_t = V\big(x_0 + 0.5\,\Delta_{t-1}\big)\)（图 2；推导见附录）。</span></li>
+<li><span class="en"><span class="prop">[Half-open start]</span> The output is the plain output plus two small corrections, \(y = S(x_0) + 0.1\,\Delta_2 + 0.1\,\Delta_3\). So the first step after the switch is not the plain model. Measured on the 59B at step 82,001 (84.25 % of the run): CE +0.0170 on the first step with 3 passes and +0.0036 with 2 passes (the 10-step rows that follow are in Figure 6).</span><span class="zh"><span class="prop">[Half-open start]</span> 输出等于 plain 输出加上两个小的修正项，\(y = S(x_0) + 0.1\,\Delta_2 + 0.1\,\Delta_3\)。所以切换后的第一步不是 plain model。在 59B 的 step 82,001（训练的 84.25 %）处测得：3 次 loop 时第一步的 CE 为 +0.0170，2 次 loop 时为 +0.0036（随后的各个 10 步行见图 6）。</span></li>
+<li><span class="en"><span class="prop">[Copies]</span> The attention parameters of pass 2 and pass 3 start as exact copies of pass 1's. At the switch the model with one set per pass computes the same function as the model with one set, and the gradient of a shared parameter is the sum of the gradients of its copies (panel c of Figure 10 starts from this point: the distance of the copies from pass 1 is zero at the switch).</span><span class="zh"><span class="prop">[Copies]</span> 第 2、3 次 loop 的 attention 参数一开始是第 1 次的逐位拷贝。切换时，「每次各一套」的模型与「共用一套」的模型算出同一个函数，共用参数的梯度等于各份拷贝的梯度之和（图 10 的 (c) 格从这一点出发：切换时各份拷贝与第 1 次的距离为零）。</span></li>
+<li><span class="en"><span class="prop">[Cost]</span> A step costs \(\varphi = 1 + (K-1)\,n/N\) forwards. Measured: step time \(\times\) 2.99 for \(\varphi = 3\) on the 18-layer model; \(\times\) 4.06 to 4.12 on the 59B, with activation checkpoints (Figure 8).</span><span class="zh"><span class="prop">[Cost]</span> 一步的代价是 \(\varphi = 1 + (K-1)\,n/N\) 次前向。测量值：18 层模型上 \(\varphi = 3\) 时每步时间 \(\times\) 2.99；59B 上带 activation checkpoint 时 \(\times\) 4.06 到 4.12（图 8）。</span></li>
+</ol>
+</div>
+
+<h3><span class="en">4.3 Why not start closed?</span><span class="zh">4.3 为什么不从关闭的 gate 开始？</span></h3>
+
+<p class="en">Property 4 breaks the rule that the switch should not disturb the trained model. Why accept it? A closed gate cannot be trained (Remark 2), so the question is how near to closed the start should be. We tried four starts with one set of attention parameters and the trained scalars at the plain learning rate: on the 18-layer model with layers 1-18 (18 of 18) × 3 passes, switched on at 75.8 % of the run, and on the 24-layer model with layers 1-24 (24 of 24) × 3 passes, switched on at 73.8 %.</p>
+<p class="zh">性质 4 违背了「切换不应扰动训练好的模型」这条规则。为什么接受它？关闭的 gate 无法训练（Remark 2），所以问题是初值应该离关闭多近。我们试了四种初值，都是共用一套 attention 参数、可训练标量用原学习率：在 18 层模型上是 layers 1-18 (18 of 18) × 3 次 loop，在训练的 75.8 % 处打开；在 24 层模型上是 layers 1-24 (24 of 24) × 3 次 loop，在 73.8 % 处打开。</p>
+
+<div class="tablewrap"><table>
+<thead><tr><th><span class="en">Start</span><span class="zh">初值</span></th><th><span class="en">readout start, pass 1 / 2 / 3</span><span class="zh">readout 初值，第 1 / 2 / 3 次</span></th><th><span class="en">read of the pass before</span><span class="zh">读上一次 loop</span></th><th class="n"><span class="en">g, 18 layers</span><span class="zh">g，18 层</span></th><th class="n"><span class="en">g, 24 layers</span><span class="zh">g，24 层</span></th></tr></thead>
+<tbody>
+<tr><td><span class="en">half open (ours)</span><span class="zh">half-open（我们的）</span></td><td>1 / 0.1 / 0.1</td><td class="n">0.5</td><td class="n">−0.0396</td><td class="n"><span class="en">no such row</span><span class="zh">没有这一行</span></td></tr>
+<tr><td><span class="en">later passes nearly closed</span><span class="zh">后几次 loop 接近关闭</span></td><td>1 / 0.02 / 0.02</td><td class="n">0.5</td><td class="n">−0.0377</td><td class="n">−0.0397</td></tr>
+<tr><td><span class="en">trained model in the last pass, the others nearly closed</span><span class="zh">训练好的模型放在最后一次，其余接近关闭</span></td><td>0.02 / 0.02 / 1</td><td class="n">0.02</td><td class="n">−0.0368</td><td class="n">−0.0372</td></tr>
+<tr><td><span class="en">standard start</span><span class="zh">standard start</span></td><td>0.33 / 0.33 / 0.33</td><td class="n">0.5</td><td class="n">−0.0394</td><td class="n">−0.0396</td></tr>
+</tbody></table></div>
+
+<p class="en">On the 18-layer model the two nearly closed starts end 0.0019 and 0.0028 behind the half-open start. On the 24-layer model the start with nearly closed later passes ends where the standard start ends, and only the start that puts the trained model into the last pass is behind, by 0.0024. Each row is one seed and the noise band is about 0.001, so we read this as follows: how far the gates are open at the switch matters little for the end of the run, and which pass holds the trained model matters a little. What does differ is the disturbance at the switch. On the 24-layer model, for layers 1-24 (24 of 24) × 3 passes, the CE of the first 10 steps is 0.309 above the plain model with the standard start, against 0.008 with the readout start 1 / 0.1 / 0.1 (read on rows whose trained scalars run at 16 times the learning rate).</p>
+<p class="zh">在 18 层模型上，两种接近关闭的初值最终比 half-open 初值落后 0.0019 和 0.0028。在 24 层模型上，「后几次 loop 接近关闭」的初值与 standard start 落在同一处，只有把训练好的模型放进最后一次的那种初值落后，落后 0.0024。每行只有一个 seed，噪声范围约 0.001，所以我们这样读：切换时 gate 开多大对训练末尾影响很小，训练好的模型放在哪一次 loop 有一点影响。真正不同的是切换时的扰动。在 24 层模型上，对 layers 1-24 (24 of 24) × 3 次 loop，standard start 在切换后前 10 步的 CE 比 plain model 高 0.309，而 readout 初值 1 / 0.1 / 0.1 时只高 0.008（后者取自可训练标量用 16 倍学习率的行）。</p>
+
+<p class="en">In other words, we do not start half open because a closed start ends worse. We start half open because a gate can be trained from there and the disturbance is small, which matters when few steps remain.</p>
+<p class="zh">换句话说，我们用 half-open 初值，不是因为关闭的初值最终更差，而是因为从这里出发 gate 可以训练，而且扰动小，这在剩余步数不多时很重要。</p>
+
+<h3><span class="en">4.4 What is a gate, and how fast can it move?</span><span class="zh">4.4 gate 是什么，它能动多快？</span></h3>
+
+<p class="en">We call the readout weights of the later passes gates. A gate here is a number, not a function of the token: there is no sigmoid and no dependence on the state. We report the mean over the layers,</p>
+<p class="zh">我们把后几次 loop 的 readout 权重叫作 gate。这里的 gate 是一个数，不是 token 的函数：没有 sigmoid，也不依赖状态。我们报告的是它在各层上的均值，</p>
+
+<div class="eq">$$ \bar\rho_t \;=\; \frac{1}{n}\sum_{j=1}^{n}\rho_{t,j}, $$</div>
+
+<p class="en">which is the weight of \(\Delta_t\) in Eq. (1): how much of the change of pass \(t\) reaches the output.</p>
+<p class="zh">它就是式 (1) 中 \(\Delta_t\) 的权重：第 \(t\) 次 loop 的改变量有多少进入输出。</p>
+
+<p class="en">How fast can a gate move? The \(w\) are ordinary parameters, stepped by Adam with a multiple of the schedule's learning rate,</p>
+<p class="zh">gate 能动多快？这些 \(w\) 是普通参数，由 Adam 更新，学习率是日程学习率的一个倍数，</p>
+
+<div class="eq">$$ \eta_w(s) \;=\; M\,\eta(s),\qquad M = 16, \tag{6} $$</div>
+
+<p class="en">where \(\eta(s)\) is the learning rate at step \(s\). The reason is the following. A weight that is one trained number moves by about the learning rate per Adam step, whatever the width of the model. In the design from which we took the read structure (LoopRes, Section 12), the same weight is a logit, an inner product of a key and a query over the hidden size, and such a logit can move by up to about 0.8 × hidden size × learning rate per step. Our scalars are slow by comparison, and the multiple gives part of that speed back. The value 16 is not derived; it was chosen on the 18-layer model, with layers 1-18 (18 of 18) × 3 passes switched on at 75.8 % of the run. With the standard start, \(M\) = 1, 4, 16 and 64 end at −0.0394, −0.0414, −0.0420 and −0.0419. With the readout start 1 / 0.1 / 0.1 and attention parameters per pass, \(M\) = 4 ends at −0.0466 and \(M\) = 16 at −0.0478. So most of the effect is there at 4, and 16 and 64 are equal within the noise band. Nothing else changes: the same optimizer rules, the same clipping, the same schedule. The multiple applies to the \(w\) of every reader, those of pass 1 and of the readout included.</p>
+<p class="zh">其中 \(\eta(s)\) 是第 \(s\) 步的学习率。理由如下。如果一个权重就是单个可训练标量，那么每个 Adam 步它大约移动一个学习率的量，与模型宽度无关。在我们借用 read 结构的那个设计里（LoopRes，第 12 节），同一个权重是一个 logit，即 key 与 query 在 hidden size 维上的内积，这样的 logit 每步最多可以移动约 0.8 × hidden size × 学习率。相比之下我们的标量很慢，这个倍数把一部分速度补回来。16 这个值不是推导出来的；它是在 18 层模型上选的，配置是 layers 1-18 (18 of 18) × 3 次 loop，在训练的 75.8 % 处打开。用 standard start 时，\(M\) = 1、4、16、64 最终分别是 −0.0394、−0.0414、−0.0420 和 −0.0419。用 readout 初值 1 / 0.1 / 0.1 加上每次 loop 各一套 attention 参数时，\(M\) = 4 最终是 −0.0466，\(M\) = 16 是 −0.0478。所以大部分效果在 4 时就有了，16 和 64 在噪声范围内相同。其余都不变：优化器规则、梯度裁剪、学习率日程都相同。这个倍数作用于每个 reader 的 \(w\)，包括第 1 次 loop 的和 readout 的。</p>
+
+<h3><span class="en">4.5 What is shared?</span><span class="zh">4.5 共用什么？</span></h3>
+
+<div class="tablewrap"><table>
+<thead><tr><th><span class="en">Shared by all passes</span><span class="zh">各次 loop 共用</span></th><th><span class="en">One set per pass (pass 2 and pass 3 start as copies)</span><span class="zh">每次 loop 各一套（第 2、3 次从拷贝开始）</span></th></tr></thead>
+<tbody>
+<tr><td><span class="en">the MLP or mixture of experts of every layer: experts, shared expert, latent projections</span><span class="zh">每层的 MLP 或 mixture of experts：experts、shared expert、latent projection</span></td><td><span class="en">the query / key / value projection</span><span class="zh">query / key / value projection</span></td></tr>
+<tr><td><span class="en">the router and its expert bias</span><span class="zh">router 及其 expert bias</span></td><td><span class="en">the attention output projection</span><span class="zh">attention 的输出 projection</span></td></tr>
+<tr><td><span class="en">the norms outside the attention: pre-attention norm, pre-MLP norm, final norm</span><span class="zh">attention 之外的 norm：pre-attention norm、pre-MLP norm、final norm</span></td><td><span class="en">the norm weights of the queries and of the keys</span><span class="zh">query 和 key 的 norm 权重</span></td></tr>
+<tr><td><span class="en">every layer outside the range</span><span class="zh">范围之外的所有层</span></td><td><span class="en">the attention sink (a softmax offset, one number per head)</span><span class="zh">attention sink（softmax 的偏移量，每个 head 一个数）</span></td></tr>
+</tbody></table></div>
+
+<p class="en">Nothing else is per pass: there is no pass embedding and no per-pass router. For layers 1-48 (48 of 48) × 3 passes on the 59B the switch creates \(n^2(3K-2) + Kn = 16{,}272\) trained scalars (9,312 for 2 passes) and 1,811,966,976 numbers of per-pass attention, which is 3.1 % of the model's 58.81 B parameters.</p>
+<p class="zh">除此之外没有任何东西是按 loop 次数区分的：没有 pass embedding，也没有每次 loop 各自的 router。对 59B 上的 layers 1-48 (48 of 48) × 3 次 loop，切换时新建 \(n^2(3K-2) + Kn = 16{,}272\) 个可训练标量（2 次 loop 时为 9,312 个），以及 1,811,966,976 个按次区分的 attention 参数，占模型 58.81 B 参数的 3.1 %。</p>
+
+<h3><span class="en">4.6 The switch, step by step</span><span class="zh">4.6 切换的具体步骤</span></h3>
+
+<div class="callout alg">
+<p class="en"><span class="ct">Algorithm 1 (Loop switched on over a trained model)</span></p>
+<p class="zh"><span class="ct">Algorithm 1（在训练好的模型上打开 loop）</span></p>
+<p class="en"><span class="lab">Inputs:</span> a checkpoint of the plain model at step \(s_0\) with its optimizer state; a range of layers \(a\) to \(b\); a number of passes \(K \le 3\).</p>
+<p class="zh"><span class="lab">Inputs：</span>plain model 在第 \(s_0\) 步的 checkpoint 及其优化器状态；一段 layers \(a\) 到 \(b\)；loop 次数 \(K \le 3\)。</p>
+<p class="en"><span class="lab">Training, \(s \le s_0\):</span> the plain model.</p>
+<p class="zh"><span class="lab">Training，\(s \le s_0\)：</span>plain model。</p>
+<p class="en"><span class="lab">Switch, at \(s_0\):</span> (i) create the readers with every \(w = 0\) and zero optimizer moments, in a parameter group of their own at 16 times the learning rate; (ii) for the passes \(t = 2,\dots,K\), copy the attention parameters of every layer of the range bit for bit, each copy with the optimizer state of its source; (iii) every other tensor, the step counter and the schedule continue unchanged.</p>
+<p class="zh"><span class="lab">Switch，在 \(s_0\) 处：</span>(i) 新建 reader，所有 \(w = 0\)，优化器动量为零，单独放在一个参数组里，学习率为 16 倍；(ii) 对 \(t = 2,\dots,K\) 的各次 loop，把范围内每一层的 attention 参数逐位拷贝一份，每份拷贝带着其来源的优化器状态；(iii) 其他所有张量、步数计数器和学习率日程照常继续。</p>
+<p class="en"><span class="lab">Training, \(s \gt s_0\):</span> layers 1 to \(a-1\) once; passes 1 to \(K\) over layers \(a\) to \(b\) by Definition 1; layers \(b+1\) to \(N\) once, from \(y\); one loss after the last layer; the gradient runs through all passes.</p>
+<p class="zh"><span class="lab">Training，\(s \gt s_0\)：</span>layers 1 到 \(a-1\) 运行一次；按 Definition 1 在 layers \(a\) 到 \(b\) 上做第 1 到第 \(K\) 次 loop；layers \(b+1\) 到 \(N\) 从 \(y\) 出发运行一次；在最后一层之后取一次 loss；梯度穿过所有各次 loop。</p>
+<p class="en"><span class="lab">Inference:</span> the same forward with \(K\) passes.</p>
+<p class="zh"><span class="lab">Inference：</span>同样的前向，\(K\) 次 loop。</p>
+</div>
+
+<h3><span class="en">4.7 The control, and what we call a gain</span><span class="zh">4.7 对照，以及 gain 的定义</span></h3>
+
+<p class="en">The readers are new parameters even without a loop. Hence every looped row comes with a control, the <em class="w">one-pass twin</em>: the same range through the same construction with \(K = 1\), so with readers and no later pass. It computes the plain model at the switch (property 1) and then trains its reader weights. In other words, the gain of a looped row is the gain of the read structure plus the gain of the loop, and the twin measures the first part.</p>
+<p class="zh">即使没有 loop，reader 也是新增的参数。所以每个带 loop 的实验行都配一个对照，即 <em class="w">one-pass twin</em>：同一个范围、同样的结构，但 \(K = 1\)，也就是只有 reader、没有后面的 loop。它在切换时算出的是 plain model（性质 1），之后训练它的 reader 权重。换句话说，一个带 loop 的实验行的 gain 等于 read 结构的 gain 加上 loop 的 gain，twin 量出的是前一部分。</p>
+
+<div class="callout def">
+<p class="en"><span class="ct">Definition 2 (Gain).</span> On the small models, with validation CE read at equal steps and averaged over three readings,</p>
+<p class="zh"><span class="ct">Definition 2（Gain）。</span>在小模型上，在相同步数处读取 validation CE，并对三次读数取平均，</p>
+<div class="eq">$$ g \;=\; \mathrm{CE}_{\mathrm{val}}(\text{row}) - \mathrm{CE}_{\mathrm{val}}(\text{plain}),\qquad \mathrm{net} \;=\; g(\text{row}) - g(\text{twin}). $$</div>
+<p class="en">On the 59B fork, which reads the same data in the same order as the run it was forked from,</p>
+<p class="zh">在 59B 的分支上，分支读取的数据及其顺序与原训练完全相同，</p>
+<div class="eq">$$ \Delta\mathrm{CE}(s) \;=\; \mathrm{CE}_{\mathrm{arm}}(s) - \mathrm{CE}_{\mathrm{run}}(s), $$</div>
+<p class="en">a paired difference of 10-step means of the training loss terms. In both cases a negative number means that the loop is better.</p>
+<p class="zh">这是训练 loss 各项 10 步均值的成对差。两种情形下，负数都表示 loop 更好。</p>
+</div>
+
+<p class="en">The small models train with CE only. The 59B is distilled, with the training loss</p>
+<p class="zh">小模型只用 CE 训练。59B 是蒸馏训练的，训练 loss 为</p>
+
+<div class="eq">$$ \mathcal{L} \;=\; \alpha\,\mathrm{KL} + (1-\alpha)\,\mathrm{CE},\qquad \alpha = 0.75, \tag{7} $$</div>
+
+<p class="en">where KL is taken against the cached logits of the teacher and CE is the cross-entropy to the data. CE is the number we quote throughout.</p>
+<p class="zh">其中 KL 是相对 teacher 缓存下来的 logits 计算的，CE 是对数据的交叉熵。全文引用的数字都是 CE。</p>
+
+<div class="callout rem">
+<p class="en"><span class="ct">Remark 3 (Mixture of experts).</span> Layer 1 of the 59B is dense; layers 2-48 are mixtures of 512 experts with 16 experts per token. The router of a looped layer routes every token again in every pass, with one set of router weights and one expert bias, and the bias update balances the load summed over the passes. Right after the switch this summed load is far out of balance. Its imbalance (largest load over mean load, minus 1; mean over the 47 routers; read on one worker at one step) was 9.55 at the first update, 1.52 and 1.41 at the next two, 0.85 at 100 steps after the switch, and 0.56, 0.76 and 0.54 at 300, 400 and 500 steps, against 0.51 to 0.57 in the run. Nothing controls the balance of a single pass, and we have not read it on the 59B (Section 13). What we did read is how differently consecutive passes route. The share of pairs of token and router whose expert sets in two consecutive passes have no expert in common fell from 0.1545 at 10 steps after the switch to 0.0145 at 500 steps for pass 2 against pass 1, and from 0.2817 to 0.0395 for pass 3 against pass 2.</p>
+<p class="zh"><span class="ct">Remark 3（Mixture of experts）。</span>59B 的 layer 1 是 dense 层；layers 2-48 是 512 个 experts 的 mixture，每个 token 用 16 个 experts。参与 loop 的层的 router 在每次 loop 里都对每个 token 重新路由，用的是同一套 router 权重和同一个 expert bias，而 bias 的更新平衡的是各次 loop 加在一起的负载。切换刚发生时，这个加在一起的负载远不均衡。它的不均衡度（最大负载除以平均负载再减 1；47 个 router 的均值；取自一个 worker 在某一步上的读数）在第一次更新时是 9.55，随后两次是 1.52 和 1.41，切换后 100 步时是 0.85，300、400、500 步时是 0.56、0.76 和 0.54，而原训练中是 0.51 到 0.57。单独一次 loop 的负载是否均衡没有任何机制来保证，我们在 59B 上也没有读过它（第 13 节）。我们读到的是相邻两次 loop 的路由有多不同。相邻两次 loop 所选 experts 完全没有交集的（token，router）对的比例：第 2 次对第 1 次，从切换后 10 步时的 0.1545 降到 500 步时的 0.0145；第 3 次对第 2 次，从 0.2817 降到 0.0395。</p>
+</div>

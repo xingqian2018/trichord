@@ -1,0 +1,29 @@
+{
+ "source": {
+  "written": "2026-12-01 22:40",
+  "from": "share/loop_xx/LOOP_SURVEY.md (our survey of 2026-11-24 / 11-25: sections 2.1-2.11 and the per-paper table of section 5), and the module docstring of megatron/core/transformer/loop_gate.py (which public design each option follows)",
+  "caveat": "every statement and number below is as recorded in that survey; it was not re-checked against the papers for this file. The survey itself marks some numbers as read from figures or from machine summaries of appendices"
+ },
+ "what": "public work on looped / recurrent-depth transformers that this design follows or differs from; only what our survey cites",
+ "followed_by_our_code": [
+  {"name": "GLM-5.4 (Z.ai documentation, 'Gated Progressive Updates')", "ref": "docs.z.ai/guides/llm/glm-5.4", "what_we_took": "one gate per pass on the write-back, x_i = x_{i-1} + beta_i (h_i - x_{i-1}); a pretrained base is trained further into a looped model (28 of 78 layers x 2 passes). It is the 'chained' write of our code, not the recipe"},
+  {"name": "LoopRes", "ref": "arXiv 2611.31094", "what_we_took": "no write-back: every sub-layer inside the range reads a weighted mix of the range's input, the previous pass's blocks, this pass's finished blocks and the block's own update. Our weights, their start values and the readout are our own (one trained scalar per source, c * exp(w), in place of a softmax over position keys and content keys)"},
+  {"name": "How to Loop MoE (Foil)", "ref": "arXiv 2609.35751", "what_we_took": "every (layer, pass) has its own attention parameters while experts and routers are shared (the survey records a loss lower by 0.042-0.049 nat at equal shape, 0.55 B MoE)"}
+ ],
+ "context": [
+  {"name": "Elastic Latent Recurrence", "ref": "arXiv 2610.12582", "note": "switching the passes on at 25 / 50 / 75 % of training keeps 97 / 90 / 84 % of the five-pass gain at 1.60 / 1.40 / 1.20 x training compute (from scratch: 1.79 x)"},
+  {"name": "Dory1.0-4B", "ref": "arXiv 2611.03998", "note": "one pass for the first 76 % of the tokens, then the loop is opened; 16 / 40 / 16 layers"},
+  {"name": "Inkling 2 Mini", "ref": "thinkingmachines.ai/news/inkling-2-mini", "note": "the middle 12 of 24 layers x 3 passes, gates fully closed at the switch"},
+  {"name": "UpLoop (gated loop; upcycling)", "ref": "arXiv 2610.25004, arXiv 2610.41720", "note": "retrofit with per-channel gates; opening the loop at 44 % of training beats looping from scratch"},
+  {"name": "SMELT", "ref": "arXiv 2609.01343", "note": "the middle half x 2 passes saves 6.8-18.0 % training FLOPs at equal validation loss (up to 54 B MoE); a middle block beats looping the whole stack there"},
+  {"name": "Sparse Layers are Critical", "ref": "arXiv 2605.09165", "note": "with a shared router 25-53 % of the tokens choose completely different experts in two passes; looped dense models are worse than unlooped, looped MoE are not"},
+  {"name": "LatentLoop", "ref": "arXiv 2610.19975", "note": "per-pass attention with shared experts is the best variant there; a first-pass coefficient of 0.25 beats 1"},
+  {"name": "Shared Memory in Looped Transformers", "ref": "arXiv 2610.02383", "note": "later passes read the first pass's keys and values plus a small window of their own"},
+  {"name": "There Is No Free Loop", "ref": "arXiv 2610.42030", "note": "the negative result: with small retrofit budgets only the 0.8 B model gains; at equal inference compute a larger unlooped model is better"}
+ ],
+ "where_our_ladder_differs_from_the_survey_s_consensus": [
+  "which layers: the survey's consensus is a middle block (36-56 % of the layers); on our ladder more looped layers are better at every size tried, and looping every layer 3 times is best where it fits in memory (18-layer rung at a 75.8 % switch, recipe: layers 1-18 x 3 -0.0478, layers 4-15 x 3 -0.0413, layers 5-13 x 3 -0.0368)",
+  "the start: the survey's consensus is a gate that is closed at the switch, so that the model is unchanged there; on our ladder a no-op start was worse than the half-open start (18-layer rung, layers 1-18 x 3, one set of attention parameters: -0.0368 against -0.0396; with the scalars at 16 x LR -0.0409 against -0.0426)",
+  "agreement: an earlier switch keeps more of the gain (18-layer rung, layers 1-18 x 3, recipe: -0.0820 at 25.3 %, -0.0685 at 50.6 %, -0.0478 at 75.8 %; from scratch with the standard start -0.0815)"
+ ]
+}

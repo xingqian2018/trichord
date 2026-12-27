@@ -1,0 +1,30 @@
+lp ladder q3, 2026-12-01 22:02: 11 of 11 rows with a run folder (write all, start all; r0 is always listed)
+arm          layers a-b (n of N)  passes       write kind; extras                                                                            start                                     state           reading at step     gain  twin        net  factor   run  s/step  x r0  mem GB  x r0  flags
+-----------  -------------------  -----------  --------------------------------------------------------------------------------------------  ----------------------------------------  --------------  ---------------  -------  ------  -------  ------  ----  ------  ----  ------  ----  ----------
+r0           -                    1 (no loop)  no loop: plain model                                                                          scratch                                   final           34,500 (98.0 %)        -  -             -    1.00  1.00    2.14  1.00   146.5  1.00
+
+fyw1p        8-22 (15 of 30)      1 (no loop)  res sub-layer reads, 15 blocks; init 1, new params                                            switched at step 17,600 (50.0 %) over r0  stopped 76.3 %  26,250 (74.5 %)  -0.0030  -             -    1.00  1.00    2.27  1.06   144.6  0.99
+fyw3sdl16t   8-22 (15 of 30)      3            res sub-layer reads, 15 blocks; init 1,0.1,0.1, untied attention, scalar LR x 16, new params  switched at step 17,600 (50.0 %) over r0  stopped 87.0 %  30,000 (85.2 %)  -0.0379  fyw1p<        -    2.00  1.50    4.25  1.99   255.7  1.75
+
+f3yw1p       8-22 (15 of 30)      1 (no loop)  res sub-layer reads, 15 blocks; init 1, new params                                            switched at step 26,400 (75.0 %) over r0  final           34,500 (98.0 %)  -0.0012  -             -    1.00  1.00    2.20  1.03   145.3  0.99
+f3yw3ph      8-22 (15 of 30)      3            res sub-layer reads, 15 blocks; new params                                                    switched at step 26,400 (75.0 %) over r0  final           34,500 (98.0 %)  -0.0273  f3yw1p  -0.0261    2.00  1.25    4.27  2.00   254.3  1.74
+f3yw3pht     8-22 (15 of 30)      3            res sub-layer reads, 15 blocks; untied attention, new params                                  switched at step 26,400 (75.0 %) over r0  final           34,500 (98.0 %)  -0.0293  f3yw1p  -0.0281    2.00  1.25    4.28  2.00   255.6  1.74
+f3yw3sdl16   8-22 (15 of 30)      3            res sub-layer reads, 15 blocks; init 1,0.1,0.1, scalar LR x 16, new params                    switched at step 26,400 (75.0 %) over r0  final           34,500 (98.0 %)  -0.0277  f3yw1p  -0.0265    2.00  1.25    4.24  1.98   254.2  1.74
+f3yw3sdl16t  8-22 (15 of 30)      3            res sub-layer reads, 15 blocks; init 1,0.1,0.1, untied attention, scalar LR x 16, new params  switched at step 26,400 (75.0 %) over r0  final           34,500 (98.0 %)  -0.0299  f3yw1p  -0.0287    2.00  1.25    4.22  1.98   255.6  1.75
+f3zw1p       1-30 (30 of 30)      1 (no loop)  res sub-layer reads, 30 blocks; init 1, new params                                            switched at step 26,400 (75.0 %) over r0  final           34,500 (98.0 %)  -0.0025  -             -    1.00  1.00    2.52  1.18   147.7  1.01
+f3zw2ph      1-30 (30 of 30)      2            res sub-layer reads, 30 blocks; new params                                                    switched at step 26,400 (75.0 %) over r0  final           34,500 (98.0 %)  -0.0258  f3zw1p  -0.0233    2.00  1.25    4.94  2.31   254.0  1.73
+f3zw2sdl16t  1-30 (30 of 30)      2            res sub-layer reads, 30 blocks; init 1,0.1, untied attention, scalar LR x 16, new params      switched at step 26,400 (75.0 %) over r0  final           34,500 (98.0 %)  -0.0282  f3zw1p  -0.0257    2.00  1.25    4.98  2.33   255.4  1.74  time n=142
+
+q3: 30 layers, hidden 1280, 35,219 steps, 32 nodes; validation every 750 steps, the final reading is the one at 34,500 (98.0 %). r0: 2.14 s/step (median of 200 logged
+    iterations), max allocated 146.5 GB.
+gain = row - r0 at equal steps, mean of the three validation readings ending at the step (at_step.py); net = row - one-pass twin on the same readings; factor =
+    1 + (K - 1) n / N forward-equivalents of a step; run = the same over the whole run (a switch row computes the plain model up to its switch); s/step = median of the
+    last 200 logged iterations of the newest log, first 20 after a (re)start skipped; mem = largest max allocated over all logs of the row; step time from that log (per
+    GPU, the largest rank).
+twin = the one-pass row with the same layers, write kind, read level, block count and start. '~' = the same one-pass model under another option (one pass of an anchored
+    write is one gate: the one-pass gate of its type; a scalar gate: res with 1 block). '?' = a one-pass row of another gate type, an approximation (the one-pass token
+    gate for a scalar or channel gate, as status.py; scalar weights for a content-term row). '<' = the twin has not reached the readings. twin r0 = a chained row without
+    a gate: one pass of it is the plain model.
+reading rules: same-model band of a mean-of-three difference at q0: 0.001 at the end, 0.003 at 50-80 % of a run (q1 / q2: 0.002-0.003 before 80 %); a from-scratch q0 repeat ended 0.0006 away, two launches of a q1 switch row 0.0002.
+               no ranking from a row below 40-50 % of its run (flag 'early' = reading below 50 %); a difference inside the band is not signal; init not shown = 1 / K per pass, prev not shown = 0.5.
+Slurm not asked or silent: 'running' = the newest log was written in the last 20 minutes.

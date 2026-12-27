@@ -1,0 +1,33 @@
+<figure class="wide" id="F1">
+<div class="ctl">
+<span class="en">Passes K:</span><span class="zh">loop 次数 K：</span>
+<div class="seg" data-fig="fig-schem" role="group" aria-label="K"><button type="button" data-spec="schem.1" aria-pressed="false">K = 1</button><button type="button" data-spec="schem.2" aria-pressed="false">K = 2</button><button type="button" data-spec="schem.3" class="on" aria-pressed="true">K = 3</button></div>
+</div>
+[[fig:schem:schem.3]]
+<figcaption><span class="en"><b>Figure 1.</b> The looped range for K = 1, 2, 3 passes (buttons). The same layers are called again in every pass. A pass does not continue from where the last one ended: it starts again from \(x_0\) and reads the changes that all layers made in the pass before, multiplied by a learned weight \(r_t\) that starts at 0.5, and adds them to \(x_0\). In the drawing a circle is a value and a box is an operation. Every weight in the drawing is a fixed \(c\) times \(e^{w}\) with a trained scalar \(w\) that starts at 0 (\(w_t\) for \(\rho_t\), \(v_t\) for \(r_t\)), so the weight starts at \(c\) and stays positive. The scalars are not shared between passes: each pass has its own, one per layer for \(\rho_t\) and one per reading sub-layer and source layer for \(r_t\). The output adds the change of every pass times its learned readout weight \(\rho\), which starts at 1 for pass 1 and 0.1 for the later passes. With K = 1 the drawing is the one-pass twin, which at its start values is the plain model.</span><span class="zh"><b>图 1.</b> K = 1、2、3 次 loop 时的 loop 范围（按钮切换）。每次 loop 调用的是同一组 layers。一次 loop 并不从上一次的终点接着算：它重新从 \(x_0\) 出发，并读入上一次 loop 中所有 layers 产生的改变量，乘以可学习的权重 \(r_t\)（初值 0.5）后加到 \(x_0\) 上。图中圆圈是值，方框是运算。图中每个权重都是固定的 \(c\) 乘以 \(e^{w}\)，\(w\) 是可训练的标量，初值为 0（\(\rho_t\) 用 \(w_t\)，\(r_t\) 用 \(v_t\)），所以权重从 \(c\) 开始，并且始终为正。这些标量不在各次 loop 之间共用：每次 loop 各有一组，\(\rho_t\) 每层一个，\(r_t\) 每个读入的 sub-layer 对每个来源层一个。输出把每次 loop 的改变量乘以各自可学习的 readout 权重 \(\rho\) 后加起来，\(\rho\) 的初值第 1 次为 1，后面几次为 0.1。K = 1 时画的是 one-pass twin，它在初值处就是 plain model。</span></figcaption>
+</figure>
+
+<h2 id="overview"><span class="en">1. Overview</span><span class="zh">1. 概览</span></h2>
+
+<h2 id="simplest"><span class="en">3. The simplest case</span><span class="zh">3. 最简情形</span></h2>
+
+<p class="en">Start with \(K = 1\). With one pass the range must be the model we started from:</p>
+<p class="zh">先看 \(K = 1\)。只 loop 一次时必须就是原来的模型：</p>
+
+<div class="eq">$$ \texttt{Loop}_1(S)(x_0) \;=\; S(x_0). $$</div>
+
+<p class="en">We keep this case as a control, the one-pass twin of Section 4.7: it has the read structure and no loop.</p>
+<p class="zh">我们把这个情形留作对照，即第 4.7 节的 one-pass twin：它有 read 结构，但没有 loop。</p>
+
+<div class="callout ex">
+<p class="en"><span class="ct">Example 1 (One layer, 2 passes).</span> Take a range of a single layer and treat the layer as one map with change \(V\). Pass 1 computes \(d_1 = V(x_0)\). Pass 2 reads \(x_0\) and a share \(r\) of \(d_1\), and the output adds both changes:</p>
+<p class="zh"><span class="ct">Example 1（一层，2 次 loop）。</span>取只有一层的范围，并把这一层看成一个改变量为 \(V\) 的映射。第 1 次 loop 算出 \(d_1 = V(x_0)\)。第 2 次读入 \(x_0\) 和 \(d_1\) 的一部分 \(r\)，输出把两次的改变量都加上：</p>
+<div class="eq">$$ d_2 = V(x_0 + r\,d_1),\qquad y = x_0 + \rho_1\, d_1 + \rho_2\, d_2, $$</div>
+<p class="en">where \(r\) is a read weight and \(\rho_1, \rho_2\) are readout weights. With \(r = 0.5\) and \((\rho_1, \rho_2) = (1,\ 0.1)\), the values we start from, \(y\) is the plain output plus a tenth of the change that the layer makes from the point halfway to its own output.</p>
+<p class="zh">其中 \(r\) 是 read 权重，\(\rho_1, \rho_2\) 是 readout 权重。取我们的初值 \(r = 0.5\)、\((\rho_1, \rho_2) = (1,\ 0.1)\) 时，\(y\) 等于 plain 输出，再加上这一层从「走到自己输出的一半」那个点出发所造成的改变量的十分之一。</p>
+</div>
+
+<div class="callout rem">
+<p class="en"><span class="ct">Remark 1 (A known scheme hides here).</span> With \(r = 0.5\) and \((\rho_1, \rho_2) = (0,\ 1)\) the same formula is the explicit midpoint rule for \(\dot x = V(x)\) with step 1, namely \(y = x_0 + V\big(x_0 + 0.5\,V(x_0)\big)\). We do not start there: at the switch the model should stay close to the trained model, which is \((\rho_1, \rho_2) = (1,\ 0)\) in the limit; we start at \((1,\ 0.1)\). Does training move the readout from pass 1 towards the last pass? On the 24-layer model, with layers 1-24 (24 of 24) × 3 passes switched on at 73.8 % of the run, it does in part (Section 9); on the 59B it is too early to say.</p>
+<p class="zh"><span class="ct">Remark 1（这里藏着一个熟悉的格式）。</span>取 \(r = 0.5\)、\((\rho_1, \rho_2) = (0,\ 1)\) 时，同一个公式就是 \(\dot x = V(x)\) 步长为 1 的显式中点法，即 \(y = x_0 + V\big(x_0 + 0.5\,V(x_0)\big)\)。我们不从那里出发：切换时模型应当贴近训练好的模型，其极限是 \((\rho_1, \rho_2) = (1,\ 0)\)；我们的初值是 \((1,\ 0.1)\)。训练会不会把 readout 从第 1 次 loop 移向最后一次？在 24 层模型上（layers 1-24 (24 of 24) × 3 次 loop，在训练的 73.8 % 处打开）部分如此（第 9 节）；在 59B 上现在下结论还太早。</p>
+</div>

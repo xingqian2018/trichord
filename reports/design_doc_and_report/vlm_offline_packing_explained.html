@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosmos imaginaire4 VLM 离线 Sequence Packing 详解</title>
+<style>
+  :root {
+    --fg: #1f2328;
+    --muted: #59636e;
+    --bg: #ffffff;
+    --panel: #f6f8fa;
+    --border: #d0d7de;
+    --accent: #0b63c4;
+    --accent-soft: #e7f0fb;
+    --warn: #9a6700;
+    --warn-soft: #fff8e1;
+    --ok: #1a7f37;
+    --ok-soft: #e9f7ee;
+    --bad: #b42318;
+    --bad-soft: #fdecea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    font-size: 15.5px; line-height: 1.75;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 28px 80px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  .subtitle { color: var(--muted); margin-bottom: 24px; }
+  h2 { font-size: 22px; margin: 44px 0 12px; padding: 4px 0 4px 12px; border-left: 4px solid var(--accent); }
+  h3 { font-size: 17.5px; margin: 26px 0 8px; }
+  h4 { font-size: 15.5px; margin: 18px 0 6px; color: #333; }
+  p { margin: 8px 0 12px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.88em; background: var(--panel); padding: 1px 5px; border-radius: 4px; border: 1px solid #eaeef2; }
+  pre { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.55; margin: 10px 0 14px; }
+  pre code { background: none; border: none; padding: 0; font-size: 13px; }
+  .ref { font-family: "JetBrains Mono", Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); background: #f3f4f6; border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
+  th, td { border: 1px solid var(--border); padding: 6px 9px; vertical-align: top; text-align: left; }
+  th { background: var(--panel); font-weight: 600; }
+  tr:nth-child(even) td { background: #fbfcfd; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .callout { border-radius: 8px; padding: 10px 14px; margin: 12px 0 16px; border: 1px solid; }
+  .note { background: var(--accent-soft); border-color: #b6d0f2; }
+  .warn { background: var(--warn-soft); border-color: #f0d58c; }
+  .ok { background: var(--ok-soft); border-color: #a8dcb8; }
+  .bad { background: var(--bad-soft); border-color: #f3b8b2; }
+  .callout b.tag { display: inline-block; margin-right: 6px; }
+  nav.toc { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 18px; margin: 18px 0 8px; }
+  nav.toc ol { margin: 4px 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+  nav.toc li { margin: 2px 0; }
+  .flow { display: flex; flex-direction: column; gap: 0; margin: 16px 0 10px; }
+  .stage { display: grid; grid-template-columns: 170px 1fr; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; }
+  .stage .name { background: var(--accent); color: #fff; padding: 9px 12px; font-weight: 600; font-size: 14px; display: flex; align-items: center; }
+  .stage.offline .name { background: #0b63c4; }
+  .stage.online .name { background: #1a7f37; }
+  .stage .body { padding: 8px 12px; font-size: 13.5px; line-height: 1.6; }
+  .stage .body .io { color: var(--muted); font-size: 12.5px; }
+  .arrow { text-align: center; color: var(--muted); font-size: 18px; line-height: 22px; }
+  .divider { text-align: center; margin: 6px 0; font-size: 12.5px; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 4px; }
+  .legend span { display: inline-block; padding: 1px 8px; border-radius: 4px; color: #fff; font-size: 12px; margin-right: 6px; }
+  .kbd { font-family: Menlo, Consolas, monospace; font-size: 12.5px; background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+  .small { font-size: 13px; color: var(--muted); }
+  .pill { display: inline-block; border-radius: 10px; padding: 0 8px; font-size: 12px; border: 1px solid var(--border); background: #fff; }
+  .pill.y { background: var(--ok-soft); border-color: #a8dcb8; }
+  .pill.n { background: var(--bad-soft); border-color: #f3b8b2; }
+  .pill.q { background: var(--warn-soft); border-color: #f0d58c; }
+  .packviz { display: flex; height: 26px; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; margin: 4px 0 10px; font-size: 11.5px; }
+  .packviz div { display: flex; align-items: center; justify-content: center; color: #fff; border-right: 1px solid #fff; white-space: nowrap; overflow: hidden; }
+  .packviz .free { background: #eef1f4; color: var(--muted); }
+  .c1 { background: #3b6fb6; } .c2 { background: #5a8fd1; } .c3 { background: #2f8f6b; } .c4 { background: #48a982; }
+  .c5 { background: #7a5fb5; } .c6 { background: #9a7fd0; } .c7 { background: #b8803a; } .c8 { background: #cf9a52; }
+  .c9 { background: #a04f6d; } .c10 { background: #c0708e; } .c11 { background: #5f6b7a; } .padc { background: #c9ced6; color: #333 !important; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--border); padding-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Cosmos imaginaire4 VLM 离线 Sequence Packing 详解</h1>
+<div class="subtitle">
+  面向：Xingqian ｜ 依据：<code>imaginaire4_alt</code> 本地 checkout（HEAD <code>595a48a</code>，只读）中
+  <code>projects/cosmos3/cosmos3/</code> 下的源码与 <code>docs/reasoner_offline_packing.md</code>，以及
+  <code>.agents/skills/vlm-post-train-data-validation/</code>（下称 PTDV）。撰写日期 2026-12-26。
+</div>
+
+<div class="callout note">
+<b class="tag">引用约定</b>
+文中 <span class="ref">file:line</span> 默认相对 <code>projects/cosmos3/cosmos3/</code>；以 <code>.agents/</code> 开头的路径相对仓库根目录。
+凡是代码里没找到依据的说法，都明确标为 <b>“代码中未找到”</b>；由代码推出、但代码没直接写明的结论，标为 <b>“推断”</b>。
+</div>
+
+<nav class="toc">
+<b>目录</b>
+<ol>
+  <li><a href="#s1">一句话概括 + 总流程图</a></li>
+  <li><a href="#s2">输入：recipe_cache_manifest / lance / media</a></li>
+  <li><a href="#s3">Plan：weight 怎样变成抽样次数</a></li>
+  <li><a href="#s4">Measure：精确测量 token</a></li>
+  <li><a href="#s5">Pack：BFD、shard、shuffle、补齐、混源</a></li>
+  <li><a href="#s6">Publish：产物与 schedule</a></li>
+  <li><a href="#s7">训练时 loader</a></li>
+  <li><a href="#s8">Collate + 模型（varlen / M-RoPE）</a></li>
+  <li><a href="#s9">Loss</a></li>
+  <li><a href="#s10">关键参数表</a></li>
+  <li><a href="#s11">常见问题</a></li>
+  <li><a href="#s12">代码索引</a></li>
+</ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="s1">1. 一句话概括 + 总流程图</h2>
+
+<p><b>一句话：</b>离线阶段只决定<b>“哪些完整对话进同一个 pack、按什么顺序消费”</b>：先按 recipe weight 抽出一个 epoch 的对话；再在 CPU 上跑一遍和训练<b>完全相同</b>的 augmentor 链，精确测出每条对话的 token 数；然后用 best-fit-decreasing（BFD）把对话装进固定长度的 pack；最后按训练拓扑发布 schedule。
+训练时 loader 照 schedule 取 pack，从 Lance <b>重新读取</b>原始数据，<b>重跑</b> augmentor 并核对长度，再把多条对话拼成 B=1 的一行。模型用 <code>cu_seq_lens</code> 做 block-diagonal varlen attention，M-RoPE 位置按样本各自从 0 开始，loss 只算 assistant token，并屏蔽跨样本边界的那一个预测位置。</p>
+
+<p class="small">离线产物只存成员关系和长度，不存 token、像素（<span class="ref">datasets/lance/sequence_pack_index.py:14-21</span>）。</p>
+
+<div class="legend"><span style="background:#0b63c4">离线（CPU 节点）</span><span style="background:#1a7f37">训练时（GPU 作业）</span></div>
+
+<div class="flow">
+  <div class="stage offline"><div class="name">0. 输入</div><div class="body">
+    <code>recipe_cache_manifest.json</code>：stream → {weight, row_index_uri, metadata}；<code>conversations.lance</code>；<code>media.shards/</code>；row-index cache（每个 group 一条对话）
+    <div class="io">由 recipe 导出工具或 PTDV <code>build_lance_cache.py</code> 生成</div></div></div>
+  <div class="arrow">↓ <code>cli_build_offline_packs plan</code></div>
+  <div class="stage offline"><div class="name">1. Plan</div><div class="body">
+    每个 stream 抽 <code>floor(w)·N + floor(frac(w)·N)</code> 次（PCG64 种子置换，每一轮内无放回）→ 按 media/conv 哈希切出约 1% validation → 训练 draws 按比例切成 K 个 segment → 生成测量任务
+    <div class="io">写出：plan.json、preprocessing.json、tasks.jsonl、selections/&lt;stream&gt;.parquet</div></div></div>
+  <div class="arrow">↓ <code>run --workers N</code>（可多节点并发、断点续跑）</div>
+  <div class="stage offline"><div class="name">2. Measure</div><div class="body">
+    对每个被抽中的行，跑训练同款 augmentor（解码 → 模板 → tokenize → FilterSeqLength），记录 <code>tokens</code>、<code>supervised</code> 和丢弃原因
+    <div class="io">写出：measurements/&lt;seg&gt;/&lt;task&gt;.*.parquet + .json 回执；failures/</div></div></div>
+  <div class="arrow">↓ <code>run --pack</code> / <code>pack</code>（集群锁保证同一时刻只有一个 packer）</div>
+  <div class="stage offline"><div class="name">3. Pack</div><div class="body">
+    每个 segment：剔除超长 → 每个 stream 写一份 sample catalog → 仿射置换分 shard（每个 ≤262,144 条）→ 每个 shard 内做 BFD → pack 内成员按哈希重排 → 拆 pack，把 pack 数补到 <code>--pack-count-multiple</code> 的倍数 → 抽几个 pack 重放校验
+    <div class="io">写出：segments/&lt;k&gt;/{catalogs, packed/ctx&lt;C&gt;/&lt;plan_id&gt;/recipe_global_pack_manifest.json, exclusions.parquet, PACKED.json}</div></div></div>
+  <div class="arrow">↓ <code>publish --publish LDP,W,CP</code></div>
+  <div class="stage offline"><div class="name">4. Publish</div><div class="body">
+    每个拓扑 <code>ldp&lt;LDP&gt;_w&lt;W&gt;_cp&lt;CP&gt;</code> 写一串链式 receipt 和 <code>schedule_through_k.json</code>，并更新 <code>LATEST.json</code>（validation 单独写到 <code>validation/</code>）
+    <div class="io">每个 segment 的 num_batches = num_packs / LDP</div></div></div>
+  <div class="divider">——— 离线产物 / 训练作业分界 ———</div>
+  <div class="stage online"><div class="name">5. Loader</div><div class="body">
+    <code>LanceVLMSegmentedPackDataLoader</code>：校验 schedule/receipt/manifest → 每个 (DP rank, worker) 槽位按步长取 pack → 读 catalog → <code>materialize_rows</code> 从 Lance 重读 → 重跑 augmentor → 核对 runtime 长度和计划长度
+  </div></div>
+  <div class="arrow">↓</div>
+  <div class="stage online"><div class="name">6. Collate</div><div class="body">
+    <code>_collate_true_packing</code>：拼成 <code>[1, S_pad]</code>，S_pad 向上取 16 的倍数，尾部 pad 单独成段；生成 <code>packed_cu_seq_lens</code>，并把每个非首样本的首个 label 置成 -100；随后在 CPU 上用 <code>build_packed_position_ids</code> 逐样本算 M-RoPE
+  </div></div>
+  <div class="arrow">↓ H2D</div>
+  <div class="stage online"><div class="name">7. Model</div><div class="body">
+    <code>_prepare_true_packing</code>：<code>cu_seq_lens_q = cu_seq_lens_k = packed_cu_seq_lens</code> → cosmos attention adapter 走 causal varlen（B=1）
+  </div></div>
+  <div class="arrow">↓</div>
+  <div class="stage online"><div class="name">8. Loss</div><div class="body">
+    只监督 assistant token；按 cu_seq_lens 切出每个样本，做分段 weighted CE（exponent 0 等于 token 平均），并在整个梯度累积窗口上归一化
+  </div></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="s2">2. 输入：recipe_cache_manifest / lance / media 是什么</h2>
+
+<p>打包工具<b>只读</b>一份已经导出到本地（Lustre）的 recipe Lance cache。它需要 <code>recipe_cache_manifest*.json</code>、row-index cache、<code>conversations.lance</code> 和 <code>media.shards</code> 齐备（<span class="ref">docs/reasoner_offline_packing.md:8-10</span>）。训练时仍要从这份 cache 读样本，所以 cache 必须保留（<span class="ref">docs/reasoner_offline_packing.md:39</span>）。</p>
+
+<h3>2.1 recipe_cache_manifest.json</h3>
+<p>PTDV 的 <code>build_lance_cache.py</code> 写出的 manifest 结构如下（<span class="ref">.agents/skills/vlm-post-train-data-validation/scripts/build_lance_cache.py:282-305</span>，metadata 常量见 <span class="ref">:38-50</span>）：</p>
+<pre><code>{
+  "recipe_name": "&lt;dataset&gt;",
+  "streams": {
+    "&lt;dataset&gt;": {
+      "weight": 0.8,                                   // min(1.0, budget / num_groups)
+      "row_index_uri": "&lt;root&gt;/_row_index_cache/&lt;sha24&gt;.lance",
+      "metadata": {
+        "format_version": "7",
+        "index_kind": "conversation_group_rows",
+        "sample_granularity": "conversation",
+        "grouping_columns": "[\"dataset_name\", \"conv_uuid\"]",
+        "source_lance_uri": "&lt;root&gt;/conversations.lance",   // 固定的源表
+        "source_version": "3",                                // 固定的 Lance 版本
+        "combined_filter": "&lt;SQL&gt;",
+        "num_rows": "128000", ...
+      }
+    }
+  }
+}</code></pre>
+<ul>
+  <li><b>weight</b>：<b>每个样本</b>的权重。plan 阶段用它乘本 stream 自己的样本数 N（第 3 节）。</li>
+  <li><b>row_index_uri</b>：一个 Lance 表，只有一列 <code>row_ids: list&lt;uint64&gt;</code>，每行是一个 group，即一条对话的物理行号（<span class="ref">build_lance_cache.py:274-296</span>）。离线打包要求每个 group <b>恰好一行</b>，并且粒度必须是 <code>conversation</code>，否则直接报错（<span class="ref">datasets/lance/offline_pack_epoch.py:404-408, 478-479</span>）。</li>
+  <li><b>metadata</b>：plan 会检查 row-index cache 自带的 metadata 和 manifest 中的是否一致（<span class="ref">offline_pack_epoch.py:400-404</span>），并从中取 <code>source_lance_uri / source_version / combined_filter / augmentor_url_root</code>（<span class="ref">:422-431</span>）。plan 还会另外固定源表的 <code>source_transaction_uuid</code>（<span class="ref">:435-445</span>），训练时会再校验它。</li>
+</ul>
+
+<h3>2.2 conversations.lance 与 media.shards</h3>
+<ul>
+  <li><code>conversations.lance</code>：每行一条对话（文本和 media 引用）。如果开启 validation split，需要 <code>conv_uuid</code> 和 <code>media_uuid</code> 两列，缺列就报错（<span class="ref">offline_pack_epoch.py:470-473</span>）。</li>
+  <li><code>media.shards/</code>：PTDV 把源 DB 引用到的 media shard 全部复制到本地，做 SHA-256 回读校验，并把每个 <code>shard_path</code> 改写成本地路径，这样训练时不需要访问远端 media（<span class="ref">.agents/skills/vlm-post-train-data-validation/references/phase1-data.md:125-131</span>）。</li>
+  <li>PTDV bundle 完成的标志：<code>READY.json</code> 中 <code>status = "VERIFIED_SELF_CONTAINED"</code>，并记录 <code>weight</code> 和 <code>expected_draws</code>（<span class="ref">build_lance_cache.py:321-338</span>）。</li>
+</ul>
+
+<h3>2.3 训练配置也是输入</h3>
+<p><code>plan</code> 的 <code>--</code> 之后要接<b>训练命令的 Hydra overrides</b>。工具用 <code>create_offline_pack_augmentor_config()</code> 按这些 overrides 解析出 augmentor，冻结进 <code>preprocessing.json</code>。之后每一步都会重新解析并比对，不一致就拒绝运行（<span class="ref">offline_pack_epoch.py:253-343</span>）。直接改 <code>augmentor_config</code> 的 override 会被拒绝（<span class="ref">:282-287</span>）；<code>data_setting.val_split_ratio</code> 不为 0 也会被拒绝（<span class="ref">:291-295</span>）。处理器模型路径必须是本地目录，因为 tokenizer/processor 文件要计算哈希（<span class="ref">:301-306</span>）。</p>
+
+<!-- ============================================================ -->
+<h2 id="s3">3. Plan 阶段：weight 如何变成抽样次数</h2>
+
+<h3>3.1 抽样公式</h3>
+<pre><code># datasets/lance/offline_pack_epoch.py:130-133
+def weighted_epoch_draws(population: int, weight: float) -&gt; int:
+    whole, decimal = divmod(weight, 1)
+    return int(whole) * population + int(decimal * population)</code></pre>
+<p>一个 stream 的 draw 数 = <code>floor(w)·N + floor(frac(w)·N)</code>，与在线 loader 的 <code>WeightedEpochSchedule</code> 语义一致（<span class="ref">docs/reasoner_offline_packing.md:124-126</span>）。注意两点：</p>
+<ul>
+  <li><b>没有跨 stream 归一化。</b>每个 stream 只看自己的 N。最终 epoch 中 stream i 的占比 = <code>draws_i / Σ draws_j ≈ w_i·N_i / Σ w_j·N_j</code>（推断，由上面公式直接得出）。</li>
+  <li><b>先抽样，后预处理。</b>预处理丢掉的样本不会补抽（<span class="ref">offline_pack_epoch.py:18-20</span>）。</li>
+</ul>
+
+<h3>3.2 数值例子</h3>
+<table>
+<tr><th>stream</th><th class="num">N（groups）</th><th class="num">weight w</th><th>计算</th><th class="num">draws</th><th class="num">epoch 占比</th></tr>
+<tr><td>A_caption</td><td class="num">1,000,000</td><td class="num">0.1</td><td>0·N + floor(0.1·1,000,000)</td><td class="num">100,000</td><td class="num">30.8%</td></tr>
+<tr><td>B_vqa</td><td class="num">200,000</td><td class="num">1.0</td><td>1·N + 0</td><td class="num">200,000</td><td class="num">61.5%</td></tr>
+<tr><td>C_video</td><td class="num">10,000</td><td class="num">2.5</td><td>2·N（两轮完整置换）+ floor(0.5·N)（第三轮置换取前 5,000）</td><td class="num">25,000</td><td class="num">7.7%</td></tr>
+<tr><td>D_tiny</td><td class="num">7</td><td class="num">0.3</td><td>floor(0.3·7) = floor(2.1)</td><td class="num">2</td><td class="num">≈0</td></tr>
+<tr><td>PTDV 新数据</td><td class="num">128,000</td><td class="num">102,400/128,000 = 0.8</td><td>floor(0.8·128,000)</td><td class="num">102,400</td><td class="num">—</td></tr>
+</table>
+<p class="small">PTDV 的 weight 是 <code>min(1.0, budget / len(groups))</code>，budget 默认 102,400（<span class="ref">build_lance_cache.py:161, 299</span>），所以每个样本至多见一次（<span class="ref">.agents/skills/vlm-post-train-data-validation/SKILL.md:23</span>）。</p>
+
+<h3>3.3 种子、无放回与多轮</h3>
+<pre><code># offline_pack_epoch.py:142-157（节选）
+for pass_index, start in enumerate(range(0, draws, max(1, population))):
+    pass_seed = seed if pass_index == 0 else stream_selection_seed(seed, f"pass:{pass_index}")
+    permutation = np.random.Generator(np.random.PCG64(pass_seed)).permutation(population)
+    count = min(population, draws - start)
+    order[start : start + count] = permutation[:count]</code></pre>
+<ul>
+  <li>每个 stream 有自己的种子：<code>stream_selection_seed(planning_seed, stream_name)</code> = sha256(canonical json) 的前 15 个十六进制位（<span class="ref">offline_pack_epoch.py:136-139</span>）。<code>--planning-seed</code> 默认 1993（<span class="ref">datasets/lance/cli_build_offline_packs.py:227</span>）。</li>
+  <li><b>每一轮内无放回</b>（一个完整 PCG64 置换），<b>轮与轮之间相互独立</b>。w=2.5 时，同一行会在不同 draw 位置出现 2 到 3 次，它们引用同一 source row，media 不会复制，预处理也都固定在 sample epoch 0（<span class="ref">docs/reasoner_offline_packing.md:131-136</span>）。</li>
+  <li>这里用的是 numpy PCG64 置换，<b>不是</b>仿射置换。仿射置换 <code>(a·i+b) mod n</code> 只用在 pack 阶段分 shard 和 loader 内排 pack 顺序这两处（第 5、7 节）。</li>
+  <li>抽样结果写成 ledger <code>selections/&lt;stream&gt;.parquet</code>，列为 <code>raw_position, source_group_index, source_row_id, draw_index, split_hash</code>（<span class="ref">offline_pack_epoch.py:76-86, 455-509</span>）。</li>
+</ul>
+
+<h3>3.4 Train / validation split</h3>
+<ul>
+  <li><b>切分单位</b>：对话有 media 时用 <code>media:&lt;media_uuid&gt;</code>，否则用 <code>conversation:&lt;conv_uuid&gt;</code>（<span class="ref">offline_pack_epoch.py:160-174</span>）。同一个视频或图片的所有对话因此落在同一侧。</li>
+  <li><b>判定</b>：<code>blake2b64("media_or_conversation_blake2b64_v1\0seed\0unit") &lt; ratio·2^64</code> 即为 validation（<span class="ref">:177-194</span>）。结果只取决于 unit 和 seed，与 epoch、stream、draw 顺序、worker 数都无关。</li>
+  <li><b>顺序</b>：每个 stream 的 ledger 中先排训练 draws，再排 validation draws，各自保持 draw 顺序（<span class="ref">:197-205</span>）。默认 <code>--validation-ratio 0.01</code>、<code>--split-seed 20261016</code>（<span class="ref">:113-114</span>）。</li>
+  <li>run4 的实际数据：152,854,929 个 draws 切成 151,323,223 条 train 和 1,531,706 条 validation（1.00%）（<span class="ref">docs/reasoner_offline_packing.md:161-165</span>）。</li>
+</ul>
+
+<h3>3.5 Segment 切分</h3>
+<p>每个 stream 的训练 draws 按 segment 权重 <code>[first_segment_weight, 1, 1, …]</code>，用最大余数法切成 K 段连续区间（<span class="ref">offline_pack_epoch.py:237-250, 512-517, 622</span>）。这样<b>每个 segment 都含有每个 stream 的等比例切片</b>，mixture 和整个 epoch 一致。开启 split 时，validation 是额外的第 K 号 segment（<span class="ref">:640-651</span>）。</p>
+<p>例：某 stream 有 3,100 个训练 draws，<code>--num-segments 4 --first-segment-weight 0.1</code>，权重为 [0.1, 1, 1, 1]，切成 [100, 1000, 1000, 1000]。第 0 段很小，能最先测完、打包完，训练可以提早开始。</p>
+<p>测量任务的切法：每个 (segment, stream) 按 <code>--block-rows 512</code>（视频 stream 按 <code>--video-block-rows 32</code>）切块。任务顺序是 validation 段优先，然后 segment 0, 1, …（<span class="ref">offline_pack_epoch.py:525-542</span>；默认值见 <span class="ref">cli_build_offline_packs.py:248-254</span>）。视频 stream 的识别方法：用 <code>--video-stream-pattern</code> 正则匹配 stream 名和 URL root（<span class="ref">offline_pack_epoch.py:417</span>）。</p>
+
+<!-- ============================================================ -->
+<h2 id="s4">4. Measure 阶段：如何精确测 token</h2>
+
+<h3>4.1 跑的就是训练那条 augmentor 链</h3>
+<p><code>_Measurer</code> 把 <code>preprocessing.json</code> 中冻结的 augmentor 按顺序全部实例化（<span class="ref">offline_pack_epoch.py:743-753</span>）。对每个被抽中的行：用 <code>materialize_rows([row_id], sample_epochs=[0])</code> 从 Lance 读出原始样本，再通过 <code>iter_augmented_with_timing</code> 依次跑完所有 augmentor（<span class="ref">:772-793</span>）。augmentor 链定义在 <span class="ref">configs/base/reasoner/defaults/augmentors.py:50-195</span>，主要步骤按 dict 顺序为：</p>
+<table>
+<tr><th>augmentor</th><th>作用（与长度相关的部分）</th><th>位置</th></tr>
+<tr><td><code>bytes_to_media</code></td><td>解码图片和视频（fps、视频 token 上限 <code>qwen_max_video_token_length</code>）。离线时额外设置 <code>raise_on_decode_timeout=True</code></td><td><span class="ref">augmentors.py:53-76</span>；<span class="ref">reasoner_lance_dataloader.py:380-384</span></td></tr>
+<tr><td><code>prompt_format</code> / <code>shuffle_text_media_order</code> / <code>format_hot_fixes</code> / timestamp 系列</td><td>组装对话、以小概率交换文本和 media 的顺序、时间戳增强等。离线时这些带随机性的步骤都固定为 <code>fixed_sample_epoch=0</code>；交换概率用 <code>offline_pack_text_media_shuffle_ratio</code>（默认 0.01）</td><td><span class="ref">augmentors.py:77-157</span>；<span class="ref">reasoner_lance_dataloader.py:48-57, 386-393</span></td></tr>
+<tr><td><code>tokenize_data</code></td><td>套 chat template，交给 processor 生成 <code>input_ids / pixel_values / *_grid_thw</code>，计算 assistant mask 和 labels。离线时额外设置 <code>max_total_token_length = data_setting.max_tokens</code></td><td><span class="ref">augmentors.py:159-179</span>；<span class="ref">reasoner_lance_dataloader.py:394-399</span></td></tr>
+<tr><td><code>filter_output_keys</code></td><td>只保留模型需要的键</td><td><span class="ref">augmentors.py:180-182</span></td></tr>
+<tr><td><code>filter_seq_length</code></td><td>超过 <code>max_tokens</code> 的样本截断或丢弃（见 4.3）</td><td><span class="ref">augmentors.py:183-186</span></td></tr>
+</table>
+
+<p>测量结果直接读 augmentor 输出：</p>
+<pre><code># offline_pack_epoch.py:799-808
+return {
+    "accepted": True,
+    "tokens": int(len(input_ids)),
+    "supervised": int((labels[1:] != int(sample.get("ignore_index", -100))).sum()),
+    "images": "image_grid_thw" in sample,
+    "videos": "video_grid_thw" in sample,
+    ...
+}</code></pre>
+<p><b>这里没有任何估算公式。</b>token 数就是 processor 真正展开图像/视频占位符之后的 <code>len(input_ids)</code>。</p>
+
+<h3>4.2 图像 / 视频 token 是怎样来的</h3>
+<ul>
+  <li><b>图像</b>（<code>qwen_media_policy="budget"</code>，默认）：<code>max_image_token_length</code> 是<b>整条对话内所有图片共享</b>的预算。先换算成总像素 <code>token_to_pixels(max_image_token_length, patch_size, temporal_patch_size=1)</code>，再<b>按图片张数平均分</b>，得到每张图的 <code>max_pixels</code>（<span class="ref">datasets/augmentors/reasoner/tokenize_data.py:581-596, 701-708</span>）。换算公式 <code>token × (patch·merge)² × temporal</code>（<span class="ref">datasets/reasoner/video_decoder_qwen.py:71-84</span>）。例如 patch=16、merge=2 时，1 个 token 对应 32×32 像素。若平分后低于 processor 的 <code>shortest_edge</code> 下限，这条样本会被丢弃（<span class="ref">tokenize_data.py:710-717</span>）。</li>
+  <li><b>实际 token 数</b>由 processor 返回的 grid 决定。每张图占 <code>t·(h/m)·(w/m)</code> 个占位 token；视频每个 temporal patch（帧对）占 <code>(h/m)·(w/m)</code>，乘以 t。训练端 <code>build_packed_position_ids</code> 就按这个公式校验占位符长度（<span class="ref">utils/reasoner/true_packing.py:108-117, 136-151</span>）。</li>
+  <li><b>视频</b>：<code>bytes_to_media</code> 用 <code>max_video_token_length</code> 控制解码。tokenize 阶段的像素上限放宽到 <code>max_video_token_length × 1.5</code>，原因是 decoder 有概率把预算增强到 1.5 倍（<span class="ref">tokenize_data.py:744-750</span>）。</li>
+  <li><b>默认值</b>：<code>qwen_max_image_token_length = 8192</code>、<code>qwen_max_video_token_length = 8192</code>、<code>max_tokens = 16000</code>（<span class="ref">configs/base/reasoner/defaults/config.py:85-87, 155</span>）。实验 <code>pre_exp021_003_…_vit2k8k_mbs1_flop3s</code> 设为 image 2048 / video 8192 / max_tokens 16000（<span class="ref">configs/base/reasoner/experiment/pre_exp01x.py:886-889</span>）。</li>
+</ul>
+
+<h3>4.3 超长样本：truncate 还是 drop</h3>
+<p><code>FilterSeqLength.__call__</code>（<span class="ref">datasets/augmentors/reasoner/filter_seq_length.py:83-142</span>），L = <code>len(input_ids)</code>，M = <code>max_tokens</code>：</p>
+<table>
+<tr><th>条件</th><th>结果</th><th>行号</th></tr>
+<tr><td>L ≤ M</td><td>原样通过</td><td><span class="ref">:142</span></td></tr>
+<tr><td>L &gt; M，<code>drop_over_max_length=False</code>（默认），且截掉的尾部 <code>input_ids[M:]</code> 中<b>没有</b>图像/视频/音频 token</td><td><b>截断</b>：<code>input_ids / token_mask / attention_mask / labels / mm_token_type_ids</code> 都只保留前 M 个</td><td><span class="ref">:95-124</span></td></tr>
+<tr><td>同上，但开启了 <code>drop_without_training_target=True</code>，且截断后 <code>labels[1:M]</code> 全是 ignore</td><td><b>丢弃</b>（截断后已没有训练目标）</td><td><span class="ref">:104-117</span></td></tr>
+<tr><td>L &gt; M，且尾部含 media token（截断会切坏 media）</td><td><b>丢弃</b>（<code>log.critical</code>）</td><td><span class="ref">:126-141</span></td></tr>
+<tr><td>L &gt; M，<code>drop_over_max_length=True</code></td><td><b>丢弃</b>（strict drop）</td><td><span class="ref">:132-141</span></td></tr>
+<tr><td>source root 在 <code>complete_sample_max_length_by_source</code> 中</td><td>超过该 source 自己的上限就丢弃，没有监督 token 也丢弃；不做截断</td><td><span class="ref">:86-94</span></td></tr>
+</table>
+<p>两个开关的默认值都是 False（<span class="ref">configs/base/reasoner/defaults/config.py:108-109</span>）。测量和训练用的是同一个 FilterSeqLength，所以 catalog 中记录的就是<b>截断后</b>的长度。</p>
+
+<h3>4.4 丢弃、超出 context、超时</h3>
+<ul>
+  <li><b>augmentor 返回 None</b>：记为 <code>drop_reason = "dropped_by:&lt;augmentor&gt;"</code>；源数据读不出来记为 <code>source_unreadable</code>（<span class="ref">offline_pack_epoch.py:733-740, 794-795</span>）。</li>
+  <li><b>exceeds_context_budget</b>：样本已被接受但 <code>tokens &gt; context_budget</code>，打包时改记为这个原因并剔除（<span class="ref">:1217-1223</span>）。
+    <div class="callout warn" style="margin-top:6px"><b class="tag">推断</b>FilterSeqLength 已把每条样本限制在 ≤ <code>max_tokens</code>。所以只有 <code>max_tokens &gt; context_budget</code> 时才会出现这个原因。默认 max_tokens=16000，配 32768（文档示例）或 16000（PTDV）的 budget，都不会触发。</div></li>
+  <li><b>视频解码超时</b>：先在本块结束后单独重试（<code>--timeout-retries 2</code>）。仍超时就让整个任务失败、segment 不打包，避免节点负载影响样本成员。只有 plan 时加了 <code>--exclude-persistent-timeouts</code>，才会记为 <code>video_decode_timeout</code> 并剔除（<span class="ref">:810-853</span>；<span class="ref">docs/reasoner_offline_packing.md:277-283</span>）。</li>
+  <li>被丢弃的样本<b>都不补抽</b>（<span class="ref">offline_pack_epoch.py:321-324, 680-681</span>）。</li>
+</ul>
+
+<h3>4.5 输出</h3>
+<table>
+<tr><th>文件</th><th>内容</th></tr>
+<tr><td><code>measurements/&lt;seg&gt;/&lt;task&gt;.&lt;attempt&gt;.parquet</code></td><td>ledger 的列，加上 <code>accepted, tokens, supervised, images, videos, drop_reason, drop_detail</code>（<span class="ref">offline_pack_epoch.py:87-98</span>）</td></tr>
+<tr><td><code>measurements/&lt;seg&gt;/&lt;task&gt;.json</code></td><td>回执：rows / accepted / tokens / drop_reasons / timeout_retried_rows / elapsed / host，以及 parquet 的 sha256。通过 <code>os.link</code> 保证一个任务只提交一次（<span class="ref">:841-881</span>）</td></tr>
+<tr><td><code>claims/</code>、<code>failures/</code></td><td>任务认领和心跳（超过 <code>--stale-claim-minutes 15</code> 未刷新即释放）；失败记录（<span class="ref">cli_build_offline_packs.py:275</span>）</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s5">5. Pack 阶段：BFD 算法与周边机制</h2>
+
+<h3>5.1 pack_segment 的整体步骤</h3>
+<ol>
+  <li>确认该 segment 的测量全部完成，并校验每份测量文件的 sha256（<span class="ref">offline_pack_epoch.py:1153-1177, 1350-1351</span>）。</li>
+  <li><code>_export_catalog</code>：每个 stream 剔除未接受和超出 context 的行，其余写成一份不可变的 sample catalog（Lance）。列为 <code>plan_pass, group_index, source_row_id, seq_len(=tokens), occurrence, compatibility_key</code>，其中 <code>compatibility_key</code> <b>恒为 <code>"true-pack-vlm"</code></b>，<code>recipe_weight</code> 恒为 1.0（<span class="ref">:1194-1314</span>，尤其 <span class="ref">:1283-1291, 1300</span>）。</li>
+  <li>写 <code>exclusions.parquet</code> 和 <code>source_recipe_manifest.json</code>（<span class="ref">:1372-1392</span>）。</li>
+  <li>调用 <code>build_coverage_weighted_recipe_global_pack_artifacts_from_manifest(..., weighted_extra_draws=0, num_packing_epochs=1, max_members_per_shard=262144, pack_count_multiple=...)</code>（<span class="ref">:1396-1411</span>）。<code>weighted_extra_draws=0</code> 表示<b>每个 catalog 行恰好进入一次</b>，权重在 plan 阶段已经用掉了。</li>
+  <li>校验 runtime 预处理指纹，然后 <code>verify_segment_packs</code>：取第 0 个、最后一个、token 最多的那个 pack，外加 <code>--verify-packs</code>（默认 4）个随机 pack，对其中<b>每个成员</b>重跑 augmentor，长度必须和计划完全一致（<span class="ref">:1412-1414, 1435-1480</span>）。</li>
+  <li>写 <code>PACKED.json</code>（<span class="ref">:1416-1431</span>）。</li>
+</ol>
+
+<h3>5.2 Shard：先用仿射置换打散，再分块</h3>
+<pre><code># datasets/lance/recipe_global_coverage_artifact.py:489, 502, 521-529（节选）
+num_shards = math.ceil(eligible_members / max_members_per_shard)
+multiplier, offset = recipe_global_affine_permutation_parameters(eligible_members, packing_epoch_seed)
+positions = (multiplier * ordinals + offset) % eligible_members
+shard_indexes = positions // max_members_per_shard</code></pre>
+<ul>
+  <li><code>multiplier</code> 由种子哈希得到，并调整到与 n 互素（<span class="ref">datasets/lance/recipe_global_pack_planner.py:854-874</span>），所以 <code>(a·i+b) mod n</code> 是一个<b>双射</b>。不需要全局排序，shard 大小就是精确的：除最后一个外都正好 262,144 条（<code>DEFAULT_MAX_MEMBERS_PER_SHARD</code>，<span class="ref">recipe_global_pack_planner.py:65</span>；<span class="ref">offline_pack_epoch.py:560</span>）。</li>
+  <li><code>packing_epoch_seed = sha256("recipe-global-packing-epoch", planning_seed, epoch_id)[:8]</code>（<span class="ref">recipe_global_pack_planner.py:121-128</span>）。</li>
+  <li>分 shard 是为了限制内存并能并行。每个 shard 由 <code>--packing-workers</code> 个 spawn 进程独立做 BFD（<span class="ref">recipe_global_all_samples_artifact.py:459-517</span>）。代价是<b>不同 shard 的样本不会进同一个 pack</b>，每个 shard 末尾可能多出一个不满的 pack（推断）。</li>
+  <li>没有采用 0-1 knapsack DP，因为它的复杂度是 O(n·C)，在百万样本、16K 到 256K budget 下不现实（<span class="ref">recipe_global_pack_planner.py:23-29</span>）。</li>
+</ul>
+
+<h3>5.3 BFD（best-fit-decreasing）逐步讲解</h3>
+<pre><code># datasets/lance/sequence_pack_index.py:434-465（节选）
+effective_budget = context_budget // padding_multiple * padding_multiple
+ordered = sorted(materialized, key=lambda r: (-r.seq_len, _tie_break(r, packing_seed)))
+for record in ordered:
+    candidates = available[record.compatibility_key]          # 不同 key 绝不混装
+    pack_id = candidates.pop_tightest_fit(record.seq_len)     # 剩余容量 ≥ len 中最小的
+    if pack_id is None:
+        mutable = _MutablePack(pack_id=len(packs), ...)       # 新开一个 pack
+        packs.append(mutable)
+    else:
+        mutable = packs[pack_id]
+    mutable.members.append(record); mutable.total_tokens += record.seq_len
+    candidates.add(effective_budget - mutable.total_tokens, mutable.pack_id)
+ordered_packs = sorted(packs, key=lambda p: _pack_order_key(p, packing_seed))</code></pre>
+<ol>
+  <li><b>对齐 budget</b>：有效容量 C' = floor(C/16)·16。plan 阶段已强制 C 是 16 的倍数（<span class="ref">offline_pack_epoch.py:584-585</span>），所以 C' = C。</li>
+  <li><b>降序排序</b>：按 <code>seq_len</code> 从大到小排；长度相同的用 sha256(key, group, row, occurrence) 决定先后，结果确定（<span class="ref">sequence_pack_index.py:390-396, 444</span>）。离线 CLI 路径不传 <code>packing_seed</code>（<span class="ref">recipe_global_all_samples_artifact.py:646-651</span>）。</li>
+  <li><b>最紧适配</b>：<code>_RemainingCapacityIndex</code> 是一棵以“剩余容量 0..C”为叶子的线段树，可以在 O(log C) 内找到“剩余容量 ≥ len 的最小值”。容量相同时，用 pack_id 小顶堆打破平局（<span class="ref">sequence_pack_index.py:156-235</span>）。</li>
+  <li>找不到能放下的 pack 就新开一个。放入后用新的剩余容量重新登记。</li>
+  <li><b>pack 顺序</b>：最后按 sha256(成员列表) 排序，pack 编号因此和填充率、长度无关（<span class="ref">:399-402, 465</span>）。<code>packed_tokens = align_up(total, 16)</code>（<span class="ref">:472</span>）。</li>
+  <li>超过 C' 的样本直接报错，不会悄悄截断（<span class="ref">:383-387</span>）。正常情况下它们已经在 5.1 第 2 步被剔除。</li>
+</ol>
+
+<h3>5.4 手算例子（C = 16,000）</h3>
+<p>11 条对话，已按长度降序：A 9000, B 7000, C 6500, D 5200, E 4000, F 3100, G 2400, H 1500, I 900, J 600, K 250（总计 40,450）。</p>
+<table>
+<tr><th>步</th><th>样本 (len)</th><th>剩余容量 ≥ len 的候选</th><th>选择</th><th>放入后各 pack 剩余容量</th></tr>
+<tr><td>1</td><td>A (9000)</td><td>无</td><td>新建 P0</td><td>P0=7000</td></tr>
+<tr><td>2</td><td>B (7000)</td><td>P0(7000)</td><td>P0（正好放满）</td><td>P0=0</td></tr>
+<tr><td>3</td><td>C (6500)</td><td>无（P0=0）</td><td>新建 P1</td><td>P0=0, P1=9500</td></tr>
+<tr><td>4</td><td>D (5200)</td><td>P1(9500)</td><td>P1</td><td>P1=4300</td></tr>
+<tr><td>5</td><td>E (4000)</td><td>P1(4300)</td><td>P1</td><td>P1=300</td></tr>
+<tr><td>6</td><td>F (3100)</td><td>无（P0=0, P1=300）</td><td>新建 P2</td><td>P2=12900</td></tr>
+<tr><td>7</td><td>G (2400)</td><td>P2(12900)</td><td>P2</td><td>P2=10500</td></tr>
+<tr><td>8</td><td>H (1500)</td><td>P2(10500)</td><td>P2</td><td>P2=9000</td></tr>
+<tr><td>9</td><td>I (900)</td><td>P2(9000)；P1=300 放不下</td><td>P2</td><td>P2=8100</td></tr>
+<tr><td>10</td><td>J (600)</td><td>P2(8100)</td><td>P2</td><td>P2=7500</td></tr>
+<tr><td>11</td><td>K (250)</td><td>P1(300)、P2(7500) 都放得下</td><td><b>P1</b>（取最紧的那个）</td><td>P0=0, P1=50, P2=7500</td></tr>
+</table>
+<p>结果（BFD 输出时成员按放入顺序排列，即长样本在前）：</p>
+<div class="small">P0 = [A, B]，total 16,000，packed 16,000</div>
+<div class="packviz"><div class="c1" style="width:56.25%">A 9000</div><div class="c2" style="width:43.75%">B 7000</div></div>
+<div class="small">P1 = [C, D, E, K]，total 15,950，packed 15,952</div>
+<div class="packviz"><div class="c3" style="width:40.6%">C 6500</div><div class="c4" style="width:32.5%">D 5200</div><div class="c5" style="width:25%">E 4000</div><div class="c11" style="width:1.6%"></div><div class="free" style="width:0.3%"></div></div>
+<div class="small">P2 = [F, G, H, I, J]，total 8,500，packed 8,512</div>
+<div class="packviz"><div class="c6" style="width:19.4%">F 3100</div><div class="c7" style="width:15%">G 2400</div><div class="c8" style="width:9.4%">H</div><div class="c9" style="width:5.6%">I</div><div class="c10" style="width:3.75%">J</div><div class="free" style="width:46.85%">空 7500</div></div>
+<p>填充率 = 40,450 / (3 × 16,000) = 84.3%。PACKED.json 中的 <code>fill_ratio</code> 用的正是 <code>content_tokens / (num_packs · context_budget)</code>（<span class="ref">offline_pack_epoch.py:1427</span>）。</p>
+
+<h3>5.5 Pack 内成员 shuffle</h3>
+<p>BFD 输出的成员顺序是“长的在前”。shard 打包完成后，每个 pack 的成员再按 <code>sha256("recipe-global-pack-member-order", packing_epoch_seed, group_index)</code> 重新排序（<span class="ref">recipe_global_all_samples_artifact.py:652-668</span>）。recipe-global planner 中同功能的函数注释写明，目的就是去掉 BFD 的长度降序位置偏置（<span class="ref">recipe_global_pack_planner.py:906-920</span>）。例如 P1 可能变成 [E, K, C, D]（仅示意，实际顺序由哈希决定）。</p>
+
+<h3>5.6 用 --pack-count-multiple 补齐 pack 数</h3>
+<p>训练时每一步每个 logical DP rank 消费一个 pack，而且需要完整的 worker 轮次。所以每个 segment 的 pack 数必须能被 <code>LDP × workers</code> 整除（<span class="ref">datasets/lance/segmented_pack_schedule.py:104-117</span>）。补齐的办法是<b>按对话边界拆开已有的 pack</b>，不复制、不丢弃、不截断任何成员：</p>
+<pre><code># recipe_global_all_samples_artifact.py:536-567（节选）
+extra = (-stats.num_packs) % multiple            # 还差几个 pack
+capacity = stats.num_samples - stats.num_packs   # 总共还能切几刀
+for each pack (按顺序):
+    available = len(members) - 1                 # 这个 pack 最多能切几刀
+    splits = ceil(extra * available / capacity)  # 按“可切刀数”比例分摊
+    capacity -= available; extra -= splits
+    parts = splits + 1                           # 把（已 shuffle 的）成员列表等分成连续片段
+    selected = members[part*len//parts : (part+1)*len//parts]</code></pre>
+<p>接 5.4 的例子，设 <code>multiple = 4</code>：extra = (−3) mod 4 = 1，capacity = 11 − 3 = 8。先处理 P0：available = 1，splits = ceil(1·1/8) = 1，P0 被切成两个单成员 pack；此后 extra = 0，P1、P2 保持不变。最终得到 4 个 pack：9000 / 7000 / 15,950 / 8,500。代码末尾会校验成员集合与 token 总数没有变化（<span class="ref">:588-600</span>）。如果对话总数少于目标 pack 数，就报错 “Too few conversations”（<span class="ref">:540-541</span>）。</p>
+<p>CLI 默认 <code>--pack-count-multiple 1024</code>（<span class="ref">cli_build_offline_packs.py:241-246</span>）；文档建议取所有目标拓扑 <code>LDP×W</code> 的公倍数，例如 8192 同时覆盖 1024,8,1 和 512,8,1（<span class="ref">docs/reasoner_offline_packing.md:60-61</span>）。PTDV 用 128，对应 32 ranks × 4 workers（<span class="ref">phase1-data.md:162</span>）。</p>
+<div class="callout warn"><b class="tag">代价</b>切出来的 pack 填充率更低。multiple 越大、segment 越小，影响越明显（推断）。</div>
+
+<h3>5.7 跨数据源混 pack 与 compatibility key</h3>
+<ul>
+  <li>BFD 中 <code>compatibility_key</code> 不同的样本<b>绝不混装</b>（<span class="ref">sequence_pack_index.py:420</span>）。</li>
+  <li><code>--compatibility-policy</code> 默认 <code>unified_vlm</code>（<span class="ref">cli_build_offline_packs.py:247</span>），它把所有成员的 key 映射成 <code>"true-pack-vlm"</code>（<span class="ref">recipe_global_coverage_artifact.py:181-196</span>）。因此<b>文本、图像、视频以及所有 stream 的样本都可以进同一个 pack</b>。</li>
+  <li><b>推断</b>：在这条离线 CLI 路径上，catalog 写入的 key 本来就恒为 <code>"true-pack-vlm"</code>（<span class="ref">offline_pack_epoch.py:75, 1290</span>）。<code>modality</code> 只去掉 <code>"&lt;dataset&gt;:"</code> 前缀，<code>preserve</code> 原样保留，所以三种 policy 在这里结果相同，都是全混。</li>
+  <li>训练时一个 pack 会从多个 source Lance 读数据：<code>materialize_recipe_global_pack_members</code> 按 dataset 分组批量读，然后还原成员顺序（<span class="ref">datasets/lance/lance_vlm_offline_pack_dataloader.py:1090-1179</span>）。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s6">6. Publish / 产物</h2>
+
+<h3>6.1 目录结构</h3>
+<table>
+<tr><th>路径</th><th>存什么</th><th>依据</th></tr>
+<tr><td><code>plan.json</code></td><td>冻结的 epoch 定义：streams（weight、population、draws、selection_seed、source 版本和 transaction、ledger sha、segment 区间）、split、segment_weights、packing 参数（<code>algorithm: canonical_best_fit_decreasing_v2</code>）、runtime_contract（镜像、TorchCodec 版本）</td><td><span class="ref">offline_pack_epoch.py:661-705</span></td></tr>
+<tr><td><code>preprocessing.json</code></td><td>解析后的 augmentor 配置和顺序、code commit、processor/tokenizer 文件哈希、chat template</td><td><span class="ref">:313-329</span></td></tr>
+<tr><td><code>tasks.jsonl</code></td><td>测量任务列表，plan.json 中记录其 sha256</td><td><span class="ref">:654-657, 708-713</span></td></tr>
+<tr><td><code>selections/&lt;stream&gt;.parquet</code></td><td>draw ledger：draw 位置 → 物理行号（先 train 后 validation）</td><td><span class="ref">:455-509</span></td></tr>
+<tr><td><code>measurements/</code></td><td>每行的 tokens、supervised、丢弃原因</td><td>4.5 节</td></tr>
+<tr><td><code>segments/&lt;k&gt;/catalogs/…</code></td><td>每个 stream 的 sample catalog（Lance）</td><td><span class="ref">:1248-1297</span></td></tr>
+<tr><td><code>segments/&lt;k&gt;/packed/ctx&lt;C&gt;/&lt;plan_id&gt;/</code></td><td><code>recipe_global_pack_manifest.json</code>（密封），以及 recipe-global catalog 和 pack index（Lance）</td><td><span class="ref">recipe_global_coverage_artifact.py:676-679</span></td></tr>
+<tr><td><code>segments/&lt;k&gt;/exclusions.parquet</code></td><td>每个被排除的行：<code>stream, raw_position, source_row_id, drop_reason</code></td><td><span class="ref">offline_pack_epoch.py:99-106, 1372</span></td></tr>
+<tr><td><code>segments/&lt;k&gt;/PACKED.json</code></td><td>role、split、manifest 路径和 sha、num_packs、accepted/dropped 计数、drop_reasons、content_tokens、fill_ratio、replay_verification</td><td><span class="ref">:1416-1431</span></td></tr>
+<tr><td><code>schedules/ldp&lt;L&gt;_w&lt;W&gt;_cp&lt;C&gt;/receipts/NNNN.json</code></td><td>每个 segment 一份 receipt：ready、stream_sha256、start_batch、num_batches、上一份 receipt 的 sha（形成链）、manifest 路径和 sha、num_packs、accepted_samples</td><td><span class="ref">:1617-1638</span>；<span class="ref">docs/…:352-369</span></td></tr>
+<tr><td><code>schedules/…/schedule_through_&lt;k&gt;.json</code></td><td><code>kind: lance_segmented_offline_packs_v2</code>、拓扑、split、total_batches、segments[]、schedule_sha256</td><td><span class="ref">:1646-1647</span>；<span class="ref">docs/…:328-350</span></td></tr>
+<tr><td><code>schedules/…/LATEST.json</code></td><td>schedule_path、published_segments / total_segments、total_batches、<code>full_epoch</code></td><td><span class="ref">:1648-1661</span></td></tr>
+<tr><td><code>schedules/…/validation/</code></td><td>validation 的 receipt 和 schedule，结构相同</td><td><span class="ref">:1584-1587</span></td></tr>
+</table>
+
+<h3>6.2 Lance 表的 schema</h3>
+<table>
+<tr><th>表</th><th>列</th><th>依据</th></tr>
+<tr><td>sample catalog（每个 stream）</td><td><code>plan_pass, group_index, source_row_id, seq_len, occurrence, compatibility_key</code></td><td><span class="ref">datasets/lance/offline_pack_catalog_storage.py:34-43</span></td></tr>
+<tr><td>recipe-global catalog</td><td><code>global_index, dataset_index, source_group_index, source_row_id, seq_len, catalog_occurrence, recipe_repetition, compatibility_key, is_oversized</code></td><td><span class="ref">recipe_global_pack_planner.py:79-91</span></td></tr>
+<tr><td>pack index</td><td><code>pack_id, plan_pass, members[{group_index(=global_index), source_row_id, seq_len, occurrence}], total_tokens, packed_tokens, num_samples, compatibility_key</code></td><td><span class="ref">sequence_pack_index.py:51-61</span></td></tr>
+</table>
+
+<h3>6.3 Schedule 与拓扑</h3>
+<ul>
+  <li><code>num_batches = num_packs / LDP</code>，前提是 <code>num_packs % (LDP·W) == 0</code>（<span class="ref">segmented_pack_schedule.py:104-117</span>）。这里的 batches 是<b>每个 logical DP rank 的步数</b>。</li>
+  <li><code>LDP = WORLD_SIZE / CP</code>（<span class="ref">lance_vlm_offline_pack_dataloader.py:106-111</span>）。同一个 LDP 组内的 CP rank 拿到相同的 pack。</li>
+  <li>publish 前先 <code>check_topology</code>：<code>pack_count_multiple % (LDP·W) == 0</code>（<span class="ref">offline_pack_epoch.py:1549-1556</span>）。同一份 packs 可以多次 publish 给不同拓扑，开销很小（<span class="ref">docs/…:268-269</span>）。</li>
+  <li>schedule 随 segment 发布逐步变长：训练在 <code>LATEST.json</code> 出现后即可开始。<code>full_epoch=true</code> 表示所有 segment 都已发布（<span class="ref">docs/…:28-30, 70-71</span>）。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s7">7. 训练时：loader 如何按 schedule 取 pack</h2>
+
+<h3>7.1 配置入口</h3>
+<p><code>data_train=lance_segmented_pack_schedule</code> 和 <code>data_setting.offline_pack_schedule_path=&lt;schedule_through_k.json&gt;</code>（<span class="ref">configs/base/reasoner/defaults/reasoner_lance_dataloader.py:489-519, 599-603</span>）。loader 使用的 augmentor 同样来自 <code>create_offline_pack_augmentor_config</code>，所以和测量时完全一致（<span class="ref">:500</span>）。示例实验 <code>cosmos35_midtrain_1011_run4_offline_packed</code> 把 data_train/data_val 换成 segmented pack 版本，并去掉 FLOP batching（<span class="ref">configs/base/reasoner/experiment/offline_packed_midtrain.py:13-31</span>）。</p>
+
+<h3>7.2 Segmented loader 的校验</h3>
+<ul>
+  <li><code>distributor_type</code> 必须是 <code>no_replace</code>（<span class="ref">datasets/lance/lance_vlm_segmented_pack_dataloader.py:85-89</span>），<code>packs_per_batch</code> 必须为 1（<span class="ref">:92-93</span>）。</li>
+  <li>schedule 的 sha 必须吻合；split role 要和预期一致；segment 必须连续，且 <code>num_batches % workers == 0</code>（<span class="ref">:94-127</span>）。v2 schedule 的 LDP、W、CP 必须和当前运行一致（<span class="ref">:128-136</span>）。</li>
+  <li>每份 receipt 由 rank 0 读取并广播。要校验 ready、stream 身份、start/num_batches 和前一份 receipt 的 sha（<span class="ref">:180-226</span>）。</li>
+  <li>每个 segment：manifest 文件的 sha 必须等于 receipt 中记录的值。在有限 epoch 下 <code>num_packs</code> 必须<b>正好</b>等于 <code>num_batches × LDP</code>，即每个 pack 都会被消费（<span class="ref">:281-292</span>）。</li>
+  <li>每个 batch 由 <code>local_batch % workers</code> 号 worker 产出。如果出现重复、跳过或顺序变化，直接报错（<span class="ref">:320-334</span>）。</li>
+</ul>
+
+<h3>7.3 哪个槽位拿哪个 pack</h3>
+<pre><code># lance_vlm_offline_pack_dataloader.py:1428-1481（节选）
+rank, world_size = _pack_data_rank_world_size(self.context_parallel_size)   # logical DP
+global_slot = rank * num_workers + worker_id
+total_slots = world_size * num_workers
+...
+if self.ordering_mode == "epoch_permuted":
+    ordered_local_pack_index = epoch_permuted_local_pack_index(...)          # 仿射置换
+row_index = pack_offset + plan_slot + ordered_local_pack_index * plan_total_slots</code></pre>
+<p>每个 (LDP rank, worker) 槽位按步长 <code>total_slots</code> 拥有一组不相交的 pack。槽位内部再用一个与 epoch 相关的仿射双射打乱顺序（<span class="ref">:173-224</span>）。默认 <code>offline_pack_recipe_global_ordering_mode="epoch_permuted"</code>（<span class="ref">configs/base/reasoner/defaults/config.py:215-218</span>）。</p>
+<p>接 5.6 的例子：4 个 pack，LDP=2，W=2，共 4 个槽位，每个槽位 1 个 pack，num_batches = 4/2 = 2。batch 0 由 worker 0 产出，batch 1 由 worker 1 产出。</p>
+
+<h3>7.4 重读 Lance + 重跑 augmentor + 长度核对</h3>
+<ol>
+  <li>按 pack 成员的 <code>group_index</code> 读 recipe-global catalog 行，逐项核对 <code>global_index / source_row_id / seq_len / occurrence</code>，并拒绝 <code>is_oversized</code> 的行（<span class="ref">lance_vlm_offline_pack_dataloader.py:1099-1121</span>）。</li>
+  <li>每个 source 校验一次 Lance transaction uuid（<span class="ref">:1133-1146</span>），然后 <code>materialize_rows(..., sample_epochs=[0]*n)</code>（<span class="ref">:1147-1154</span>）。</li>
+  <li>每个成员单独跑一遍 augmentor 链。只要有一个被丢弃就抛错，segmented 路径固定 <code>skip_recoverable_drops=False</code>（<span class="ref">:1162-1178</span>；<span class="ref">lance_vlm_segmented_pack_dataloader.py:301</span>）。</li>
+  <li><code>pack_vlm_samples</code>：每个成员的 runtime 长度必须等于计划的 <code>seq_len</code>，除非开启 <code>allow_length_mismatch</code>（<span class="ref">lance_vlm_offline_pack_dataloader.py:771-802</span>）。之后把第一个样本标记为 <code>true_packing=True</code>，交给共享的 <code>custom_collate</code>（<span class="ref">:803-806</span>）。</li>
+  <li>dataset 构造时还会比对 runtime augmentor 指纹和 manifest，除非开启 <code>allow_augmentor_mismatch</code>（<span class="ref">:614</span>）。</li>
+</ol>
+
+<h3>7.5 如何放宽校验</h3>
+<table>
+<tr><th>开关</th><th>默认</th><th>放宽了什么</th><th>仍然校验什么</th></tr>
+<tr><td><code>data_setting.offline_pack_allow_augmentor_mismatch</code></td><td>False</td><td>runtime augmentor 的配置和顺序可以变（包括 processor 路径、监督方式等）</td><td>密封的 descriptor、固定的预处理文件、source 快照、plan 成员、receipt</td></tr>
+<tr><td><code>data_setting.offline_pack_allow_length_mismatch</code></td><td>False</td><td>runtime 长度可以和测量值不同。按 runtime 长度确定边界，<b>不再限制 pack 总长</b>，可能超出离线 budget</td><td>每个样本仍受 augmentor 的 <code>max_token_length</code> 截断</td></tr>
+</table>
+<p>依据：<span class="ref">configs/base/reasoner/defaults/config.py:180-181</span>；<span class="ref">docs/reasoner_offline_packing.md:96-106, 421-449</span>。打开任一开关都会改变 resume cursor 的身份，严格模式的 cursor 无法在放宽模式下静默续跑（<span class="ref">docs/…:446-449</span>）。PTDV 训练两者都打开，注释是 “Retain membership while the Cosmos4 processor recomputes lengths and positions”（<span class="ref">.agents/skills/vlm-post-train-data-validation/scripts/submit_c4_ablation.py:67-69</span>）。</p>
+
+<h3>7.6 多个 pack 源混合：lance_mixed_pack_schedules</h3>
+<ul>
+  <li><code>data_train=lance_mixed_pack_schedules</code> 加上 <code>data_setting.offline_pack_mixture_schedule_paths=[…]</code>（<span class="ref">reasoner_lance_dataloader.py:538-549, 591-596</span>）。</li>
+  <li>每个 source 都要求是完全就绪的 v2 schedule，context budget 相同。同一个 pack artifact 出现两次会被拒绝（<span class="ref">datasets/lance/lance_vlm_mixed_pack_dataloader.py:73-91</span>）。</li>
+  <li>每个 segment 的 <code>ratio = num_packs / Σ num_packs</code>（<span class="ref">:107-112</span>）。比例按<b>pack 数</b>算：10 万旧样本加 1 万新样本，并不意味着步数或 token 数是 10:1。该 loader 不支持 source 权重或过采样，每个 pack 恰好消费一次（<span class="ref">docs/…:399-406</span>）。</li>
+  <li>PTDV 用它把 baseline 的 2,296-batch schedule 和新数据的训练 schedule 混在一起（<span class="ref">submit_c4_ablation.py:158-161</span>；<span class="ref">SKILL.md:24-26</span>）。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s8">8. Collate + 模型</h2>
+
+<h3>8.1 拼成 B=1 的一行</h3>
+<pre><code># datasets/reasoner/collate_fn.py:370-405（节选）
+seq_lens = [int(item["input_ids"].shape[0]) for item in batch]
+input_ids = torch.cat([item["input_ids"] for item in batch], dim=0)      # [S]
+cu = [0]; running = 0
+for length in seq_lens:
+    running += length; cu.append(running)
+for start in cu[1 : len(seq_lens)]:
+    labels[start] = ignore_index                                            # 边界 label 屏蔽
+seq_padded = (seq_total + FP8_PAD_MULTIPLE - 1) // FP8_PAD_MULTIPLE * FP8_PAD_MULTIPLE
+if seq_padded &gt; seq_total:
+    input_ids = cat([input_ids, pad_token_id * pad]); labels = cat([labels, -100 * pad])
+    token_mask = cat([token_mask, False * pad])
+    cu.append(seq_padded)                                                   # pad 尾巴单独成一段
+packed_cu_seq_lens = torch.tensor(cu, dtype=torch.int32)</code></pre>
+<ul>
+  <li><code>FP8_PAD_MULTIPLE = 16</code>（<span class="ref">datasets/packing_iterable_dataset.py:49</span>）。整行只在尾部 pad 一次，不逐样本 pad。</li>
+  <li>每个样本的 <code>attention_mask</code> 必须全为 1，即不能预先 pad（<span class="ref">collate_fn.py:343-344</span>）。拼接后丢掉各样本的 mask（<span class="ref">:355</span>）。</li>
+  <li>视觉相关的键（<code>pixel_values / image_grid_thw / video_grid_thw / …</code>）按样本顺序 concat，与 <code>input_ids</code> 的拼接顺序一致（<span class="ref">:427-440</span>）。</li>
+  <li>输出 <code>packed_max_length</code>（最长一段）、<code>seq_lens</code>、<code>pack_efficiency = S/S_pad</code> 等遥测字段（<span class="ref">:405-470</span>）。</li>
+</ul>
+<p>例：P1 = [C 6500, D 5200, E 4000, K 250]（假设 shuffle 后恰好仍是这个顺序），S = 15,950，S_pad = 15,952。</p>
+<pre><code>packed_cu_seq_lens = [0, 6500, 11700, 15700, 15950, 15952]   # 最后一段是 2 个 pad
+labels[6500] = labels[11700] = labels[15700] = -100           # 三个非首样本的首 token
+packed_max_length = 6500</code></pre>
+
+<h3>8.2 每个样本独立的 M-RoPE position ids</h3>
+<p>loader 在 H2D 之前对每个 batch 调用 <code>prepare_true_packing_batch_on_cpu</code>（<span class="ref">lance_vlm_offline_pack_dataloader.py:2055-2056</span>），它再调用 <code>build_packed_position_ids</code>（<span class="ref">utils/reasoner/true_packing.py:198-245</span>）：</p>
+<ol>
+  <li>按 <code>seq_lens</code> 把真实 token 切回 K 段，并逐段核对每个 vision-start 后面占位符的长度是否等于下一个 grid 展开后的长度，同时要求一个视频不能跨样本边界（<span class="ref">true_packing.py:108-165</span>）。</li>
+  <li>构造 <code>[K, max_L]</code> 的 input_ids 和 attention_mask，调用原版 Qwen3-VL <code>get_rope_index</code> 得到 <code>[3, K, max_L]</code>，再按长度截取每段并拼回 <code>[3, S]</code>。pad 段的 position 填 0，最终 shape 为 <code>[3,1,S_pad]</code>（<span class="ref">:167-195</span>）。</li>
+  <li>另外生成一个真实 token 的 <code>attention_mask</code>，供 CP 切分和 MoE routing 使用（<span class="ref">:242-244</span>）。</li>
+</ol>
+<div class="callout note">
+<b class="tag">为什么必须逐样本算</b>
+<code>get_rope_index</code> 对每一行<b>从 0 开始</b>扫描（<span class="ref">models/reasoner/qwen3_vl/utils.py:376-427</span>）。文本段的位置是 <code>arange(text_len) + st_idx</code>，其中 <code>st_idx</code> 是前面已有位置的最大值加 1。视觉段的 (t, h, w) 三个坐标都以 <code>text_len + st_idx</code> 为基准，各自按网格展开（<span class="ref">:404-418</span>）。所以 M-RoPE 位置<b>不等于</b> token 下标，它取决于本样本内此前所有文本和视觉块的结构。<br>
+如果把整个 pack 当一行算，第二个样本的起点就会接在第一个样本的 max+1 之后，和推理时（每条对话从 0 开始）以及 padded 训练路径的位置都不一致。逐样本重置之后，位置和 padded 路径完全相同（<span class="ref">true_packing.py:52-60</span>）。<br>
+此外，Qwen3-VL 的这套扫描在 GPU 上会因读取 Python 标量而同步，所以放在 CPU 的 dataloader 里预先算好（<span class="ref">:56-60, 201-203</span>）。
+</div>
+<p>目前只支持 <code>qwen3_vl</code> 和 <code>qwen3_vl_moe</code>（<span class="ref">:65-68, 207-211</span>）。<code>video_fps / fps / audio_grid_thw / action_grid_thw</code> 等物理时间输入会被拒绝（<span class="ref">:21-42</span>）。</p>
+
+<h3>8.3 模型侧：varlen attention</h3>
+<pre><code># models/vlm_model.py:1022-1028
+data["cu_seq_lens_q"] = packed_cu_seq_lens
+data["cu_seq_lens_k"] = packed_cu_seq_lens
+data["max_length_q"] = packed_max_length
+data["max_length_k"] = packed_max_length</code></pre>
+<ul>
+  <li><code>_prepare_true_packing</code> 的前置条件：loader 的 CP 和模型的 CP 相同；模型是 Qwen3-VL dense 或 MoE；MoE（非 sound_und）必须用 fused weighted CE；<code>attn_implementation</code> 必须为 <code>"cosmos"</code>，因为其他 backend 可能忽略 varlen 元数据，导致跨样本 attention；weighted CE 必须开启窗口归一化；position_ids 必须已在 CPU 上算好（<span class="ref">models/vlm_model.py:950-1021</span>）。</li>
+  <li>cosmos adapter：同时给出 <code>cu_seq_lens_q/k</code> 时走 varlen。causal 情况下要求 B=1、self-attention、Q 和 K 共用同一个边界张量（<span class="ref">utils/hf_attention_cosmos.py:139-182</span>）。在 Blackwell DC 上用 <code>CausalType.DontCare</code>：Q/K 每段等长且边界一致时，top-left 和 bottom-right causal 等价（<span class="ref">:184-193</span>）。效果是一个 block-diagonal 的 causal mask：每段只看自己。pad 段也是单独一段，因此不会污染真实样本。</li>
+  <li>可选 <code>qwen3_vl_decoder_attention_max_padded_tokens</code>：在 CPU 上把各段（含 pad 段）规划成多个 attention chunk（<span class="ref">vlm_model.py:1030-1046</span>）。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="s9">9. Loss</h2>
+
+<h3>9.1 只监督 assistant token</h3>
+<ul>
+  <li><code>TokenizeData</code>：先用 <code>token_mask = processor.add_assistant_tokens_mask(input_ids)</code>（可能再经过 <code>apply_supervision_overrides</code>），再执行 <code>labels = input_ids.clone(); labels[~token_mask] = -100</code>（<span class="ref">datasets/augmentors/reasoner/tokenize_data.py:1204-1248</span>；<code>IGNORE_INDEX = -100</code> 见 <span class="ref">utils/reasoner/constant.py:17</span>）。</li>
+  <li><code>add_assistant_tokens_mask</code>：对每对 <code>&lt;|im_start|&gt; … &lt;|im_end|&gt;</code>，如果 role 是 assistant，就把 header 之后到 <code>&lt;|im_end|&gt;</code>（<b>含</b>）的内容置为 True。开头的 <code>&lt;think&gt;</code> 不监督，因为 generation prompt 会提供它；空的或只有换行的 think 块整段不监督（<span class="ref">processors/qwen3vl_processor.py:239-322</span>）。system、user、模板 token 和 media 占位符都不监督。</li>
+</ul>
+
+<h3>9.2 样本边界的 label 屏蔽</h3>
+<p>每个非首样本起点处的 label 被设为 -100（<span class="ref">collate_fn.py:390-393</span>）。CE 做全局 shift 后，这个位置表示“用上一个样本的最后一个 token 去预测下一个样本的第一个 token”，属于跨样本的伪目标。真实监督不受影响，因为样本的第一个 token 在单独训练时本来就不是预测目标（<span class="ref">:328-330</span>）。pad 尾巴的 labels 也是 -100，<code>token_mask</code> 为 False（<span class="ref">:400-402</span>）。</p>
+
+<h3>9.3 分段 weighted CE 与 exponent</h3>
+<pre><code># algorithm/loss/cross_entropy.py:181-208（节选）
+sample_ids = searchsorted(cu_seq_lens, target_positions, right=True) - 1   # 每个 shift 后的目标属于哪段
+loss_sums[k]  = Σ_{t∈k, valid} CE_t
+valid_counts[k] = n_k
+per_sample_terms = loss_sums / n_k ** exponent
+local_loss_sum   = Σ_k per_sample_terms         （只计 n_k &gt; 0 的段）
+local_normalizer = Σ_k n_k ** (1 - exponent)</code></pre>
+<p>即 <code>L = Σ_k S_k / n_k^e ÷ Σ_k n_k^(1−e)</code>，分母在整个 world 上归一（<span class="ref">algorithm/loss/cross_entropy.py:162-168</span>）。pad 段没有有效 token，不计入。</p>
+<table>
+<tr><th>exponent e</th><th>含义</th><th>在哪里使用</th></tr>
+<tr><td>0</td><td>Σ S_k / Σ n_k，即<b>全局 token 平均</b>，样本长短不影响权重</td><td><code>cosmos35_midtrain_1011_run4_offline_packed</code>：<code>use_weighted_ce=True, weighted_ce_exponent=0.0, enable_fused_weighted_ce=True, normalize_weighted_ce_over_accumulation_window=True, attn_implementation="cosmos"</code>（<span class="ref">offline_packed_midtrain.py:39-48</span>）</td></tr>
+<tr><td>0.5</td><td>介于 token 平均和样本平均之间（每个样本的权重 ∝ √n_k）</td><td>PTDV C4 ablation（<span class="ref">submit_c4_ablation.py:74-76</span>）；<code>pre_exp021_000_signemo_2b_pretrain</code> 等（<span class="ref">pre_exp01x.py:958-959</span>）</td></tr>
+<tr><td>1</td><td>每个样本内部先取平均，再对样本取平均</td><td><code>PolicyConfig</code> 默认值（但默认 <code>use_weighted_ce=False</code>）（<span class="ref">configs/base/reasoner/defaults/policy_config.py:36, 41</span>）</td></tr>
+</table>
+<p>有 true packing 时，weighted CE <b>必须</b>在梯度累积窗口上归一（<span class="ref">vlm_model.py:984-989</span>）：<code>prepare_accumulation_window</code> 先在 CPU 上用每个 microbatch 的 <code>packed_cu_seq_lens</code> 预算分母（<span class="ref">:751-781</span>），<code>on_before_optimizer_step</code> 再按窗口总分母缩放梯度（<span class="ref">:783-811</span>）。MoE 的 fused CE 同样消费 <code>cu_seq_lens_q</code>（<span class="ref">models/fused_ce.py:56, 113</span>）。fused kernel 的公式本文没有逐行核对。</p>
+
+<!-- ============================================================ -->
+<h2 id="s10">10. 关键参数表</h2>
+<table>
+<tr><th>参数</th><th>默认值</th><th>在哪设</th><th>作用</th></tr>
+<tr><td><code>--context-budget</code></td><td>必填（文档示例 32768；PTDV 16000）</td><td><span class="ref">cli_build_offline_packs.py:224</span></td><td>pack 长度，必须是 16 的倍数（<span class="ref">offline_pack_epoch.py:584</span>）</td></tr>
+<tr><td><code>padding_multiple</code></td><td>16</td><td><span class="ref">offline_pack_epoch.py:557</span>（CLI 不暴露）</td><td>packed_tokens 对齐、FP8 pad</td></tr>
+<tr><td><code>--num-segments</code> / <code>--first-segment-weight</code></td><td>必填 / 1.0</td><td><span class="ref">cli…:225-226</span></td><td>segment 数量；第 0 段取小一些可以让训练更早开始</td></tr>
+<tr><td><code>--planning-seed</code></td><td>1993</td><td><span class="ref">cli…:227</span></td><td>抽样、shard 和 pack 内成员顺序的种子</td></tr>
+<tr><td><code>--validation-ratio</code> / <code>--split-seed</code></td><td>0.01 / 20261016</td><td><span class="ref">cli…:228-240</span>；<span class="ref">offline_pack_epoch.py:113-114</span></td><td>holdout 比例（按 split unit 计）；设为 0 关闭</td></tr>
+<tr><td><code>--pack-count-multiple</code></td><td>1024</td><td><span class="ref">cli…:241-246</span></td><td>每个 segment 的 pack 数补齐到它的倍数；必须能被 LDP×W 整除</td></tr>
+<tr><td><code>--compatibility-policy</code></td><td>unified_vlm</td><td><span class="ref">cli…:247</span></td><td>是否允许跨源/跨模态混 pack（本路径下实际都是全混，见 5.7）</td></tr>
+<tr><td><code>max_members_per_shard</code></td><td>262,144</td><td><span class="ref">offline_pack_epoch.py:560</span>（CLI 不暴露）</td><td>每个 BFD shard 的成员上限</td></tr>
+<tr><td><code>--block-rows</code> / <code>--video-block-rows</code> / <code>--video-stream-pattern</code></td><td>512 / 32 / "video"</td><td><span class="ref">cli…:248-254</span></td><td>测量任务的粒度</td></tr>
+<tr><td><code>--exclude-persistent-timeouts</code></td><td>False</td><td><span class="ref">cli…:255-260</span></td><td>持续超时的视频记为排除，而不是让任务失败</td></tr>
+<tr><td><code>run --workers</code> / <code>--timeout-retries</code> / <code>--stale-claim-minutes</code></td><td>必填 / 2 / 15</td><td><span class="ref">cli…:271-277</span></td><td>测量并发、超时重试、认领过期</td></tr>
+<tr><td><code>--packing-workers</code> / <code>--verify-packs</code></td><td>4 / 4</td><td><span class="ref">cli…:205-206</span></td><td>BFD 并行进程数、额外重放校验的随机 pack 数</td></tr>
+<tr><td><code>data_setting.max_tokens</code></td><td>16000</td><td><span class="ref">configs/base/reasoner/defaults/config.py:155</span></td><td>FilterSeqLength 上限；TokenizeData 的 <code>max_total_token_length</code>（只用于 adaptive video）</td></tr>
+<tr><td><code>qwen_max_image_token_length</code></td><td>8192（vit2k8k: 2048）</td><td><span class="ref">config.py:87</span>；<span class="ref">pre_exp01x.py:888</span></td><td>每条对话所有图片共享的 token 预算</td></tr>
+<tr><td><code>qwen_max_video_token_length</code></td><td>8192</td><td><span class="ref">config.py:85</span>；<span class="ref">pre_exp01x.py:887</span></td><td>每个视频的 token 预算</td></tr>
+<tr><td><code>qwen_drop_over_max_length</code> / <code>qwen_drop_without_training_target</code></td><td>False / False</td><td><span class="ref">config.py:108-109</span></td><td>超长时截断还是丢弃（4.3）</td></tr>
+<tr><td><code>offline_pack_text_media_shuffle_ratio</code></td><td>0.01</td><td><span class="ref">config.py:130-137</span></td><td>文本和 media 顺序的交换概率，固定在 epoch 0；属于打包契约</td></tr>
+<tr><td><code>offline_pack_allow_augmentor_mismatch</code> / <code>…_length_mismatch</code></td><td>False / False</td><td><span class="ref">config.py:180-181</span></td><td>放宽训练时的校验（7.5）</td></tr>
+<tr><td><code>offline_pack_schedule_path</code> / <code>…_validation_schedule_path</code> / <code>…_mixture_schedule_paths</code></td><td>None</td><td><span class="ref">config.py:182-185</span></td><td>训练、验证、混合用的 schedule</td></tr>
+<tr><td><code>offline_pack_recipe_global_ordering_mode</code></td><td>epoch_permuted</td><td><span class="ref">config.py:215-218</span></td><td>槽位内 pack 顺序的仿射置换</td></tr>
+<tr><td><code>distributor_type</code></td><td>with_replace（segmented 必须设 no_replace）</td><td><span class="ref">config.py:159-162</span>；<span class="ref">lance_vlm_segmented_pack_dataloader.py:85</span></td><td>cursor 保存</td></tr>
+<tr><td><code>policy.use_weighted_ce</code> / <code>weighted_ce_exponent</code></td><td>False / 1.0（midtrain packed: True / 0.0；PTDV: True / 0.5）</td><td><span class="ref">policy_config.py:36, 41</span>；<span class="ref">offline_packed_midtrain.py:41-43</span></td><td>loss 加权（9.3）</td></tr>
+<tr><td><code>policy.attn_implementation</code></td><td>cosmos</td><td><span class="ref">policy_config.py:87</span></td><td>true packing 必须用 cosmos（<span class="ref">vlm_model.py:979-983</span>）</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s11">11. 常见问题</h2>
+
+<h3>Q1. 为什么离线只存成员和长度，不存 token？</h3>
+<p>代码的说法：源 <code>conversations.lance</code> 始终是唯一权威数据源。pack index 只存“哪些 row、计划长度多少”，这样多个 context budget 可以共用一次昂贵的长度扫描，不必复制源数据和 media（<span class="ref">sequence_pack_index.py:14-21</span>）。<b>推断</b>的额外原因：像素张量（<code>pixel_values</code>）体积巨大，存下来等于再复制一遍数据集；同一份 packs 也能在 processor 变化时通过 mismatch 开关继续沿用（PTDV 就是这样用的）。代价是训练时要重新解码和 tokenize，所以需要一整套指纹和长度校验来保证“测量 = 训练”。</p>
+
+<h3>Q2. 为什么 BFD 之后要 shuffle？</h3>
+<p>BFD 按长度降序放入，每个 pack 的成员天然是“长的在前、短的在后”。代码明确为了消除这种位置偏置而按种子哈希重排（<span class="ref">recipe_global_pack_planner.py:911</span>；<span class="ref">recipe_global_all_samples_artifact.py:652-668</span>）。此外，pack 之间的顺序也按成员哈希排（<span class="ref">sequence_pack_index.py:465</span>），loader 槽位内还有 epoch_permuted 置换，所以训练步序和长度、填充率都无关。<b>推断</b>：varlen 下 attention 本身不依赖段在行中的位置，但段的位置会影响 CP 切分时各 rank 的负载、pad 尾巴紧跟在哪个样本后面，以及 5.6 中拆 pack 时被切出去的是哪些成员（切的是 shuffle 后的连续片段）。</p>
+
+<h3>Q3. 混 pack 是否会串扰？</h3>
+<table>
+<tr><th>通道</th><th>是否隔离</th><th>依据</th></tr>
+<tr><td>Decoder self-attention</td><td><span class="pill y">隔离</span> block-diagonal causal varlen；非 cosmos backend 直接拒绝</td><td><span class="ref">vlm_model.py:979-983</span>；<span class="ref">hf_attention_cosmos.py:139-193</span></td></tr>
+<tr><td>位置编码</td><td><span class="pill y">隔离</span> 每个样本的 M-RoPE 从 0 开始</td><td><span class="ref">true_packing.py:167-195</span></td></tr>
+<tr><td>跨边界 next-token 目标</td><td><span class="pill y">隔离</span> 边界 label 置 -100</td><td><span class="ref">collate_fn.py:390-393</span></td></tr>
+<tr><td>Loss 权重</td><td><span class="pill y">按样本分段</span> 用 cu_seq_lens 找到每个 token 所属样本</td><td><span class="ref">cross_entropy.py:181-206</span></td></tr>
+<tr><td>视觉编码</td><td><span class="pill y">按图像/帧分段</span> vision tower 同样用 varlen 打包各图像和帧（adapter 文档说明）</td><td><span class="ref">hf_attention_cosmos.py:93-96</span></td></tr>
+<tr><td>MoE routing / load-balancing loss</td><td><span class="pill q">共享</span> 同一行里的 token 一起进入 router 统计（lbl 为 global）</td><td><span class="ref">vlm_model.py:892-945</span>（推断，未逐行核对 lbl 实现）</td></tr>
+<tr><td>同一 step 的梯度</td><td><span class="pill q">共享</span> 和普通 mini-batch 一样（推断）</td><td>—</td></tr>
+</table>
+<p>结论：前向信息流在样本之间是隔离的；只有 batch 级的统计量（router 负载、梯度）是共享的，这和普通多样本 batch 没有区别。</p>
+
+<h3>Q4. 没有 sqrt / 温度采样怎么办？</h3>
+<p><b>代码中未找到</b>任何 sqrt、power-law 或温度平滑。plan 只做 <code>floor(w)·N + floor(frac(w)·N)</code>（<span class="ref">offline_pack_epoch.py:130-133</span>）。<code>recipe_global_pack_planner.allocate_recipe_draw_counts</code> 虽然做最大余数分配（<span class="ref">recipe_global_pack_planner.py:519-567</span>），但在离线 CLI 路径上 <code>weighted_extra_draws=0</code>，它不会被调用（<span class="ref">offline_pack_epoch.py:1399</span>；<span class="ref">recipe_global_coverage_artifact.py:166-168</span>）。想要 sqrt 采样，只能<b>事先在 manifest 的 weight 中算好</b>：</p>
+<pre><code>目标：D_i ∝ N_i^α，总 draws 为 T
+D_i = T · N_i^α / Σ_j N_j^α
+w_i = D_i / N_i          # 写进 recipe_cache_manifest.json 的 streams[i].weight</code></pre>
+<table>
+<tr><th class="num">N_i</th><th class="num">√N_i</th><th class="num">D_i（T=325,000, α=0.5）</th><th class="num">w_i</th><th class="num">实际 draws = floor 公式</th></tr>
+<tr><td class="num">1,000,000</td><td class="num">1000</td><td class="num">210,055</td><td class="num">0.210055</td><td class="num">210,055</td></tr>
+<tr><td class="num">200,000</td><td class="num">447.2</td><td class="num">93,939</td><td class="num">0.469697</td><td class="num">93,939</td></tr>
+<tr><td class="num">10,000</td><td class="num">100</td><td class="num">21,006</td><td class="num">2.10055</td><td class="num">21,005（2 轮完整 + 1,005）</td></tr>
+</table>
+<p class="small">注意：w&gt;1 会让小数据集在同一 epoch 内重复出现。在当前 cosmos3/cosmos3 的实现中，各轮按顺序排列（第一轮置换结束后才开始重复）。cosmos_framework 新路径有 <code>--pass-layout shuffled_occurrences</code> 把重复打散（<span class="ref">projects/cosmos3/cosmos_framework/datasets/generator/lance/offline_pack_epoch.py</span> 中 <code>layout_draw_order</code>），cosmos3/cosmos3 版本没有这个选项。浮点 w 乘以 N 再取 floor 可能少 1（表中最后一行就是如此）。</p>
+
+<h3>Q5. “visual tokens ≤ 24k / pack” 的限制在哪？</h3>
+<p><b>代码中未找到。</b>在 <code>projects/cosmos3/cosmos3/datasets/lance/</code> 中搜索 24000 / 24576 / visual budget / max_visual 均无结果。现有的长度约束只有：每条对话的图像预算 <code>qwen_max_image_token_length</code>（多张图平分）、每个视频的 <code>qwen_max_video_token_length</code>、每条样本的 <code>max_tokens</code>，以及每个 pack 的总 token 数 ≤ <code>context_budget</code>。所以一个 32k 的 pack 可以由多条图像很重的样本组成，视觉 token 总数在理论上可以接近整个 budget（推断）。另外，<code>FilterSeqLength</code> 构造函数的 <code>max_token_length</code> 默认值是 24000（<span class="ref">filter_seq_length.py:45</span>），但这是<b>每条样本</b>的 token 上限，并且配置中会被 <code>data_setting.max_tokens</code> 覆盖（<span class="ref">augmentors.py:184</span>）。“24k” 可能来自这里，这一点是推断。</p>
+<p class="small">附注：<code>projects/cosmos3/cosmos_framework/datasets/generator/lance/</code> 新路径中有 <code>visual_pack_cost.py</code> 和 <code>cost_balanced_repacking.py</code>（算法 <code>within_microstep_window_cost_repack_v2</code>），按视觉 patch 成本在 micro-step 窗口内重排，约束仍然只有 token capacity（<span class="ref">cost_balanced_repacking.py:18, 406, 415</span>），并不是硬性的视觉上限。本文没有展开。</p>
+
+<h3>Q6. 与 Megatron 侧（MR !123）的关系？</h3>
+<p><b>不确定</b>。本地看不到 MR !123，代码中也没找到相关引用。如果 Megatron 侧要复用这些 packs 或对齐行为，需要一致的至少包括：同一个 processor 和 chat template，以及 <code>preprocessing.json</code> 中冻结的同一条 augmentor 链；按 <code>seq_len</code> 计划长度进行核对；每个样本的 M-RoPE 从 0 开始；边界 label 屏蔽；包含 pad 段的 <code>cu_seqlens</code>；loss 的 exponent 和窗口归一化方式。以上清单是推断。</p>
+
+<h3>Q7. PTDV skill 和本文的 cosmos3/cosmos3 路径有什么不同？</h3>
+<p>PTDV 的 <code>pack.sbatch</code> 调用的是 <code>projects.cosmos3.cosmos_framework.datasets.generator.lance.cli_build_offline_packs</code>，用到了 <code>--validation-pack-count-multiple</code>、<code>--publish-train</code>、<code>--publish-validation</code>（<span class="ref">.agents/skills/vlm-post-train-data-validation/scripts/pack.sbatch:30-58</span>）。这些参数在 <code>projects/cosmos3/cosmos3/datasets/lance/cli_build_offline_packs.py</code> 中<b>不存在</b>，cosmos_framework 版本中才有，那里还多了 <code>--pass-layout</code>。PTDV 训练使用 <code>cosmos_framework/configs/base/reasoner/config.py</code>（<span class="ref">submit_c4_ablation.py:55</span>）。<code>sequence_pack_index.py</code>、<code>recipe_global_coverage_artifact.py</code>、<code>recipe_global_all_samples_artifact.py</code> 在两条路径中内容相同（去掉 import 路径差异后 diff 为空）。</p>
+
+<h3>Q8. 训练能不能在打包完成前就开始？</h3>
+<p>可以。validation 段最先测量和打包，之后 segment 0, 1, … 依次完成并发布。训练只要 <code>LATEST.json</code> 存在就能开始（<span class="ref">docs/reasoner_offline_packing.md:28-30</span>）。不过，在 cosmos3 配置中，segmented loader 的 <code>segment_wait_seconds=0</code>（<span class="ref">reasoner_lance_dataloader.py:511</span>），也就是说训练只消费所读 schedule 中已经发布的 segment。</p>
+
+<!-- ============================================================ -->
+<h2 id="s12">12. 代码索引</h2>
+<p class="small">路径相对 <code>projects/cosmos3/cosmos3/</code>，<code>.agents/…</code> 相对仓库根目录。</p>
+<table>
+<tr><th>节</th><th>文件:行</th><th>内容</th></tr>
+<tr><td>总览</td><td><span class="ref">docs/reasoner_offline_packing.md:1-449</span></td><td>官方 walkthrough</td></tr>
+<tr><td>1</td><td><span class="ref">datasets/lance/offline_pack_epoch.py:14-33</span></td><td>模块总述与目录布局</td></tr>
+<tr><td>1</td><td><span class="ref">datasets/lance/sequence_pack_index.py:14-21</span></td><td>“只存计划，不存数据”</td></tr>
+<tr><td>2</td><td><span class="ref">.agents/skills/vlm-post-train-data-validation/scripts/build_lance_cache.py:38-50, 274-338</span></td><td>row-index metadata、manifest、READY</td></tr>
+<tr><td>2</td><td><span class="ref">.agents/skills/vlm-post-train-data-validation/references/phase1-data.md:117-190</span></td><td>PTDV cache 与 pack 步骤</td></tr>
+<tr><td>2</td><td><span class="ref">datasets/lance/offline_pack_epoch.py:253-343, 384-445</span></td><td>预处理契约、stream 描述、固定 source transaction</td></tr>
+<tr><td>3</td><td><span class="ref">datasets/lance/offline_pack_epoch.py:130-157</span></td><td>weighted_epoch_draws、stream 种子、draw_order</td></tr>
+<tr><td>3</td><td><span class="ref">datasets/lance/offline_pack_epoch.py:160-250</span></td><td>split unit、blake2b 哈希、最大余数切分</td></tr>
+<tr><td>3</td><td><span class="ref">datasets/lance/offline_pack_epoch.py:455-542, 545-705</span></td><td>ledger、segment 区间、任务、plan_epoch</td></tr>
+<tr><td>3</td><td><span class="ref">datasets/lance/cli_build_offline_packs.py:198-298</span></td><td>CLI 参数</td></tr>
+<tr><td>4</td><td><span class="ref">datasets/lance/offline_pack_epoch.py:721-881</span></td><td>_Measurer、丢弃分类、超时、提交</td></tr>
+<tr><td>4</td><td><span class="ref">configs/base/reasoner/defaults/augmentors.py:50-195</span></td><td>augmentor 链</td></tr>
+<tr><td>4</td><td><span class="ref">configs/base/reasoner/defaults/reasoner_lance_dataloader.py:48-57, 368-400</span></td><td>离线专用 augmentor 修改（固定 epoch 0 等）</td></tr>
+<tr><td>4</td><td><span class="ref">datasets/augmentors/reasoner/tokenize_data.py:581-596, 698-750, 1204-1248</span></td><td>图像/视频预算、assistant mask、labels</td></tr>
+<tr><td>4</td><td><span class="ref">datasets/augmentors/reasoner/filter_seq_length.py:30-142</span></td><td>truncate / drop 规则</td></tr>
+<tr><td>4</td><td><span class="ref">datasets/reasoner/video_decoder_qwen.py:71-91</span></td><td>token_to_pixels / pixels_to_token</td></tr>
+<tr><td>4</td><td><span class="ref">configs/base/reasoner/defaults/config.py:20-224</span></td><td>DataSetting 默认值</td></tr>
+<tr><td>4</td><td><span class="ref">configs/base/reasoner/experiment/pre_exp01x.py:863-890</span></td><td>vit2k8k 实验的 data_setting</td></tr>
+<tr><td>5</td><td><span class="ref">datasets/lance/offline_pack_epoch.py:1180-1432</span></td><td>exclusions、_export_catalog、pack_segment</td></tr>
+<tr><td>5</td><td><span class="ref">datasets/lance/offline_pack_epoch.py:1435-1480</span></td><td>verify_segment_packs 重放</td></tr>
+<tr><td>5</td><td><span class="ref">datasets/lance/recipe_global_coverage_artifact.py:181-196, 477-576, 611-800</span></td><td>compatibility 映射、shard 暂存、构建主流程</td></tr>
+<tr><td>5</td><td><span class="ref">datasets/lance/recipe_global_all_samples_artifact.py:459-601, 624-682</span></td><td>shard 并行 BFD、pack 内 shuffle、pack 数补齐</td></tr>
+<tr><td>5</td><td><span class="ref">datasets/lance/sequence_pack_index.py:156-235, 390-476</span></td><td>剩余容量线段树、BFD 主循环</td></tr>
+<tr><td>5</td><td><span class="ref">datasets/lance/recipe_global_pack_planner.py:23-29, 65, 121-128, 854-920</span></td><td>不用 knapsack 的原因、shard 上限、种子、仿射置换</td></tr>
+<tr><td>6</td><td><span class="ref">datasets/lance/offline_pack_epoch.py:1549-1666</span></td><td>check_topology、publish_schedule、_publish_segments</td></tr>
+<tr><td>6</td><td><span class="ref">datasets/lance/segmented_pack_schedule.py:104-117</span></td><td>segment_num_batches</td></tr>
+<tr><td>6</td><td><span class="ref">datasets/lance/offline_pack_catalog_storage.py:34-43</span></td><td>sample catalog schema</td></tr>
+<tr><td>7</td><td><span class="ref">datasets/lance/lance_vlm_segmented_pack_dataloader.py:56-362</span></td><td>segmented loader</td></tr>
+<tr><td>7</td><td><span class="ref">datasets/lance/lance_vlm_offline_pack_dataloader.py:106-224, 771-826, 1090-1179, 1418-1545, 2040-2070</span></td><td>槽位分配、epoch 置换、重读、长度核对、CPU 侧 position 计算</td></tr>
+<tr><td>7</td><td><span class="ref">datasets/lance/lance_vlm_mixed_pack_dataloader.py:20-122</span></td><td>多源混合</td></tr>
+<tr><td>7</td><td><span class="ref">configs/base/reasoner/defaults/reasoner_lance_dataloader.py:489-626</span></td><td>loader 注册</td></tr>
+<tr><td>7</td><td><span class="ref">configs/base/reasoner/experiment/offline_packed_midtrain.py:1-56</span></td><td>packed midtrain 实验</td></tr>
+<tr><td>8</td><td><span class="ref">datasets/reasoner/collate_fn.py:50-120, 317-477</span></td><td>custom_collate / _collate_true_packing</td></tr>
+<tr><td>8</td><td><span class="ref">utils/reasoner/true_packing.py:45-245</span></td><td>逐样本 M-RoPE</td></tr>
+<tr><td>8</td><td><span class="ref">models/reasoner/qwen3_vl/utils.py:346-445</span></td><td>get_rope_index</td></tr>
+<tr><td>8</td><td><span class="ref">models/vlm_model.py:950-1048, 1050-1110</span></td><td>_prepare_true_packing、training_step</td></tr>
+<tr><td>8</td><td><span class="ref">utils/hf_attention_cosmos.py:75-200</span></td><td>cosmos varlen attention adapter</td></tr>
+<tr><td>9</td><td><span class="ref">processors/qwen3vl_processor.py:239-322</span></td><td>assistant token mask</td></tr>
+<tr><td>9</td><td><span class="ref">algorithm/loss/cross_entropy.py:151-211</span></td><td>分段 weighted CE</td></tr>
+<tr><td>9</td><td><span class="ref">models/vlm_model.py:415-450, 751-811</span></td><td>loss 选择、窗口归一</td></tr>
+<tr><td>9</td><td><span class="ref">configs/base/reasoner/defaults/policy_config.py:36, 41, 87</span></td><td>PolicyConfig 默认值</td></tr>
+<tr><td>11</td><td><span class="ref">.agents/skills/vlm-post-train-data-validation/scripts/pack.sbatch:30-58</span>；<span class="ref">scripts/submit_c4_ablation.py:55-76, 150-170</span></td><td>PTDV 打包与训练参数</td></tr>
+</table>
+
+<footer>
+Generated 2026-12-26 from a read-only inspection of imaginaire4_alt (HEAD 595a48a). Line numbers refer to that checkout and may shift in later commits.
+</footer>
+
+</main>
+</body>
+</html>
